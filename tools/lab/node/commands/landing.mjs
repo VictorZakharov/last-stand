@@ -370,7 +370,7 @@ async function checkHeroes(page, url, folder, film) {
   await page.evaluate(() => document.fonts.ready);
   await layer.evaluate(checkLayers, {
     art: ['[data-hero="warrior"] .painting'],
-    controls: ['[data-tab="warrior"]', '[data-hero="warrior"] summary', '[data-pick="tempest"]',
+    controls: ['[data-tab="warrior"]', '[data-hero="warrior"] .read-advice', '[data-pick="tempest"]',
       '[data-skill="tempest"] .steps a'],
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -384,6 +384,11 @@ async function checkHeroes(page, url, folder, film) {
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
       throw Error('Guide overflow at ' + width);
     await page.screenshot({ path: join(folder, 'heroes-' + width + '.png'), fullPage: true });
+    if (width === 390) {
+      await guide.locator('summary').click();
+      await guide.locator('details .advice li').last().waitFor();
+      await guide.locator('summary').click();
+    }
   }
   await page.setViewportSize({ width: 1440, height: 690 });
   if (film) {
@@ -396,6 +401,24 @@ async function checkHeroes(page, url, folder, film) {
     const face = page.locator(`[data-hero="${hero}"] .painting`);
     await face.waitFor();
     await page.screenshot({ path: join(folder, 'heroes-' + hero + '-desktop.png'), fullPage: true });
+    const hash = page.url();
+    const open = guide.locator('.read-advice');
+    const panel = guide.locator('dialog');
+    await open.click();
+    await panel.locator('.advice li').last().waitFor();
+    const fits = await panel.evaluate(el => {
+      const notes = el.querySelector('.advice');
+      const box = el.getBoundingClientRect();
+      return box.width > innerWidth / 2 && box.top >= 0 && box.bottom <= innerHeight &&
+        notes.scrollWidth <= notes.clientWidth && notes.scrollHeight <= notes.clientHeight;
+    });
+    if (!fits) throw Error('How to play does not fit on desktop: ' + hero);
+    await page.screenshot({ path: join(folder, 'tips-' + hero + '.png') });
+    if (hero === 'warrior') await page.keyboard.press('Escape');
+    else await panel.locator('.close').click();
+    await panel.waitFor({ state: 'hidden' });
+    if (page.url() !== hash || !await open.evaluate(el => document.activeElement === el))
+      throw Error('Closing How to play lost the skill or keyboard focus');
     await checkFraming(face);
   }
   await guide.locator('[data-pick="starfall"]').click();

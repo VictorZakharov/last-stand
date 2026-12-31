@@ -6,13 +6,29 @@ const stopPortrait = pages.map(p => hoverPortrait(p.querySelector<HTMLElement>('
 const tabs = document.querySelectorAll<HTMLAnchorElement>('[data-tab]');
 const book = document.body;
 
+// Desktop opens the same notes in a wider reading panel. Keep the inline disclosure on small screens.
+for (const page of pages) {
+  const details = page.querySelector('details')!;
+  const notes = details.querySelector('.advice')!;
+  const panel = page.querySelector('dialog')!;
+  page.querySelector<HTMLButtonElement>('.read-advice')!.onclick = () => {
+    panel.append(notes);
+    panel.showModal();
+    notes.scrollTop = 0;
+  };
+  panel.onclose = () => details.append(notes);
+}
+
 function showSkill(): void {
   const [hero, skill] = location.hash.slice(1).split('/');
   const page = pages.find(p => p.dataset.hero === hero) ?? pages[0];
   const cards = [...page.querySelectorAll<HTMLElement>('[data-skill]')];
   const card = cards.find(c => c.dataset.skill === skill) ?? cards[0];
   pages.forEach((p, i) => {
-    if (!p.hidden && p !== page) stopPortrait[i]();
+    if (!p.hidden && p !== page) {
+      p.querySelector('dialog')!.close();
+      stopPortrait[i]();
+    }
     p.hidden = p !== page;
   });
   book.dataset.theme = page.dataset.hero;

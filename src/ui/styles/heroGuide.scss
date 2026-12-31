@@ -68,7 +68,7 @@
     letter-spacing: .12em;
   }
   .hero-bio { text-align: center; }
-  .skill-book, summary, .steps { position: relative; z-index: 2; }
+  .skill-book, summary, .read-advice, .steps { position: relative; z-index: 2; }
   .painting {
     margin-inline: -8%;
     mask-image: radial-gradient(ellipse at 50% 50%, black 44%, transparent 71%);
@@ -90,6 +90,19 @@
   }
   summary { padding-block: 11px; color: $accent; font-family: $font-display; cursor: $cursor-hand; }
   details p, li { text-align: left; margin-bottom: 10px; }
+  .read-advice { display: none; }
+  @media (min-width: 1100px) {
+    .hero-bio details { display: none; }
+    .read-advice {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px;
+      font: 700 18px/1.45 $font-display;
+      color: $accent;
+      &:is(:hover, :focus-visible) { color: var(--light); }
+    }
+  }
   h2 { margin-bottom: 20px; font-size: 22px; text-transform: uppercase; }
   .skill-list {
     display: flex;
@@ -140,11 +153,7 @@
     background-clip: content-box;
     box-shadow: 0 0 0 2px #090603;
   }
-  .skill-detail {
-    position: relative;
-    padding: clamp(18px, 2.6svh, 30px);
-    font-size: clamp(16px, min(1.2vw, 2.3svh), 19px);
-    line-height: 1.3;
+  .skill-detail, .play-advice {
     border: 1px solid $frame;
     background: radial-gradient(ellipse at 0 0, var(--tint), transparent 63%), #100d0b;
     box-shadow: inset 0 0 26px #050302aa, 0 10px 36px #0006;
@@ -162,6 +171,39 @@
       background-repeat: no-repeat;
       pointer-events: none;
     }
+  }
+  .play-advice {
+    width: min(92vw, 960px);
+    max-height: 92svh;
+    padding: 22px 34px 30px;
+    text-align: left;
+    font-size: clamp(17px, 2.55svh, 20px);
+    line-height: 1.36;
+    &[open] { display: flex; flex-direction: column; }
+    h2 { gap: 14px; margin: 0 38px 16px; font-size: 1.35em; color: #ffedbf; }
+    img { width: 52px; height: 52px; border: 1px solid var(--light); border-radius: 50%; }
+    .close { top: 12px; right: 12px; background: transparent; color: $accent; }
+    .close:hover { color: var(--light); }
+    .advice { overflow: auto; overscroll-behavior: contain; scrollbar-color: $frame transparent; }
+    p { padding-bottom: 16px; border-bottom: 1px solid $frame-dark; font-size: 1.06em; }
+    ul { margin-top: 18px; columns: 20em 2; column-gap: 2em; list-style: none; padding: 0; }
+    li { break-inside: avoid; padding-left: 1.1em; position: relative; }
+    li::before {
+      content: '';
+      position: absolute;
+      left: 2px;
+      top: .48em;
+      width: .36em;
+      height: .36em;
+      rotate: 45deg;
+      background: var(--light);
+    }
+  }
+  .skill-detail {
+    position: relative;
+    padding: clamp(18px, 2.6svh, 30px);
+    font-size: clamp(16px, min(1.2vw, 2.3svh), 19px);
+    line-height: 1.3;
     p { margin-top: 6px; }
     h3 { color: #ffedbf; font: 700 clamp(25px, 2.1vw, 36px)/1.15 $font-display; }
     h4 { font: 700 17px $font-display; color: $accent; margin: 0; }

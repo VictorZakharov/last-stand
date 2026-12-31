@@ -62,9 +62,19 @@ export function heroGuide(html: string, skillsOf: (hero: string) => SkillDef[], 
         </div>
         <div class="hero-title"><h1>${name}</h1><small>${escape(hall.role)}</small></div>
         <p class="tagline">${escape(tagline)}</p><dl class="traits">${traits}</dl>
-        <details><summary>How to play</summary><p>${escape(notes.overview)}</p>
-          <ul>${notes.tips.map(tip => '<li>' + escape(tip) + '</li>').join('')}</ul>
+        <details><summary>How to play</summary>
+          <div class="advice"><p>${escape(notes.overview)}</p>
+            <ul>${notes.tips.map(tip => '<li>' + escape(tip) + '</li>').join('')}</ul>
+          </div>
         </details>
+        <button class="read-advice" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14M5 9l4 .5m-4 3 4 .5m6-3.5 4-.5m-4 4 4-.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          How to play
+        </button>
+        <dialog class="play-advice" closedby="any" aria-labelledby="tips-${id}">
+          <h2 id="tips-${id}">${image} How to play the ${name}</h2>
+          <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+        </dialog>
       </div>
       <div class="skill-book"><h2>Skills</h2>
         <div class="skill-list" style="--columns:${Math.ceil(skills.length / 2)}; --grid:${Math.ceil(Math.sqrt(skills.length))}">${tiles.join('')}</div>
