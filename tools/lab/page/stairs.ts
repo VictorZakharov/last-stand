@@ -105,18 +105,15 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       STAIR.steps * STAIR.rise, down);
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down);
   }
-  // Draw while the house and its furniture are being built on a cold page.
-  const drawing = lab.drawing;
-  try {
-    lab.drawing = true;
-    await stand(lab, [0, 10], Math.PI);
-    enterRoom('home');
-    await lab.until(() => G.arena.room === 'home', 900, 'Homestead never opened');
-  } catch (error) {
-    problems.push(`${error}, mode ${G.mode}, room ${G.arena.room}, at ${G.player.pos.x}, ${G.player.pos.z}`);
+  await stand(lab, [0, 10], Math.PI);
+  enterRoom('home');
+  for (let i = 0; G.arena.room !== 'home' && i < 600; i++) {
+    await lab.step(1);
+    await window.__labClock.realFrame();
+  }
+  if (G.arena.room !== 'home') {
+    problems.push('Homestead never opened');
     return { text: lines.join('\n'), problems, moments };
-  } finally {
-    lab.drawing = drawing;
   }
   for (const down of [false, true]) {
     await walk('loft', (LOFT.stair.x0 + LOFT.stair.x1) / 2, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down);
