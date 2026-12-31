@@ -50,7 +50,9 @@ export class LegEase {
       if (this.landing > 0 && this.kept && dt > 0) {
         for (let i = 0; i < joints.length; i++) {
           const angle = leg.last[i].angleTo(joints[i]);
-          if (angle > 0) share = Math.min(share, 18 * dt / angle);
+          // On flat ground match CarryThrough's toe-off limit so its
+          // first unrestricted frame doesn't have to make up lost bend.
+          if (angle > 0) share = Math.min(share, (stairs ? 18 : 16) * dt / angle);
         }
       }
       joints.forEach((joint, i) => {
