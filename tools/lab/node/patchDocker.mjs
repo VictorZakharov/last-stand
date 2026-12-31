@@ -12,17 +12,20 @@ const FILES = [
 ];
 
 /** Mount only the worker and its inputs. No image pull, host port, repository or credentials. */
-export function dockerArgs(server, limit, cpus = 1, { core, period, pool } = {}) {
+export function dockerArgs(server, limit, cpus = 1, { core, period, pool, semi } = {}) {
   // Docker's --cpus shorthand uses its default CPU bandwidth period. Supply both microsecond
   // limits explicitly for a shorter period, keeping the same aggregate CPU allowance.
   const quota = period === undefined ? [`--cpus=${cpus}`]
     : ['--cpu-period=' + period * 1000, '--cpu-quota=' + period * 1000 * cpus];
+  const options = [];
+  if (pool !== undefined) options.push('--v8-pool-size=' + pool);
+  if (semi !== undefined) options.push('--max-semi-space-size=' + semi);
   const mount = (source, file) => ['--mount', `type=bind,source=${source},target=/trial/${file},readonly`];
   return [
     'run', '--rm', '-i', '--pull=never', '--user=node', '--network=none', '--read-only', '--cap-drop=ALL',
     '--security-opt=no-new-privileges', ...quota, '--memory=512m', '--memory-swap=512m', '--pids-limit=64',
     ...(core === undefined ? [] : ['--cpuset-cpus=' + core]),
-    ...(pool === undefined ? [] : ['--env=NODE_OPTIONS=--v8-pool-size=' + pool]),
+    ...(options.length ? ['--env=NODE_OPTIONS=' + options.join(' ')] : []),
     '--label=last-stand.lab=patch', '--workdir=/trial',
     ...FILES.flatMap(file => mount(resolve(REPO, file), file)), ...mount(server, 'build'),
     'node:24-alpine', 'timeout', '-s', 'KILL', String(limit), 'node', 'tools/lab/node/patchRoom.mjs', '-',

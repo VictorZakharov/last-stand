@@ -1,6 +1,6 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--cpus n] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile] [--allocations] [--stalls] [--deadlines]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--cpus n] [--core n] [--period ms] [--pool n] [--semi MiB] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile] [--allocations] [--stalls] [--deadlines]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
 server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
@@ -84,7 +84,9 @@ restricts all container threads to the first logical CPU. The default allows Doc
 anywhere within the same quota. `--period 10` gives the container 10 ms of CPU every 10 ms.
 This changes how often the quota refills and can throttle concurrent work more often.
 `--pool 1` limits the V8 background pool to a single worker in both the live and recovery
-processes. These are local diagnostics. Leave all three out for the standard `--cpus 1` comparison.
+processes. `--semi 8` sets V8’s maximum semi-space size to 8 MiB within the same 512 MiB limit.
+This can change collection frequency and peak memory. Leave these diagnostics out for the standard
+`--cpus 1` comparison.
 
 ### Comparing two builds on one CPU
 

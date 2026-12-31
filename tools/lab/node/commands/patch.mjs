@@ -139,15 +139,19 @@ export default {
     profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per room under out/profile' },
     recover: { kind: 'switch', help: 'then restart in a fresh process and compare the next second' },
     seconds: { kind: 'number', usage: 'n', help: 'how long it is fought (10 seconds, 20 with --full)' },
+    semi: { kind: 'number', usage: 'MiB', help: 'set the V8 semi-space limit in Docker, in MiB' },
     stalls: { kind: 'switch', help: 'sample Linux scheduler and quota counters around each Docker tick' },
     wave: { kind: 'number', usage: 'n', help: 'the wave fought (1, or 119 with --full)' },
   },
   async run(options) {
     const { biome, groups, profile, recover, player, part, built, unseen, poses, full, docker } = options;
     let { ai, wave, seconds, active } = options;
-    const { allocations, core, cpus, deadlines, period, pool, stalls } = options;
+    const { allocations, core, cpus, deadlines, period, pool, semi, stalls } = options;
     if (allocations && (docker || player || profile || built)) {
       throw Error('--allocations needs a fresh native room without --docker, --player, --profile or --built');
+    }
+    if (semi !== undefined && (!docker || !Number.isInteger(semi) || semi < 1 || semi > 16)) {
+      throw Error('--semi requires --docker and a whole number of MiB from 1 to 16');
     }
     if (pool !== undefined && (!docker || !Number.isInteger(pool) || pool < 1 || pool > 16)) {
       throw Error('--pool requires --docker and 1 to 16 background workers');
@@ -197,6 +201,7 @@ export default {
     if (docker) console.log(`Offline Docker, CPU quota ${cpus ?? 1}, 512 MiB. Main fight at 30 Hz.`);
     if (period !== undefined) console.log(`CPU quota of ${period} ms per ${period} ms interval.`);
     if (pool !== undefined) console.log(`V8 background worker pool size ${pool}.`);
+    if (semi !== undefined) console.log(`V8 semi-space limit ${semi} MiB.`);
     if (core !== undefined) console.log(`All container threads limited to logical CPU ${core}.`);
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
@@ -216,8 +221,10 @@ export default {
       }
       const plan = { heap, groups: room.groups, seconds, active, recover, unseen, entry, poses, stalls };
       let result;
-      if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus, { core, period, pool });
-      else {
+      if (docker) {
+        const { dockerRoom } = await import('../patchDocker.mjs');
+        result = await dockerRoom(plan, cpus, { core, period, pool, semi });
+      } else {
         const args = [...flags, 'tools/lab/node/patchRoom.mjs', JSON.stringify(plan)];
         const { stdout } = await run(process.execPath, args, { cwd: REPO, timeout: 60000 + seconds * 2000 });
         result = JSON.parse(stdout);

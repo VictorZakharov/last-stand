@@ -25,11 +25,16 @@ test('the Docker lab runs offline with a bounded quota and only read-only worker
   assert.ok(!short.some(a => a.startsWith('--cpus=')));
   assert.ok(!args.some(a => a.includes('NODE_OPTIONS')));
   assert.ok(dockerArgs('/test', 90, 1, { pool: 1 }).includes('--env=NODE_OPTIONS=--v8-pool-size=1'));
+  const memory = dockerArgs('/test', 90, 1, { pool: 1, semi: 8 });
+  assert.ok(memory.includes('--env=NODE_OPTIONS=--v8-pool-size=1 --max-semi-space-size=8'));
+  assert.ok(memory.includes('--memory=512m') && memory.includes('--cpus=1'));
   const pinned = dockerArgs('/test', 90, 1, { core: 0 });
   assert.ok(pinned.includes('--cpuset-cpus=0') && pinned.includes('--cpus=1'));
 });
 
 test('a Docker measurement cannot silently become a native, browser or profiling run', async () => {
+  await assert.rejects(patch.run({ semi: 8 }), /--semi/);
+  for (const semi of [0, 1.5, 17]) await assert.rejects(patch.run({ docker: true, semi }), /--semi/);
   await assert.rejects(patch.run({ docker: true, pool: 0 }), /--pool/);
   await assert.rejects(patch.run({ pool: 1 }), /--pool/);
   await assert.rejects(patch.run({ docker: true, period: 10, cpus: 2 }), /--period/);
