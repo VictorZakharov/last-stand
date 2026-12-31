@@ -76,7 +76,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       }
       air = clearance > 0.02 ? air + 1 : 0;
       flight = Math.max(flight, air);
-      if (options.pictures && !down && [18, 27, 36, 45, 54].includes(f)) {
+      const capture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [18, 27, 36, 45, 54].includes(f);
+      if (options.pictures && capture) {
         // The stair walls hide the legs from the side. Hide the masonry only for this picture.
         const village = G.arena.shownGroup();
         const shown = village.visible;
@@ -104,10 +105,19 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       STAIR.steps * STAIR.rise, down);
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down);
   }
-  // Let him finish braking before the door records where he asked to enter.
-  await stand(lab, [TERRACE.x, TERRACE.front - 1], Math.PI);
-  enterRoom('home');
-  await lab.until(() => G.arena.room === 'home', 3000, 'Homestead never opened');
+  // Draw while the house and its furniture are being built on a cold page.
+  const drawing = lab.drawing;
+  try {
+    lab.drawing = true;
+    await stand(lab, [0, 10], Math.PI);
+    enterRoom('home');
+    await lab.until(() => G.arena.room === 'home', 900, 'Homestead never opened');
+  } catch (error) {
+    problems.push(`${error}, mode ${G.mode}, room ${G.arena.room}, at ${G.player.pos.x}, ${G.player.pos.z}`);
+    return { text: lines.join('\n'), problems, moments };
+  } finally {
+    lab.drawing = drawing;
+  }
   for (const down of [false, true]) {
     await walk('loft', (LOFT.stair.x0 + LOFT.stair.x1) / 2, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down);
   }
