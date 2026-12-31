@@ -68,10 +68,9 @@ const HEAD_MIDDLE = 0.035;
 /** a crossbow loosed before it's up comes up to the aim behind its bolt, all the way in this long (s) */
 const SNAP_UP = 0.08;
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
-/** the felt hat (the face's mm, from his reference sheet): the band's foot and top over the eyes, the crown's top over
- *  them, how far the crown stands off the skull at the band (the hair under it), the brim's width and how far its edge is
- *  turned down, each at the front, the sides and the back, and the leather's thickness */
-const HAT = { band: [30, 57], top: 155, gap: 20, brim: [60, 46, 40], droop: [14, 6, 6], thick: 5 };
+/** The band's foot and top and the crown's top above the eyes, room for the cropped hair,
+ *  the scout's brim at the front, sides and back and the felt's thickness (face mm). */
+const HAT = { band: [26, 51], top: 135, gap: 5, brim: [60, 46, 40], thick: 5 };
 /** the coat's belt on the spine (m): belted high, at the lower ribs */
 const BELT_Y = 0.12;
 /** how much higher the collar stands at the back than in front (m) */
@@ -408,18 +407,22 @@ function buildHat(head: HeadPlace, cap: Node, felt: Material, green: Material, t
     };
     const cloth = warden ? green : felt;
     part(heroCuts.cut(cut + '-dome', () => plate(dome, N, 10, 0, undefined, inside)), cloth, hat);
-    const brim = (u: number, v: number, out: Vec3) => {
+    // Continue the solid brim under the band and into every preset's brow. Starting at the
+    // outside of the band left daylight through the one-sided crown when seen from below.
+    const brimRows = 6;
+    const brim = (u: number, t: number, out: Vec3) => {
       const a = u * TAU + Math.PI, front = Math.cos(a), side = Math.sin(a);
+      const row = brimRows * t, v = Math.max(0, (row - 1) / (brimRows - 1));
       const arc = peak ? (1 - front) * 0.68 : rider ? 0.43 * side ** 2 + 0.11 * side : 0;
       const reach = scout ? (front >= 0 ? lerp(HAT.brim[1], HAT.brim[0], front) : lerp(HAT.brim[1], HAT.brim[2], -front)) * mm
-        : peak ? 0.057 + 0.039 * Math.max(0, front) ** 6 : rider ? 0.084 : 0.012 + 0.039 * Math.max(front, 0) ** 2;
+        : peak ? 0.057 + 0.039 * Math.max(0, front) ** 6 : rider ? 0.074 : 0.012 + 0.039 * Math.max(front, 0) ** 2;
       const r = reach * v * Math.cos(arc * v * 0.73);
-      foot(a, 1.02, out);
+      foot(a, lerp(0.65, 1.02, Math.min(1, row)), out);
       out.x += side * r; out.z += front * r;
       out.y += warden ? (0.12 - 0.46 * front) * r : v * v * (reach * Math.sin(arc * 0.7) - 0.011);
       return out;
     };
-    const lip = heroCuts.cut(cut + '-brim', () => plate(brim, N, 5, HAT.thick * mm, undefined, new Vec3(cx, yB + 0.2, cz)));
+    const lip = heroCuts.cut(cut + '-brim', () => plate(brim, N, brimRows, HAT.thick * mm, undefined, new Vec3(cx, yB + 0.2, cz)));
     part(lip, scout ? leather : cloth, hat);
     part(heroCuts.cut(cut + '-edge', () => edgeTube(brim, 'v1', 2.3 * mm, N)), scout ? edge : gold, hat);
     if (warden) {
@@ -440,7 +443,7 @@ function buildHat(head: HeadPlace, cap: Node, felt: Material, green: Material, t
     return hat;
   });
   const pin = joint(cap);
-  foot(0, 1.08, pin.position).y += 0.016;
+  foot(0, 1.08, pin.position).y += 0.02; // keep the pin's lower point above the underside
   part(shapes.octahedron(0.019), gold, pin).scale.z = 0.42;
   const wings = joint(pin);
   for (const side of [-1, 1]) {

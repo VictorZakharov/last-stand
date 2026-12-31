@@ -30,6 +30,7 @@ import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders'
 import { pixelsApart } from './changedPixels';
 import { STILL_FRAMES, STILL_LEVELS, changeSaid, heldStill, isSeen, stillClose } from './heldStill';
 import { heroSettled } from './heroSettled';
+import { heroFinest } from './heroHeads';
 import { canvasOf } from './pixels';
 import { cameraOn, countsOf, shoot, studio, studioPicture, type Shot } from './studio';
 
@@ -885,6 +886,8 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
       player.gear = gearOf(cls, head ? { head, chest } : { chest });
       player.model.setGear?.(player.gear);
       player.heroAsOne.invalidate(false);
+      // Finish the gear swap from the village camera before switching to a close-up.
+      await heroSettled(lab);
       const tiles: Tile[] = [];
       for (const [hour, facing] of [
         [12, 0],
@@ -894,12 +897,17 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
         holdHour(hour);
         player.place(new Vec3(x, groundHeight(x, z), z), facing);
         await lab.step(24);
+        // Settle the close view in the detail he'll wear in it, including the beard.
+        await heroFinest(lab);
         root.updateMatrixWorld(true);
         const centre = player.model.joints!.head.getWorldPosition(new Vec3()).add(new Vec3(0, 0.1, 0));
         const half = new Vec3(0.21, 0.21, 0.21);
         const box = new Box3(centre.clone().sub(half), centre.clone().add(half));
         const a = facing + 0.32;
         const camera = cameraOn(box, [Math.sin(a), 0.04, Math.cos(a)]);
+        // Keep depth precision at the subject. The studio's 1 cm near plane made the
+        // seams of the coat flicker even bareheaded. Leave the whole framing box in view.
+        camera.near = camera.position.distanceTo(centre) - half.length();
         // Keep the camera, pose, glow phase and light identical. Only the panel
         // changes. shoot draws the actual village without the UI over it.
         const capture = (): Promise<ImageData> => studioPicture(lab, G.scene, camera);
