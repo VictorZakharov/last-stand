@@ -9,9 +9,10 @@ import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 
 /** Refine the existing Mage surface without replacing its pores, tendons, UVs or weights.
  * Work in the rest frames so the thumb and nail move together through the curl. */
-export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy' | 'knuckles' | 'full') {
+export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy' | 'knuckles' | 'full' | 'taper') {
   const thumbStudy = version !== 'refined';
-  const joints = version === 'knuckles' || version === 'full';
+  const full = version === 'full' || version === 'taper';
+  const joints = version === 'knuckles' || full;
   const anatomy = version === 'anatomy' || joints;
   const skin = hand.bareSkin!;
   const frames = [...hand.f, hand.thumb].map((d, i) => {
@@ -69,7 +70,7 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
           p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
         }
         if (digit === 4) {
-          if (version === 'full') thumbThickness(p, len[1], len[2]);
+          if (full) thumbThickness(p, len[1], len[2], version === 'taper');
           if (anatomy) thumbContour(p, len[1], len[2]);
           if (thumbStudy) thumbProfile(p, len[1], len[2], hand.s, nail);
           p.y -= 0.005 * ramp(t, 0.002, len[1]);
@@ -81,7 +82,14 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
       if (joints && !nail) {
         const { local, world, len } = frames[4];
         p.applyMatrix4(local);
-        thumbKnuckles(p, len[1] + 0.005, hand.s, version === 'full');
+        thumbKnuckles(p, len[1] + 0.005, hand.s, full);
+        if (version === 'taper') {
+          // Broaden the fleshy base across both palm and thumb weights.
+          // Keep the dorsal knuckle low and blend into the shaft before the hinge.
+          const root = soft((p.y + 0.005) / 0.022) * ramp(Math.hypot(p.x, p.z), 0.032, 0.018);
+          p.x *= 1 + 0.15 * root;
+          p.z *= 1 + 0.16 * root * ramp(p.z, 0.005, -0.008);
+        }
         p.applyMatrix4(world);
       }
       position.setXYZ(i, p.x, p.y, p.z);
@@ -152,13 +160,19 @@ function thumbKnuckles(p: Vec3, joint: number, side: number, full: boolean) {
 // Widen the shaft and fingertip in the straight bone frame, before bending
 // the skin and nail together. Leave the base alone and ease through the
 // distal joint so the added thickness comes mostly from the fleshy sections.
-function thumbThickness(p: Vec3, joint: number, tip: number) {
+function thumbThickness(p: Vec3, joint: number, tip: number, taper: boolean) {
   const t = -p.y;
   const free = ramp(t, 0.003, joint * 0.59);
   const hinge = soft((t - joint) / 0.010);
   const pad = ramp(t, joint, joint + 0.55 * tip);
   p.x *= 1 + free * (0.19 - 0.13 * hinge - 0.045 * pad);
   p.z *= 1 + free * (0.20 - 0.17 * hinge - 0.055 * pad);
+  if (taper) {
+    // Narrow the whole distal section, nail included, without shortening it.
+    const end = ramp(t, joint * 0.75, joint + 0.7 * tip);
+    p.x *= 1 - 0.16 * end;
+    p.z *= 1 - 0.14 * end;
+  }
 }
 
 // Fan the muscle from the heel of the palm to the thumb's first knuckle.
