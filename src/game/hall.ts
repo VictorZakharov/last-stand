@@ -58,7 +58,7 @@ const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
 /** Ease round the Mage's staff on the way in. Its wide cradle is well in front of his eyes. */
 const STAFF_ANGLE = Math.PI / 10;
 /** Keep the upright blade just beside the face when he returns to guard. */
-const STRIKE_ANGLE = Math.atan(0.25);
+const STRIKE_ANGLE = Math.PI / 9;
 /** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
  *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
 const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
@@ -1223,7 +1223,8 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
   const angle = strike ? STRIKE_ANGLE : slot?.id === 'mage' && weapon ? STAFF_ANGLE : 0;
   const neutral = angle * rolled / NEAR.steps;
   const drift = reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift;
-  const yaw = neutral + hallOrbit() + drift;
+  // At full zoom even the four-degree idle drift can bring his guard back across an eye.
+  const yaw = neutral + hallOrbit() + drift * (strike ? 1 - rolled / NEAR.steps : 1);
   const back = SHOT.back * further;
   const lift = upright ? SHOT.upright : 0;
   const pos = new Vec3(at.x + Math.sin(yaw) * back, at.y + SHOT.high + lift, at.z + Math.cos(yaw) * back);
