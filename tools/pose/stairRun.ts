@@ -89,19 +89,24 @@ function sole(s: number, side: number, shape: FootShape, scale: number) {
   const up = b.y > a.y, down = b.y < a.y;
   const support = up ? 0.74 : down ? 0.7 : 0.69;
   const t = clamp((age - support) / (2 - support), 0, 1);
-  const progress = ease(t + (down ? 0.02 : -0.07) * Math.sin(Math.PI * t));
+  const progress = ease(t + (down ? 0.078 : -0.1) * Math.sin(Math.PI * t));
   const travel = b.z - a.z;
-  const peak = up ? 0.91 : down ? 0.56 : 1.08;
+  const peak = up ? 0.91 : down ? 0.7 : 1.08;
   const toeIn = (k: number) => k > edge && k <= bottom ? 0.23 : 0.1;
   const release = peak * ease((age - 0.28) / (support + 0.21 - 0.28));
-  const pitch = toeIn(n) * (1 - ease(age / 0.3)) + release * (1 - ease((t - 0.2) / 0.61))
+  const pitch = toeIn(n) * (1 - ease(age / 0.3)) + release * (1 - ease((t - 0.2) / (down ? 0.76 : 0.61)))
     + toeIn(n + 2) * ease((t - 0.77) / 0.23);
   const arc = Math.sin(Math.PI * t);
-  const high = lerp(a.y, b.y, ease(t + (up ? 0.2 : down ? -0.19 : 0) * arc));
+  const high = lerp(a.y, b.y, ease(t + (up ? 0.22 : down ? -0.23 : 0) * arc));
+  // The way down has a riser at the heel. Put the heel just past it,
+  // allowing the toe to project beyond the lip. Roll over the lip itself.
+  const onEdge = (k: number) => k >= edge && k <= bottom ? 1 : 0;
+  const lip = lerp(onEdge(n), onEdge(n + 2), progress);
+  const ball = run - 0.045 - shape.heel * scale;
+  const pivot = new Vec3(0, -shape.sole * scale, lerp(shape.toe * scale, ball, lip));
   const point = new Vec3(side ? -0.11 : 0.11, high + (up ? 0.116 : down ? 0.066 : 0.088) * arc ** 2,
-    a.z + travel * progress + 0.105);
+    a.z + travel * progress + lerp(0.105, run / 2, lip));
   const rotation = new Quat().setFromAxisAngle(right, pitch);
-  const pivot = new Vec3(0, -shape.sole, shape.toe).multiplyScalar(scale);
   const target = point.clone().sub(pivot.clone().applyQuaternion(rotation));
   return { target, point, rotation, pivot, t };
 }
