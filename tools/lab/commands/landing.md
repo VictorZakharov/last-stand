@@ -9,6 +9,10 @@ including 175% zoom with 125% OS scaling in `zoom-175.jpg`.
 worker over a previous cache with an old logo, check the current logo and read both navigation responses
 offline, including the app's start URL. `lab pwa` checks game loads.
 
+Use `npm run lab -- landing --heroes` to check the stills against each film's opening frame, the background
+smoke, every link to the Heroes guide, its class tabs, combo links, reload and Back. It saves the guide at
+desktop, tablet and two phone sizes and the smoke behind the banner in `out/landing`.
+
 The lab reports the approximate first download at nginx's gzip level, excluding music and on-demand art.
 `out/landing/landing.jpg` is the 1200 × 630 masthead for the root link. After a change to the scene,
 review it and copy it to `docs/screenshots/landing.jpg`. The next build gives it a content-hashed URL.

@@ -1,0 +1,32 @@
+import { installSmoke } from './landingSmoke';
+
+const pages = [...document.querySelectorAll<HTMLElement>('[data-hero]')];
+const tabs = document.querySelectorAll<HTMLAnchorElement>('[data-tab]');
+const book = document.body;
+
+function showSkill(): void {
+  const [hero, skill] = location.hash.slice(1).split('/');
+  const page = pages.find(p => p.dataset.hero === hero) ?? pages[0];
+  const cards = [...page.querySelectorAll<HTMLElement>('[data-skill]')];
+  const card = cards.find(c => c.dataset.skill === skill) ?? cards[0];
+  for (const p of pages) p.hidden = p !== page;
+  book.dataset.theme = page.dataset.hero;
+  for (const tab of tabs) {
+    if (tab.dataset.tab === page.dataset.hero) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  for (const a of page.querySelectorAll<HTMLAnchorElement>('[data-pick]')) {
+    if (a.dataset.pick === card.dataset.skill) a.setAttribute('aria-current', 'location');
+    else a.removeAttribute('aria-current');
+  }
+  for (const c of cards) c.hidden = c !== card;
+  document.title = card.querySelector('h3')!.textContent + ' · ' + page.querySelector('h1')!.textContent + ' · Last Stand';
+  // Combo links can start below the fold. Bring the selected skill's heading back to the reader.
+  if (card.getBoundingClientRect().top < document.querySelector('header')!.offsetHeight) {
+    card.scrollIntoView({ block: 'start' });
+  }
+}
+
+showSkill();
+window.addEventListener('hashchange', showSkill);
+installSmoke();

@@ -1,1 +1,1 @@
-Hover over the heroes on the home page to see them come to life.
+On the home page, select a skill to open the Heroes guide.

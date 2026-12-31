@@ -25,6 +25,7 @@ $cut: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px),
 * { box-sizing: border-box; }
 html { color-scheme: dark; scroll-padding-top: 96px; }
 body {
+  isolation: isolate;
   --cursor-hand-art: url('./pointing-hand.svg');
   --cursor-hand: var(--cursor-hand-art) 11 2, pointer;
   margin: 0;
@@ -160,17 +161,26 @@ nav [aria-current]::after {
 }
 .bar .play { width: clamp(98px, 8vw, 136px); min-height: 44px; font-size: 17px; letter-spacing: .09em; }
 
+.smoke {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
 .hero {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse at 72% 54%, #742517 0%, #34100b 30%, transparent 62%),
-    radial-gradient(ellipse at 25% 31%, #321811, transparent 42%), linear-gradient(#100a09, $ground);
-  &::after {
+  // Only the backdrop goes behind the smoke. The artwork and the controls stay in front of it.
+  &::before {
     content: '';
     position: absolute;
-    inset: 72% 0 0;
-    background: linear-gradient(transparent, $ground);
-    pointer-events: none;
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(transparent 72%, $ground),
+      radial-gradient(ellipse at 72% 54%, #742517 0%, #34100b 30%, transparent 62%),
+      radial-gradient(ellipse at 25% 31%, #321811, transparent 42%), linear-gradient(#100a09, $ground);
   }
 }
 .scene { position: relative; padding-block: clamp(26px, 2vw, 44px) clamp(52px, 5vw, 88px); }
@@ -180,13 +190,14 @@ nav [aria-current]::after {
   aspect-ratio: 940 / 760;
   left: 39%;
   bottom: -7%;
+  mask-image: linear-gradient(black 69%, transparent 93%);
   pointer-events: none;
 }
 .sky {
   position: absolute;
   inset: 0;
   background: url('./sky.svg') center / contain no-repeat;
-  mask-image: radial-gradient(ellipse closest-side, black 70%, transparent 111%);
+  mask-image: radial-gradient(ellipse closest-side, black 70%, transparent 99%);
 }
 .portrait {
   position: absolute;
@@ -481,7 +492,7 @@ h2 {
     mask-image: linear-gradient(90deg, transparent, black 4% 96%, transparent);
     &.dragging { scroll-snap-type: none; }
   }
-  button[data-effect] {
+  a[data-effect] {
     flex: 0 0 calc(100% / 3);
     scroll-snap-align: start;
     &:focus-visible { outline: 0; }
@@ -501,11 +512,11 @@ h2 {
       box-shadow: 0 0 0 3px #080605;
       pointer-events: none;
     }
-    &[aria-pressed="true"] span, &:focus-visible span {
+    &[data-active="true"] span, &:focus-visible span {
       border-color: var(--light);
       box-shadow: inset 0 0 0 1px var(--light), 0 0 15px color-mix(in srgb, var(--light) 50%, transparent);
     }
-    &[aria-pressed="true"] span::after {
+    &[data-active="true"] span::after {
       content: '';
       position: absolute;
       bottom: -5px;

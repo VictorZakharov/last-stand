@@ -3,6 +3,7 @@
 *
 !package.json
 !package-lock.json
+!heroes.html
 !index.html
 !play.html
 !docs/screenshots/*.jpg
@@ -14,6 +15,7 @@
 !public/
 !scripts/castleFiles.ts
 !scripts/ezTree.ts
+!scripts/heroGuide.ts
 !scripts/kept.ts
 !scripts/landing.ts
 !scripts/previewGone.ts

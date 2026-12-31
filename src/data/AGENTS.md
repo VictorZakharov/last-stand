@@ -21,6 +21,7 @@ in its alphabetical place (the root's Workflow).
 
 - `decor.ts`: keep `SHOP_PACKING` clear of the shop chess chair approach as well as the entrance. At the old position the hero stopped 12 cm from the target, outside the 10 cm limit, and Odo went back to work. Check the walk from the board with `lab chessdemo --reactions --venue merchant`, and to it with `lab ui --states chessOdo`: once the crates and the chair were stood round as drawn (#1637) their circles closed the way between them, and nobody could sit down to Odo's board. They can't go much further from the chair: at a z under 1.2 they stand where he buys from the display table.
 - `emotes.ts`: the heroes' emotes (#993), each a word, its place on the wheel and how long it plays by itself (none: till he moves); `EMOTE.key` is X, the key beside autopickup's Z, unbound before.
+- `heroNotes.ts` holds the class advice, skill tips and combos shared by the two Heroes guides. `guide.ts` re-exports them for the game. Keep these notes independent of the foe registry so the homepage build can read them in Node.
 - `joinery.ts`: the houses' plain furniture (stools, benches, tables, the square's settles), each a table of its parts (`world/propRows.ts`). A new one is held by `tools/lab/test/propFaults.test.mjs`.
 - `moods.ts`: how the village's folk look as they say something, each a mood by name; a line of theirs carries its own
   (`"{worried}The wind tore ten pages… {warm}Bring them back."`), and nothing else is to be done for a new one. From the

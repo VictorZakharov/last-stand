@@ -1,5 +1,6 @@
 // Pose a hero at the scale of the home page portrait. Keep the game's idle and facial animation running.
 import { Color, PerspectiveCamera, Vec3 } from '../../src/engine/api/index.ts';
+import { CLASSES } from '../../src/data/classes/index';
 import { buildModel } from '../../src/entities/models/index';
 import { heroHead, HEADS_COMING } from '../../src/entities/models/person/heroHead';
 import { GROWING } from '../../src/entities/models/person/growing';
@@ -56,6 +57,8 @@ export async function portrait(motion: Motion, { views, film, moments, sky }: As
   const turns = keys.map(([, turn]) => turn);
   const model = buildModel(motion.hero);
   const { root, joints } = model;
+  // Match Player's standing scale in the stills. Only the Warrior keeps his model's built scale.
+  if (!CLASSES[motion.hero].builtSize) root.scale.setScalar(1);
   const { turn, light, colour, hue } = CARDS[motion.hero];
   model.setGear?.(cardGear(motion.hero));
   model.dye?.apply(root, colour);

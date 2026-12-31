@@ -67,7 +67,8 @@ async function offlineRoutes(page, url) {
     }
   });
   const tab = await context.newPage();
-  const routes = [[url, 'id="overview"'], [start + '?net=local', 'id="loading"']];
+  const routes = [[url, 'id="overview"'], [url + 'heroes.html', 'data-skill="tempest"'],
+    [start + '?net=local', 'id="loading"']];
   for (const [address, marker] of routes) {
     const response = await tab.goto(address, { waitUntil: 'commit', timeout: 8000 });
     if (!response.fromServiceWorker() || !response.ok() || !(await response.text()).includes(marker)) {
@@ -213,6 +214,115 @@ async function recordPortraits(page, folder) {
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 }
 
+// Compare the actual first frame with the still at its CSS crop. Exclude the translucent edges and sky.
+// The Mage and Ranger used to enter at 108% because the studio kept the rig's original scale.
+async function checkFraming(face) {
+  await face.hover();
+  const film = face.locator('video');
+  await film.evaluate(async video => {
+    await video.play();
+    video.pause();
+    await new Promise(resolve => {
+      video.addEventListener('seeked', resolve, { once: true });
+      video.currentTime = 0;
+    });
+  });
+  const errors = await face.evaluate(async el => {
+    const still = el.querySelector('img'), clip = el.querySelector('video');
+    await still.decode();
+    const frame = el.getBoundingClientRect(), box = still.getBoundingClientRect();
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 224;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const pixels = () => ctx.getImageData(120, 42, 80, 90).data;
+    ctx.drawImage(clip, 0, 0, 320, 224);
+    const first = pixels();
+    return [1, .96, 1.04, 1.08].map(scale => {
+      const width = box.width * 320 / frame.width * scale;
+      const top = (box.top - frame.top) * 224 / frame.height;
+      ctx.drawImage(still, 160 - width / 2, 130 + (top - 130) * scale, width, width);
+      const other = pixels();
+      let error = 0;
+      for (let i = 0; i < first.length; i++) error += Math.abs(first[i] - other[i]);
+      return Math.round(error / first.length * 100) / 100;
+    });
+  });
+  console.log('Face differences at 100%, 96%, 104% and 108%:', errors);
+  if (Math.min(...errors.slice(1)) <= errors[0]) throw Error('Hover changes portrait size');
+}
+
+/** Follow an actual home skill, then check every destination against the class and skill shown. */
+async function checkHeroes(page, url, folder) {
+  page.setDefaultTimeout(5000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/traces/online', route =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+  await page.goto(url);
+  const skills = await page.locator('[data-effect]').evaluateAll(all => all.map(a => [a.href, a.ariaLabel]));
+  if (!skills.length || new Set(skills.map(([href]) => href)).size !== skills.length)
+    throw Error('Expected distinct skill links');
+  await page.evaluate(() => document.fonts.ready);
+  const layer = page.locator('canvas.smoke');
+  await layer.waitFor();
+  await page.mouse.move(15, 700);
+  await page.mouse.move(600, 440, { steps: 18 });
+  await wait(180);
+  await page.screenshot({ path: join(folder, 'smoke.png') });
+  const behind = await layer.evaluate(canvas => {
+    const style = getComputedStyle(canvas);
+    return style.pointerEvents === 'none' && Number(style.zIndex) < 0 &&
+      Number(style.zIndex) > Number(getComputedStyle(document.querySelector('.hero'), '::before').zIndex);
+  });
+  if (!behind) throw Error('Smoke must sit between the backdrop and the controls');
+  for (const face of await page.locator('.classes .painting').all()) await checkFraming(face);
+  await page.locator('.warrior [data-effect]').first().click();
+  await page.waitForURL(url + 'heroes.html#warrior/tempest');
+  await page.locator('[data-skill="tempest"]:visible').waitFor();
+  const guide = page.locator('[data-hero]:visible');
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[1440, 900], [960, 760], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+      throw Error('Guide overflow at ' + width);
+    await page.screenshot({ path: join(folder, 'heroes-' + width + '.png'), fullPage: true });
+  }
+  await page.locator('[data-tab="mage"]').click();
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.screenshot({ path: join(folder, 'heroes-mage.png'), fullPage: true });
+  await guide.locator('[data-pick="starfall"]').click();
+  await page.reload();
+  await guide.getByRole('heading', { name: 'Starfall' }).waitFor();
+  await page.locator('[data-tab="ranger"]').click();
+  await guide.locator('[data-pick="arrowRain"]').click();
+  await guide.getByRole('heading', { name: 'Hailfletch' }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: join(folder, 'heroes-ranger.png'), fullPage: true });
+  await guide.locator('.steps a').first().click();
+  await page.goBack();
+  await guide.getByRole('heading', { name: 'Hailfletch' }).waitFor();
+  const matched = await page.evaluate(async links => {
+    for (const [href, label] of links) {
+      if (!href.startsWith(location.origin + location.pathname + '#')) return href;
+      if (location.href !== href) {
+        const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
+        location.href = href;
+        await changed;
+      }
+      const page = document.querySelector('[data-hero]:not([hidden])');
+      const card = page.querySelector('[data-skill]:not([hidden])');
+      const link = page.querySelector('[data-pick][aria-current]');
+      if (card.querySelector('h3').textContent !== label || link.href !== href ||
+          !card.querySelector('p').textContent || document.documentElement.scrollWidth > innerWidth) return label;
+    }
+    return '';
+  }, skills);
+  if (matched) throw Error('Broken skill in the guide: ' + matched);
+  await page.locator('.home').click();
+  await page.waitForURL(url + '#heroes');
+  console.log(skills.length + ' skill links, hero tabs, reload, combos and return home passed');
+}
+
 async function checkTouch(page) {
   const cdp = await page.context().newCDPSession(page);
   const swipe = async (target, distance) => {
@@ -228,20 +338,20 @@ async function checkTouch(page) {
   const row = page.locator('.warrior .skills');
   const strip = row.locator('.skill-strip');
   const names = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
-  const chosen = () => row.locator('[aria-pressed="true"]').getAttribute('aria-label');
+  const chosen = () => row.locator('[data-active="true"]').getAttribute('aria-label');
   await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await row.locator('[data-effect]').nth(2).tap();
-  await row.locator(`[aria-pressed="true"][aria-label="${names[2]}"]`).waitFor({ timeout: 1200 });
   await swipe(strip, -180);
   await wait(500);
   if (names.indexOf(await chosen()) < 3) throw Error('Swiping left did not reveal new Warrior skills');
   await swipe(strip, 180);
   await wait(500);
   if (await chosen() !== names[0]) throw Error('Right swipe did not return to the first Warrior skill');
-  await row.locator('[data-effect]').nth(1).tap();
   if (await page.locator('.classes video').evaluateAll(all => all.some(video => !video.paused || video.readyState)))
     throw Error('Touching the skills loaded a hover film');
-  await row.locator(`[aria-pressed="true"][aria-label="${names[1]}"]`).waitFor({ timeout: 1200 });
+  await row.locator('[data-effect]').nth(1).tap();
+  await page.getByRole('heading', { name: names[1], exact: true }).waitFor();
+  await page.goBack();
+  await page.locator('.warrior .skills').waitFor();
   await page
     .locator('.shots button')
     .first()
@@ -328,10 +438,10 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   if (
     !phone &&
     !launchOnly &&
-    (await page.locator('.magic, .wake').count() ||
+    (await page.locator('.magic, .wake').count() || await page.locator('canvas.smoke').count() !== 1 ||
       !(await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx'))))
   ) {
-    throw Error('Expected banner parallax without a mouse trail');
+    throw Error('Expected background smoke and banner parallax without a mouse trail');
   }
   // Films end on the real inline scene. The focused launch check also starts the game.
   if (!launchOnly)
@@ -507,7 +617,7 @@ async function checkHome(page, url, { canary, film }) {
   await page.click('#gallery .next');
   await page.locator('#gallery[open] img[aria-hidden="false"][alt*="fountain"]').waitFor();
   await page.keyboard.press('Escape');
-  await page.click('.mage [aria-label="Starfall"]');
+  await page.hover('.mage [aria-label="Starfall"]');
   await page.locator('.mage .effect').getByText('Starfall').waitFor();
   for (const hero of ['mage', 'warrior', 'ranger']) {
     const row = page.locator('.' + hero + ' .skills');
@@ -523,7 +633,7 @@ async function checkHome(page, url, { canary, film }) {
     await row.locator('.back').click();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Home');
-    await row.locator('[aria-pressed="true"][aria-label="' + labels[0] + '"]').waitFor();
+    await row.locator('[data-active="true"][aria-label="' + labels[0] + '"]').waitFor();
   }
   await page.mouse.move(0, 0);
   await page.focus('[aria-describedby="install"]');
@@ -531,7 +641,7 @@ async function checkHome(page, url, { canary, film }) {
   await page.locator('#account').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#account').waitFor({ state: 'hidden' });
-  if (await page.locator('.magic, .wake').count()) failures.push('magic trail with reduced motion');
+  if (await page.locator('.smoke, .magic, .wake').count()) failures.push('mouse effects with reduced motion');
   await page.click('#guide');
   await page.locator('#instructions[open] a.play').waitFor();
   await page.click('#instructions .close');
@@ -645,6 +755,7 @@ export default {
   options: {
     canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
     film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
+    heroes: { kind: 'switch', help: 'follow the skill links and picture the guide and smoke' },
     fonts: {
       kind: 'switch',
       help: 'check the opening screen with font downloads blocked, comparing lab pwa’s previous build if present',
@@ -658,10 +769,17 @@ export default {
     host.serve(join(REPO, 'dist'));
     // After a film on Windows, Edge exited but Playwright stalled removing its temporary profile.
     // Keep the browser profile as the lab's sessions do. Each visit still gets a fresh context.
-    const profile = options.film && process.platform === 'win32' ? join(OUT, 'profiles', 'landing-film') : null;
+    const profile = (options.film || options.heroes) && process.platform === 'win32'
+      ? join(OUT, 'profiles', 'landing-film') : null;
     const browser = await launchBrowser({ nativeNavigation: true, profile });
     try {
       const url = await host.start();
+      if (options.heroes) {
+        const folder = join(OUT, 'landing');
+        mkdirSync(folder, { recursive: true });
+        await checkHeroes(await browser.newPage({ reducedMotion: 'no-preference' }), url, folder);
+        return 0;
+      }
       if (options.fonts) {
         await fontVisit(browser, url, 'local');
         const previous = join(OUT, 'pwa', 'from');

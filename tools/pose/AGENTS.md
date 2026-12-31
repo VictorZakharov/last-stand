@@ -51,7 +51,9 @@ was waiting for commands. What went wrong, so it isn't done again:
   `keeper.ts` drops his tasks and steps on until his hands are his own, before it asks for the next.
 - `portrait.ts` uses the game's face clock and the same gear, camera and two backdrops as the still cards
   (`tools/lab/page/cardStudio.ts`). The card view bakes in the home page sky. Leave the fade to the page so a
-  visitor can finish on any frame. The films are for the home page alone and stay out of the game's motion bake.
+  visitor can finish on any frame. Match the standing scale in `Player` before framing the head. Without that the
+  Mage and Ranger grew by 8% on hover. `lab landing --heroes` compares each first frame with its still.
+  The films are for the home page alone and stay out of the game's motion bake.
 - `room.ts`: judge a picture on a wall `--as third`. Through the eyes and from above the grade adapts to a brightly lit
   wall and turns its middle tones over, so a painting reads as its own negative there.
 - `keeper.ts` stages his room by the lab's headless host (`lab/headless/stage.mjs`), as `lab keeperday` does, so what

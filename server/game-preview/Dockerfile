@@ -15,7 +15,7 @@ WORKDIR /src
 COPY --from=packages /src ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=peer --no-audit --no-fund
 # (only what the page's build reads: a change to a server or to these files leaves the build below as it was)
-COPY index.html play.html vite.config.ts tsconfig.json ./
+COPY index.html heroes.html play.html vite.config.ts tsconfig.json ./
 COPY docs/screenshots docs/screenshots
 COPY scripts scripts
 COPY public public
@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/kept \
 FROM build AS stamp
 ARG SOURCE_COMMIT=""
 RUN mkdir /stamped && ref="$(printf %.7s "${SOURCE_COMMIT:-local}")" && time="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  && for file in index.html play.html version.json; do \
+  && for file in index.html heroes.html play.html version.json; do \
     sed "s/@BUILD_REF@/$ref/g; s/@BUILD_TIME@/$time/g" "dist/$file" > "/stamped/$file"; done
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine

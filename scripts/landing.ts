@@ -8,6 +8,7 @@ import { Resvg } from '@resvg/resvg-js';
 import type { Plugin } from 'vite';
 import { kept, madeBy } from './kept.ts';
 import { CLASSES } from '../src/data/classes/index.ts';
+import { heroGuide } from './heroGuide.ts';
 
 // Order the signature skills first and write the short descriptions for visitors. Read the
 // names, class membership and icon keys at build time so the browser needs no game data.
@@ -73,6 +74,19 @@ async function drawSkillSheet(root: string): Promise<Buffer> {
   return canvas.encodeSync('webp', 82);
 }
 
+/** The homepage carousel and the guide share an order, deep links and one icon sheet. */
+function skillsOf(hero: string) {
+  const order = Object.keys(EFFECTS);
+  const rank = (id: string) => Object.hasOwn(EFFECTS, id) ? order.indexOf(id) : order.length;
+  return CLASSES[hero].skills.filter(skill => skill.impl !== 'potion').sort((a, b) => rank(a.impl) - rank(b.impl));
+}
+
+function iconStyle(id: string, dev: boolean) {
+  const cell = ICONS.indexOf(id);
+  const position = percent(cell % COLUMNS, COLUMNS) + ' ' + percent(Math.floor(cell / COLUMNS), ROWS);
+  return 'background-position:' + position + (dev ? ';background-image:url(/landing-skills.webp)' : '');
+}
+
 export function landingSkills(): Plugin {
   return {
     name: 'last-stand-landing-skills',
@@ -87,24 +101,23 @@ export function landingSkills(): Plugin {
     },
     transformIndexHtml: {
       order: 'pre',
-      handler: (html, ctx) => html.replace(/<!-- skills: (\w+) -->/g, (_, hero: string) => {
-        const skills = CLASSES[hero].skills.filter(skill => skill.impl !== 'potion');
-        const order = Object.keys(EFFECTS);
-        const rank = (id: string) => Object.hasOwn(EFFECTS, id) ? order.indexOf(id) : order.length;
-        skills.sort((a, b) => rank(a.impl) - rank(b.impl));
-        const buttons = skills.map(({ impl: id, name, desc }, index) => {
-          const cell = ICONS.indexOf(id);
-          const position = percent(cell % COLUMNS, COLUMNS) + ' ' + percent(Math.floor(cell / COLUMNS), ROWS);
-          return `<button aria-label="${attribute(name)}" aria-pressed="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' inert'}>
-                <span style="background-position:${position}${ctx.server ? ';background-image:url(/landing-skills.webp)' : ''}"></span>
-              </button>`;
+      handler: (html, ctx) => {
+        const icon = (id: string) => `<span class="skill-icon" style="${iconStyle(id, !!ctx.server)}"></span>`;
+        const size = `--sheet-size:${COLUMNS * 100}% ${ROWS * 100}%`;
+        if (ctx.path === '/heroes.html') return heroGuide(html, skillsOf, icon, size);
+        return html.replace(/<!-- skills: (\w+) -->/g, (_, hero: string) => {
+          const buttons = skillsOf(hero).map(({ impl: id, name, desc }, index) => {
+            return `<a href="./heroes.html#${hero}/${id}" draggable="false" aria-label="${attribute(name)}" data-active="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' inert'}>
+                  ${icon(id)}
+                </a>`;
+          });
+          return `<button class="back" aria-label="Previous ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+              <div class="skill-strip" style="${size}">
+                ${buttons.join('\n              ')}
+              </div>
+              <button class="forward" aria-label="Next ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>`;
         });
-        return `<button class="back" aria-label="Previous ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-            <div class="skill-strip" style="--sheet-size:${COLUMNS * 100}% ${ROWS * 100}%">
-              ${buttons.join('\n              ')}
-            </div>
-            <button class="forward" aria-label="Next ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>`;
-      }),
+      },
     },
   };
 }
@@ -160,7 +173,7 @@ export function landingArt(): Plugin {
   <link rel="preload" as="image" href="./${party}" fetchpriority="high">
   <link rel="preload" as="image" href="./${sheet}" fetchpriority="low">
   <style>
-    body .skill-strip button[data-effect] span { background-image: url(./${sheet}) }
+    body .skill-icon { background-image: url(./${sheet}) }
     body .brand { background-image: url(./${sword}) }
     body .portrait { background-image: url(./${party}) }
     body .sky, body .classes .painting::before { background-image: url(./${dial}) }
@@ -174,6 +187,14 @@ export function landingArt(): Plugin {
         html = html.replace(`src="./${path}" data-thumbnail="${width}"`, `src="./${thumb}"${full}`);
       }
       home.source = html;
+      const guide = bundle['heroes.html'];
+      if (guide?.type === 'asset') {
+        guide.source = guide.source.toString().replace('</head>', `<style>
+    body .skill-icon { background-image: url(./${sheet}) }
+    body .book-portrait::before { background-image: url(./${dial}) }
+    body .brand { background-image: url(./${sword}) }
+  </style></head>`);
+      }
     },
   };
 }
