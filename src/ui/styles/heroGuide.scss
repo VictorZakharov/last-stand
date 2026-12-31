@@ -4,8 +4,9 @@
   --light: #91dfff;
   --hue: 187deg;
   --tint: #123251;
-  &[data-theme="warrior"] { --light: #ffbf76; --hue: -8deg; --tint: #512008; }
-  &[data-theme="ranger"] { --light: #bde991; --hue: 87deg; --tint: #1a3817; }
+  [data-tab="mage"] { --light: #91dfff; --hue: 187deg; --tint: #123251; }
+  &[data-theme="warrior"], [data-tab="warrior"] { --light: #ffbf76; --hue: -8deg; --tint: #512008; }
+  &[data-theme="ranger"], [data-tab="ranger"] { --light: #bde991; --hue: 87deg; --tint: #1a3817; }
   background: radial-gradient(ellipse at 20% 18%, var(--tint), transparent 54%), #0c0909;
   min-height: 100svh;
   .book-bar, main { width: min(94%, 1620px); margin-inline: auto; }
@@ -21,35 +22,89 @@
   .brand { height: 48px; }
   .play { width: 128px; min-height: 44px; font-size: 16px; justify-self: end; }
   .hero-tabs {
-    gap: clamp(6px, 2vw, 32px);
+    gap: clamp(6px, 1vw, 18px);
     a {
       position: relative;
       min-height: clamp(60px, 8.6svh, 78px);
-      padding-inline: 14px;
-      img {
-        border: 1px solid $frame;
-        box-shadow: 0 0 0 3px #0e0a08;
-        border-radius: 50%;
-        background: #211714;
-        width: 44px;
-        height: 44px;
-        object-fit: contain;
+      justify-content: center;
+      text-shadow: 0 2px 4px #070406;
+      &::before {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--light) 32% 68%, transparent);
+        opacity: .32;
       }
-      &[aria-current] {
-        color: #fff0cc;
-        background: linear-gradient(transparent, color-mix(in srgb, var(--tint), transparent 30%));
-        box-shadow: inset 0 -2px var(--light);
-        img { border-color: var(--light); box-shadow: 0 0 14px var(--tint); }
-        &::after {
-          content: '';
-          position: absolute;
-          left: calc(50% - 5px);
-          bottom: -4px;
-          width: 10px;
-          height: 10px;
-          background: var(--light);
-          rotate: 45deg;
-        }
+      &:is([aria-current], :hover, :focus-visible) {
+        color: #fff3d8;
+        background: radial-gradient(ellipse at bottom, var(--tint), transparent 78%);
+        &::before { opacity: 1; }
+        .medallion { box-shadow: 0 0 14px -3px var(--light); }
+      }
+      &[aria-current]::after {
+        content: '';
+        position: absolute;
+        bottom: -6px;
+        width: 10px;
+        height: 10px;
+        rotate: 45deg;
+        background: linear-gradient(135deg, white, var(--light) 45%, var(--tint));
+        border: 1px solid $accent;
+        box-shadow: 0 0 0 2px #130b05, 0 0 12px var(--light);
+      }
+    }
+    .medallion, small { display: none; }
+  }
+  @media (min-width: 801px) {
+    .hero-tabs a {
+      isolation: isolate;
+      width: clamp(148px, 15vw, 232px);
+      gap: clamp(11px, 1vw, 18px);
+      font-size: clamp(17px, 1.38vw, 23px);
+      background: radial-gradient(ellipse at bottom, color-mix(in srgb, var(--tint) 48%, transparent), transparent 80%);
+      // Echo the arc behind the matching hero, with the lettering in its dark centre.
+      .tab-label::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        background: url('./sky.svg') center 38% / 108% auto no-repeat;
+        filter: hue-rotate(var(--hue)) saturate(.9);
+        mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
+        opacity: .24;
+      }
+      &:is([aria-current], :hover, :focus-visible) .tab-label::before { opacity: .57; }
+      small {
+        display: block;
+        margin-top: 3px;
+        font: 500 12px/1.1 $font-body;
+        letter-spacing: .17em;
+      }
+    }
+    .hero-tabs .medallion {
+      display: block;
+      position: relative;
+      flex: none;
+      width: clamp(46px, min(6.9svh, 5.2vw), 62px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      overflow: hidden;
+      background: linear-gradient(145deg, $accent, #7b4720 28%, var(--light) 53%, #7b4720 76%, $accent);
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 2px;
+        border-radius: inherit;
+        background: radial-gradient(var(--light), var(--tint) 62%, #0b0707);
+      }
+      img {
+        position: absolute;
+        width: 163%;
+        height: auto;
+        left: -31.5%;
+        top: -20%;
+        clip-path: circle(28% at 50% 43%);
       }
     }
   }
@@ -248,7 +303,6 @@
   @media (max-width: 1099px) {
     section:not([hidden]) { grid-template-columns: 38% minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .skill-detail { grid-area: 1 / 2 / span 2; font-size: 17px; }
-    .hero-tabs a { padding-inline: 8px; }
     .hero-bio { display: grid; grid-template-columns: 36% 1fr; align-items: center; }
     .hero-title { margin: 0; }
     .hero-title small { font-size: 12px; }
@@ -266,8 +320,8 @@
     main { max-width: 640px; }
     section:not([hidden]) { display: block; padding-top: 14px; }
     .book-bar { font-size: 14px; }
-    .hero-tabs a { min-height: 60px; }
-    .hero-tabs img, .home .brand { display: none; }
+    .hero-tabs a { min-height: 60px; padding-inline: 8px; }
+    .home .brand { display: none; }
     .play { width: 86px; min-height: 40px; font-size: 14px; }
     h1 { font-size: clamp(27px, 7.5vw, 40px); }
     h2 { font-size: 18px; margin: 8px 0 13px; }

@@ -31,7 +31,9 @@ export function heroGuide(html: string, skillsOf: (hero: string) => SkillDef[], 
     const skills = skillsOf(id);
     const notes = CLASS_NOTES[id];
     const image = `<img src="/docs/screenshots/hero-${id}.webp" width="768" height="768" alt="">`;
-    tabs.push(`<a href="#${id}/${skills[0].impl}" data-tab="${id}">${image}${name}</a>`);
+    tabs.push(`<a href="#${id}/${skills[0].impl}" data-tab="${id}">
+      <span class="medallion">${image}</span><span class="tab-label">${name}<small>${skills.length} skills</small></span>
+    </a>`);
     const traits = hall.traits.map(({ label, value }) =>
       `<div><dt>${label}</dt><dd aria-label="${value} out of 5">${[1,2,3,4,5].map(n =>
         `<i class="${n <= value ? 'lit' : ''}"></i>`).join('')}</dd></div>`).join('');

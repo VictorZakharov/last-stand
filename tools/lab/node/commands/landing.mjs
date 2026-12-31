@@ -292,25 +292,43 @@ async function checkEntries(links) {
   return longer;
 }
 
-// Compare the rendered alpha at the same cloud time to isolate the mouse stroke from ambient drift.
-// The old field sprang back by itself and reset completely after three seconds.
-function readSmoke(canvas, stage) {
+// The same puffs rise on both sides. Stir just one grid repeatedly. A static picture, or depositing
+// extra smoke along the pointer path, cannot pass by changing more pixels.
+async function checkFlow() {
+  const { makeWake } = await import('../../../../src/landingWake.ts');
+  const { seededRandom } = await import('../coop.mjs');
+  const still = makeWake(960, 600, seededRandom(7)), stirred = makeWake(960, 600, seededRandom(7));
+  let travel = 0;
+  for (let frame = 0; frame < 180; frame++) {
+    if (frame < 90) stirred.inject(180 + frame % 30 * 20, 300, 20, 0);
+    still.step(1 / 30);
+    stirred.step(1 / 30);
+    for (let i = 0; i < stirred.particles.length; i += 4) {
+      if (stirred.particles[i + 3] !== still.particles[i + 3]) throw Error('The mouse changed smoke emission');
+      const right = stirred.cell * (stirred.particles[i] - still.particles[i]);
+      travel = Math.max(travel, right);
+    }
+  }
+  if (!Number.isFinite(travel) || travel < 30) throw Error('The smoke particles did not follow the mouse');
+  console.log('Particle travel with three strokes vs idle:', Math.round(travel), 'px');
+}
+
+// Read the same density buffer the renderer lights. Check the visible smoke, including after the mouse rests.
+function readSmoke(canvas) {
   const gl = canvas.getContext('webgl2');
-  const program = gl.getParameter(gl.CURRENT_PROGRAM);
-  const clock = gl.getUniformLocation(program, 'time');
-  const time = gl.getUniform(program, clock);
   const { width, height } = canvas;
   const pixels = new Uint8Array(width * height * 4);
-  gl.uniform1f(clock, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  gl.uniform1f(clock, time);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (stage === 'before') canvas.original = pixels;
-  let difference = 0;
-  for (let i = 3; i < pixels.length; i += 4) difference += Math.abs(pixels[i] - canvas.original[i]);
-  if (stage === 'after') delete canvas.original;
-  return difference;
+  if (gl.getError()) throw Error('The smoke renderer reported a WebGL error');
+  let total = 0, change = 0, peak = 0;
+  for (let i = 3; i < pixels.length; i += 4) {
+    total += pixels[i];
+    peak = Math.max(peak, pixels[i]);
+    if (canvas.previous) change += Math.abs(pixels[i] - canvas.previous[i]);
+  }
+  canvas.previous = pixels;
+  return { mean: total / (width * height), peak, change: change / (width * height) };
 }
 
 // Check the actual stacking order across parent contexts. Enable hit testing only for this read.
@@ -336,6 +354,7 @@ function checkLayers(canvas, { art, controls }) {
 
 /** Follow an actual home skill, then check every destination against the class and skill shown. */
 async function checkHeroes(page, url, folder, film) {
+  await checkFlow();
   page.setDefaultTimeout(5000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/traces/online', route =>
@@ -347,16 +366,19 @@ async function checkHeroes(page, url, folder, film) {
   await page.evaluate(() => document.fonts.ready);
   const layer = page.locator('canvas.smoke');
   await layer.waitFor();
-  await layer.evaluate(readSmoke, 'before');
+  await wait(350);
+  const initial = await layer.evaluate(readSmoke);
   await page.mouse.move(84, 300);
   await page.mouse.move(1240, 360, { steps: 40 });
   await wait(180);
-  const stirred = await layer.evaluate(readSmoke, 'during');
+  const stirred = await layer.evaluate(readSmoke);
   await page.screenshot({ path: join(folder, 'smoke.png') });
   await wait(3050);
-  const settled = await layer.evaluate(readSmoke, 'after');
-  console.log('Smoke alpha difference, stirred and settled:', stirred, settled);
-  if (stirred < 1000 || settled < stirred * .5) throw Error('The smoke returned to its original position');
+  const lifted = await layer.evaluate(readSmoke);
+  await page.screenshot({ path: join(folder, 'smoke-lifted.png') });
+  console.log('Smoke at rest, stirred and rising:', initial, stirred, lifted);
+  if (initial.peak < 15 || stirred.change < .1 || lifted.change < .5 || lifted.mean > 50)
+    throw Error('Smoke is missing, static or obscuring the page');
   await layer.evaluate(checkLayers, {
     art: ['.intro h1 img', '.company .portrait.warrior', '.classes .warrior .painting'],
     controls: ['header .socials a', '.intro .play', '#guide', '.free button', '.shots button',
@@ -379,10 +401,18 @@ async function checkHeroes(page, url, folder, film) {
   if (await page.locator('video').evaluateAll(all => all.length !== 3 || all.some(v => v.readyState || !v.paused)))
     throw Error('Expected three unloaded guide portraits with reduced motion');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const [width, height] of [[1440, 690], [960, 760], [390, 844], [320, 640]]) {
+  for (const [width, height] of [[1440, 690], [960, 760], [801, 840], [390, 844], [320, 640]]) {
     await page.setViewportSize({ width, height });
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
       throw Error('Guide overflow at ' + width);
+    const tabs = page.locator('[data-tab]');
+    if (!await tabs.evaluateAll(links => links.every(link => {
+      const count = document.querySelectorAll('[data-hero="' + link.dataset.tab + '"] [data-pick]').length;
+      const box = link.getBoundingClientRect(), label = link.querySelector('.tab-label').getBoundingClientRect();
+      const fits = link.scrollWidth <= link.clientWidth && label.top >= box.top && label.bottom <= box.bottom;
+      return fits && link.querySelector('small').textContent === count + ' skills';
+    }))) throw Error('Class selector clipped or skill count wrong at ' + width);
+    if (width === 1440) await page.locator('header').screenshot({ path: join(folder, 'hero-tabs.png') });
     await page.screenshot({ path: join(folder, 'heroes-' + width + '.png'), fullPage: true });
     if (width === 390) {
       await guide.locator('summary').click();

@@ -12,7 +12,8 @@ offline, including the app's start URL. `lab pwa` checks game loads.
 Use `npm run lab -- landing --heroes` to check the stills against each film's opening frame, the background
 smoke, every link to the Heroes guide, its class tabs, combo links, reload and Back. It saves the guide at
 desktop, tablet and two phone sizes and the smoke across the banner in `out/landing`. The lab checks the
-artwork and controls against the smoke's stacking order and reads the wake after it settles. It counts the entries
+artwork and controls against the smoke's stacking order. It compares particle travel with and without mouse
+strokes, then reads the smoke as it rises after the last stroke (`smoke.png`, `smoke-lifted.png`). It counts the entries
 that fit on one screen and checks the skill grid and base figures stay above the fold on desktop. Add
 `--film` to record a hover loop and fade for each guide portrait in `guide-portraits-loading.mp4`.
 
