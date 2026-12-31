@@ -1137,7 +1137,7 @@ export function closeHall(): void {
 }
 
 /** The other looks of the hero in focus grown before one is picked. */
-export function previewFocused(): void {
+function previewFocused(): void {
   const target = slots[focus]?.hero;
   if (target) previewPlayer(target.player);
 }
@@ -1147,11 +1147,15 @@ function previewPlayer(player: Player): void {
   previewLooks(player.cls.id, heroLook.preset, model.joints && headOn(model.joints.head)?.told);
 }
 
-/** The Ranger's alternate heads include a sewn outfit. Give them a head start after reveal,
- *  when they no longer compete with the starting row. */
-export function previewRanger(): void {
-  const player = G.player.cls.model === 'ranger' ? G.player : kept.get('ranger')?.player;
-  if (player) previewPlayer(player);
+/** Start the first visible detail after reveal. The Ranger's heads include his actual
+ *  sewn outfit, so wait for his display if it isn't built yet (keepHero). */
+export function previewHallLooks(): void {
+  const first = slots[focus]?.id ?? G.player.cls.id;
+  for (const id of [first, ...CLASS_IDS.filter(id => id !== first)]) {
+    const player = kept.get(id)?.player ?? (id === G.player.cls.id ? G.player : undefined);
+    if (player) previewPlayer(player);
+    else if (id !== 'ranger') previewLooks(id, profileLook(profileOf(id)).preset);
+  }
 }
 
 /** Hero `i` in focus, the one left standing at rest: the camera comes to him (`cut`: at once; a drag let go glides onto
@@ -1165,7 +1169,7 @@ export function focusHall(i: number, cut = false): void {
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
   clearTimeout(previewTimer);
-  // (behind the loading screen left to main, for once it's gone: `previewFocused`)
+  // After boot this also covers a change of save slot or outfit.
   if (target && !PIPELINES.booting) previewTimer = setTimeout(previewFocused, 150);
   if (left && left !== target && (left.cast || Math.abs(left.spin) > TURNING)) {
     if (left.cast?.endAt !== undefined) left.player.replay({ t: 'che' });
@@ -1237,7 +1241,8 @@ export function panHall(dx: number, dy: number): void {
   const back = SHOT.back * further;
   const depth = back * (NEAR.back / back) ** (rolled / NEAR.steps);
   const scale = 2 * depth * Math.tan(SHOT.fov * Math.PI / 360) / innerHeight;
-  panX = Maths.clamp(panX - dx * scale, -Math.min(0.95, innerWidth * scale * 0.35), Math.min(0.95, innerWidth * scale * 0.35));
+  const side = Math.min(0.95, innerWidth * scale * 0.35);
+  panX = Maths.clamp(panX - dx * scale, -side, side);
   panY = Maths.clamp(panY + dy * scale, -1.7, 0.32);
   inspectingTill = G.time + 0.35;
 }

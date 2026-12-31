@@ -63,7 +63,7 @@ const HOVER_BELOW = 0.04;
 /** the outline round the hero under the mouse: white, a little softer than Quarry Mark's red */
 const LIT_COLOR = 0xffffff;
 const LIT_STRENGTH = 0.85;
-/** how far a press moves sideways to drag the scene (css px: short of it, a tap on a hero) */
+/** Drag threshold in CSS pixels, measured in both axes for a pan. */
 const DRAG_START = 8;
 /** how far a drag let go carries on, as the time its speed goes on for (ms): a flick lands a hero further; and how
  *  long it may have stood still before the lift for its speed to count */
