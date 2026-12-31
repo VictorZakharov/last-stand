@@ -172,6 +172,7 @@ test('only a verified worker can send binary worlds to a negotiated audience on 
     referee.send({ ch: 'ctl', d: 'fence' });
     const expected = Buffer.from([3, 115, 114, 118, 8, 9, 10]);
     for (const member of [host, guest]) assert.deepEqual(await member.next(word), expected);
+    assert.equal((await host.next(word)).d, 'fence');
     assert.equal((await old.next(word)).d, 'fence');
     guest.ws.terminate();
     await guest.closed;
@@ -182,6 +183,7 @@ test('only a verified worker can send binary worlds to a negotiated audience on 
     referee.ws.send(frame(2));
     referee.send({ ch: 'ctl', d: 'back' });
     assert.equal((await back.next(word)).d, 'back');
+    assert.deepEqual(await host.next(word), expected, 'an in-flight update still reaches the other sockets');
     assert.equal(await save(3, ['h', 'g']), undefined);
   } finally { for (const peer of sockets) peer.ws.close(1000); }
 });

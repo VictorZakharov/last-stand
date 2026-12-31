@@ -328,7 +328,9 @@ export function startRelay({
     const source = fight ? Buffer.from(String.fromCharCode(id.length) + id, 'ascii') : null;
     if (fight) peer.refresh = who => {
       if (!saved?.ids.has(who)) return;
-      saved.packed = false;
+      // A reconnect needs its own full table. Keep forwarding in-flight events to the other
+      // sockets while the worker learns of the replacement and negotiates the list again.
+      saved.binary?.delete(who);
       if (ws.readyState === 1) ws.send('{"t":"refreshWorld"}');
     };
     else for (const other of peers.values()) other.refresh?.(id);
@@ -348,8 +350,8 @@ export function startRelay({
       if (bucket.msgs < 0 || bucket.bytes < 0 || peer.ws !== ws) return;
       if (binary) {
         // A client cannot provide a sender, a channel or an audience inside a binary frame.
-        if (fight && saved?.packed && raw.length >= 7 && raw.readUInt32LE(0) === saved.n) {
-          toEach(peers, saved.ids, Buffer.concat([source, raw.subarray(4)]));
+        if (fight && saved?.binary?.size && raw.length >= 7 && raw.readUInt32LE(0) === saved.n) {
+          toEach(peers, saved.binary, Buffer.concat([source, raw.subarray(4)]));
         }
         return;
       }
@@ -376,9 +378,12 @@ export function startRelay({
           if (!Number.isSafeInteger(m.saveTo) || m.saveTo <= 0 || m.to.length > ROOM_MOST ||
               !m.to.every(pid => typeof pid === 'string' && NAME.test(pid))) return;
           // A Versus roster can be registered by a control message before the first world.
-          const packed = fight && named.size > 0 &&
-            [...named].every(pid => peers.get(pid)?.ws?.world === true);
-          saved = { n: m.saveTo, ids: named, packed };
+          // A disconnected seat cannot receive anything. Rejoining invalidates the registration above.
+          const packed = fight && named.size > 0 && [...named].every(pid => {
+            const player = peers.get(pid);
+            return player && !player.fight && (!player.ws || player.ws.world === true);
+          });
+          saved = { n: m.saveTo, ids: named, binary: packed ? new Set(named) : null };
           ws.send(JSON.stringify({ t: 'savedTo', n: saved.n, ...(packed ? { packed } : {}) }));
         }
       } else if ('saveTo' in m) return;

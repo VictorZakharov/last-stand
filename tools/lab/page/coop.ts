@@ -11,6 +11,7 @@ import { BRANCHES } from '../../../src/entities/rootmother';
 import { input } from '../../../src/core/input';
 import { cameraYaw } from '../../../src/core/renderer';
 import { hostRoom, joinRoom, session } from '../../../src/net/session';
+import { noteInput } from '../../../src/net/afk';
 import * as colourSession from '../../../src/net/session';
 import type { HeroColourId } from '../../../src/data/heroColours';
 import * as netlog from '../../../src/net/netlog';
@@ -1954,6 +1955,8 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (at < 0) return {};
     const input = play.role === 'host' ? scenario.hostInput(at) : scenario.guestInput(at);
     pressed = !!input.keys?.length;
+    // Scripted key presses bypass the browser event that clears the player's idle flag.
+    if (pressed) noteInput();
     return input;
   };
   const record = (frame: number): void => {

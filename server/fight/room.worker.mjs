@@ -36,6 +36,8 @@ let finishing = false;
 function send(ch, data, to) {
   if (ws?.readyState !== WebSocket.OPEN) return;
   const packet = targets.packet(ch, data, to);
+  // A control message can register a different group before its first world.
+  if (packet.saveTo) worlds.reset();
   if (ch === 'w' && data.s) {
     data.hz = rate;
     if (targets.packed && packet.useTo) {

@@ -123,11 +123,11 @@ export class Play {
     const { kind } = this.plan;
     if (kind === 'villager') this.villager();
     else if (kind === 'fighter') this.fighter();
+    else if (kind === 'hero') this.hero();
     else {
       const state = this.state();
-      if (kind !== 'hero' && this.unseen.due(state, performance.now())) this.toGroup('pl', this.seat.numbered(state));
-      if (kind === 'hero') this.hero();
-      else this.mob();
+      if (this.unseen.due(state, performance.now())) this.toGroup('pl', this.seat.numbered(state));
+      this.mob();
     }
   }
 

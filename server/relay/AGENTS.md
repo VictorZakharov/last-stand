@@ -55,6 +55,11 @@ away with a 403 till the relay was deployed again), holds 4 peers a room unless 
   empty explicit `to` so a reference cannot broadcast on an old relay. On reconnect send the list again.
   `referee` gives a verified fight peer the raw player report while the named party gets its expedition wrapper.
   Keep the v5 path for mixed deployments. Test both with real sockets and separate portal groups.
+- `relay.mjs` v7 grants binary delivery only to a verified worker, on one acknowledged list whose connected
+  players all opted in with `world=1`. Versus can register it on a control packet first. Replace the address
+  with the sender ID at the relay. Never let binary input from a player select a sender or a channel.
+  On reconnect keep delivering to the other seats, request a fresh registration and never send a delta
+  from the old socket's sequence to the new one. Mixed groups stay on JSON.
 - `relay.mjs` uses `ROOM_MOST` for recipient lists too. A Versus leader can address all 63 guests in one update.
   The old limit of eight dropped the update for 55 of them. The 64-player socket test in `test/rooms.test.mjs`
   follows a targeted update with a broadcast so each guest can tell if it missed the first.

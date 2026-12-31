@@ -11,6 +11,22 @@ const SPEED = 4.8;
 /** he turns back every two seconds */
 const TURNS = 2000;
 
+test('a fast clock keeps its interpolation interval at different display rates', () => {
+  for (const fps of [30, 60, 144]) {
+    const clock = new Timeline(50);
+    let sent = 0;
+    for (let i = 0; i < fps * 15; i++) {
+      const now = i * 1000 / fps;
+      while (sent <= now) {
+        clock.world(sent, 60, sent);
+        sent += FRAME;
+      }
+      const at = clock.advance(now);
+      assert.ok(Math.abs(now - at - clock.behind) < 4.1, `${fps} fps at ${now}`);
+    }
+  }
+});
+
 test('fast playout follows actual sender cadence and reserves more on a jittery connection', () => {
   function margin(period: number, jitter: number) {
     const clock = new Timeline(EVERY);

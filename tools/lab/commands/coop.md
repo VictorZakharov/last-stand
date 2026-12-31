@@ -1,5 +1,14 @@
 # `coop`
 
+`npm run lab -- coop --scenarios response,walk --ping 80 --jitter 20 --boot low@518400` measures input to
+the first remote draw on two browser pages. Both heroes start from rest 20 times each. Starts are 49 frames
+apart to vary the send phase. The timer starts when the game samples the key and ends at the end of the
+first rendered frame where the visible partner's root has moved at least 4 cm along the intended path.
+Each start must have a stationary matching origin and movement on both pages. A missing response fails the test.
+Compare the same seed, display cadence and link on both builds. This is the lab's 60 Hz game clock,
+including simulated transit and playout. It excludes hardware input polling, real Internet routing, GPU
+presentation and panel scanout. Use `seats` for actual relay and worker load and `fightservice` for deployment.
+
 `coop --scenarios outline-battle --pictures` puts two heroes in the Crypt with 72 attacking husks.
 The guest chooses white. The host looks at the guest over the shoulder, in first person and from above
 at close zoom. For each view the lab checks that foes block at least two body points, no prop blocks any,

@@ -14,7 +14,7 @@ const TOLD_MS = 3000;
 /** how long the fight's server goes without a possessed foe's controls before it lets it go (ms, `CONTROL.lost`) */
 const CONTROL_LOST_MS = 3000;
 /** the snapshots a second the others must go on hearing */
-const LEAST_WORLDS = 18;
+const LEAST_WORLDS = 55;
 /** a fight that is never ended, in this command's time */
 const FOREVER_S = 9999;
 /** how long a wave's first foes take to be up */
@@ -80,8 +80,7 @@ class Trouble {
     return this.group.mobs.filter((id) => id !== this.host && !this.left.includes(id) && !this.gone.includes(id));
   }
 
-  /** That the fight is heard by its heroes (once its first foes are up: making them holds the server a step or two,
-   *  and the first second of any run reads 18 snapshots). */
+  /** Measure after the first spawn work and negotiation of a fresh binary stream. */
   async fought(what) {
     await sleep(FOES_RISE_MS);
     const seats = await this.over(2000);
