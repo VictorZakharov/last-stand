@@ -8,6 +8,7 @@ import { closeHeroes, openHeroes } from '../uiHeroes';
 import { asked, caught, type Steps } from '../uiKit';
 
 const hands: Pictured[] = [];
+const closeUps: Pictured[] = [];
 const problems: string[] = [];
 const twisted = { name: 'thumbnail turned in', what: 'the Ranger’s thumbnail faces into his hand' };
 const STATE: Steps = {
@@ -15,7 +16,7 @@ const STATE: Steps = {
   whenNamed: true,
   screen: '1280x720@1',
   async open(lab) {
-    hands.length = problems.length = 0;
+    hands.length = closeUps.length = problems.length = 0;
     await openHeroes(lab);
     for (const [i, { hero, profile, id }] of hallSlots().entries()) {
       if (!hero) throw new Error('Missing hero ' + id);
@@ -26,6 +27,8 @@ const STATE: Steps = {
       delete gear.offhand;
       delete gear.hands;
       if (id === 'warrior') gear.weapon = makeItem({ cls: player.cls, slot: 'weapon', base: 'Sword' });
+      if (id === 'mage') gear.weapon = makeItem({ cls: player.cls, slot: 'weapon', base: 'Staff', school: 'arcane' });
+      if (id === 'ranger') gear.weapon = makeItem({ cls: player.cls, slot: 'weapon', base: 'Hunting Bow' });
       player.recomputeStats(gear);
       await lab.step(60);
       const hand = player.model.hands?.[id === 'ranger' ? 'R' : 'L'];
@@ -39,12 +42,18 @@ const STATE: Steps = {
       const nail = new Vec3(0, 0, 1)
         .applyQuaternion(tip.quaternion).applyQuaternion(knuckle.quaternion).applyQuaternion(base.quaternion);
       if (-hand.s * nail.x <= 0) problems.push(id + ' ' + twisted.name);
+      for (const side of ['L', 'R'] as const) {
+        const shown = player.model.hands![side];
+        const at = shown.f[1].j[0].getWorldPosition(new Vec3());
+        const tiles = lab.capture(['front', side === 'L' ? 'left' : 'right'], { at, distance: 0.56, facing: hero.facing });
+        closeUps.push({ label: id + (shown === hand ? '-free' : '-grip'), tiles, notes: [] });
+      }
       hands.push(await handAtRest(lab, hand, id));
     }
   },
   close: closeHeroes,
   check: () => ({ lines: hands.map(h => h.label), problems }),
-  pictures: async () => hands,
+  pictures: async () => [...hands, ...closeUps],
   canary: caught(twisted),
 };
 export default STATE;
