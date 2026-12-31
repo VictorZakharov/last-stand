@@ -23,7 +23,8 @@ const STATE: Steps = {
       const gear = G.profile.equipped;
       gear.weapon = makeItem({ cls, slot: 'weapon', base: 'Greatsword' });
       delete gear.offhand;
-      for (const slot of ['hands', 'head', 'chest'] as const) gear[slot] = makeItem({ cls, slot });
+      gear.head = makeItem({ cls, slot: 'head', base: 'Helm' });
+      for (const slot of ['hands', 'chest'] as const) gear[slot] = makeItem({ cls, slot });
     }
     await openHeroes(lab);
     await lab.reduceMotion(false);
@@ -55,23 +56,26 @@ const STATE: Steps = {
       const x = G.camera.position.x - start.x;
       if (!asked.canary || right) await lab.mouseUp({ x: at.x + dx, y: at.y + dy }, button);
       if (right) {
-        const held = G.camera.position.x, height = G.camera.position.y;
+        // An oblique close-up travels as much in depth as it does across the stage.
+        const held = G.camera.position.clone(), height = held.y;
+        const travel = (from: typeof held) =>
+          Math.hypot(G.camera.position.x - from.x, G.camera.position.z - from.z);
+        const reach = travel(start);
         await film(3);
-        const early = Math.abs(G.camera.position.x - held);
+        const early = travel(held);
         await film(6);
-        const middle = Math.abs(G.camera.position.x - held);
+        const middle = travel(held);
         if (early > 0.15 || middle < 0.25 || middle > 0.96)
           problems.push('abrupt or stalled release ' + early.toFixed(2) + ', ' + middle.toFixed(2));
         await film(13);
         if ((height - start.y) * Math.sign(dy) < 0.12 || Math.abs(G.camera.position.y - height) > 0.08)
           problems.push('right drag did not keep the new height');
+        if (reach < 1.05 || reach > 1.55 || travel(start) > 0.15 || x * dx >= 0)
+          problems.push('orbit or return missed ' + reach.toFixed(2));
       } else await film(6);
       if (hallFocus() !== focus || hallSlots()[focus]?.hero !== hero) throw new Error('Drag chose a hero');
-      if (right) {
-        if (Math.abs(x) < 0.85 || Math.abs(x) > 1.55 || Math.abs(G.camera.position.x - start.x) > 0.15)
-          problems.push('orbit or return missed ' + x.toFixed(2));
-      } else if ((start.x - G.camera.position.x) * Math.sign(dx) < 0.07 ||
-          (G.camera.position.y - start.y) * Math.sign(dy) < 0.09) problems.push(missed.name);
+      if (!right && ((start.x - G.camera.position.x) * Math.sign(dx) < 0.07 ||
+          (G.camera.position.y - start.y) * Math.sign(dy) < 0.09)) problems.push(missed.name);
     };
     await drag(135, -220);
     await drag(-135, 220);

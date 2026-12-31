@@ -57,7 +57,7 @@ const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
 /** Ease round the Mage's staff on the way in. Its wide cradle is well in front of his eyes. */
 const STAFF_ANGLE = Math.PI / 10;
 /** Look between the Warrior's raised bracers throughout a two-handed showcase. */
-const STRIKE_ANGLE = -Math.PI / 12;
+const STRIKE_ANGLE = -35 * Math.PI / 180;
 /** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
  *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
 const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
