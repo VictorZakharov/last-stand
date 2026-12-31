@@ -12,6 +12,7 @@ const TAKES = {
   '--views': ['views', (word) => word.split(',')],
   '--at': ['moments', (word) => word.split(',').map(Number)],
   '--every': ['every', Number],
+  '--fps': ['fps', Number],
   '--high': ['high', Number],
   '--name': ['name', String],
   '--room': ['room', String],
@@ -74,6 +75,9 @@ export function readArguments(words) {
     else asked.files.push(resolve(word));
   }
   // (a room's views are its own eyes, every one of them where none is named: roomEyes in the lab)
+  if (asked.fps !== undefined && (![30, 60].includes(asked.fps) || !(asked.join || (asked.walker?.task === 'warrior' && asked.film)))) {
+    throw new Error('pose: --fps 30 or 60 with --walker warrior --film or --join');
+  }
   if (!asked.room) asked.views ??= ['front', 'left'];
   const whole = FOLK.some((who) => asked[who]) || asked.room || asked.keep || asked.stop || asked.bake || asked.check;
   if (!asked.files.length && !whole) {

@@ -103,11 +103,11 @@ async function playFolkOnce({ page, errors }, asked, say) {
   const folk = asked[who];
   const even = Array.from({ length: MOMENTS }, (_, k) => folk.seconds * k / (MOMENTS - 1));
   const moments = asked.moments ?? even;
-  const command = { ...folk, views, moments, sets, goesOn, film: asked.film ? FILM_RATE : undefined };
+  const command = { ...folk, views, moments, sets, goesOn, film: asked.film ? asked.fps ?? FILM_RATE : undefined };
   const { pictures, steps, read } = await page.evaluate(([one, how]) => window.poseStudio[one](how), [who, command]);
   const name = `${asked.name ?? `${who}-${folk.task}-${folk.from}`.replaceAll(' ', '-')}${asked.end}`;
   const rows = views.map((view) => pictures[view].map(bytesOf));
-  const written = asked.film ? filmed(name, rows) : join(OUT, `${name}.jpg`);
+  const written = asked.film ? filmed(name, rows, command.film) : join(OUT, `${name}.jpg`);
   if (!asked.film) await joined(rows.flat(), { high: TILE_HIGH, across: moments.length }, written);
   for (const { at, step } of steps) say(`  ${at.toFixed(2)} s  ${step}`);
   for (const line of read) say(`  LOOK: ${line}`);
@@ -136,7 +136,7 @@ export async function pictureRoom({ page, errors }, { room, views, as }, say = c
 }
 
 /** The views' pictures side by side as an mp4 at the motion's own pace. */
-function filmed(name, rows) {
+function filmed(name, rows, rate = FILM_RATE) {
   const folder = join(OUT, `${name}-frames`);
   // (a longer film's last frames, left where there was no ffmpeg to join them, came out at this one's end)
   rmSync(folder, { recursive: true, force: true });
@@ -145,15 +145,15 @@ function filmed(name, rows) {
     mkdirSync(into, { recursive: true });
     frames.forEach((frame, k) => writeFileSync(join(into, `${String(k).padStart(4, '0')}.jpg`), frame));
   });
-  return joinFrames(name);
+  return joinFrames(name, rate);
 }
 
 /** The frames kept of `name`'s film made its mp4 (`--join` for those a PC with no ffmpeg took), then cleared. */
-export function joinFrames(name) {
+export function joinFrames(name, rate = FILM_RATE) {
   const file = join(OUT, `${name}.mp4`);
   const folder = join(OUT, `${name}-frames`);
   const views = readdirSync(folder).sort();
-  const inputs = views.flatMap((view) => ['-framerate', String(FILM_RATE), '-i', join(folder, view, '%04d.jpg')]);
+  const inputs = views.flatMap((view) => ['-framerate', String(rate), '-i', join(folder, view, '%04d.jpg')]);
   const beside = views.length > 1 ? `hstack=inputs=${views.length},` : '';
   // Keep the card below the screenshot budget. Smooth the fine grain in the hair before encoding.
   const card = /^hero-(mage|warrior|ranger)$/.test(name);

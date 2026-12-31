@@ -21,6 +21,9 @@ const VIEWS: Record<string, [number, number, number]> = {
   track: [0, 0.56, -1],
   meet: [0, 0.42, 1],
   cross: [-1, 0.29, -0.12],
+  boots: [0.79, 0.24, 1],
+  heels: [-0.85, 0.16, -1],
+  instep: [1, 0.14, 0.12],
   /** as the village is seen from above */
   top: [-0.2, 1.15, -1],
 };
@@ -187,7 +190,8 @@ function standStill(errands: Errands, doer: Doer): void {
 export function cameraOf(view: string, root: Node, frame = FRAMED): ReturnType<typeof cameraOn> {
   if (!VIEWS[view]) throw new Error(`no view ${view} (the views: ${Object.keys(VIEWS).join(', ')})`);
   const { x, z } = root.position;
-  const { half, low, high } = frame;
+  const { half, low, high } = ['boots', 'heels', 'instep'].includes(view)
+    ? { half: 0.37, low: -0.045, high: 0.77 } : frame;
   const round = new Box3(new Vec3(x - half, low, z - half), new Vec3(x + half, high, z + half));
   return cameraOn(round, VIEWS[view], [0, 1, 0], LENS, SHAPE);
 }

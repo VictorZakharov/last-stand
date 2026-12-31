@@ -1,7 +1,7 @@
 // A release on the studio floor. Sample the last running pose before braking changes the arms.
 // Use the same effective masses, lever arms and units as the game's arm solver.
 import { tunable } from '../../src/core/tuning';
-import { Vec3, type Node } from '../../src/engine/api/index.ts';
+import { Quat, Vec3, type Node } from '../../src/engine/api/index.ts';
 import { jointLoad, payloadOf } from '../../src/entities/models/armLoad';
 import { footShape } from '../../src/entities/models/ik';
 import type { Joints } from '../../src/entities/models/rig';
@@ -16,8 +16,29 @@ export function readStop(j: Joints, lines: string[]) {
   const boots = [j.ankleL, j.ankleR].map((ankle) => ({
     ankle, ...footShape(ankle, j.root), down: false, toeAt: null as Vec3 | null, heelAt: null as Vec3 | null,
   }));
+  for (const { sole, heel, toe } of boots) lines.push('sole, heel, toe (mm) ' + [sole, heel, toe].map(d => (d * 1000).toFixed(3)).join(' '));
   let slide = 0;
+  const slip = lines.push('no contact drift') - 1;
+  const track = ['hips', 'chest', 'head', 'handL', 'handR', 'thighL', 'thighR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'] as const;
+  const motion = track.map(name => ({
+    name, at: new Vec3(), travel: new Vec3(), turn: new Quat(), delta: new Quat(),
+    change: 0, when: 0, angle: 0, then: 0,
+  }));
+  // A change in velocity catches a reversal in one frame even when both displacements are small.
+  const jumps = lines.push('') - 1;
   return (frame: number, speed: number, lean: number) => {
+    for (const m of motion) {
+      const node = j[m.name];
+      const at = node.getWorldPosition(new Vec3()), turn = node.quaternion.clone();
+      const travel = at.clone().sub(m.at);
+      const delta = turn.clone().multiply(m.turn.clone().invert());
+      const change = travel.distanceTo(m.travel) * 100, angle = delta.angleTo(m.delta) * 180 / Math.PI;
+      if (frame > 1 && change > m.change) { m.change = change; m.when = frame; }
+      if (frame > 1 && angle > m.angle) { m.angle = angle; m.then = frame; }
+      m.at.copy(at); m.travel.copy(travel); m.turn.copy(turn); m.delta.copy(delta);
+    }
+    lines[jumps] = 'biggest change per tick (cm, degrees @frame): ' + motion.map(m =>
+      `${m.name} ${m.change.toFixed(1)}@${m.when} ${m.angle.toFixed(1)}@${m.then}`).join(', ');
     const hip = j.hips.getWorldPosition(new Vec3());
     const contact: string[] = [];
     const feet = boots.map((boot, side) => {
@@ -32,7 +53,11 @@ export function readStop(j: Joints, lines: string[]) {
         if (end.y > 0.005) boot[key] = null;
         else {
           const start = boot[key] ??= end;
-          slide = Math.max(slide, Math.hypot(end.x - start.x, end.z - start.z));
+          const drift = Math.hypot(end.x - start.x, end.z - start.z);
+          if (drift > slide) {
+            slide = drift;
+            lines[slip] = `most contact drift +${frame} ${side ? 'R' : 'L'} ${key} ${(drift * 1000).toFixed(1)} mm`;
+          }
         }
       }
       const down = height < 0.012;

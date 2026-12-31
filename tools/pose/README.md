@@ -79,6 +79,9 @@ For a stop with a two-hander on his shoulder or both hands empty, use `--weapon 
 These studies use the cloth outfit so the arms and knees stay visible. `--after 17` adds 17 simulation frames
 before the first picture to release on a different stride. The two takes use identical inputs.
 With `stopStudy.on=1`, compare the previous study to the quicker contacts using `--tries "catchSteps.on=0|1"`.
+Use `--tries "catchSteps.soft=0|1"` to compare the quick steps before and after softening the landing.
+The Warrior accepts `--film --fps 60` to keep every simulation tick at normal speed (repeat `--fps 60` with
+`--join` for frames from another machine). Use `--views boots,instep,heels` to inspect foot contact close up.
 The contact lines count frames from release. `--set "stopTrace.every=3"` reads every third frame too.
 
 ```bash

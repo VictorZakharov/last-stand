@@ -12,7 +12,7 @@ import { HZ, runCourse, SPEED } from './runCourse';
 import { swordRunOn } from '../../src/entities/models/swordRun';
 import { courseCaption, runFloor } from './runView';
 import { readStop, stopBalance, tryingStop } from './stopBalance';
-import { catching, quickStop } from './quickStop';
+import { catching, quickStop, softened } from './quickStop';
 import type { Lab } from '../lab/page/lab';
 import { studio, studioPicture } from '../lab/page/studio';
 import { cameraOf, jpegOf, type WalkerAsked, type WalkerPlayed } from './walker';
@@ -84,7 +84,7 @@ async function take({ from, weapon = 'Sword', after, seconds, views, moments, fi
     from === 'reverse' || from === 'stop' ? { ...FRAME, half: 1.13 } : FRAME;
   const quick = study && tryingStop() && catching();
   const caption = courseCaption(`${bare ? 'Bare hands' : weapon} · ${name}`, steps, study ? quick : swordRunOn(),
-    study ? (quick ? 'Quick steps' : tryingStop() ? 'Previous stop' : 'Current stop') : undefined);
+    study ? (quick ? (softened() ? 'Smoother steps' : 'Quick steps') : tryingStop() ? 'Previous stop' : 'Current stop') : undefined);
   const scene = studio(true);
   const hero = buildWarrior();
   hero.setGear!({ weapon: bare ? null : weapon, offWeapon: null, twoHanded, shield: false,
