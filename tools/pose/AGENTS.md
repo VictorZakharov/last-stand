@@ -41,6 +41,8 @@ was waiting for commands. What went wrong, so it isn't done again:
 - `runCourse.ts` steers with the game's `stepVelocity` and `WEIGHTY`. Keep the facing and reversal rules in step
   with `Player`. Give the legs a stop while braking against the run but keep the turn goal for the upper body.
   `runView.ts` shows the path he actually took, which rounds off even a square change of input.
+  For a stop, release the input and let cadence follow his remaining speed. A reversal keeps full input
+  even when he passes through zero speed. Use the side view to spot an excessive backward lean on release.
 - `runner.ts` stages the Warrior with his Sword sheathed. Wait for `heroHead` before filming.
   The belt positions the Sword by moving its grip relative to his free wrist after the skirt pass. In
   `swordRun.ts`, move the arm before that pass and only pose the visible hand afterwards.

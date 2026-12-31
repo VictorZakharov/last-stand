@@ -17,10 +17,13 @@ const SQUARE = Math.PI / 2;
 interface Course {
   name: string;
   heading: (seconds: number) => number;
+  /** Time of key release, in seconds. Keep steering at full input if omitted. */
+  release?: number;
 }
 
 const COURSES: Record<string, Course> = {
   run: { name: 'Straight', heading: () => 0 },
+  stop: { name: 'Run to idle', heading: () => 0, release: 0.6 },
   cuts: {
     name: '90° cuts',
     heading: (at) => {
@@ -53,6 +56,7 @@ export interface RunningStep {
   goal: Vec3;
   speed: number;
   yaw: number;
+  facesWay: boolean;
   aside: number;
   braking: boolean;
 }
@@ -66,18 +70,24 @@ export function runCourse(from: string, seconds: number) {
   const position = new Vec3(0, 0, -SPEED / HZ);
   let yaw = 0;
   for (let frame = 0; frame <= Math.round(seconds * HZ); frame++) {
-    const heading = course.heading(frame / HZ);
-    const goal = new Vec3(Math.sin(heading) * SPEED, 0, Math.cos(heading) * SPEED);
+    const at = frame / HZ;
+    const heading = course.heading(at);
+    const sent = at < (course.release ?? Infinity) ? SPEED : 0;
+    const goal = new Vec3(Math.sin(heading) * sent, 0, Math.cos(heading) * sent);
     stepVelocity(velocity, goal, 1 / HZ, WEIGHTY);
     position.addScaledVector(velocity, 1 / HZ);
     const speed = velocity.length();
-    const against = velocity.dot(goal) < -0.5 * speed * SPEED;
-    const pivot = speed < 0.5 || (speed < PIVOT_BELOW && against);
-    const way = pivot ? goal : velocity;
-    const eased = angleDamp(yaw, Math.atan2(way.x, way.z), 14, 1 / HZ);
-    yaw += clamp(eased - yaw, -TURN_RATE / HZ, TURN_RATE / HZ);
+    const against = velocity.dot(goal) < -0.5 * speed * sent;
+    const pivot = sent > 0 && (speed < 0.5 || (speed < PIVOT_BELOW && against));
+    const facesWay = speed > 0.5 || pivot;
+    if (facesWay) {
+      const way = pivot ? goal : velocity;
+      const eased = angleDamp(yaw, Math.atan2(way.x, way.z), 14, 1 / HZ);
+      yaw += clamp(eased - yaw, -TURN_RATE / HZ, TURN_RATE / HZ);
+    }
     const aside = Math.cos(yaw) * velocity.x - Math.sin(yaw) * velocity.z;
-    steps.push({ position: position.clone(), goal, speed, yaw, aside, braking: against && speed >= PIVOT_BELOW });
+    const braking = against && speed >= PIVOT_BELOW;
+    steps.push({ position: position.clone(), goal, speed, yaw, facesWay, aside, braking });
   }
   return { name: course.name, steps };
 }

@@ -74,13 +74,14 @@ npm run pose -- --walker smith --seconds 7 --views left --film --tries "workWalk
 For the Warrior with one Sword sheathed, compare the current motion and the study on the same steering input.
 The camera travels with him and keeps its compass direction. On bends the floor dots are half a metre apart
 along the route. The film shows his actual speed and a plan of his path with an arrow for his facing.
-Use `--from run` for a straight line or one of the following for steering.
+Use `--from run` for a straight line. With `--from stop` he releases the key after 0.6 seconds.
 
 ```bash
 node tools/pose/pose.mjs --walker warrior --from cuts --views track --seconds 3.6 --tries "swordRun.on=0|1" --film
 node tools/pose/pose.mjs --walker warrior --from curve --views meet --seconds 4.8 --tries "swordRun.on=0|1" --film
 node tools/pose/pose.mjs --walker warrior --from swerve --views top --seconds 3.2 --tries "swordRun.on=0|1" --film
 node tools/pose/pose.mjs --walker warrior --from reverse --views cross --seconds 3.9 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from stop --views cross --seconds 2.1 --tries "swordStop.back=1.7;swordStop.fold=0.85|swordStop.back=0.12;swordStop.fold=0.3" --film
 node tools/pose/pose.mjs --walker warrior --from run --views right --at 0,0.1,0.2,0.3 --tries "swordRun.load=2|4"
 ```
 

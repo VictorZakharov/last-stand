@@ -50,7 +50,7 @@ function shadows(scene: World, joints: Joints) {
   };
 }
 
-/** One Warrior, with a single Sword at his belt, steering at full input. */
+/** One Warrior, with a single Sword at his belt, steering on the studio floor. */
 export async function runWarrior(asked: WalkerAsked): Promise<WalkerPlayed> {
   if (!Number.isFinite(asked.seconds) || asked.seconds <= 0) throw new Error('give the run a duration in seconds');
   const were = asked.sets.map(({ path }) => ({ path, value: window.__tuned!(path) }));
@@ -72,7 +72,7 @@ async function take({ from, seconds, views, moments, film }: WalkerAsked): Promi
   frames.sort((a, b) => a - b);
   const { name, steps } = runCourse(from, seconds);
   // His hand reaches farthest on the first long step after he turns back.
-  const bounds = from === 'reverse' ? { ...FRAME, half: 1.13 } : FRAME;
+  const bounds = from === 'reverse' || from === 'stop' ? { ...FRAME, half: 1.13 } : FRAME;
   const caption = courseCaption(name, steps, swordRunOn());
   const scene = studio(true);
   const hero = buildWarrior();
@@ -84,7 +84,8 @@ async function take({ from, seconds, views, moments, film }: WalkerAsked): Promi
   const legs = joints.root.userData.legs as LegIK;
   const halt = new Vec3();
   const lead = { ...steps[0], position: new Vec3() };
-  const rate = SPEED * gaitRate(SPEED, legLength(hero), legs.runner);
+  const length = legLength(hero);
+  const rate = (speed: number) => speed * gaitRate(speed, length, legs.runner);
   const floor = runFloor(steps);
   scene.background = new Color(0x717d8e);
   scene.add(root, floor.mesh);
@@ -101,9 +102,10 @@ async function take({ from, seconds, views, moments, film }: WalkerAsked): Promi
       if (frame < 0) lead.position.z = frame / HZ * SPEED;
       root.position.copy(step.position);
       root.rotation.y = step.yaw;
-      phase = legs.setOff(phase) + rate * legs.cadence / HZ;
+      phase = legs.setOff(phase);
+      phase += Math.max(rate(step.speed), rate(step.goal.length())) * legs.cadence / HZ;
       joints.root.userData.headed = step.goal;
-      legs.intend(step.braking ? halt : step.goal, true, WEIGHTY, true);
+      legs.intend(step.braking ? halt : step.goal, step.facesWay, WEIGHTY, true);
       hero.animate({
         t: (frame + LEAD) / HZ, dt: 1 / HZ, phase, move: step.speed / SPEED, moveDir: 1, lean: step.aside / SPEED,
         action: null, dead: -1, hit: 0, swordDraw: 0,

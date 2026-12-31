@@ -4,7 +4,9 @@
 // of speed. Without it he turned round from a run bolt upright, on legs doing it all.
 import { Vec3 } from '../../engine/api/index.ts';
 import { tunable } from '../../core/tuning';
+import { damp, lerp } from '../../util';
 import type { Joints } from './rig';
+import { swordRunOn } from './swordRun';
 
 const GRAVITY = 9.81;
 /** a trunk's share of the lean that would balance the push outright */
@@ -58,6 +60,9 @@ const FOLDS = 9, FOLDS_DAMPED = 0.42;
 const SINKS = 9, SINKS_DAMPED = 0.7;
 /** braking, his back leans back this share of the way first, his hips sat back under it */
 const BACK_BENT = 1.7;
+// On a key release the hips already travel back and down onto the braking leg. Keep the chest over that
+// leg, with a little follow-through as he settles. A reversal still has the full brace for the push back.
+const STOP = tunable('swordStop', { back: 0.12, fold: 0.3 });
 /** ...and it's thrown forward over the foot that stopped him only once he's this slow (m/s): bowed from the first, he never
  *  leaned against his own run */
 const BOWS_TILL = 2.6;
@@ -109,6 +114,7 @@ export class Carriage {
   across = 0;
   private speed = 0;
   private begun = false;
+  private released = 0;
   /** how hard he has been braking (0 to 1): his arms fly out for balance, and he sits low till he's round or stopped */
   private readonly braced = new Sprung(ARMS_QUICK, ARMS_DAMPED);
   private readonly bracedRight = new Sprung(RIGHT_QUICK, RIGHT_DAMPED);
@@ -159,6 +165,7 @@ export class Carriage {
       this.begun = true;
       this.vx = this.vz = this.pushX = this.pushZ = 0;
       this.ahead = this.across = 0;
+      this.released = 0;
       this.pitch.still();
       this.braced.still();
       this.bracedRight.still();
@@ -187,6 +194,9 @@ export class Carriage {
     const thrownOn = THROWN * Math.max(0, 1 - this.speed / THROWN_TILL);
     this.thrownOn = Math.min(thrownOn, this.thrownOn + (thrownOn - this.thrownOn) * (1 - Math.exp(-CARRIAGE.gathers * dt)));
     const offAtRun = headed !== null && Math.hypot(headed.x, headed.z) > SENT_RUNNING;
+    // Crossfade even a short tap off and on. His trunk may still be braced when the next key goes down.
+    const stopping = cased && swordRunOn() && headed !== null && headed.x === 0 && headed.z === 0;
+    this.released = damp(this.released, stopping ? 1 : 0, stopping ? 28 : 12, dt);
     const comesOver = this.bracedLately > 0.2 ? CARRIAGE.comes : offAtRun ? CARRIAGE.starts : QUICK;
     for (let i = 0; i < steps; i++) {
       const pitch = within(Math.atan(ahead / GRAVITY) * AHEAD, -back, MOST_AHEAD);
@@ -229,7 +239,10 @@ export class Carriage {
     // (thrown out and ahead by the run they were in, bent, the one further than the other, and swinging back in after it:
     // hung at his sides, he came round like a post)
     const right = Math.max(0, this.bracedRight.at) * weight * CARRIAGE.on;
-    const { out, on, back, bent } = ARMS_OUT, folds = CARRIAGE.folds * this.folded.at * weight * CARRIAGE.on * (1 - Math.min(1, this.driven.at));
+    const { out, on, back, bent } = ARMS_OUT;
+    const release = cased ? this.released : 0;
+    const fold = lerp(CARRIAGE.folds, STOP.fold, release);
+    const folds = fold * this.folded.at * weight * CARRIAGE.on * (1 - Math.min(1, this.driven.at));
     const loose = 1 - this.clasps;
     j.shoulderL.rotation.z += ARMS_OUT.case * braced * loose;
     j.shoulderR.rotation.z -= out * right;
@@ -239,7 +252,8 @@ export class Carriage {
     // (bent at once: as the run's own bend went, the arm it had swung ahead of him stood out straight)
     j.elbowR.rotation.x -= bent * Math.max(right, 1.3 * braced) + BENDS_OFF * setsOff;
     if (cased) j.elbowR.rotation.x -= Math.max(0, j.elbowR.rotation.x + RUN_BENT) * this.runs * weight * CARRIAGE.on;
-    const thrown = Math.max(0, pitch) * (1 + this.thrownOn) + Math.min(0, pitch) * BACK_BENT;
+    const brace = lerp(BACK_BENT, STOP.back, release);
+    const thrown = Math.max(0, pitch) * (1 + this.thrownOn) + Math.min(0, pitch) * brace;
     // (from the hips up through the back; the head held nearer level, as eyes on the way ahead keep it)
     j.body.rotation.x += pitch * CARRIAGE.hipsAhead + Math.max(0, pitch) * CARRIAGE.tips * setsOff;
     j.spine.rotation.x += thrown * 0.4 + folds * 0.6;
