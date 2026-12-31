@@ -53,7 +53,10 @@ test('a transferred guard uniform and helm match the locally skinned mesh', asyn
       transform(code, id) {
         // This geometry test runs without a canvas. Keep the actual sculpt,
         // rig and bare/gloved switches, skipping only skin texture generation.
-        if (id.endsWith('/models/hands.ts')) return code.replace('wrinkled(m.material as LitMaterial)', 'void 0');
+        if (!id.endsWith('/models/hands.ts')) return;
+        const paint = /^function wrinkled\([^)]*\): void \{/m;
+        assert.match(code, paint, 'the canvas-free test must intercept the skin painter');
+        return code.replace(paint, '$& return;');
       },
     }],
     configFile: false, server: { middlewareMode: true, ws: false, hmr: false, watch: null },
