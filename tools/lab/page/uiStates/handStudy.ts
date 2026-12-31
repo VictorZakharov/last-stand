@@ -21,13 +21,13 @@ const STATE: Steps = {
     await openHeroes(lab);
     const source = hallSlots().find(slot => slot.id === 'mage')?.hero?.player.model.hands?.R;
     if (!source) throw new Error('Missing Mage rig');
-    for (const style of ['current', 'study', 'refined']) {
+    for (const style of ['current', 'study', 'refined', 'thumb']) {
       const scene = studio(true), wrist = new Node();
       scene.add(wrist);
       const hand = handLike(source, wrist);
       bare(hand, true);
       if (style === 'study') handStudy(hand);
-      if (style === 'refined') refinedHand(hand);
+      if (style === 'refined' || style === 'thumb') refinedHand(hand, style === 'thumb');
       wrist.rotation.z = Math.PI;
       wrist.visible = !asked.canary || style === 'current';
       for (const pose of ['open', 'relaxed', 'curl']) {

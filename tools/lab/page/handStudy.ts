@@ -9,7 +9,7 @@ import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 
 /** Refine the existing Mage surface without replacing its pores, tendons, UVs or weights.
  * Work in the rest frames so the thumb and nail move together through the curl. */
-export function refinedHand(hand: Hand) {
+export function refinedHand(hand: Hand, thumbStudy = false) {
   const skin = hand.bareSkin!;
   const frames = [...hand.f, hand.thumb].map((d, i) => {
     const local = new Mat4().multiplyMatrices(skin.skeleton.boneInverses[2 + 3 * i], skin.bindMatrix);
@@ -29,8 +29,17 @@ export function refinedHand(hand: Hand) {
       const digit = Math.floor((skinIndex.getComponent(i, strongest) - 1) / 3);
       if (!nail) {
         const web = soft((p.x + hand.s * 0.044) / 0.011) * soft((p.y + 0.079) / 0.016);
-        p.y += 0.002 * web;
-        p.z -= (p.z + 0.004) * 0.14 * web;
+        if (thumbStudy) {
+          // Lift the saddle into the index and fill the hollow on its back.
+          const saddle = soft((p.x + hand.s * 0.047) / 0.015) * soft((p.y + 0.08) / 0.018);
+          p.y -= 0.0035 * saddle;
+          p.z += 0.0024 * saddle * ramp(p.z, -0.008, 0.004);
+          const pad = soft((p.x + hand.s * 0.035) / 0.017) * soft((p.y + 0.05) / 0.026);
+          p.z -= 0.002 * pad * ramp(p.z, -0.004, -0.019);
+        } else {
+          p.y += 0.002 * web;
+          p.z -= (p.z + 0.004) * 0.14 * web;
+        }
         const light = 1 + 0.013 * Math.sin(p.x * 240 + p.y * 130) * Math.cos(p.y * 207);
         const palm = ramp(normal.getZ(i), 0, -0.8);
         color.setXYZ(i, color.getX(i) * light * (1 + 0.09 * palm),
@@ -55,12 +64,15 @@ export function refinedHand(hand: Hand) {
           p.x *= 1 - 0.037 * joint;
           p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
         }
-        if (digit === 4) p.y -= 0.005 * ramp(t, 0.002, len[1]);
+        if (digit === 4) {
+          if (thumbStudy) thumbProfile(p, len[1], len[2], hand.s, nail);
+          p.y -= 0.005 * ramp(t, 0.002, len[1]);
+        }
         p.applyMatrix4(world);
       }
       position.setXYZ(i, p.x, p.y, p.z);
     }
-    if (!nail) roundWeb(g, hand.s);
+    if (!nail) roundWeb(g, hand.s, thumbStudy);
     const rest = normal.clone();
     g.computeVertexNormals();
     // Keep the original forearm seam normals and the sculpted veins.
@@ -74,7 +86,7 @@ export function refinedHand(hand: Hand) {
 
 // Ease the two sharp corners where the thumb meets the index. Only average
 // across connected triangles so the facing sides stay separate.
-function roundWeb(g: Geometry, side: number) {
+function roundWeb(g: Geometry, side: number, thumbStudy: boolean) {
   const p = g.attributes.position, faces = g.index!.array;
   const near = new Map<number, number[]>();
   for (let k = 0; k < faces.length; k++) {
@@ -85,7 +97,8 @@ function roundWeb(g: Geometry, side: number) {
     near.set(i, ring);
   }
   const v = new Vec3(), sum = new Vec3();
-  for (let pass = 0; pass < 6; pass++) {
+  const passes = thumbStudy ? 14 : 6;
+  for (let pass = 0; pass < passes; pass++) {
     const prev = p.clone();
     for (const [i, ring] of near) {
       sum.set(0, 0, 0);
@@ -101,6 +114,34 @@ function roundWeb(g: Geometry, side: number) {
 const sq = (x: number) => x * x;
 const soft = (x: number) => Math.exp(-x * x);
 const ramp = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));
+
+// Local -Y runs along the thumb, +Z through its nail. Turn the whole distal
+// cross section so the nail stays seated and the pulp faces the index.
+function thumbProfile(p: Vec3, joint: number, tip: number, side: number, nail: boolean) {
+  const t = -p.y, u = (t - joint) / tip;
+  const shaft = soft((t - joint * 0.63) / 0.011) * ramp(t, 0.004, 0.017);
+  const pad = soft((u - 0.58) / 0.36);
+  const crease = soft(u / 0.12);
+  p.x *= 1 - 0.085 * shaft - 0.045 * ramp(u, 0.55, 1);
+  p.z *= 1 - 0.07 * shaft;
+  if (p.z < 0) p.z *= 1 + 0.055 * pad - 0.075 * crease;
+  else p.z *= 1 - 0.065 * soft(u / 0.23);
+  if (nail) {
+    const corner = sq(clamp(p.x / 0.0068, -1, 1));
+    // The nail follows the turn down onto the pulp at the free edge.
+    p.z -= 0.00027 * corner + 0.00019 * ramp(u, 0.46, 0.23)
+      + 0.00135 * ramp(u, 0.68, 0.89);
+  }
+  const roll = -side * 0.24 * ramp(t, 0.007, joint + 0.006);
+  const x = p.x, z = p.z;
+  p.x = x * Math.cos(roll) + z * Math.sin(roll);
+  p.z = z * Math.cos(roll) - x * Math.sin(roll);
+  // Shallow concave profile above the flexion fold.
+  const angle = 0.13 * ramp(u, -0.32, 0.38);
+  const y = p.y + joint;
+  p.y = y * Math.cos(angle) + p.z * Math.sin(angle) - joint;
+  p.z = p.z * Math.cos(angle) - y * Math.sin(angle) - 0.0009 * shaft;
+}
 
 // A low arch over the metacarpals, hollow in the palm between the two pads.
 function palm(x: number, y: number, z: number) {
