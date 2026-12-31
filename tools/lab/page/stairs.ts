@@ -14,13 +14,32 @@ import { openRuinsForPage } from '../../../src/game/trialsQuest';
 import { groundHeight, setAloft } from '../../../src/world/ground';
 import { bootOf, placed } from './bootSlip';
 import { holdHour } from '../../../src/game/clock';
-import { CleaveInputs } from './cleaveInputs';
 import { capture } from './cleaveShowcase';
 import { measureBody, ROM } from '../../../src/entities/models/anatomy';
 import type { LegIK } from '../../../src/entities/models/ik';
 
 /** Movement setup for checking foot contact on stairs. */
 export interface StairOptions { pictures: boolean; canary: boolean; script: boolean; film?: boolean }
+
+/** Keep the player's camera position, including the pull-in under a low
+ * ceiling, but frame the whole figure down to the supporting foot. */
+function stepPicture(lab: Lab, index: number): Pictured {
+  const camera = G.camera, turn = camera.quaternion.clone(), fov = camera.fov;
+  const middle = G.player.obj.getWorldPosition(new Vec3());
+  middle.y += 0.92;
+  try {
+    camera.lookAt(middle);
+    camera.fov = Math.max(32, 360 / Math.PI * Math.atan2(1.43, middle.distanceTo(camera.position)));
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    return capture(lab, index, null, false, 0.88);
+  } finally {
+    camera.quaternion.copy(turn);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+  }
+}
 
 /** Walk along z. Read the final skeleton in world space, after both the body and legs have moved. */
 export async function walkStairs(lab: Lab, options: StairOptions): Promise<Report> {
@@ -46,7 +65,6 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     settleCamera(G.player.pos);
     const start = G.player.obj.position.y;
     const label = name + (down ? '-down' : '-up');
-    const controls = new CleaveInputs(label, false, true);
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, gap = 0, bump = 0, velocity = 0, previous = 0;
@@ -57,10 +75,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
       const input = { keys: settled ? [] : ['w'] };
       await lab.step(1, () => input);
-      if (options.film && f % 2 === 0) {
-        controls.read(f, { ...input, aim: G.player.pos }, lab, false);
-        moments.push(capture(lab, moments.length, controls, true, 0.86));
-      }
+      if (options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
       const change = Math.max(Math.abs(j.kneeL.rotation.x - angleL), Math.abs(j.kneeR.rotation.x - angleR));
