@@ -53,11 +53,11 @@ let _byIdAt = -1;
 export function enemyById(id: number): Enemy | undefined {
   const cached = _byId.get(id);
   if (cached && !cached.removed) return cached;
-  // A fresh fight can reuse both the id and the clock of the last lookup.
-  // A disposed entry never proves the replacement is absent this frame.
-  if (cached || _byIdAt !== G.time || _byId.size > G.enemies.length * 2 + 64) {
+  // A fresh fight can reuse the clock with either new or recycled ids. A miss is
+  // stale if the latest spawn hasn't been indexed yet, even at the same timestamp.
+  const list = G.enemies, last = list[list.length - 1];
+  if (cached || _byIdAt !== G.time || (last && _byId.get(last.id) !== last) || _byId.size > list.length * 2 + 64) {
     _byId.clear();
-    const list = G.enemies;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       _byId.set(e.id, e);
