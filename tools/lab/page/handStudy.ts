@@ -7,6 +7,63 @@ import { type Hand } from '../../../src/entities/models/hands';
 import { clamp, smooth, mulberry } from '../../../src/util';
 import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 
+/** Refine the existing Mage surface without replacing its pores, tendons, UVs or weights.
+ * Work in the rest frames so the thumb and nail move together through the curl. */
+export function refinedHand(hand: Hand) {
+  const skin = hand.bareSkin!;
+  const frames = [...hand.f, hand.thumb].map((d, i) => {
+    const local = new Mat4().multiplyMatrices(skin.skeleton.boneInverses[2 + 3 * i], skin.bindMatrix);
+    return { local, world: local.clone().invert(), len: d.len, width: d.r / 0.86 };
+  });
+  const p = new Vec3();
+  for (const mesh of [skin, hand.nails]) {
+    const nail = mesh === hand.nails;
+    const g = mesh.geometry = mesh.geometry.clone();
+    const { position, color, skinIndex, skinWeight, normal } = g.attributes;
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i);
+      let strongest = 0;
+      for (let j = 1; j < 4; j++) {
+        if (skinWeight.getComponent(i, j) > skinWeight.getComponent(i, strongest)) strongest = j;
+      }
+      const digit = Math.floor((skinIndex.getComponent(i, strongest) - 1) / 3);
+      if (!nail) {
+        const web = soft((p.x + 0.044) / 0.011) * soft((p.y + 0.079) / 0.016);
+        p.y += 0.0028 * web;
+        p.z -= (p.z + 0.004) * 0.14 * web;
+        const light = 1 + 0.013 * Math.sin(p.x * 240 + p.y * 130) * Math.cos(p.y * 207);
+        const palm = ramp(normal.getZ(i), 0, -0.8);
+        color.setXYZ(i, color.getX(i) * light * (1 + 0.09 * palm),
+          color.getY(i) * light * (1 + 0.065 * palm), color.getZ(i) * (1 + 0.08 * palm));
+      }
+      if (digit >= 0) {
+        const { local, world, len, width } = frames[digit];
+        p.applyMatrix4(local);
+        const t = -p.y;
+        if (nail) {
+          const u = clamp(Math.abs(p.x) / (width * 0.5), 0, 1);
+          const v = clamp(((t - len[1]) / len[2] - 0.26) / 0.6, 0, 1);
+          const border = Math.min(1 - u, 2 * v, 3 * (1 - v));
+          p.z -= 0.00032 * soft(border / 0.18);
+          const fold = 1 - 0.16 * soft(border / 0.15);
+          const edge = ramp(v, 0.84, 0.98);
+          const moon = soft((v - 0.17) / 0.1) * (1 - u * u);
+          color.setXYZ(i, fold + 0.2 * edge, fold * (0.85 + 0.17 * moon + 0.33 * edge),
+            fold * (0.83 + 0.14 * moon + 0.34 * edge));
+        } else if (digit < 4) {
+          const joint = soft(t / 0.009) + 0.7 * soft((t - len[1]) / 0.007);
+          p.x *= 1 - 0.037 * joint;
+          p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
+        }
+        if (digit === 4) p.y -= 0.005 * ramp(t, 0.002, len[1]);
+        p.applyMatrix4(world);
+      }
+      position.setXYZ(i, p.x, p.y, p.z);
+    }
+    g.computeVertexNormals();
+  }
+}
+
 const sq = (x: number) => x * x;
 const soft = (x: number) => Math.exp(-x * x);
 const ramp = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));

@@ -3,7 +3,7 @@ import { Box3, Node, Vec3, type Vec3Tuple } from '../sceneApi.ts';
 import { bare, handLike, poseHand, relaxHand } from '../../../../src/entities/models/hands';
 import { disposeGeometries } from '../../../../src/entities/models/rig';
 import { hallSlots } from '../../../../src/game/hall';
-import { handStudy } from '../handStudy';
+import { handStudy, refinedHand } from '../handStudy';
 import type { Pictured } from '../lab';
 import { cameraOn, shoot, studio } from '../studio';
 import { closeHeroes, openHeroes } from '../uiHeroes';
@@ -21,12 +21,13 @@ const STATE: Steps = {
     await openHeroes(lab);
     const source = hallSlots().find(slot => slot.id === 'mage')?.hero?.player.model.hands?.R;
     if (!source) throw new Error('Missing Mage rig');
-    for (const style of ['current', 'study']) {
+    for (const style of ['current', 'study', 'refined']) {
       const scene = studio(true), wrist = new Node();
       scene.add(wrist);
       const hand = handLike(source, wrist);
       bare(hand, true);
       if (style === 'study') handStudy(hand);
+      if (style === 'refined') refinedHand(hand);
       wrist.rotation.z = Math.PI;
       wrist.visible = !asked.canary || style === 'current';
       for (const pose of ['open', 'relaxed', 'curl']) {
