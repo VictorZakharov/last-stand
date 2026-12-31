@@ -23,11 +23,13 @@ test('a device is played at its gpu factor times its own pixels, its css size ke
   }
 });
 
-test('a device drawn in part keeps its pixel ratio, and the time read makes up the rest of its factor', () => {
+test('partial draws keep phone layout or desktop pixel ratio and recover the full GPU factor', () => {
   assert.ok(inPart.length > 0);
   for (const [name, device] of inPart) {
     const played = screenPlaying(device);
-    assert.equal(played.ratio, device.screen.ratio, name);
+    if (name === 'phone' || name === 'phone-hot') {
+      assert.deepEqual(played, { width: 832, height: 384, ratio: 6 }, name);
+    } else assert.equal(played.ratio, device.screen.ratio, name);
     const times = pixelsOf(played) / pixelsOf(device.screen);
     assert.ok(Math.abs(times - device.drawn) / device.drawn < 0.01, `${name}: ${times} times its pixels`);
     assert.ok(Math.abs(times * readTimes(device) - device.gpu) / device.gpu < 0.01, name);
@@ -39,7 +41,10 @@ test('an atlas filled only by the pixels a device is played at is no error of it
   const other = 'TypeError: hero is null';
   assert.deepEqual(errorsOfItsOwn([full, other], DEVICES.phone), { own: [other], ofPixels: [full] });
   assert.deepEqual(errorsOfItsOwn([full, other], undefined), { own: [full, other], ofPixels: [] });
-  for (const [name, device] of inPart) assert.deepEqual(errorsOfItsOwn([full], device).own, [full], name);
+  for (const [name, device] of inPart) {
+    const own = device.keepLayout ? [] : [full];
+    assert.deepEqual(errorsOfItsOwn([full], device).own, own, name);
+  }
 });
 
 test('every device fits the 4070 Ti\'s largest drawing buffer (16384 a side)', () => {

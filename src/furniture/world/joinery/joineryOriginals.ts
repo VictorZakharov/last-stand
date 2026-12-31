@@ -1,6 +1,6 @@
 // The six original commissions keep their footprints and surface heights in old saves.
 import { Node } from '../../../engine/api/index.ts';
-import { box, drum } from '../../../world/rooms';
+import { box, drum, keepApart } from '../../../world/rooms';
 import { bar, bead, cord, disk, drawer, flower, group, hoop, leg, orrery, panel, rim, sides, soft, tau, turned, type Paint } from './joineryKit';
 
 export function trestle(g: Node, m: Paint): void {
@@ -169,7 +169,7 @@ export function lodge(g: Node, m: Paint): void {
   bead(g, m.walnut, 0, .486, .342, .02);
 }
 
-export function beacon(g: Node, m: Paint): void {
+export function beacon(g: Node, m: Paint, live = false): void {
   turned(g, m.ebony, 0, 0, 0, [[.25, 0], [.25, .048], [.22, .079], [.2, .122], [.086, .194],
   [.063, .302], [.05, .624], [.066, .75], [.12, .81], [.163, .852], [.185, .88], [.17, .91], [0, .914]]);
   for (const [y, r] of [[.052, .25], [.125, .199], [.3, .073], [.733, .078], [.885, .19]]) {
@@ -193,11 +193,16 @@ export function beacon(g: Node, m: Paint): void {
   drum(gem, .112, 0, .144, 0, 0, 0, m.jewel, 6);
   drum(gem, .103, .112, .219, 0, .144, 0, m.jewel, 6);
   drum(gem, 0, .103, .135, 0, .363, 0, m.jewel, 6);
+  gem.name = 'Vesper crystal';
+  if (live) keepApart(gem, true);
   for (let i = 0; i < 4; i++) {
     const a = i * tau / 4;
-    const cage = hoop(g, 0, 1.167, 0, .255, .012);
+    const ring = group(g, 0, 1.167, 0);
+    ring.name = 'Vesper ring ' + i;
+    const cage = hoop(ring, 0, 0, 0, .255, .012);
     cage.scale.y = 1.23;
     cage.rotation.y = a * .5;
+    if (live) keepApart(ring, true);
     bead(g, m.jewel, .255 * Math.cos(a), 1.17, .255 * Math.sin(a), .029);
   }
   hoop(g, 0, 1.17, 0, .263, .012).rotation.x = Math.PI / 2;

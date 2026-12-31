@@ -340,14 +340,19 @@ export function drive(k: number): WaveShaperNode {
 
 /** A small graph for a layered sound: an output (faded in over `fadeIn` s, at once for 0), sent dry and to the
  *  hall, and its oscillators and loops, all started and stopped together. */
-export function voice(fadeIn: number, wet: number) {
-  const c = ctx!;
+export function voice(fadeIn: number, wet: number, dry?: OfflineAudioContext) {
+  const c = dry ?? ctx!;
   const t = c.currentTime;
   const out = c.createGain();
   if (fadeIn > 0) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(1, t + fadeIn); }
-  out.connect(combatOutput());
+  // Render only the voice when preparing a clip. Its hall send, compressor
+  // and volume stay live, applied exactly once at playback.
   const send = c.createGain(); send.gain.value = wet;
-  out.connect(send).connect(space());
+  if (dry) out.connect(dry.destination);
+  else {
+    out.connect(combatOutput());
+    out.connect(send).connect(space());
+  }
   const oscs: OscillatorNode[] = [], srcs: AudioBufferSourceNode[] = [];
   const delays: DelayNode[] = [];
   let playing: ReturnType<AudioBudget['add']> | undefined;
