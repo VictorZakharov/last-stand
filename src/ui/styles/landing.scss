@@ -74,7 +74,24 @@ nav, .play, #guide, .genre, h2, h3, .shots span { font-family: $font-display; }
   background: url('/brand/sword.png') center / contain no-repeat;
   &:hover { filter: brightness(1.23); }
 }
-.bar .brand { justify-self: start; height: 74%; min-height: 42px; }
+.bar-start { display: flex; align-items: center; height: 100%; }
+.bar .brand { height: 74%; min-height: 42px; }
+.socials {
+  display: flex;
+  align-items: center;
+  color: $gold;
+  &::before {
+    content: '';
+    width: 1px;
+    height: 32px;
+    margin: 0 8px 0 16px;
+    background: linear-gradient(transparent, $frame, transparent);
+  }
+  a { display: grid; place-items: center; width: 44px; height: 44px; }
+  svg { width: 24px; height: 24px; fill: currentColor; }
+  a:first-child svg { width: 29px; height: 29px; }
+  a:is(:hover, :focus-visible) svg { filter: drop-shadow(0 0 6px #ff9f3977); }
+}
 nav { height: 100%; font-size: clamp(14px, 1.15vw, 17px); font-weight: 700; letter-spacing: .045em; }
 nav a {
   display: grid;
@@ -702,6 +719,8 @@ dialog {
   footer .brand { margin: 0; }
 }
 @media (max-width: 400px) {
+  .bar { gap: 6px; }
+  .socials::before { margin: 0 2px 0 8px; }
   nav { font-size: 15px; }
   #online { small { font-size: 10px; } strong { font-size: 16px; } }
   .actions > * { gap: 5px; font-size: 14px; }
