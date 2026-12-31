@@ -200,6 +200,8 @@ export default defineConfig({
   // (`__DEV_TOOLS__`: the developer mode, src/dev, built in. Only a PR preview's Docker build sets BUILD_PREVIEW
   // (server/game-preview/Dockerfile); production's build doesn't, and its bundle has none of the mode)
   define: {
+    // One invite for both pages and the game's menus, including the loading screen before scripts run.
+    'import.meta.env.DISCORD_INVITE': JSON.stringify('https://discord.gg/vmCSPUHhk'),
     __BUILD__: STAMP ? STAMPED : JSON.stringify(BUILD),
     __DEV_TOOLS__: JSON.stringify(process.env.BUILD_PREVIEW === '1'),
   },
