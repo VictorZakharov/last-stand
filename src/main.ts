@@ -215,7 +215,7 @@ import { updateHouseMarks } from './ui/houseMarks';
 import { tradeOpen } from './ui/screens/trade/trade';
 import { frameScreens, initScreens } from './ui/screens';
 import { cancelTrade, endTrades, onTradeChange, tradeBusy } from './net/trade';
-import { initCoop, renderCoop, updateCoopHud, updateNameTags, touchReviving, joinInvited, hideRunBits, openCoop, coopOpen, nameOf } from './ui/coop';
+import { initCoop, renderCoop, updateCoopHud, updateVillageParty, updateNameTags, touchReviving, joinInvited, hideRunBits, openCoop, coopOpen, nameOf } from './ui/coop';
 import { updatePingInput } from './ui/ping';
 import { clearSitHint, updateSitHint } from './ui/sitHint';
 import { updateAttributes } from './ui/attributes';
@@ -2102,7 +2102,9 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   framePart('update');
   // the chat (co-op's, or a joined agent's in a solo game): in a run or the lobby, with no menu, hall or saves over
   // it; every frame, the game's step or none (the developer mode's freeze stops the step, not the chat)
-  if (revealed) updateChat(!G.menuOpen && !heroSelectOpen() && !hallOpen() && !savesOpen());
+  const uncovered = !G.menuOpen && !heroSelectOpen() && !hallOpen() && !savesOpen();
+  if (revealed) updateChat(uncovered);
+  if (revealed && G.mode === 'menu') updateVillageParty(uncovered && menuStowed());
   // (the guide open: its pictures made first, whatever else is building or warming, ui/guide/portraits.ts)
   // (and a card's face while it waits for it, whatever holds the build behind the lobby: a room's warm-up)
   if (guideOpen()) stepPortraits();

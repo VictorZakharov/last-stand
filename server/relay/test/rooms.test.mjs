@@ -113,6 +113,39 @@ async function openRoom(options = {}, pw = null, card = CARD) {
   return { code, host };
 }
 
+test('the relay issues a voice credential only to the requesting player and limits repeat requests', async () => {
+  const { code, host } = await openRoom({ max: 4 });
+  const guest = connect(code, 'listener');
+  const saved = [process.env.TURN_URL, process.env.TURN_SECRET];
+  try {
+    const hello = await guest.t('hi');
+    process.env.TURN_URL = 'turns:voice.example.org:5349?transport=tcp';
+    process.env.TURN_SECRET = 'test-only';
+    host.send({ t: 'voice?' });
+    const { ice } = await host.t('voice');
+    assert.equal(ice.urls, process.env.TURN_URL);
+    assert.ok(Number(ice.username.split(':')[0]) > Date.now() / 1000);
+    assert.ok(ice.credential && !JSON.stringify(ice).includes('test-only'));
+    host.send({ t: 'voice?' });
+    assert.equal((await host.t('voice')).ice, null);
+    host.send({ ch: 'ctl', d: 'after voice' });
+    const next = await guest.next(() => true);
+    assert.equal(next.d, 'after voice');
+    // (a game is told as it joins whether there is voice to offer: this guest came before it was set up, the next after)
+    assert.equal(hello.voice, undefined);
+    const later = connect(code, 'later');
+    assert.equal((await later.t('hi')).voice, true);
+    later.ws.close(1000);
+  } finally {
+    for (const [i, key] of ['TURN_URL', 'TURN_SECRET'].entries()) {
+      if (saved[i] === undefined) delete process.env[key];
+      else process.env[key] = saved[i];
+    }
+    guest.ws.close(1000);
+    host.ws.close(1000);
+  }
+});
+
 test('only the private host opens extra table seats, up to eight, and can close them', async () => {
   const { code, host } = await openRoom();
   const peers = [host];

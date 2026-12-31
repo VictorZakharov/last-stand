@@ -13,6 +13,7 @@ import { nameOf } from './coop';
 import { heroColour } from '../data/heroColours';
 import { isTouch } from './touch';
 import { followClass } from './domCache';
+import { partyVoice } from '../net/session';
 
 let root: HTMLElement | null = null;
 let log: HTMLElement;
@@ -139,6 +140,7 @@ function shut(): void {
 
 /** What's typed said to the party, and the box shut (left open, saying it too fast). */
 function send(): void {
+  if (isCoop() && partyVoice(field.value)) { field.value = ''; shut(); return; }
   const said = say(G.player, field.value);
   if (said === 'tooFast') { chatNote('Too fast: wait a moment'); return; }
   field.value = '';

@@ -1,5 +1,7 @@
 # `.dokci`
 
+- For party voice, bind `LS_TURN_URL` and `LS_TURN_SECRET` together only after provisioning a dedicated coturn service with a trusted TLS certificate, REST credentials, allocation and bandwidth quotas, and private, local and multicast destinations blocked. The URL takes the form `turns:hostname:5349?transport=tcp`. Use a separate random shared secret. Verify two devices behind different NATs and check that no direct ICE candidates leave either browser. Leave both values unset to keep voice disabled.
+
 Dokci's project (`project.yaml`): it deploys the co-op relay (`server/relay`) and the traces service (`server/traces`, under `/traces`), both at the relay's host, on every push to `main`, and each open PR's preview at a host of its own (`previews`, [`server/game-preview`](../server/game-preview/AGENTS.md)); production itself is on GitHub Pages (`.github/AGENTS.md`).
 
 The rules across the game are the [root AGENTS.md](../AGENTS.md).

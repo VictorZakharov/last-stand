@@ -6,8 +6,12 @@
 // (from the owner: "all coop cards need to be same height"); a partner being healed has a
 // breathing green light over the bar and a + over the portrait's corner. They were `#party`'s `.pf`, styled by
 // `_coop.scss`; the page's stay, out of sight (`.kit-mirror`): `coop.ts` writes them as before, and the panels here
-// follow them each frame.
+// follow them each frame. Where the room has voice each card is wider by a voice cell (`voiceControls.ts`), and the
+// portrait of whoever is talking has a light round it.
 import { Panel, onFrame, type Scaled } from './kit/panel';
+import type { PanelStyle } from '../engine/ui';
+import { followVoicePill, followVoiceSide, TALKING_RING, talkingLight, underRoomLine, voiceCardLeast, voiceCell,
+  voiceCellWide, voiceShown, type VoiceCell } from './voiceControls';
 import { standIn } from './kit/press';
 import { input } from '../core/input';
 import { uiScales } from './scale';
@@ -93,6 +97,8 @@ interface Card {
   /** a Versus foe player's card: his hero's Health means nothing, so its bar is kept empty of sight (its room kept) */
   foes: boolean;
   name: string; cls: string; classId: string; fill: number; state: string; image: HTMLImageElement | null;
+  /** its player's id in the room (none: the player's own, an AI hero's) */
+  peer: string | null;
 }
 
 /** A card drawn: its panels. */
@@ -100,6 +106,8 @@ interface Drawn {
   card: Panel; portrait: Panel; star: Panel; content: Panel; heading: Panel; nameBox: Panel; name: Panel; cls: Panel;
   classIcon: Panel;
   fill: Panel; mend: Panel; bar: Panel; state: Panel; plus: Panel;
+  /** the light round a talking player's portrait, and the voice cell where the room has voice */
+  ring: Panel; voice: VoiceCell | null;
 }
 
 let root: Panel | null = null;
@@ -172,6 +180,7 @@ function readCards(page: HTMLElement): Card[] {
       classId: frame.dataset.cls ?? (cls?.textContent ?? '').toLowerCase(),
       fill: (parseFloat(fill?.style.width ?? '') || 0) / 100,
       state: state?.textContent ?? '',
+      peer: frame.dataset.peer ?? null,
       image: portrait?.hidden || !(picture instanceof HTMLImageElement) ? null : picture,
     };
   });
@@ -202,6 +211,8 @@ function cardIn(column: Panel, fit: Fit): Drawn {
   const portrait = new Panel(portraitBox, {
     width: fit.portrait + 2, height: fit.portrait + 2, border: 1,
   }, { border: `rgba(${FRAME_RGB},.65)`, radius: 3 });
+  const talking = new Panel(portraitBox, { position: 'absolute', inset: -2, border: 2 },
+    { border: TALKING_RING, radius: 4 }).show(false);
   const star = new Panel(portraitBox, { position: 'absolute', inset: ['auto', 'auto', 0, 1] });
   // (the class, over the portrait's bottom-right corner: the host's star has its bottom-left, the healed + its top)
   const iconSide = iconOf(fit);
@@ -231,7 +242,32 @@ function cardIn(column: Panel, fit: Fit): Drawn {
     justify: 'center',
   }).picture('plus disc', 22, 22, paintPlusDisc);
   new Panel(plus).say('+', PLUS);
-  return { card, portrait, star, content, heading, nameBox, name, cls, classIcon, fill, mend, bar: ring, state, plus };
+  return { card, portrait, star, content, heading, nameBox, name, cls, classIcon, fill, mend, bar: ring, state, plus,
+    ring: talking, voice: null };
+}
+
+/** A card's width, padding and least height, its voice cell made or taken away and followed: the cell takes room of
+ *  its own at the card's end, so the name and the bar keep theirs. */
+function withVoice(drawn: Drawn, card: Card, padding: [number, number, number, number]): PanelStyle {
+  if (!voiceShown()) {
+    drawn.voice?.remove();
+    drawn.voice = null;
+    drawn.ring.show(false);
+    return { width: WIDTH, padding, minHeight: 'auto' };
+  }
+  drawn.voice ??= voiceCell(drawn.card);
+  const talking = drawn.voice.follow(card.peer, card.self);
+  drawn.ring.show(talking);
+  if (talking) drawn.ring.look({ opacity: talkingLight() });
+  const [top, right, bottom, left] = padding;
+  const cell = voiceCellWide(rootTouch);
+  return { width: WIDTH + cell, padding: [top, right + cell, bottom, left], minHeight: voiceCardLeast(rootTouch) };
+}
+
+/** A card taken away, its voice button with it. */
+function dropCard(drawn: Drawn): void {
+  drawn.voice?.remove();
+  drawn.card.remove();
 }
 
 /** A card brought up to the page's. */
@@ -239,7 +275,7 @@ function followCard(drawn: Drawn, card: Card, fit: Fit): void {
   const border = card.healed ? HEAL_BORDER : card.down ? DANGER : card.self ? HIGHLIGHT : ALLY_BORDER;
   const before = PARTY_LOOK.asBefore;
   const padding = before ? fit.padding : paddingOf(fit, card.self);
-  drawn.card.style({ border: card.self ? [0, 0, 0, 3] : 1, padding });
+  drawn.card.style({ border: card.self ? [0, 0, 0, 3] : 1, ...withVoice(drawn, card, padding) });
   drawn.card.look({ border, opacity: card.out ? 0.55 : 1 });
   const chosen = card.image;
   const ready = !!chosen && chosen.complete && chosen.naturalWidth > 0;
@@ -303,6 +339,16 @@ function touchDown(left: number): number {
 
 /** Where the column stands now, in px of its scale. */
 function placeNow(touch: boolean): [number, 'auto', 'auto', number] {
+  const place = placeAlone(touch);
+  const box = root?.rect();
+  if (!box) return place;
+  const k = touch ? uiScales.touch : uiScales.hud;
+  place[0] = underRoomLine(place[0] * k, box.x + box.w, box.h) / k;
+  return place;
+}
+
+/** Where it stands with nothing else at the top of the screen. */
+function placeAlone(touch: boolean): [number, 'auto', 'auto', number] {
   if (!touch) return [CORNER, 'auto', 'auto', CORNER];
   const left = (TOUCH_EDGE + TOUCH_BUTTON * uiScales.touch) / uiScales.touch;
   return [touchDown(left), 'auto', 'auto', left];
@@ -312,16 +358,27 @@ function placeNow(touch: boolean): [number, 'auto', 'auto', number] {
 function follow(): void {
   const page = cachedId('party');
   if (!page) return;
+  const framed = followCards(page);
+  const own = framed ? cards[0]?.card.rect() ?? null : null;
+  const box = framed ? root!.rect() : null;
+  if (!voiceShown()) followVoiceSide(null, 0, rootTouch);
+  else followVoiceSide(own, box ? box.y + box.h : 0, rootTouch);
+  followVoicePill(framed);
+}
+
+/** The cards brought up to the page's; whether they show, the player's own first. */
+function followCards(page: HTMLElement): boolean {
   if (page.childElementCount === 0) {
     if (root) root.show(false);
-    return;
+    return false;
   }
   const all = cardsOf(page);
   const shows = all.length > 0 && shownOnPage(page);
-  if (!root && !shows) return;
+  if (!root && !shows) return false;
   const touch = input.touchMode;
   const fit = touch && innerHeight <= SHORT_PX ? TIGHT : ROOMY;
   if (root && (rootTouch !== touch || rootFit !== fit)) {
+    for (const drawn of cards) drawn.voice?.remove();
     root.remove();
     root = null;
     cards = [];
@@ -334,15 +391,16 @@ function follow(): void {
     standIn(page, root);
   }
   root.show(shows);
-  if (!shows) return;
+  if (!shows) return false;
   root.style({ inset: placeNow(touch) });
-  while (cards.length > all.length) cards.pop()!.card.remove();
+  while (cards.length > all.length) dropCard(cards.pop()!);
   while (cards.length < all.length) cards.push(cardIn(root, fit));
   const frames = framesOf(page);
   all.forEach((card, at) => {
     followCard(cards[at], card, fit);
     standIn(frames[at], cards[at].card);
   });
+  return all[0].self;
 }
 
 /** A box (css px), or none. */
@@ -354,6 +412,8 @@ export interface CardDrawn {
   card: Box; content: Box; name: Box; cls: Box; portrait: Box; star: Box; bar: Box; state: Box;
   /** the name as it shows, cut at its box (a long one runs on under its box's edge) */
   nameShown: Box;
+  /** its voice cell, where the room has voice */
+  voice: Box;
   border: number[]; borderColour: string; clsColour: string;
 }
 
@@ -369,7 +429,7 @@ export function partyCardsDrawn(): CardDrawn[] {
       cls: (PARTY_LOOK.asBefore ? drawn.cls : drawn.classIcon).rect(),
       nameShown: drawn.nameBox.rect(),
       portrait: drawn.portrait.rect(), star: drawn.star.rect(), bar: drawn.bar.rect(),
-      state: drawn.state.rect(),
+      state: drawn.state.rect(), voice: drawn.voice?.panel.seen ? drawn.voice.panel.rect() : null,
       border: sides,
       borderColour: drawn.card.looked.border ?? '', clsColour: all[at].accent,
     };

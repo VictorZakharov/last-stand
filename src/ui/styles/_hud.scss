@@ -5,14 +5,14 @@
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #hud button { pointer-events: auto; }
-/* the village: its minimap alone (the training under it, as a run's objectives lie), and in its practice the run's
+/* the village: its minimap, and the party's frames where the room has voice (`.voiced`, ui/coop.ts) (the training under it, as a run's objectives lie), and in its practice the run's
    skill bar; nothing else of a run's but the status row, which holds autopickup's mark there (ui/autoPickupMark.ts) */
-#hud.lobby:not(.practice) > :not(#minimap-wrap, #bottombar, #buffs) { display: none; }
+#hud.lobby:not(.practice) > :not(#minimap-wrap, #bottombar, #buffs, .voiced) { display: none; }
 /* (the bottom bar, the bag's skill bar with the bag open on a desktop, and the minimap, put away with the bag, are
    mirrors the kit draws: shown or not by `kit-away` (ui/hud.ts `showHud`, `minimapOut`), which no rule here reads, so
    the page styles nothing again as the bag opens and shuts. Hidden by rules on `#hud.bag`, each was styled and laid
    out again in that frame: docs/agents/ui-bag-open.md) */
-#hud.lobby :is(#banner, #wavebadge, #decision, #party, #down-note, #spectate, #btn-revive, .objectives, #spoils, #duel-score, #duel-result) {
+#hud.lobby :is(#banner, #wavebadge, #decision, #party:not(.voiced), #down-note, #spectate, #btn-revive, .objectives, #spoils, #duel-score, #duel-result) {
   display: none;
 }
 

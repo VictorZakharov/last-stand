@@ -29,6 +29,7 @@ import {
   TRIES_PER_MINUTE,
 } from './rooms.mjs';
 import { siblingRelays } from './siblings.mjs';
+import { voiceReady, voiceTicket } from './voice.mjs';
 
 /** what this relay can do, said in its hi: 2 has hosts, public rooms and passwords (rooms.mjs), 3 a fight server
  *  (fights.mjs), 4 a room handed on as its host leaves (heirs.mjs), 5 a message sent to a list of peers (`to`: a
@@ -320,6 +321,7 @@ export function startRelay({
     log('join', key, id, `(${peers.size} in the room${fight ? ', the fight server' : ''})`);
     const servers = [...peers].filter(([p, other]) => p !== id && other.fight).map(([p]) => p);
     const hi = { t: 'hi', self: id, peers: [...peers.keys()].filter((p) => p !== id), v: RELAY_VERSION, table: ROOM_MOST };
+    if (voiceReady(process.env)) hi.voice = true;
     ws.send(JSON.stringify(servers.length ? { ...hi, fs: servers } : hi));
     const bucket = { msgs: RATE.msgs * 2, bytes: RATE.bytes * 2, at: Date.now() };
     ws.alive = true;
@@ -346,6 +348,14 @@ export function startRelay({
       if (m?.t === 'fight?') {
         const reply = (answer) => send(peer, JSON.stringify({ ...answer, ...(m.n === 1 ? { n: 1 } : {}) }));
         if (room.meta?.owner === id) askFights(room, key, reply, m.n);
+        return;
+      }
+      if (m?.t === 'voice?') {
+        if (peer.fight || peer.ws !== ws) return;
+        const allowed = room.meta && room.meta.max <= 4 && now >= (peer.voiceAfter ?? 0);
+        const ice = allowed ? voiceTicket(process.env, now) : null;
+        if (ice) peer.voiceAfter = now + 10000;
+        send(peer, JSON.stringify({ t: 'voice', ice }));
         return;
       }
       if (typeof m?.ch !== 'string') return;

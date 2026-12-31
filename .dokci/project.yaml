@@ -17,6 +17,12 @@ spec:
       cpuLimit: "0.5"
       memoryLimit: 128MiB
   configuration:
+    LS_TURN_URL:
+      description: TLS endpoint of the voice relay, turns:host:5349?transport=tcp.
+      whenMissing: Voice stays unavailable. Text chat still works.
+    LS_TURN_SECRET:
+      description: Voice relay shared key. Bind only after configuring quotas and network restrictions.
+      whenMissing: No temporary voice credentials are issued.
     LS_TRACES_TOKEN:
       description: The secret agents read the performance traces with (npm run lab -- trace).
       whenMissing: Traces are still taken from the games and kept; nothing can read them.

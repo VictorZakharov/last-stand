@@ -16,6 +16,8 @@ services:
       FIGHT_TOKEN: ${LS_FIGHT_TOKEN:-}
       # (the name both relays answer to while a deploy replaces one: the new one finds the old by it, siblings.mjs)
       SIBLINGS: relay
+      TURN_URL: ${LS_TURN_URL:-}
+      TURN_SECRET: ${LS_TURN_SECRET:-}
     expose:
       - "8080"
     healthcheck:

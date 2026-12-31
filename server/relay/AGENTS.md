@@ -1,5 +1,7 @@
 # `server/relay`
 
+- `voice.mjs` issues a 15-minute coturn credential on a joined player socket in a room for up to four. The relay alone handles `voice?`. Its hi carries `voice: true` only with `TURN_URL` and `TURN_SECRET` set: without them a game shows no voice controls. Never forward credentials, log them or put the shared key into the client. The separate TURN service must enforce quotas and destination restrictions before enabling it (`.dokci/AGENTS.md`).
+
 The co-op relay server (`relay.mjs`, Node and `ws`), deployed by Dokci from `compose.yaml` (`.dokci/AGENTS.md`). The game's side of co-op is `src/net/AGENTS.md`.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).

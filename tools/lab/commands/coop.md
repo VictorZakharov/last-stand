@@ -199,6 +199,17 @@ automatically starts, it should not"). The guest falls at the choice and the hos
 every game for 180 frames; raised, the guest is offered Continue, and his C brings the next wave's countdown on every
 game. On main the host's C alone began it. `--canary` counts the downed hero's vote as given.
 
+`coop --scenarios voice` runs two games in a village. Once in this checkout, install the optional local
+test relay with `npm install --prefix .tmp/voice-relay --ignore-scripts turn-server@0.10.0`. Run
+`npm run lab -- coop --scenarios voice --class ranger --pictures` to save both screens in `out/coop`.
+The lab supplies a one-run credential on loopback, uses the game's party messages and real relay-only
+WebRTC, and substitutes a test tone for each microphone. It first presses Join over the unconfigured
+local link, which must open no microphone, then joins both games by their mic cells and checks the output of
+each after self mute, partner mute, both unmute actions and leaving, that the partner is told of a join and a
+leave, and that an open mic shows and mutes over the bag and the pause menu. Sound goes to silent meters. `--canary` deliberately leaves the host live during self mute.
+Add `--voice-hold` without the canary to sample both incoming signals once a second for a minute after unmute.
+This tests local media and controls. Production credentials, hardware and cross-network calls need separate checks.
+
 `coop --scenarios chat-keys` runs alone, in the village with a room open (`node/coopChatKeys.mjs`,
 `page/coopChatKeys.ts`; from play: "sometimes cannot send messages on enter in chat"): Enter goes down between two
 frames with a step clearing the keys between them, as a slow game's does, and the box must open; a line typed and left
