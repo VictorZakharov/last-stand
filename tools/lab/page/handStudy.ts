@@ -130,7 +130,7 @@ function thumbProfile(p: Vec3, joint: number, tip: number, side: number, nail: b
     const corner = sq(clamp(p.x / 0.0068, -1, 1));
     // The nail follows the turn down onto the pulp at the free edge.
     p.z -= 0.00027 * corner + 0.00019 * ramp(u, 0.46, 0.23)
-      + 0.00135 * ramp(u, 0.68, 0.89);
+      + 0.00061 * ramp(u, 0.68, 0.89);
   }
   const roll = -side * 0.24 * ramp(t, 0.007, joint + 0.006);
   const x = p.x, z = p.z;
