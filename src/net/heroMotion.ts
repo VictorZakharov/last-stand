@@ -64,7 +64,6 @@ export class HeroMotion {
       if (dx * dx + dz * dz <= LIMIT * LIMIT) return this.shown;
     }
     if (!Array.isArray(r.mv)) return this.reset();
-    const age = time - r.t;
     const [gx, gz, heavy] = r.mv;
     if (!Number.isInteger(gx) || !Number.isInteger(gz) || Math.abs(gx) > MAX_SPEED * 100 ||
         Math.abs(gz) > MAX_SPEED * 100 || !Number.isFinite(r.vx) || !Number.isFinite(r.vz) ||
@@ -74,15 +73,28 @@ export class HeroMotion {
     // While both copies are at rest there is nothing to integrate or collide again.
     if (!gx && !gz && !r.vx && !r.vz && r.x === combat.x && r.z === combat.z &&
         (Number.isNaN(this.time) || (Math.abs(this.shown.x - combat.x) < 0.001 &&
-          Math.abs(this.shown.z - combat.z) < 0.001))) return this.reset();
+          Math.abs(this.shown.z - combat.z) < 0.001))) {
+      this.shown.x = combat.x;
+      this.shown.z = combat.z;
+      this.velocity.x = this.velocity.z = 0;
+      this.time = time;
+      return undefined;
+    }
     v.x = r.vx;
     v.z = r.vz;
     this.goal.x = gx / 100;
     this.goal.z = gz / 100;
-    predictMotion(v, this.goal, Math.min(age, HORIZON) / 1000, this.projected, heavy === 1 ? WEIGHTY : QUICK);
+    // A start below 1 m/s can use up to one extra step for a few millimetres of travel. As
+    // speed builds, shorten forward acceleration to avoid overshooting a release. Only do
+    // this within about six degrees of the current heading. Turns and braking need full grip.
+    const speed2 = v.x * v.x + v.z * v.z;
+    const straight = Math.abs(gx * v.z - gz * v.x) < 0.1 * (gx * v.x + gz * v.z);
+    const horizon = straight ? HORIZON / (1 + speed2) : HORIZON;
+    const age = time - r.t + (straight ? (1000 / 60) * Math.max(0, 1 - speed2) : 0);
+    predictMotion(v, this.goal, Math.min(age, horizon) / 1000, this.projected, heavy === 1 ? WEIGHTY : QUICK);
     // Stop accelerating after the prediction horizon. A late packet must not snap the model
     // back a whole lead in one frame. Coast and give the offset back before the track holds.
-    const coast = Math.max(0, age - HORIZON);
+    const coast = Math.max(0, age - horizon);
     let x = r.x + delta.x + v.x * coast / 1000, z = r.z + delta.z + v.z * coast / 1000;
     const dt = (time - this.time) / 1000;
     const speed = this.velocity;
@@ -105,7 +117,7 @@ export class HeroMotion {
     const dx = x - combat.x, dz = z - combat.z;
     const distance2 = dx * dx + dz * dz;
     if (!(distance2 < 1)) return this.reset();
-    const fade = Math.max(0, age - LATE) / (HOLD - LATE);
+    const fade = Math.max(0, time - r.t - LATE) / (HOLD - LATE);
     const scale = (1 - fade * fade) * (distance2 > LIMIT * LIMIT ? LIMIT / Math.sqrt(distance2) : 1);
     this.shown.x = combat.x + dx * scale;
     this.shown.z = combat.z + dz * scale;
