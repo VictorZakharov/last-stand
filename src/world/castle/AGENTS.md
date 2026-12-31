@@ -533,20 +533,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `walkPath.ts`: stamp obstacles first. Test walls on visited cells. `Wall.clearInterior` uses the shortest
   chord minus padded boxes. Close the outer row. Check both neighbours even on diagonal shortcuts.
   Compare costs at grid precision to avoid requeueing equivalent diagonals.
-- `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
-  is requested. Start the grids with the chunk and keep them by worker hash. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
-  Bake both slope grids before transfer, including on a cache hit. Deriving them on entry cost 15 ms in one frame.
-  Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.
-  Build leaves directly in each cell's buffers. Reuse a single tuft, restoring its indices before each crown
-  turns the faces outwards. Skip building flowers and both rose shapes on trees and ivy that have none.
-  Keep yields inside the earth sheets, turf rows, trees, ivy, flower beds and horses. The room budget only applies between generator
-  steps. In CKQT-P4E1 one opening task took 1.4 s. The ward's grass alone used to run in a single step.
-  `roomBuildShare` reports milestones. During a direct hold, `roomWhileHeld` steps only to the first
-  yield after the zero mark, when workers are running. Attaching batches during E cost a 102 ms village update
-  in AXK7-H6ZR. Keep that yield before materials. A map walk can keep building. `lab castle --cold --canary`
-  checks the E strip against the hold and catches the old 24-step fill.
-  The worker paints the ward's surfaces with the page's recipes. Wait for the pixels before upload, not before
-  building with their materials. Faces here use their own 512 by 256 maps and at most the medium head mesh.
+- `wardFloors.ts`, `wardPrep.worker.ts` follow [the ward preparation notes](../../../docs/agents/highwarden-road.md#ward-preparation).
 - `wardGround.worker.ts`: start earth first. Start sowing turf as yard furnishing begins so
   the same worker module needn't start twice in the first frame. Snapshot the footprints
   before the herb beds. Transfer the indexed meshes, leaving the materials and scene nodes on the page.

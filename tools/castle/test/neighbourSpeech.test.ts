@@ -12,7 +12,7 @@ test('a listener keeps the last portrait between small brow movements without mi
     plugins: [{
       name: 'count-portrait-uploads',
       transform(_code, id) {
-        if (id.endsWith('/models/faceSpeech.ts')) return 'export const beginFaceSpeech = head => head;';
+        if (id.endsWith('/castle/folkSpeech.ts')) return 'export const beginFaceSpeech = head => head;';
       },
     }],
   });

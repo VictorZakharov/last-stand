@@ -161,6 +161,35 @@ The road shares a gate with Wardenhollow and a bridge with Highwarden. The team,
   keep individual replies in the visitor's profile. Check the release at bad weather, a
   parting and a change of leader with `villageTalk.test.ts`.
 
+## Map pages
+
+M opens on the local detail of either settlement, or the full map on the road between them. The gate, the waymarks and
+the player's arrow all use `roadMap.ts` to turn the road onto the sheet. Its ends meet the village arch and
+the castle's bridge. The castle painting uses the ward plan and the village detail still uses the minimap's
+painter. The village's names only start walks when the hero is there.
+
+Zoom changes the painting on the existing eight leaves. Include the page in the paint key on each panel
+and on the kit picture. Reusing a picture by size alone can keep the previous painting under the new names.
+`npm run lab -- wagon --map` follows the two joins metre by metre and opens both details in the game.
+Use `--screen 844x390@3` for touch controls.
+
+## Ward preparation
+
+- `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
+  is requested. Start the grids with the chunk and keep them by worker hash. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
+  Bake both slope grids before transfer, including on a cache hit. Deriving them on entry cost 15 ms in one frame.
+  Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.
+  Build leaves directly in each cell's buffers. Reuse a single tuft, restoring its indices before each crown
+  turns the faces outwards. Skip building flowers and both rose shapes on trees and ivy that have none.
+  Keep yields inside the earth sheets, turf rows, trees, ivy, flower beds and horses. The room budget only applies between generator
+  steps. In CKQT-P4E1 one opening task took 1.4 s. The ward's grass alone used to run in a single step.
+  `roomBuildShare` reports milestones. During a direct hold, `roomWhileHeld` steps only to the first
+  yield after the zero mark, when workers are running. Attaching batches during E cost a 102 ms village update
+  in AXK7-H6ZR. Keep that yield before materials. A map walk can keep building. `lab castle --cold --canary`
+  checks the E strip against the hold and catches the old 24-step fill.
+  The worker paints the ward's surfaces with the page's recipes. Wait for the pixels before upload, not before
+  building with their materials. Faces here use their own 512 by 256 maps and at most the medium head mesh.
+
 ## The bridge and stores
 
 - `company.ts` keeps Bram facing the workbench on the short step to and from his quill.
