@@ -25,6 +25,7 @@ const STATE: Steps = {
     await openHeroes(lab);
     await lab.reduceMotion(false);
     const focus = hallFocus(), hero = hallSlots()[focus].hero!;
+    if (cls.id === 'mage' && !hero.player.gear.weapon) throw new Error('Missing staff');
     if (cls.id === 'warrior' && !hero.player.gear.twoHanded) throw new Error('Missing two-handed strike');
     const at = { x: 385, y: 330 };
     const film = async (n: number) => {
@@ -34,7 +35,7 @@ const STATE: Steps = {
       }
     };
     for (let i = 0; i < 8; i++) await lab.wheel(at, -100);
-    await film(14);
+    await film(24);
     hero.due = G.time;
     await film(6);
     if (!hero.cast) throw new Error('Showcase did not start');
