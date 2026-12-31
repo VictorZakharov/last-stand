@@ -1,6 +1,6 @@
 // `lab pipelines`: the engine's scene pipelines the boot asks for, step by step and by kind, against those the
 // lobby's frames draw with (`PIPELINES_ASKED` in src/engine/pipelinesAside.ts). The loading screen waits for every
-// pipeline asked under it: an Adreno 810's boot waited out its whole 12 s budget at "Warming the hearth" with 34
+// pipeline except those requested via pipelinesBeside. An Adreno 810 waited 12 s at "Warming the hearth" with 34
 // still compiling (trace DMDE-1E1R), so one asked for and never drawn is boot time for nothing. The lobby must have
 // drawn with some of them (else nothing was measured), and the loading screen wait for at most `UNDER_LOADING_MOST`
 // before its last step: the engine made all 48 of its lit pipelines as it started, at 4 samples, and all 48 again
@@ -31,9 +31,10 @@ export interface PipelinesOptions {
 /** How many of a kind were asked for, and how many of those a pass has set since. */
 interface Tally { asked: number; drawn: number }
 
-/** the most scene pipelines asked for before the boot's last step (66 at High, cold: the lobby's own, the
- *  fight's and what stands hidden in the scene, all asked for as they're built) */
+/** Both groups compete for compile threads even when no frame waits on them. */
 const UNDER_LOADING_MOST = 80;
+const BESIDE_MOST = 16;
+const EARLY_MOST = 91;
 
 /** the name of the time after the boot's last step was shown */
 const IN_LAST_STEP = 'in the last step and after it';
@@ -151,6 +152,10 @@ export async function pipelinesCensus(lab: Lab, options: PipelinesOptions): Prom
   await lobbyFrames(lab, options.frames, options.canary);
   // (what the loading screen waited for: asked before its last step, the lobby's own lit then)
   const underLoading = asked.filter((pipeline) => pipeline.at < lastStep.at);
+  // Count a pipeline against the bar if a covered frame actually waited on it.
+  // Older A/B builds have no beside field and keep the original check.
+  const beside = underLoading.filter((pipeline) => pipeline.beside && !heldTheBoot(pipeline)).length;
+  const onBar = underLoading.length - beside;
   const drawn = asked.filter((pipeline) => pipeline.drawn);
   const unseen = underLoading.filter((pipeline) => !pipeline.drawn);
   // (what the lobby's frames draw with, first asked for in the boot's last step: that step waits for each with
@@ -162,6 +167,7 @@ export async function pipelinesCensus(lab: Lab, options: PipelinesOptions): Prom
   const lines = [
     `${asked.length} scene pipelines asked for by the end of the boot, ${underLoading.length} of them before its `
       + `last step ("${lastStep.label}"); ${options.canary ? 'no' : options.frames} frames of the lobby drawn`,
+    `before the last step: ${onBar} on the loading bar, ${beside} beside it`,
     'by step and kind (asked, of them drawn since):',
     ...stepLines(tallied(asked, lastStep.at)),
     `asked before the last step and never drawn in the lobby: ${unseen.length} of ${underLoading.length}`,
@@ -214,9 +220,10 @@ export async function pipelinesCensus(lab: Lab, options: PipelinesOptions): Prom
     problems.push(`${heldLate.length} pipelines the lobby draws with were first asked for in the boot's last `
       + 'step, which waits for them: what draws with them is to be handed to the engine as it is built');
   }
-  if (underLoading.length > UNDER_LOADING_MOST) {
-    problems.push(`${underLoading.length} scene pipelines asked for under the loading screen, over its `
-      + `${UNDER_LOADING_MOST}: ${unseen.length} of them never drawn in the lobby`);
+  if (onBar > UNDER_LOADING_MOST || beside > BESIDE_MOST || underLoading.length > EARLY_MOST) {
+    problems.push(`early scene pipelines over budget: ${onBar}/${UNDER_LOADING_MOST} on the loading bar, `
+      + `${beside}/${BESIDE_MOST} beside it, ${underLoading.length}/${EARLY_MOST} total, `
+      + `${unseen.length} never drawn in the lobby`);
   }
   return { text: lines.join('\n'), problems };
 }

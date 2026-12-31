@@ -296,6 +296,8 @@ function kindOf(descriptor: Descriptor): string {
  *  it was asked for (`lab programs --cost` compiles it again alone). */
 export interface PipelineAsked {
   kind: string; at: number; drawn: boolean; what: string; descriptor: object;
+  /** Requested inside pipelinesBeside, so waitedOn excludes it from the loading bar. */
+  beside: boolean;
   /** asked while the boot was on (`PIPELINES.booting`): `sceneReady`, the boot's last step, waits for it */
   booting: boolean;
   /** a frame under the loading screen set it still compiling: `sceneReady` waited for it */
@@ -472,7 +474,7 @@ class StandIn {
   readonly what: string;
   constructor(device: Device, descriptor: Descriptor, makeNow: (descriptor: Descriptor) => object, compute = false) {
     this.asked = { kind: kindOf(descriptor), at: performance.now(), drawn: false, what: described(descriptor),
-      descriptor, booting: PIPELINES.booting, heldTheBoot: false, waitedFor: false };
+      descriptor, beside: this.beside, booting: PIPELINES.booting, heldTheBoot: false, waitedFor: false };
     this.what = `${this.asked.kind} ${descriptor.vertex?.module?.label ?? ''}`.trim();
     this.label = descriptor.label ?? '';
     this.kept = KEPT.has(this.label);
