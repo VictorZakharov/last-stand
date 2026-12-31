@@ -20,7 +20,15 @@ const STATE: Steps = {
   order: 66,
   whenNamed: true,
   screen: '1280x720@1',
-  async open(lab) {
+  open: lab => showHands(lab, false),
+  close: closeHeroes,
+  check: () => ({ lines: detail, problems }),
+  pictures: async () => [...hands, ...closeUps],
+  canary: caught(twisted, hooked),
+};
+export default STATE;
+
+export async function showHands(lab: Parameters<Steps['open']>[0], budget: boolean) {
     hands.length = closeUps.length = problems.length = detail.length = 0;
     await openHeroes(lab);
     for (const [i, { hero, profile, id }] of hallSlots().entries()) {
@@ -44,11 +52,11 @@ const STATE: Steps = {
       }
       // The nail is on local +Z. In the palm frame it must face out on the thumb side.
       const [base, knuckle, tip] = hand.thumb.j;
-      if (asked.canary && id === 'ranger') tip.rotateY(Math.PI);
+      if (!budget && asked.canary && id === 'ranger') tip.rotateY(Math.PI);
       const nail = new Vec3(0, 0, 1)
         .applyQuaternion(tip.quaternion).applyQuaternion(knuckle.quaternion).applyQuaternion(base.quaternion);
       if (-hand.s * nail.x <= 0) problems.push(id + ' ' + twisted.name);
-      if (asked.canary && id === 'ranger') hand.f[3].j[1].rotation.x = 1.4;
+      if (!budget && asked.canary && id === 'ranger') hand.f[3].j[1].rotation.x = 1.4;
       for (const finger of hand.f) {
         // A hanging fingertip still points down along the palm, even on the little finger.
         const down = new Vec3(0, -1, 0);
@@ -58,8 +66,8 @@ const STATE: Steps = {
       // The dressed Ranger removes the rig's original meshes. Rebuilding the
       // SDF hand here would picture a different hand from the one in the hall.
       const rigSkin = countsOf(hand.vis).triangles;
-      if (rigSkin) hands.push(await handAtRest(lab, hand, id));
-      else await heroFinest(lab, player.model);
+      if (!rigSkin) await heroFinest(lab, player.model);
+      else if (!budget) hands.push(await handAtRest(lab, hand, id));
       detail.push(id + (rigSkin ? ' rig hand, triangles ' + rigSkin : ' dressed hand'));
       const sides = id === 'ranger' ? ['R', 'L'] as const : ['L', 'R'] as const;
       for (const side of sides) {
@@ -79,22 +87,22 @@ const STATE: Steps = {
             G.camera.view = null;
             return lab.capture([angle], { at, distance, facing: hero.facing + turn })[0];
           };
-          const tiles = [capture('front', id === 'ranger' && shown.holds ? 0.72 : 0),
-            capture(side === 'L' ? 'left' : 'right')];
-          if (shown === hand) {
-            tiles.push({ ...capture('front', hand.s * Math.PI / 4), view: 'quarter' });
+          const shots = () => {
+            const tiles = [capture('front', id === 'ranger' && shown.holds ? 0.72 : 0),
+              capture(side === 'L' ? 'left' : 'right')];
+            if (shown === hand) tiles.push({ ...capture('front', hand.s * Math.PI / 4), view: 'quarter' });
+            return tiles;
+          };
+          const label = id + (shown === hand ? '-free' : '-grip');
+          closeUps.push({ label, tiles: shots(), notes: [] });
+          if (budget) {
+            const { handBudget } = await import('../handBudget');
+            closeUps.push(...await handBudget(player.model.root, shown, !rigSkin, side, label, shots, detail, problems, !!asked.canary));
           }
-          closeUps.push({ label: id + (shown === hand ? '-free' : '-grip'), tiles, notes: [] });
         } finally {
           G.camera.view = view;
           G.camera.updateProjectionMatrix();
         }
       }
     }
-  },
-  close: closeHeroes,
-  check: () => ({ lines: detail, problems }),
-  pictures: async () => [...hands, ...closeUps],
-  canary: caught(twisted, hooked),
-};
-export default STATE;
+}
