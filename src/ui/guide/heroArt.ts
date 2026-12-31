@@ -2,6 +2,11 @@
 // (`heroWays.ts`), caught in the middle of what he does with it, drawn by the engine as the guide's other pictures
 // are (`portraits.ts`) and cut out for the page to set in its painted scene (`heroScene.ts`).
 import { CLASSES } from '../../data/classes/index';
+import { RARITIES } from '../../data/items';
+import { Dye } from '../../entities/models/dye';
+import { headFor } from '../../entities/models/head';
+import { rangerOutfit } from '../../entities/models/rangerOutfit';
+import { grownFace } from '../../entities/models/person/growing';
 import { basesFor, gearOf, makeItem } from '../../loot/items';
 import { modelSteps } from '../../entities/models/index';
 import { heroHead, type HeroHead } from '../../entities/models/person/heroHead';
@@ -13,6 +18,19 @@ import { waysOf } from './heroWays';
 export type HeroArt = `art:${string}:${string}`;
 export const heroArt = (cls: string, way: string): HeroArt => `art:${cls}:${way}`;
 export const isHeroArt = (id: string): id is HeroArt => id.startsWith('art:');
+
+/** The people worker makes the ranger's face and outfit together. The Hall's look may have a different coat.
+ *  Request the exact starter outfit while the other faces are drawn. HeroHead shares this request. */
+export function prepareTabFace(id: string): void {
+  const cls = CLASSES[id];
+  if (cls.model !== 'ranger') return;
+  const tier = (slot: 'chest' | 'hands'): number => {
+    const item = cls.starterGear.find((piece) => piece.slot === slot);
+    return item ? RARITIES.findIndex((r) => r.id === item.rarity) : -1;
+  };
+  const told = rangerOutfit(tier('chest'), tier('hands'), new Dye('green'));
+  void grownFace(headFor(cls.model), 'far', told);
+}
 
 /** A pose held: the action he is in the middle of `t` (its share) and what else his model is told. */
 export interface Held {

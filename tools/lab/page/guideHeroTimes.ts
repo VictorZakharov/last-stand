@@ -19,7 +19,7 @@ import { allInGuide, inGuide, pageReady } from './guideShown';
 const HERO_MS = 1000;
 const WAY_MS = 300;
 /** the longest the three tabs' faces may take from G (ms), a hero or a way clicked as soon as the last one shows */
-const FACES_MS = 4500;
+export const FACES_MS = 4500;
 /** the most a picture is waited for (ms) */
 const GIVEN_UP_MS = 8000;
 /** the click pictured, from one way to another, and how long after it its picture is taken (ms) */

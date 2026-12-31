@@ -95,6 +95,11 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
 - `portraits.ts`, `turning.ts` draw the weapon clicked as its page is being made. Starting only after the page
   showed and then waiting up to six more frames to draw it took up to 434 ms on a busy desktop. Allow two frames
   for the page before drawing even on a busy frame. Pictures made ahead still wait for spare time.
+- `portraits.ts`, `heroArt.ts` give the small hero portraits the visible page's budget while Heroes is open.
+  Each used to wait up to 60 frames to draw after its meshes were ready. The ranger's head and clothes come
+  together from the people worker. An outfit changes its cache key, so request the starter cut as soon as
+  Heroes needs his face and the stored pictures have been read. On a cold desktop, waiting until his turn to
+  ask added 2.77 s after his body was built. Keep `prepareTabFace` in sync with how `dressed` equips him.
 - `portraitBuild.ts`: one picture's model built, staged and handed to the engine, for `portraits.ts`, which says which
   and when. A hero's small one is his head and shoulders, framed on his head's joint (`headStaged`): cut from the whole
   figure by fixed shares, the mage's tab showed his chest.
