@@ -41,7 +41,7 @@ function stepPicture(lab: Lab, index: number): Pictured {
   }
 }
 
-/** Walk along z. Read the final skeleton in world space, after both the body and legs have moved. */
+/** Follow the stairs along z. Read the final skeleton after both the body and legs have moved. */
 export async function walkStairs(lab: Lab, options: StairOptions): Promise<Report> {
   if (options.script) {
     // LegIK selects its solver at construction, before setup applies ordinary fixture tunes.
@@ -84,9 +84,10 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, gap = 0, bump = 0, velocity = 0, previous = 0;
-    let worst = '';
+    let worst = '', bumpAt = '';
     let kneeSpeed = 0, kneeFrame = 0, angleL = 0, angleR = 0;
     const steps: string[] = [];
+    let stood = false;
     for (; f < 420 && settled < 30; f++) {
       if (reverse && (turn || (G.player.pos.z - (top + bottom) / 2) * dir >= 0)) turn++;
       if (settled || (reverse ? turn > 1 && (G.player.pos.z - from) * dir <= 0.12
@@ -95,6 +96,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       const input = { keys: settled || resting ? [] : [turn ? 's' : 'w'] };
       const z = G.player.pos.z;
       await lab.step(1, () => input);
+      if (turn === 36 && !down && Math.abs(G.player.pos.z - z) < 0.001 &&
+        level(z) > level(bottom) && level(z) < level(top)) stood = true;
       if (!reverse && options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
@@ -115,7 +118,10 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       const phase = ik.contacts.map(foot => foot.state[0] + Math.round(foot.t * 10)).join('/');
       steps.push(`${f} ${phase} ${Math.round(angleL * 180 / Math.PI)}/${Math.round(angleR * 180 / Math.PI)}`);
       const pelvis = j.hips.getWorldPosition(new Vec3()).y;
-      if (f > 1) bump = Math.max(bump, Math.abs(pelvis - previous - velocity));
+      if (f > 1 && Math.abs(pelvis - previous - velocity) > bump) {
+        bump = Math.abs(pelvis - previous - velocity);
+        bumpAt = `${f} (phase ${pass?.s.toFixed(2) ?? '-'}, weight ${pass?.weight.toFixed(2) ?? '-'})`;
+      }
       velocity = pelvis - previous;
       previous = pelvis;
       let clearance = Infinity;
@@ -158,7 +164,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       flight = Math.max(flight, air);
       gap = Math.max(gap, clearance);
       const picture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [32, 44, 55, 69, 93].includes(f);
-      if (options.pictures && picture) {
+      if (!reverse && options.pictures && picture) {
         // The stair walls hide the legs from the side. Hide the masonry only for this picture.
         const village = G.arena.shownGroup();
         const shown = village.visible;
@@ -177,7 +183,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     }
     lines.push(`${label} sole below tread ${(depth * 100).toFixed(1)} cm at ${worst}, `
       + `both boots up ${flight} frames, highest gap ${(gap * 100).toFixed(1)} cm, `
-      + `peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
+      + `peak hip change ${(bump * 100).toFixed(1)} cm/frame² at ${bumpAt}`);
     lines.push(`${label}: ${f} frames, ${rise.toFixed(2)} m, least distance below hip (m): knee ${(-knee).toFixed(2)}, `
       + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
     if (!(Math.abs(rise - (reverse ? 0 : height)) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
@@ -187,7 +193,12 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
         + ` at ${slippedAt.toFixed(2)}, return ${back}`);
       if (reverse && back < 10) problems.push(label + ' never ran back');
+      if (reverse && !down && !stood) problems.push(label + ' never stopped on a step');
+      if (!reverse && stride / running < tread * (down ? 4.3 : 7.2)) problems.push(label + ' below running pace');
+      const expected = down ? count + 1 : Math.floor(count / 2) + 1;
+      if (!reverse && marks.size < expected) problems.push(label + ' missed a foot placement');
       if (running < 25) problems.push(`${label} never ran the flight`);
+      if (slip > 0.005) problems.push(`${label} planted sole slid at phase ${slippedAt.toFixed(2)}`);
       if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
       if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
       if (flight > 6) problems.push(`${label} both soles off the steps for ${flight} frames`);
