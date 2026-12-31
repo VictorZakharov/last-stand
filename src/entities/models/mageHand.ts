@@ -5,6 +5,7 @@ import { canvasOf, ctx2d, pbrMaterialMaps, type PBRCanvases } from '../../core/t
 import { clamp, mulberry, smooth } from '../../util';
 import { frameIn } from './sdf';
 import { ownShell, type Hand } from './hands';
+import { handVeins } from './handShape';
 import { built } from './steps';
 
 const sideCache = new WeakMap<Geometry, { skin: Geometry; tips: Geometry; glove: Geometry; nails: Geometry }>();
@@ -202,6 +203,9 @@ function sculpt(h: Hand) {
     v.lerp(original.fromBufferAttribute(normal, i), 1 - along).normalize();
     normal.setXYZ(i, v.x, v.y, v.z);
   }
+  // The original colour buffer belongs to the Ranger's plain sculpt too.
+  skin.setAttribute('color', skin.attributes.color.clone());
+  handVeins(skin, -h.s);
   skin.setAttribute('uv', new Attribute(uv, 2));
   const tips = ownShell(skin);
   tips.setIndex(h.skin.geometry.index);

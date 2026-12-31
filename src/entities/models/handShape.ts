@@ -269,6 +269,38 @@ function ridge(a: number[], b: number[], half: number, high: number[], x: number
   return back * (high[0] + (high[1] - high[0]) * t) * Math.exp(-off * off);
 }
 
+/** Low veins between the extensor tendons. Work in millimetres from the wrist,
+ * positive across toward the thumb. Only touch the bare back in its bind pose. */
+export function handVeins(skin: Geometry, toward: number): void {
+  const { position, normal, color } = skin.attributes;
+  const n = new Vec3();
+  for (let i = 0; i < position.count; i++) {
+    const y = -1000 * position.getY(i);
+    if (y <= 12 || y >= 93 || normal.getZ(i) <= 0.3) continue;
+    const x = 1000 * toward * position.getX(i);
+    if (Math.abs(x) >= 31) continue;
+    // A fork coming off the thumb side and a shorter branch on the little finger side.
+    const fork = 14 + 3 * Math.sin(y * 0.105);
+    const a = (x - fork - 0.28 * Math.max(0, y - 47)) / 2.4;
+    const b = (x - fork + 0.48 * (y - 44)) / 2.1;
+    const c = (x + 13 + 0.12 * y + 2.5 * Math.sin(y * 0.14)) / 2.3;
+    const fade = Math.min(1, (y - 12) / 22, (93 - y) / 20, (31 - Math.abs(x)) / 6) * normal.getZ(i);
+    const main = Math.exp(-a * a), branch = Math.exp(-b * b) * clamp((y - 44) / 16, 0, 1) * 0.8;
+    const outer = Math.exp(-c * c) * 0.75;
+    const vein = fade * (main + branch + outer);
+    // Tilt the existing smooth normal over the two slopes of the raised skin.
+    const slope = 0.46 * fade;
+    const bend = 0.315 * Math.cos(y * 0.105);
+    n.fromBufferAttribute(normal, i);
+    n.x += toward * slope * (main * a + branch * b + outer * c);
+    n.y += slope * (main * a * (bend + (y > 47 ? 0.28 : 0)) + branch * b * (bend - 0.48)
+      - outer * c * (0.12 + 0.35 * Math.cos(y * 0.14)));
+    n.normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+    color.setXYZ(i, color.getX(i) * (1 - 0.15 * vein), color.getY(i) * (1 - 0.035 * vein), color.getZ(i));
+  }
+}
+
 /** The tendons' ridges on the back of the hand. */
 function tendons(fingers: DigitShape[]): Lift {
   const lines = fingers.map((finger) => {
@@ -1350,6 +1382,7 @@ export function sculptHand(space: Node, fingers: DigitShape[], thumb: DigitShape
   const skin = sweeps && closed ? skinInPieces(parts, pieces, fingers, box)
     : skinnedNet(hand, box, parts, COARSE_SHARE.skin, closed ? undefined : apart);
   shadeSkin(skin, hand, digits, frames, closed);
+  if (build.fist && !closed) handVeins(skin, toward);
   const glove = gloveField(hand, digits, frames, apart);
   return {
     skin,
