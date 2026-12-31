@@ -45,6 +45,7 @@ export const buildCantor = () => build('cantor');
 export const buildDeepstone = () => build('deepstone');
 export const buildDummy = () => build('dummy');
 export const buildGreatPod = () => build('bigpod');
+export const buildLunaveil = () => build('lunaveil');
 export const buildSeedPod = () => build('seedpod');
 export const buildSentinel = () => build('sentinel');
 export const buildStag = () => build('stag');
