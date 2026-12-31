@@ -8,7 +8,7 @@ import {
 } from './api/index.ts';
 import { lampList, LAMPS_MOST } from '../core/lamps';
 import { RECORD, type Core } from './core';
-import { GLOBALS, projectionOf } from './globals';
+import { GLOBALS, projectionOf, TUNE } from './globals';
 import { RUST } from './index';
 import { stillCasters } from './stillCasters';
 import { StillMaps, type StillMap } from './stillMaps';
@@ -160,7 +160,7 @@ export class LampShadows {
    * maps hold what stands still and are drawn once: a hero by a lamp cast no shadow from it (from play: "no shadows
    * from lights.... only shadow from moon"). `record` writes a mesh's record as a frame's walk would.
    *
-   * With `hold` (a frame whose sun shadow is kept at 72 Hz on a 144 Hz screen), mover faces are kept while movers
+   * With `hold` (a frame whose sun shadow is kept at 72 Hz on a 144 Hz screen), WebGL2 keeps the faces while movers
    * haven't jumped; when all movers stand still, faces refresh every 4th frame (~36 Hz for idle breathing), avoiding
    * 5 redundant WebGL2 `bake_lamp_face` submissions (~1.3 ms/frame) while standing in the village.
    */
@@ -193,8 +193,13 @@ export class LampShadows {
         maxTurn = Math.max(maxTurn, Math.abs(movers[i].rotation.y - this.moverPos[o + 3]));
       }
       const still = maxMove < 0.01 && maxTurn < 0.01;
-      const movePace = this.moverSkipped < (RUST.backend === 'webgl2' ? 3 : 2) && maxMove < 0.15;
-      if ((still && this.moverSkipped < 11) || (hold && maxMove < 0.15) || movePace) {
+      // (one who moves is drawn every frame: kept for two frames more, his faces stood up to 15 cm behind him, and he
+      // and what he holds slid through his own old shadow and out of it, 20 times a second (Victor, on #1685: "some
+      // glitch at night, crossbow flickers when moving"; `lab crossbow --parts night`). WebGL2 alone keeps the turns,
+      // each face a submission of its own there)
+      const inTurns = RUST.backend === 'webgl2' || TUNE.lampTurns > 0;
+      const movePace = inTurns && maxMove < 0.15 && (hold || this.moverSkipped < (RUST.backend === 'webgl2' ? 3 : 2));
+      if ((still && this.moverSkipped < 11) || movePace) {
         this.moverSkipped++;
         return;
       }

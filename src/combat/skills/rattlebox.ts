@@ -15,8 +15,8 @@ import type { ChannelSkill, Needs } from './types';
 
 type Def = BowDef & Needs<'rate' | 'strays'>;
 
-const BRASS = 0xffd23f;
-const TRAIL = { color: 0xffe28a, colorEnd: 0x7a5410, intensity: 1, size: 0.09, rate: 60, life: 0.18 };
+/** a bolt's light: warm steel, and as little of a single shot's as a stream of five a second wants */
+const STEEL = 0xffd9a8, FIRE = 0.35;
 /** the box snapped on before the first bolt (s), and the crossbow brought up to the aim */
 const SNAP = 0.4, RAISE = 0.24;
 
@@ -55,7 +55,7 @@ const rattlebox: ChannelSkill<State> = {
       // (anywhere in the round the crosshair shows)
       const a = Math.random() * TAU, off = Math.max(def.spread, strayAt(player, G.time)) * Math.sqrt(Math.random());
       looseArrow(player, def, { ...from, yaw: from.yaw + off * Math.cos(a) / Math.max(0.3, Math.cos(from.pitch)), pitch: from.pitch + off * Math.sin(a) },
-        def.damage, def.knock ?? 0, 0.6, s.judged, { tint: BRASS, trail: TRAIL, fire: 0.6 });
+        def.damage, def.knock ?? 0, 0.6, s.judged, { tint: STEEL, trail: null, fire: FIRE });
       // (the box smokes as it heats)
       const heat = strayShare(player, G.time);
       if (heat > 0.4) smokePuff(from.origin, { count: 1, color: 0x9a948c, alpha: 0.12 + 0.1 * heat, size: 0.14, sizeEnd: 0.7, life: 0.9, speed: 0.2, rise: 0.8 });

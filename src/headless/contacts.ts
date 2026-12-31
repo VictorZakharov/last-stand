@@ -2,12 +2,15 @@
 // at impact. Walking, looking around, reacting to hits, etc. never move a hitbox.
 import { Node } from '../engine/api/index.ts';
 import type { Reach } from '../entities/models/hulls';
+import type { LimbHeights } from '../entities/models/limbHeights';
 import type { Model } from '../types';
 
 export type Point = [number, number, number];
 export interface Contacts {
   height: number;
   scale: number;
+  /** its hips' and shoulders' heights, where it has two arms and two legs (models/limbHeights.ts) */
+  limbs?: LimbHeights;
   stakes?: number;
   head?: Point;
   tip?: Point;
@@ -46,6 +49,7 @@ export function combatBody(id: string, model: Model): Model {
     return point;
   }
   model.animate = noAnimation;
+  data.limbs = points.limbs ?? null;
   if (points.head) model.head = at(points.head);
   if (points.tip) model.tip = at(points.tip);
   if (points.release) data.release = at(points.release);

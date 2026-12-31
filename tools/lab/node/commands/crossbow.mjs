@@ -1,11 +1,11 @@
 // `npm run lab -- crossbow`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { asText, problemsIn } from '../commandKit.mjs';
+import { asText, problemsIn, textWithSheetEach } from '../commandKit.mjs';
 import { labError } from '../errors.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
-const PARTS = ['bar', 'tap', 'spread', 'weight', 'damage'];
+const PARTS = ['bar', 'tap', 'spread', 'weight', 'night', 'damage'];
 
 /** `lab crossbow`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -56,6 +56,7 @@ export default {
       canary: Boolean(options.canary),
     });
   },
+  finish: (results, _options, session) => textWithSheetEach(results, session.outFor('crossbow'), session.browser),
   textOf: asText,
   problemsOf: problemsIn,
 };

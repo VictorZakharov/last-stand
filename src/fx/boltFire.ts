@@ -91,8 +91,19 @@ const crown = leaves((() => {
   return all;
 })());
 
+/** a bolt's streak: one straight line of light from its point (z 0) back to z -1, 1 m thick before it is scaled, hot just
+ *  behind the point and nothing at its sides and its end. (An arrow's own streak, `flight`, has a barbed head and two
+ *  strands beside it: stretched to a bolt's length and five a second, each stood in the air as a yellow kite of loose
+ *  lines; Victor: "full auto has a weird arrow animation effect", "it doesn't really fit".) */
+const streak = leaves([[1, 0, 0], [0, 1, 0]].map(([x, y]): Leaf => ({
+  steps: 8,
+  at: (t) => [0, 0, -t],
+  side: (t) => { const w = 0.5 * Math.min(1, t * 9) * (1 - 0.6 * t); return [x * w, y * w, 0]; },
+  light: (t) => { const k = Math.min(1, 0.3 + t * 8) * (1 - t) ** 1.6; return [k, k, k]; },
+})));
+
 /** What the crossbow's shots draw with, for their `warm` hooks. */
-export const warmBoltFire = (): Mesh[] => [gust, spikes, crown].map((g) => new Mesh(g, windLight(HOT, 1)));
+export const warmBoltFire = (): Mesh[] => [gust, spikes, crown, streak].map((g) => new Mesh(g, windLight(HOT, 1)));
 
 /** A mesh of light that lives `life` s, `step(k)` placing it and giving its strength; stepped once as it's made (an effect
  *  is drawn before its first update). */
@@ -104,6 +115,38 @@ function light(geo: Geometry, tint: number, gain: number, life: number, step: (m
   let t = 0;
   addEffect({
     update(dt) { t += dt; const k = Math.min(1, t / life); mat.opacity = step(mesh, k); return k < 1; },
+    dispose() { G.scene.remove(mesh); mat.dispose(); },
+  });
+}
+
+/** What a bolt in flight tells its streak. */
+interface Flying { alive: boolean; pos: Vec3; vel: Vec3; tip: number }
+const _point = new Vec3(), _on = new Vec3();
+
+/** The streak a bolt from `origin` draws behind its point, `long` m at the most and `thick` m through: gone within
+ *  `STREAK_OUT` s of its end, shrinking up into where it struck, so a stream of them never lies in the air. */
+const STREAK_OUT = 0.05;
+export function boltStreak(bolt: Flying, origin: Vec3, tint: number, long: number, thick: number, gain: number): void {
+  const mat = windLight(tint, gain), mesh = new Mesh(streak, mat), from = origin.clone();
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  G.scene.add(mesh);
+  let gone = 0;
+  addEffect({
+    update(dt) {
+      if (bolt.alive) {
+        _on.copy(bolt.vel).normalize();
+        _point.copy(bolt.pos).addScaledVector(_on, bolt.tip);
+        mesh.position.copy(_point);
+        mesh.quaternion.setFromUnitVectors(FWD, _on);
+        mesh.scale.set(thick, thick, Math.max(0.01, Math.min(long, _point.distanceTo(from))));
+        mesh.visible = true;
+      } else gone += dt;
+      const left = Math.max(0, 1 - gone / STREAK_OUT);
+      if (gone > 0) mesh.scale.z = Math.max(0.01, mesh.scale.z * left);
+      mat.opacity = left;
+      return gone < STREAK_OUT;
+    },
     dispose() { G.scene.remove(mesh); mat.dispose(); },
   });
 }

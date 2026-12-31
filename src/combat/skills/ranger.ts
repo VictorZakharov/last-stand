@@ -11,11 +11,12 @@ import { G } from '../../state';
 import { borrowProjectileMesh, spawnProjectile, type Projectile, type TrailOpts } from '../projectiles';
 import { BURN_TICK, igniteEnemy } from '../burn';
 import { hitEnemy } from '../damage';
+import { SHOT_POWER, stopFoe } from '../stopping';
 import { shotAloft } from '../aloft';
 import type { Blow } from '../fling';
 import { addEffect } from '../../fx/effects';
 import { flight, windLight as streakOf, scatter } from '../../fx/rangerWind';
-import { boltGust, boltStruck, warmBoltFire } from '../../fx/boltFire';
+import { boltGust, boltStreak, boltStruck, warmBoltFire } from '../../fx/boltFire';
 import { burst, debris } from '../../fx/particles';
 import { sfx } from '../../core/audio';
 import { groundHeight } from '../../world/arena';
@@ -539,7 +540,12 @@ export function loosing(player: Player, def: BowDef, target: Vec3, power: number
 }
 
 /** What an arrow loosed by `looseArrow` does besides its own strike. */
-export interface ArrowHooks { onHit?(enemy: Enemy, proj: Projectile): void; trail?: TrailOpts; tint?: number; /** how large a crossbow's gust and its strike's sparks are (1: a single shot's) */ fire?: number }
+export interface ArrowHooks { onHit?(enemy: Enemy, proj: Projectile): void; /** (null: none) */ trail?: TrailOpts | null; tint?: number; /** how large a crossbow's gust and its strike's sparks are (1: a single shot's) */ fire?: number;
+  /** its stopping power (combat/stopping.ts; none: a shot short of its full draw) */ stops?: number }
+
+/** A single shot's stopping power at full draw: a crossbow's bolt more than an arrow, each of a fan's less. */
+export const shotPower = (player: Player, def: BowDef): number =>
+  def.missiles > 1 ? SHOT_POWER.fan : player.gear.weapon === 'Crossbow' ? SHOT_POWER.bolt : SHOT_POWER.arrow;
 
 function borrowArrow(player: Player, dir: Vec3) {
   const mesh = borrowProjectileMesh(arrowGeometry(), arrowMat, 'projectile');
@@ -566,7 +572,7 @@ export function looseArrow(
   if (cross) boltGust(from.origin, dir, tint, fire);
   const shot = spawnProjectile({
     pos: from.origin, dir, speed: from.v, radius: 0.22, life: 4, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, level: true, point: halfLength(player), tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player, judged,
-    trail: hooks.trail ?? { color: tint, colorEnd: fan ? 0x297268 : 0x9b6030, intensity: 0.8,
+    trail: hooks.trail === null ? undefined : hooks.trail ?? { color: tint, colorEnd: fan ? 0x297268 : 0x9b6030, intensity: 0.8,
       size: fan ? 0.066 : 0.092, rate: fan ? 22 : 48, life: 0.19 },
     onHit(enemy, proj) {
       intoFoe(enemy as Enemy, proj.pos, proj.vel, proj.tip);
@@ -575,15 +581,18 @@ export function looseArrow(
       at: proj.pos,
         from: { x: proj.pos.x - proj.vel.x, z: proj.pos.z - proj.vel.z }, flight: proj.vel,
         blow: arrowBlow(enemy as Enemy, proj.pos, proj.vel, 0.9) });
-      scatter('strike', proj.pos, tint, fan ? 0.47 : 0.69);
       if (cross) boltStruck(proj.pos, proj.vel, tint, fire);
-      else burst(proj.pos, { count: 4, color: tint, speed: 2, life: 0.2, size: 0.07 });
+      else {
+        scatter('strike', proj.pos, tint, fan ? 0.47 : 0.69);
+        burst(proj.pos, { count: 4, color: tint, speed: 2, life: 0.2, size: 0.07 });
+      }
+      if (hooks.stops) stopFoe(enemy as Enemy, player, hooks.stops, proj.vel, proj.met);
       sfx.arrowHit(0.6 + 0.4 * pull);
       hooks.onHit?.(enemy as Enemy, proj);
     },
   });
-  // (a crossbow's bolt is half an arrow: a longer, brighter streak, or at 78 m/s it's gone unseen)
-  if (cross) wake(shot, from.origin, tint, 0.8 + 0.5 * fire, 3.2 + 2.4 * fire, 0.14 + 0.06 * fire);
+  // (a crossbow's bolt is half an arrow: a streak of its own, or at 78 m/s it's gone unseen)
+  if (cross) boltStreak(shot, from.origin, tint, 1.6 + 1.8 * fire, 0.05 + 0.04 * fire, 1 + 0.6 * fire);
   else wake(shot, from.origin, tint, fan ? 0.58 : 0.84, fan ? 3.7 : 2.65, 0.115);
   return shot;
 }
@@ -632,11 +641,13 @@ export const bowShot: InstantSkill = {
     // a skill may take it in step with the draw instead, `drawCurve`, so a quick shot is worth loosing)
     const damage = def.damage * pull ** (def.drawCurve ?? 2), knock = (def.knock ?? 0) * pull;
     const burn = power >= FULL_DRAW && def.burn;
-    const lit: ArrowHooks | undefined = burn ? {
+    const stops = power >= FULL_DRAW ? shotPower(player, def) : 0;
+    const lit: ArrowHooks = burn ? {
+      stops,
       tint: EMBER,
       trail: { color: 0xffad36, colorEnd: 0xce2405, intensity: 1.6, size: 0.14, rate: 105, life: 0.27 },
       onHit: (enemy) => igniteEnemy(enemy, burn.perSecond, burn.seconds, player, def),
-    } : undefined;
+    } : { stops };
     // (a volley seen coming as one: entities/evade.ts)
     const judged = new Set<Enemy>();
     for (let i = 0; i < def.missiles; i++) {
@@ -691,6 +702,7 @@ export const piercingShot: InstantSkill = {
           head: proj.onHead, at: proj.pos,
           from: { x: proj.pos.x - proj.vel.x, z: proj.pos.z - proj.vel.z }, flight: proj.vel,
           blow: arrowBlow(enemy as Enemy, proj.pos, proj.vel, full ? 1.3 : 1) });
+        if (full) stopFoe(enemy as Enemy, player, SHOT_POWER.lance * share, proj.vel, proj.met);
         scatter('strike', proj.pos, 0xff924b, full ? 1.16 : 0.66);
         burst(proj.pos, { count: 8, color: 0xffcb8d, speed: 2.4, life: 0.22, size: 0.07 });
         if (cross) boltStruck(proj.pos, proj.vel, 0xffac5e, 1.2);

@@ -16,6 +16,7 @@ import { setFxSink, fx, FX, type FxName } from '../entities/enemyAI';
 import { EVADE_HOW } from '../entities/evade';
 import { inObstacle } from '../world/collision';
 import { setDealtSink, DAMAGE_TYPES, type DealtHit } from '../combat/damage';
+import { STOPPING } from '../combat/stopping';
 import { flingFrom, flingRow } from '../combat/fling';
 import { setPropSink, setPropLife } from '../world/destructible';
 import { LOOT_MARKS, lootKindOf } from '../game/owedSpoils';
@@ -74,7 +75,7 @@ export interface WorldMessage { t: number; x?: WorldEvent[]; s?: Snapshot; hz?: 
  *  the foe getting out of the hero's attack, `evades`, deal nothing), and a kill's throw after them (`flingRow`) */
 export type HitReport = number[];
 /** a carry's kinds as its report's tail numbers them (from 1), and a foe knocked flat (`fellEnemy`) in their place */
-const CARRIES = ['grip', 'quake', 'lift', 'sweep', 'blast'] as const, FELLED = 9;
+const CARRIES = ['grip', 'quake', 'lift', 'sweep', 'blast'] as const, FELLED = 9, HOBBLED = 10;
 
 const PHASES: RunPhase[] = ['countdown', 'fighting', 'cleared', 'over'];
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -351,7 +352,8 @@ function snap(): Snapshot {
       e.id, r2(e.pos.x), r2(e.pos.z), r2(e.facing), Math.round(e.life),
       e.action?.name ?? '', r2(e.action?.t ?? 0), r2(e.action?.dur ?? 0),
       (e.frozen > 0 ? 1 : 0) | (e.chill > 0 ? 2 : 0) | (e.dazed > 0 ? 4 : 0) | (e.burning > 0 ? 8 : 0)
-        | (e.rooted > 0 ? 16 : 0) | (e.felled && !e.tossed ? (e.felled.way > 0 ? 32 : 64) : 0),
+        | (e.rooted > 0 ? 16 : 0) | (e.felled && !e.tossed ? (e.felled.way > 0 ? 32 : 64) : 0)
+        | (e.limp > 0 ? (e.limpSide > 0 ? 128 : 256) : 0) | (e.winded > 0 ? 512 : 0),
     ]),
     a: [...dealtUpTo],
   };
@@ -376,6 +378,11 @@ export function onGuestHits(p: Player, hits: HitReport[]): void {
       continue;
     }
     if (thrown[0] === FELLED && !amount) { e.fell({ x: ox, z: oz }); continue; }
+    // (limping or slowed by a shot, the side in the knock's place; no longer than a shot's own)
+    if (thrown[0] === HOBBLED && !amount) {
+      e.hobble({ limp: Math.min(STOPPING.limps, wayX), winded: Math.min(STOPPING.shoulder, wayZ), side: thrown[1] });
+      continue;
+    }
     if (burn) { e.burning = Math.max(e.burning, burn); continue; }
     if (root) { e.root(root); continue; }
     if (carry) {
@@ -414,9 +421,10 @@ function onDealt(e: Enemy, hit: DealtHit): void {
   outgoing.push([
     hitSeq, e.id, r2(hit.roll ?? hit.amount), hit.crit ? 1 : 0, DAMAGE_TYPES.indexOf(hit.type),
     r2(hit.stumble?.metres ?? hit.knock ?? 0), r2(from.x), r2(from.z), r2(hit.chill ?? 0), r2(hit.freeze ?? 0), r2(hit.daze ?? 0),
-    r2(hit.carry?.seconds ?? 0), r2(hit.carry?.way.x ?? hit.turn ?? 0), r2(hit.carry?.way.z ?? 0),
+    r2(hit.carry?.seconds ?? 0), r2(hit.carry?.way.x ?? hit.turn ?? hit.hobble?.limp ?? 0), r2(hit.carry?.way.z ?? hit.hobble?.winded ?? 0),
     hit.evade?.how ?? 0, r2(hit.evade?.x ?? 0), r2(hit.evade?.z ?? 0), r2(hit.burn ?? 0), r2(hit.root ?? 0),
-    ...(hit.fling ? flingRow(hit.fling) : hit.carry?.move ? [CARRIES.indexOf(hit.carry.move) + 1] : hit.felled ? [FELLED] : []),
+    ...(hit.fling ? flingRow(hit.fling) : hit.carry?.move ? [CARRIES.indexOf(hit.carry.move) + 1] : hit.felled ? [FELLED]
+      : hit.hobble ? [HOBBLED, hit.hobble.side ?? 0] : []),
   ]);
 }
 
@@ -632,6 +640,8 @@ function applySnapshot(s: Snapshot, at: number): void {
     if (flags & 8) e.burning = Math.max(e.burning, 0.3);
     // (its vines drawn on the copy: the bloom's own game drew them whole, combat/skills/snarebloom.ts)
     if (flags & 16) e.rooted = Math.max(e.rooted, 0.3);
+    if (flags & 384) e.hobble({ limp: 0.3, side: flags & 128 ? 1 : -1 });
+    if (flags & 512) e.winded = Math.max(e.winded, 0.3);
     if (flags & 96) e.fellToo(flags & 32 ? 1 : -1);
     if (!act) e.action = null;
     else if (!e.action || e.action.name !== act || Math.abs(e.action.t - t) > 0.2) e.action = { name: act, dur, t, events: [], cleanup: null };

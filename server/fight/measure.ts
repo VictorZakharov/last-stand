@@ -8,6 +8,7 @@ import { STAG } from '../../src/data/foes/stag';
 import { CLASS_IDS } from '../../src/data/classes';
 import { buildModel, MODELS } from '../../src/entities/models/index';
 import { type Reach, reachOf } from '../../src/entities/models/hulls';
+import { limbHeights } from '../../src/entities/models/limbHeights';
 import type { Model } from '../../src/types';
 
 // (a boss's module registers its bodies as it loads)
@@ -29,6 +30,8 @@ export const models = Object.keys(MODELS).filter((id) => !CLASS_IDS.includes(id)
 function contacts(id: string, model: Model): Contacts {
   const { root, height, joints } = model, data = root.userData;
   const points: Contacts = { height, scale: root.scale.x };
+  const limbs = limbHeights(model);
+  if (limbs) points.limbs = limbs.map(share => Math.round(share * 1000) / 1000) as typeof limbs;
   function sample(name?: string, hit = 0.5, t = hit) {
     model.animate({ t: 0, dt: 1 / 30, phase: 0, move: 0, action: name ? { name, t, hit } : null, hit: 0, dead: -1 });
     root.updateMatrixWorld(true);

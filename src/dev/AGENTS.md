@@ -26,7 +26,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   outside the room), its boards given three clears (`seedTableRecords`, which the lab's war table pictures use too)
   and `window.__table` to stand him or fly the camera; `trialsLink.ts`, `?at=trials`, takes him down into the Stone
   Chamber before the Waking Stone, and `?at=deep` on into the Guardian's Deep, the way taken as open and the chamber
-  as awake for the page alone (his quest untouched; `lab trialzoom` checks their camera); `ruinsLink.ts`,
+  as awake for the page alone (his quest untouched; `lab trialzoom` checks their camera); `rangerArmsLink.ts`,
+  `?at=crossbow`, makes the hero the Ranger and gives him the Rare Crossbow, Ember Bow and Hunting Bow he lacks, each
+  on its own; `ruinsLink.ts`,
   `?at=ruins`, stands him at the sunken stair with the Sunken Key and the ruins asleep, for E held there to play their
   waking, every reload; `trophiesLink.ts`, `?trophies=all`, opens the Hall of
   Records with all seven boss trophies, the display alone given sample counts (`lab trophies --preview`). A PR that
