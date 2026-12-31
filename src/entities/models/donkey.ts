@@ -114,6 +114,11 @@ export class Donkey {
       mesh.castShadow = casts;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
+      // The bind pose doesn't follow the cart. These skin nodes stay at
+      // the donkey's feet, with room for raised ears and a stretched neck.
+      // Keep casting parts for the same off-camera margin as the people.
+      mesh.userData.drawnOn = mesh;
+      mesh.userData.reach = 3 + (casts ? 8 : 0);
       this.root.add(mesh);
       mesh.updateMatrixWorld(true);
       mesh.bind(skeleton);

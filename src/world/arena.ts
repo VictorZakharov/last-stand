@@ -648,10 +648,6 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       placeLife.enter(shown !== 'village' || hallShown ? '' : room ? sceneOf(room) : 'village');
       placeLife.step(dt, draw);
       if (!draw) return;
-      if (G.camera) {
-        adjoining?.userData.roadDetail?.(G.camera.position);
-        if (room === 'wagon') shownGroup().userData.roadDetail?.(G.camera.position);
-      }
       if (room) {
         const { byHour } = rooms[room]!;
         rooms[room]!.update(dt, t);
@@ -666,6 +662,11 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       const outside = shown === 'village' && !room && !hallShown;
       const indoors = shown === 'village' && !outside && room !== 'wagon' && room !== 'castle';
       village.listenToRain(outside ? G.player : undefined, indoors ? hour : undefined);
+      if (G.camera) {
+        const far = scene.fog === lights.fog && lights.fog.far > 0 ? lights.fog.far : Infinity;
+        adjoining?.userData.roadDetail?.(G.camera.position, far);
+        if (room === 'wagon') shownGroup().userData.roadDetail?.(G.camera.position, far);
+      }
       // (the still shadows of its warmest lights, drawn again when what stands in it changed: shown, broken, rolled)
       // (a house's scene by its own room: walked from one of its rooms into the other, nothing it stands changed)
       const now = (room && sceneOf(room)) ?? (hallShown ? 'hall' : shown);

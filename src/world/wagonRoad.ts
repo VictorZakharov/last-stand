@@ -54,12 +54,12 @@ export function buildWagonRoad(group: Node) {
   const banks = new Node();
   banks.name = 'Highland drove road';
   const detail = wagonVerge(banks, mats, floor);
-  group.userData.roadDetail = (eye: { z: number; y: number }) => {
-    detail.show(eye.z - group.position.z, wholeView() || eye.y > 16);
+  group.userData.roadDetail = (eye: { z: number; y: number }, far: number) => {
+    detail.show(eye.z - group.position.z, wholeView() || eye.y > 16, far);
   };
   standStill(banks);
   mergeStill(banks);
   keepApart(banks);
   group.add(banks);
-  return { relief: footGrid(floor), floor };
+  return { relief: footGrid(floor), floor, detail };
 }

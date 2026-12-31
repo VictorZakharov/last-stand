@@ -245,7 +245,7 @@ function forestFloor(detail: RoadDetail, relief: Relief) {
 
 // Short drifts of gorse and heather amongst the bracken. Keep them low
 // where players can walk, taller where the woods start up the banks.
-function thickets(group: Node, relief: Relief) {
+function thickets(detail: RoadDetail, relief: Relief) {
   const rng = mulberry(29307), { shapes, sprays } = scrubKit();
   const patches = shapes.map(() => [] as { x: number; z: number; d: number; size: number }[]);
   for (let i = 0; i < 146; i++) {
@@ -282,7 +282,7 @@ function thickets(group: Node, relief: Relief) {
       bush.setColorAt(i, tint.setScalar(0.67 + 0.54 * rng()));
     });
     bush.receiveShadow = true;
-    group.add(...asGrass(bush));
+    detail.shrubs(asGrass(bush)[0]);
   }
 }
 
@@ -372,7 +372,7 @@ export function wagonVerge(group: Node, m: RoadMats, relief: Relief) {
   wagonStops(group, m, bark);
   forestFloor(detail, relief);
   woodlandFloor(group, m, relief, detail);
-  thickets(group, relief);
+  thickets(detail, relief);
   pasture(detail, relief);
   return detail;
 }

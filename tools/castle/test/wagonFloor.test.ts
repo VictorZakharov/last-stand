@@ -51,6 +51,36 @@ test('both gates retain nearby ground cover, cull distant patches and restore th
     assert.ok(visible(EAST_SILL + 15).size < grass.count / 2);
     assert.ok(visible(WAGON_END - 15).size < grass.count / 2);
     assert.equal(visible(EAST_SILL + 15, true).size, grass.count);
+    // The same positions as shrubs must persist beyond the grass cut.
+    const wood = new api.Node(), shrubs = new RoadDetail(wood);
+    shrubs.shrubs(grass);
+    const raven = new api.Node();
+    raven.position.z = 16;
+    shrubs.wildlife.push(raven);
+    shrubs.show(170, false, 135);
+    assert.ok(!raven.visible);
+    shrubs.show(160, false, 135);
+    assert.ok(raven.visible);
+    for (const far of [79, 135]) {
+      for (const z of [EAST_SILL + 26, 50, WAGON_END - 20, 80, EAST_SILL]) {
+        shrubs.show(z, false, far);
+        const seen = new Set<number>();
+        for (let i = 0; i < grass.count; i++) {
+          grass.getMatrixAt(i, pose);
+          grass.getColorAt(i, tint);
+          assert.equal(pose.elements[14] - WAGON_END, tint.r);
+          seen.add(pose.elements[14]);
+        }
+        for (let i = 0; i < grass.instanceMatrix.count; i++) {
+          const at = WAGON_END + i;
+          if (Math.abs(z - at) <= far + 4) assert.ok(seen.has(at));
+        }
+        if (z === EAST_SILL + 26) assert.ok(!seen.has(WAGON_END));
+      }
+    }
+    shrubs.show(500, true, 79);
+    assert.ok(raven.visible);
+    assert.equal(grass.count, grass.instanceMatrix.count);
   } finally {
     await vite.close();
   }

@@ -73,11 +73,11 @@ export function* wagonStage(group: Node): Generator<void | PromiseLike<unknown>,
   light();
   group.add(sky.mesh);
   keepApart(sky.mesh);
-  const { relief, floor } = buildWagonRoad(group);
+  const { relief, floor, detail } = buildWagonRoad(group);
   yield;
   const forest = yield* forestVisit(group, (x, z) => floor(x - roadX(z), z));
   obstacles.push(...roadsideStops());
-  const wildlife = yield* woodlandLife(group, obstacles, ravenLift);
+  const wildlife = yield* woodlandLife(group, obstacles, ravenLift, detail.wildlife);
   const visit = yield* roadElder(group);
   const odo = yield* wagonOdo(group);
   let talk: EscortThanks | undefined;

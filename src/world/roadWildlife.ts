@@ -65,7 +65,8 @@ function retreat(node: Node, z: number, side: number, start: number, run: number
   };
 }
 
-export function* woodlandLife(group: Node, obstacles: Obstacle[], lift?: (x: number, z: number) => void) {
+export function* woodlandLife(group: Node, obstacles: Obstacle[], lift?: (x: number, z: number) => void,
+  wildlife?: Node[]) {
   const wood = new Node();
   wood.name = 'Highwarden wildlife';
   group.add(wood);
@@ -74,6 +75,7 @@ export function* woodlandLife(group: Node, obstacles: Obstacle[], lift?: (x: num
   const floor = (x: number, z: number) => height(x, z);
   function add(node: Node, step: Step) {
     wood.add(node);
+    wildlife?.push(node);
     animals.push({ node, step, returning: false });
     step(0, 0, Infinity);
   }
