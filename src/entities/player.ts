@@ -1079,7 +1079,7 @@ export class Player {
   place(pos: Vec3, facing: number): void {
     this.pos.set(pos.x, 0, pos.z);
     this.remote.display = undefined;
-    this.remote.windup = undefined;
+    if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
     // (standing: a hero placed while walking glided on from the spot, a third of a metre)
     this.vel.set(0, 0, 0);
     this.facing = facing;
@@ -1141,7 +1141,7 @@ export class Player {
     this.sitting.clear();
     this.remote.x = this.spawn.x; this.remote.z = this.spawn.z;
     this.remote.display = undefined;
-    this.remote.windup = undefined;
+    if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
     this.vel.set(0, 0, 0);
     this.model.kit.u.uDissolve.value = 0;
     this.show(!this.away);
@@ -2577,7 +2577,8 @@ export class Player {
       const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change));
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     }
-    let action: ActionState | null = showcase ?? (this.driven ? null : this.remote.windup ?? null);
+    let action: ActionState | null = showcase;
+    if (!import.meta.env?.FIGHT_SERVER && !this.driven && !action) action = this.remote.windup ?? null;
     const d = this.dash, dashed: ActionState | null = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
     if (d?.grips?.alive) dashed!.grips = gripOn(d.grips, this.eyes, this);
     // (a cutscene walking him walks him: game/chamberWake.ts; one posing him (`scenePose`) holds him without a
