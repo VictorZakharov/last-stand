@@ -33,16 +33,27 @@ function embedded(text, required) {
   const module = new WebAssembly.Module(bytes);
   if (['name', 'sourceMappingURL', 'external_debug_info', '.debug_info', '.debug_line']
     .some(section => WebAssembly.Module.customSections(module, section).length)) return null;
-  const exported = new Set(WebAssembly.Module.exports(module).map(entry => entry.name));
-  return required.every(name => exported.has(name)) ? bytes : null;
+  const functions = new Set(WebAssembly.Module.exports(module).filter(e => e.kind === 'function').map(e => e.name));
+  return required.every(name => functions.has(name)) ? { bytes, functions } : null;
+}
+
+// Older bindings keep the interpreter with navigation. A server can leave it out
+// once the page owns it. Always require one complete interpreter, including saves.
+export function wholePose(browser, simulation) {
+  const required = ['scriptpose_new', 'scriptpose_run', 'scriptpose_fork', 'scriptpose_pose', 'scriptpose_snapshot',
+    'scriptpose_restore', '__wbg_scriptpose_free'];
+  const complete = names => required.every(name => names.has(name));
+  const absent = names => required.every(name => !names.has(name));
+  return (complete(browser) && absent(simulation)) || (complete(simulation) && absent(browser));
 }
 
 export function browserModules(text) {
   const parts = text.split('// Generated simulation bindings.');
   if (parts.length !== 2) return null;
   const browser = embedded(parts[0], ['compilePose', 'packClusters', 'panelCss', 'mail_render', 'device_pump']);
-  const simulation = embedded(parts[1], ['flowField', 'solveFlow', 'scriptpose_run', 'scriptpose_snapshot', 'scriptpose_restore']);
-  return browser && simulation ? { browser, simulation } : null;
+  const simulation = embedded(parts[1], ['flowField', 'flowGrid', 'solveFlow']);
+  if (!browser || !simulation || !wholePose(browser.functions, simulation.functions)) return null;
+  return { browser: browser.bytes, simulation: simulation.bytes };
 }
 
 /** Catch wrong files written under a valid name and accidental inline source maps too. */
