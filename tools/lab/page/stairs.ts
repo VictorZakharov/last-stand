@@ -115,9 +115,13 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     }
     const rise = (G.player.obj.position.y - start) * (down ? -1 : 1);
     lines.push(`${label} quickest knee ${(kneeSpeed * 180 / Math.PI).toFixed(1)} deg at ${kneeFrame}`);
-    if (kneeSpeed > Math.PI / 10) lines.push(`${label} bends ${steps.slice(Math.max(0, kneeFrame - 3), kneeFrame + 3).join(', ')}`);
+    if (kneeSpeed > Math.PI / 10) {
+      const near = steps.slice(Math.max(0, kneeFrame - 3), kneeFrame + 3);
+      lines.push(`${label} bends ${near.join(', ')}`);
+    }
     lines.push(`${label} sole below tread ${(depth * 100).toFixed(1)} cm at ${worst}, `
-      + `both boots up ${flight} frames, highest gap ${(gap * 100).toFixed(1)} cm, peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
+      + `both boots up ${flight} frames, highest gap ${(gap * 100).toFixed(1)} cm, `
+      + `peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
     lines.push(`${label}: ${f} frames, ${rise.toFixed(2)} m, least distance below hip (m): knee ${(-knee).toFixed(2)}, `
       + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
     if (!(Math.abs(rise - height) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
@@ -126,6 +130,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     if (lab.player.cls.id === 'warrior') {
       if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
       if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
+      if (flight > 6) problems.push(`${label} both soles off the steps for ${flight} frames`);
     }
     // The knee can come level with the hip on a high step. The heel must stay well below it,
     // particularly on descent, and the shin should never fold right back against the thigh.
