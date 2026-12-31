@@ -209,12 +209,12 @@ const COMPUTE_BOOTING = new Set(['particles', 'cut', 'place', 'pool cut', 'volum
 /** the labels of the engine's pipelines that draw a result it keeps (a map's levels, `mips.rs`; the light cache's
  *  bake; the fog's sight map, drawn only as its rays change; the logo's wind, `wind.rs`'s two, named by their
  *  vertex entries; the sun's still shadow put back; the lamps' shadow faces, `gpu/lamps.rs`; the clustered meshes cast into the sun's still map, `pulled shadow`,
- *  gpu/cut_sun.rs), made as the engine
- *  starts (`Gpu::new`, the wind's as the logo's field is readied) and first drawn with seconds later: compiled aside too, and made on the spot if a pass sets one
- *  before it's ready (`StandIn.now`), so none of their draws is ever left out. Made there and then, they were
- *  about 160 ms of the GPU's process's main thread on a return's loading screen, the compositor drawing nothing. */
+ *  gpu/cut_sun.rs), the map's shapes and temporal history. Map layout asks for three pipelines together
+ *  at "Kindling the lamps". Compiling them synchronously blocked Chrome's GPU thread for 2.1 s.
+ *  Compile these ahead of use, falling back to synchronous creation if a pass sets one before it's ready
+ *  (`StandIn.now`). Skipping even a single draw can leave a blank map or invalid history. */
 export const KEPT: ReadonlySet<string> = new Set(['mips', 'bake', 'sight map', 'vs_point', 'vs_home', 'shadow restore', 'lamps',
-  'pulled shadow']);
+  'pulled shadow', 'shapes', 'shapes painted', 'temporal resolve']);
 
 /** Whether `descriptor` is compiled aside: a scene pipeline always, one drawn every frame while the boot is on and
  *  only with a layout of its own. One whose layout is its shader's (`auto`) is asked for its bind groups' layouts
