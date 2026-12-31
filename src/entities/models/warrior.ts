@@ -5423,7 +5423,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       // (nor the last strides of a run, his boots still coming down under him as he strikes: 39 cm there)
       const recover = (lone || chainedLast) && t - cutT < 1 && stood && a?.under?.name !== 'charge';
       const down = st.chairStep ? undefined : legs.feet.map((foot) => legs.downWithin(foot, EASED_OVER));
-      legEase.update(j, dt, !fp && (!!st.chairStep || recover), down);
+      const stairs = j.root.userData.onStairs && !a && !st.sit && !st.over && !st.puts;
+      if (!stairs) legEase.update(j, dt, !fp && (!!st.chairStep || recover), down);
       // (eased between two poses an ankle bent past what either asks)
       if (!fp && lone && ROM_ON) {
         clampAnkle(j.ankleL.quaternion, true, true, true);
@@ -5431,9 +5432,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       }
       // groundFeet shortens a stair stride at the hip and levels the ankle.
       // Check the corners of the boot in that pose, after both adjustments.
-      if (j.root.userData.onStairs && !a && !st.sit && !st.over && !st.puts) {
+      if (stairs) {
         legs.clearSole(0, 0);
         legs.clearSole(1, 0);
+        legEase.update(j, dt, true, down);
       }
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)

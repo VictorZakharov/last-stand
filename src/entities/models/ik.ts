@@ -806,7 +806,7 @@ const _rootAt = new Vec3(), _rootScale = new Vec3(), _facing = new Vec3();
 const _runSwing = new Vec2(), _runLeft = new Vec2(), _runLands = new Vec2();
 const _runNow = new Vec2();
 const _velocity = new Vec3(), _spot = new Vec3(), _ankleAt = new Vec3();
-const _point = new Vec3(), _target = new Vec3(), _toFoot = new Vec3();
+const _point = new Vec3(), _target = new Vec3(), _toFoot = new Vec3(), _stepHip = new Vec3();
 const _airAt = new Vec3(), _peelAt = new Vec3(), _candidate = new Vec3();
 const _hipNext = new Vec3(), _legGone = new Vec3(), _legTo = new Vec3(), _peelFrom = new Vec3(), _footAt = new Vec3();
 const _hipsForward = new Vec3();
@@ -3533,26 +3533,45 @@ export class LegIK {
 
   /** Account for the finished boot roll and pitch. Raise a corner still
    * below a tread by bending the knee, keeping the foot's heading. */
-  clearSole(i: number, margin: number): void {
+  clearSole(i: number, margin: number, bendLimit = Infinity): void {
     const shape = this.shape?.[i];
     if (!shape) return;
     const { thigh, knee, ankle } = this.legs[i], j = this.j;
     const half = (shape.heel + shape.toe) * SOLE_HALF;
+    const a = j.P.thighL, b = j.P.shinL;
+    const stairs = j.root.userData.onStairs;
     for (let pass = 0; pass < 3; pass++) {
       ankle.updateWorldMatrix(true, false);
+      const target = ankle.getWorldPosition(_target);
+      const hip = thigh.getWorldPosition(_stepHip);
+      const high = hip.y - 0.45 * (a + b) * this.frame.scale;
       let lift = 0;
       for (let c = 0; c < 4; c++) {
         const p = _corner.set(c & 1 ? half : -half, -shape.sole, c & 2 ? shape.toe : -shape.heel);
         p.applyMatrix4(ankle.matrixWorld);
         lift = Math.max(lift, groundHeight(p.x, p.z) + margin - p.y);
       }
-      if (lift < 0.001) return;
+      if (lift < 0.001 && (!stairs || target.y <= high)) return;
       ankle.getWorldQuaternion(_above);
-      const target = ankle.getWorldPosition(_target);
       target.y += lift;
+      if (stairs && target.y > high) {
+        // A toe over a second riser can ask for the knee above the belt.
+        // Bring this step closer before lifting it to the higher tread.
+        target.y = high;
+        target.x += (hip.x - target.x) * 0.38;
+        target.z += (hip.z - target.z) * 0.38;
+      }
       j.hips.worldToLocal(target);
-      const pole = j.hips.worldToLocal(knee.getWorldPosition(_pole)).sub(thigh.position);
-      reachArm(thigh, knee, j.P.thighL, j.P.shinL, target, pole, -1);
+      if (bendLimit < Math.PI && target.z < thigh.position.z) {
+        // In a bank, carry the trailing boot a little farther behind at
+        // toe-off if lifting it straight up would wrench the knee shut.
+        const lengthSq = a * a + b * b + 2 * a * b * Math.cos(bendLimit);
+        const back = Math.sqrt(Math.max(0, lengthSq - (target.x - thigh.position.x) ** 2 - (target.y - thigh.position.y) ** 2));
+        target.z = Math.min(target.z, thigh.position.z - back);
+      }
+      const pole = stairs ? _pole.set(i ? -0.08 : 0.08, 0, 1)
+        : j.hips.worldToLocal(knee.getWorldPosition(_pole)).sub(thigh.position);
+      reachArm(thigh, knee, a, b, target, pole, -1);
       ankle.quaternion.copy(knee.getWorldQuaternion(_tip).invert().multiply(_above));
       clampAnkle(ankle.quaternion, i === 0, true);
     }
