@@ -13,7 +13,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   the last human out, hero or mob, takes them along. They take the slots after the human heroes', possess nothing,
   vote Continue and find no loot. The native server refuses a start with `ai`, and there a player's game plays them.
 - `arenaLooks.ts`, `yard.ts` stand in for what only a page draws or the village has: the painted maps, the fires, the
-  trees' simple shapes, the training yard's fence. Keep a bonfire's solid logs, skip its smoke, embers and
+  trees' simple shapes, the training yard's fence and the three village staircases. Keep the whole
+  `entities/stairFlight` lookup out of the room. It reads the hall, ruins and loft plans at load time.
+  Keep a bonfire's solid logs, skip its smoke, embers and
   timer in both servers. The headless arenas skip the sky, floor art,
   contact shadows and the forest's ground cover. Keep the two pauses there for the room's setup clock. Saplings
   use separate seeds. Walls and prop surfaces still matter to collision, including the top grids.
