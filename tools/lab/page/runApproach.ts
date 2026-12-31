@@ -1,5 +1,6 @@
 // Keep the movement key down past arrival. Releasing it would test the ordinary run stop.
 import { cameraYaw, settleCamera, turnBy } from '../../../src/core/renderer';
+import { breaches, drawnHand, measureBody, type Breach } from '../../../src/entities/models/anatomy';
 import { G } from '../../../src/state';
 import { CleaveInputs } from './cleaveInputs';
 import { capture } from './cleaveShowcase';
@@ -19,10 +20,19 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   await lab.setup({ ...gear, wear: [], view: 'third', tune: take.tune });
   const lane = clearLane([-14, 14], 0, { long: 19, wide: 6 });
   const controls = new CleaveInputs('Greataxe', false, true);
+  let course = '';
+  const outside = new Map<string, { joint: Breach; at: string }>();
   const step = async (tick: number, keys: string[], film = true) => {
     const hero = lab.player;
     const input = { keys, aim: hero.pos.clone().addScaledVector(waysOf(hero.facing).forward, 8), m0: false };
     await lab.step(1, () => input);
+    const j = hero.model.joints!;
+    for (const joint of breaches(measureBody(j, { L: drawnHand(j.handL), R: drawnHand(j.handR) }), 5)) {
+      if (joint.by <= (outside.get(course)?.joint.by ?? 0)) continue;
+      const hip = j.hips.getWorldPosition(new Vec3());
+      const at = `frame ${tick}, speed ${fmt(hero.vel.length())}, hip ${fmt(hip.y * 100)} cm`;
+      outside.set(course, { joint, at });
+    }
     if (film && !take.measure && tick % 2 === 0) {
       controls.read(tick, input, lab, false);
       moments.push(capture(lab, moments.length, controls, true, 0.87));
@@ -35,6 +45,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   const pace = runner.stats.moveSpeed;
   try {
     for (const speed of [pace / 2, pace]) {
+      course = 'S at ' + fmt(speed);
       runner.stats.moveSpeed = speed;
       runner.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
       turnBy(lane.facing - Math.PI - cameraYaw());
@@ -70,6 +81,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   try {
     for (const walking of [true, false]) {
       const name = walking ? 'walk' : 'run';
+      course = name;
       hero.stats.moveSpeed = walking ? 2 : full;
       hero.place(new Vec3(0, 0, fountain + (walking ? 3.4 : 8)), Math.PI);
       turnBy(Math.PI / 2 - cameraYaw());
@@ -108,5 +120,8 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
       if (exit < 0.45) problems.push(name + ': stuck on turning away');
     }
   } finally { hero.stats.moveSpeed = full; }
+  for (const [name, { joint, at }] of outside) {
+    problems.push(`${name}: ${joint.name} ${fmt(joint.value)} deg at ${at}`);
+  }
   return { text: lines.join('\n'), moments, problems };
 }
