@@ -3516,7 +3516,6 @@ export class LegIK {
     }
     else if (this.runner && ROM_ON && this.shape) this.standOnEdge(g, f, i);
     else clampAnkleRoll(ankle.quaternion, i === 0);
-    if (this.j.root.userData.onStairs && !f.own) this.clearSole(i, 0);
     const tipped = this.tipOf(this.legs[i]);
     f.tipTurned = tipped - f.tip;
     f.tip = tipped;

@@ -45,11 +45,19 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, bump = 0, velocity = 0, previous = 0;
     let worst = '';
-    for (; f < 390 && settled < 30; f++) {
+    let kneeSpeed = 0, kneeFrame = 0, angleL = 0, angleR = 0;
+    for (; f < 420 && settled < 30; f++) {
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
       await lab.step(1, () => ({ keys: settled ? [] : ['w'] }));
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
+      const change = Math.max(Math.abs(j.kneeL.rotation.x - angleL), Math.abs(j.kneeR.rotation.x - angleR));
+      if (f && change > kneeSpeed) {
+        kneeSpeed = change;
+        kneeFrame = f;
+      }
+      angleL = j.kneeL.rotation.x;
+      angleR = j.kneeR.rotation.x;
       const pelvis = j.hips.getWorldPosition(new Vec3()).y;
       if (f > 1) bump = Math.max(bump, Math.abs(pelvis - previous - velocity));
       velocity = pelvis - previous;
@@ -90,6 +98,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       }
     }
     const rise = (G.player.obj.position.y - start) * (down ? -1 : 1);
+    lines.push(`${label} quickest knee ${(kneeSpeed * 180 / Math.PI).toFixed(1)} deg at ${kneeFrame}`);
     lines.push(`${label} sole below tread ${(depth * 100).toFixed(1)} cm at ${worst}, `
       + `both boots up ${flight} frames, peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
     lines.push(`${label}: ${f} frames, ${rise.toFixed(2)} m, least distance below hip (m): knee ${(-knee).toFixed(2)}, `

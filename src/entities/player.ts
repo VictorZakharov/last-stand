@@ -1079,6 +1079,7 @@ export class Player {
 
   /** Stand at a spot facing a direction, as if always there. */
   place(pos: Vec3, facing: number): void {
+    this.onStairs = false;
     this.pos.set(pos.x, 0, pos.z);
     this.remote.display = undefined;
     if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
@@ -2590,7 +2591,10 @@ export class Player {
       const leg = legLength(this.model);
       const goalSpeed = this.dash ? 0 : Math.hypot(this.goal.x, this.goal.z);
       const change = legs?.runner;
-      const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change));
+      // A level walking stride spans three or four narrow treads. Shorten
+      // it on a staircase, winding down with the last step on the landing.
+      const stairRate = this.onStairs ? Math.PI * Math.min(2.75, Math.max(goalSpeed, gs) / 0.43) : 0;
+      const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change), stairRate);
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     }
     let action: ActionState | null = showcase;
