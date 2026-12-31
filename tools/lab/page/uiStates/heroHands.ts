@@ -5,11 +5,13 @@ import { makeItem } from '../../../../src/loot/items';
 import { G } from '../../../../src/state';
 import { handAtRest } from '../hands';
 import type { Pictured } from '../lab';
+import { countsOf } from '../studio';
 import { closeHeroes, openHeroes } from '../uiHeroes';
 import { asked, caught, type Steps } from '../uiKit';
 
 const hands: Pictured[] = [];
 const closeUps: Pictured[] = [];
+const detail: string[] = [];
 const problems: string[] = [];
 const twisted = { name: 'thumbnail turned in', what: 'the Ranger’s thumbnail faces into his hand' };
 const hooked = { name: 'finger still hooked', what: 'the little finger stayed curled up at rest' };
@@ -18,7 +20,7 @@ const STATE: Steps = {
   whenNamed: true,
   screen: '1280x720@1',
   async open(lab) {
-    hands.length = closeUps.length = problems.length = 0;
+    hands.length = closeUps.length = problems.length = detail.length = 0;
     await openHeroes(lab);
     for (const [i, { hero, profile, id }] of hallSlots().entries()) {
       if (!hero) throw new Error('Missing hero ' + id);
@@ -66,13 +68,26 @@ const STATE: Steps = {
         const view = G.camera.view;
         try {
           const distance = 0.69;
-          const views = ['front', side === 'L' ? 'left' : 'right'] as const;
-          const tiles = views.flatMap(angle => {
+          const capture = (angle: 'front' | 'left' | 'right', turn = 0) => {
             // The renderer restores the hall's offset after each capture.
             G.camera.view = null;
-            const turn = id === 'ranger' && shown.holds && angle === 'front' ? 0.72 : 0;
-            return lab.capture([angle], { at, distance, facing: hero.facing + turn });
-          });
+            return lab.capture([angle], { at, distance, facing: hero.facing + turn })[0];
+          };
+          const tiles = [capture('front', id === 'ranger' && shown.holds ? 0.72 : 0),
+            capture(side === 'L' ? 'left' : 'right')];
+          if (shown === hand) {
+            tiles.push({ ...capture('front', hand.s * Math.PI / 4), view: 'quarter' });
+            const actual = countsOf(hand.vis).triangles;
+            const original = G.camera.position.distanceTo(player.obj.position);
+            try {
+              player.farDetail.update(0);
+              const whole = countsOf(hand.vis).triangles;
+              detail.push(id + ' hand triangles in hall ' + actual + ', full ' + whole);
+              tiles.push({ ...capture('front'), view: 'full' });
+            } finally {
+              player.farDetail.update(original);
+            }
+          }
           closeUps.push({ label: id + (shown === hand ? '-free' : '-grip'), tiles, notes: [] });
         } finally {
           G.camera.view = view;
@@ -82,7 +97,7 @@ const STATE: Steps = {
     }
   },
   close: closeHeroes,
-  check: () => ({ lines: hands.map(h => h.label), problems }),
+  check: () => ({ lines: detail, problems }),
   pictures: async () => [...hands, ...closeUps],
   canary: caught(twisted, hooked),
 };
