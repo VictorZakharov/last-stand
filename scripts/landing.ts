@@ -107,7 +107,7 @@ export function landingSkills(): Plugin {
         if (ctx.path === '/heroes.html') return heroGuide(html, skillsOf, icon, size);
         return html.replace(/<!-- skills: (\w+) -->/g, (_, hero: string) => {
           const buttons = skillsOf(hero).map(({ impl: id, name, desc }, index) => {
-            return `<a href="./heroes.html#${hero}/${id}" draggable="false" aria-label="${attribute(name)}" data-active="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' inert'}>
+            return `<a href="./heroes#${hero}/${id}" draggable="false" aria-label="${attribute(name)}" data-active="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' inert'}>
                   ${icon(id)}
                 </a>`;
           });

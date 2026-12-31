@@ -68,8 +68,8 @@ async function offlineRoutes(page, url) {
     }
   });
   const tab = await context.newPage();
-  const routes = [[url, 'id="overview"'], [url + 'heroes.html', 'data-skill="tempest"'],
-    [url + 'pictures.html', 'class="pictures"'],
+  const routes = [[url, 'id="overview"'], [url + 'heroes#warrior/tempest', 'data-skill="tempest"'],
+    [url + 'pictures', 'class="pictures"'],
     [start + '?net=local', 'id="loading"']];
   for (const [address, marker] of routes) {
     const response = await tab.goto(address, { waitUntil: 'commit', timeout: 8000 });
@@ -390,7 +390,7 @@ async function checkHeroes(page, url, folder, film) {
   });
   for (const face of await page.locator('.classes .painting').all()) await checkFraming(face);
   await page.locator('.warrior [data-effect]').first().click();
-  await page.waitForURL(url + 'heroes.html#warrior/tempest');
+  await page.waitForURL(url + 'heroes#warrior/tempest');
   await page.locator('[data-skill="tempest"]:visible').waitFor();
   const guide = page.locator('[data-hero]:visible');
   await page.evaluate(() => document.fonts.ready);
@@ -500,10 +500,12 @@ async function checkPictures(page, url, folder, film) {
   await page.route('**/traces/online', route =>
     route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
   await page.goto(url);
-  const address = url + 'pictures.html';
+  const address = url + 'pictures';
   if (await page.locator('#gameplay a').evaluate(a => a.href) !== address) throw Error('Gameplay link');
-  await page.locator('nav a[href$="pictures.html"]').click();
+  await page.locator('nav a[href="./pictures"]').click();
   await page.waitForURL(address);
+  await page.reload();
+  if (page.url() !== address) throw Error('Reload changed the Pictures URL');
   await page.evaluate(() => document.fonts.ready);
   const thumbs = page.locator('.shots img');
   const originals = await thumbs.evaluateAll(async images => {
@@ -527,8 +529,9 @@ async function checkPictures(page, url, folder, film) {
     if (count < (width >= 1024 ? 16 : 4) || overflow)
       throw Error('Gallery does not fit at ' + width);
   }
-  await page.locator('.page-links a[href$="heroes.html"]').tap();
-  await page.locator('header a[href$="pictures.html"]').tap();
+  await page.locator('.page-links a[href="./heroes"]').tap();
+  await page.waitForURL(url + 'heroes');
+  await page.locator('header a[href="./pictures"]').tap();
   await page.waitForURL(address);
   await thumbs.first().tap();
   const full = page.locator('#gallery[open] img[aria-hidden="false"]');

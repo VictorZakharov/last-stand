@@ -163,8 +163,7 @@ self.addEventListener('fetch', (e) => {
   // OAuth's return window must never bootstrap the game, even if the network drops on the way back.
   const route = url.pathname.slice(SCOPE.length);
   const fallback = route === 'google-signin.html' ? './google-signin.html'
-    : route === 'heroes.html' ? './heroes.html'
-    : route === 'pictures.html' ? './pictures.html'
+    : route === 'heroes' || route === 'pictures' ? './' + route + '.html'
     : route === 'play' || route === 'play.html' ? './play.html' : './';
   e.respondWith(req.mode === 'navigate' ? page(e, fallback) : file(req));
 });
