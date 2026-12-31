@@ -4,13 +4,27 @@ import type { GrownBody } from './growing';
 // fingertip in that pose, once in the worker, before the levels are built.
 export function shadeFingers({ parts, names, rest }: GrownBody): void {
   const finger = names.map(name => /^finger[1-5]-([123])\.[LR]$/.exec(name)?.[1]);
+  const hand = names.map(name => /^hand\.[LR]$/.test(name));
   for (const { kind, mesh, joints, weights } of parts) {
     if (kind !== 9) continue; // bare skin only
-    const { colors, positions, normals } = mesh;
+    const { colors, positions, normals, indices } = mesh;
+    // Average the steep shading on the tendons into the adjacent skin.
+    // Keep the silhouette, finger webs and points of contact untouched.
+    const soft = new Float32Array(normals.length);
+    for (let t = 0; t < indices.length; t += 3) {
+      for (let c = 0; c < 3; c++) {
+        const a = indices[t + c] * 3, b = indices[t + (c + 1) % 3] * 3;
+        for (let axis = 0; axis < 3; axis++) {
+          soft[a + axis] += normals[b + axis];
+          soft[b + axis] += normals[a + axis];
+        }
+      }
+    }
     for (let i = 0, p = 0; i < joints.length; i += 4, p += 3) {
-      let flush = 0, pad = 0, nx = 0, ny = 0, nz = 0;
+      let flush = 0, pad = 0, palm = 0, nx = 0, ny = 0, nz = 0;
       for (let k = i; k < i + 4; k++) {
         const joint = joints[k], section = finger[joint];
+        if (hand[joint]) palm += weights[k];
         if (!section || !weights[k]) continue;
         const x = positions[p] - rest[3 * joint], y = positions[p + 1] - rest[3 * joint + 1];
         const z = positions[p + 2] - rest[3 * joint + 2];
@@ -28,8 +42,12 @@ export function shadeFingers({ parts, names, rest }: GrownBody): void {
         }
         if (section === '3') pad += weights[k] * (1 - near);
       }
-      if (!flush && !pad) continue;
-      if (flush) {
+      if (!flush && !pad && !palm) continue;
+      if (palm || flush) {
+        const mix = (1.9 * palm + flush) / (Math.hypot(soft[p], soft[p + 1], soft[p + 2]) || 1);
+        nx += mix * soft[p];
+        ny += mix * soft[p + 1];
+        nz += mix * soft[p + 2];
         nx += normals[p];
         ny += normals[p + 1];
         nz += normals[p + 2];
@@ -38,9 +56,10 @@ export function shadeFingers({ parts, names, rest }: GrownBody): void {
         normals[p + 1] = ny / length;
         normals[p + 2] = nz / length;
       }
-      colors[i] *= 1 + 0.04 * flush + 0.04 * pad;
-      colors[i + 1] *= 1 - 0.045 * flush + 0.035 * pad;
-      colors[i + 2] *= 1 - 0.05 * flush + 0.02 * pad;
+      const tone = palm + flush + pad;
+      colors[i] *= 1 + 0.12 * tone;
+      colors[i + 1] *= 1 + 0.18 * tone - 0.04 * flush;
+      colors[i + 2] *= 1 + 0.09 * tone;
     }
   }
 }

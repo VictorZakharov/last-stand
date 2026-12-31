@@ -515,7 +515,7 @@ export function relaxHand(h: HandJoints, share = 1, dressed = false): void {
   h.f.forEach(({ j }, i) => {
     const curl = 0.30 + i * 0.035;
     j[0].rotation.x += (0.04 + i * 0.04 - j[0].rotation.x) * share;
-    j[0].rotation.z += (-s * (i - 1.5) * 0.008 - j[0].rotation.z) * share;
+    j[0].rotation.z += (-s * (i - 1.5) * (dressed ? 0.036 : 0.008) - j[0].rotation.z) * share;
     j[1].rotation.x += (curl - j[1].rotation.x) * share;
     j[2].rotation.x += (curl * 0.65 - j[2].rotation.x) * share;
   });
