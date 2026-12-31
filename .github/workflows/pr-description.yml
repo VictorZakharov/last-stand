@@ -27,8 +27,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # (main's history too: the changed files are diffed from where the branch left main)
-          fetch-depth: 0
+          # The merge's first parent is the base used to compute its changed files.
+          fetch-depth: 2
 
       - name: Check the description's pictures
         env:
@@ -38,4 +38,4 @@ jobs:
         run: |
           draft=""
           if [ "$DRAFT" = "true" ]; then draft="--draft"; fi
-          node scripts/pr-body.mjs --base origin/${{ github.base_ref }} --labels "$LABELS" $draft
+          node scripts/pr-body.mjs --base ${{ github.event.pull_request.base.sha }} --labels "$LABELS" $draft

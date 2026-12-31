@@ -18,45 +18,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Test, type-check and build
+  source:
+    name: Check engine source in every PR commit
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 2
     steps:
-      - name: Check out pull request
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # (main's history too: the shared files step diffs from where the branch left main)
-          fetch-depth: 0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Reject engine source in every PR commit
+      # Only the policy and changed engine artifacts need file contents. Fetch both histories
+      # without a working tree so even a file added and removed within the PR is checked.
+      - name: Run the base commit's policy before any dependency install
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
-          # Use main's policy, even if the PR also changes the package inventory.
-          # The introduction of this check is the one run without a copy on main.
-          if git cat-file -e "$BASE:scripts/engine-source.mjs" 2>/dev/null; then
-            git show "$BASE:scripts/engine-source.mjs" > "$RUNNER_TEMP/engine-source.mjs"
-            node "$RUNNER_TEMP/engine-source.mjs" "$BASE" "$HEAD"
-          else
-            node scripts/engine-source.mjs "$BASE" "$HEAD"
-          fi
+          git init -q
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --filter=blob:none origin "$BASE" "$HEAD"
+          git show "$BASE:scripts/engine-source.mjs" > "$RUNNER_TEMP/engine-source.mjs"
+          node "$RUNNER_TEMP/engine-source.mjs" "$BASE" "$HEAD"
 
-      - name: Install dependencies
-        run: npm ci
+  patch:
+    name: Patch player and room
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - &checkout
+        name: Check out pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      # Keep these in the required job. A green browser preview says nothing
-      # about the standalone room, its byte limit or recovery from a save.
+      - &node
+        name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - &install
+        name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
       - name: Patch server - type-check, enforce the 1,000,000 byte limit and verify the player
         run: npm run build:patch
 
@@ -66,14 +74,29 @@ jobs:
           server/patch/crowd.test.mjs server/patch/groups.test.mjs server/patch/link.test.mjs
           server/patch/native.test.mjs server/patch/pack.test.mjs server/patch/roomBuild.test.mjs
 
+  standards:
+    name: Standards and furniture
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      # The PR merge and its parents suffice for every comparison to the event's base.
+      - name: Check out the merge and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - *node
+      - *install
+
       - name: Say which shared files the PR touches
-        run: node scripts/hubs.mjs origin/${{ github.base_ref }}
+        run: node scripts/hubs.mjs ${{ github.event.pull_request.base.sha }}
 
       - name: Say what the room builders and the workers load of the page (#1506)
         run: npm run check:worker-imports
 
       - name: Check the engine's build names its Bulwark commit
-        run: node scripts/engine-pkg.mjs origin/${{ github.base_ref }}
+        run: node scripts/engine-pkg.mjs ${{ github.event.pull_request.base.sha }}
 
       - name: Check no file of the game or the lab imports three.js
         run: npm run check:three
@@ -87,11 +110,11 @@ jobs:
       - name: Check every server image holds the modules and packages it runs
         run: npm run check:images
 
-      - name: Check the standards (What's new, shaders, the notes' size, binary assets)
+      - name: Check standards including tools style
         env:
           PR: ${{ github.event.pull_request.number }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-        run: node scripts/standards.mjs --base origin/${{ github.base_ref }} --pr "$PR" --labels "$LABELS"
+        run: node scripts/standards.mjs --base ${{ github.event.pull_request.base.sha }} --pr "$PR" --labels "$LABELS"
 
       - name: Check every music track is packaged as the music tool packages it
         run: npm run check:music
@@ -99,11 +122,21 @@ jobs:
       - name: Test the checks' own rules
         run: npm run checks:test
 
+      - name: Check no piece of the furniture floats or flickers (where the PR changes it)
+        run: npm run lab -- furniturefaults --since ${{ github.event.pull_request.base.sha }}
+
+  tests:
+    name: Lab, game and tool tests
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - *checkout
+      - *node
+      - *install
+
       - name: Test the lab's own code
         run: npm run lab:test
-
-      - name: Check no piece of the furniture floats or flickers (where the PR changes it)
-        run: npm run lab -- furniturefaults --since origin/${{ github.base_ref }}
 
       - name: Test the rules of chess and its stakes at the tavern
         run: npm run chess:test
@@ -132,6 +165,16 @@ jobs:
       - name: Test the castle studio's checks
         run: npm run castle:test
 
+  services:
+    name: Traces, saves and game build
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - *checkout
+      - *node
+      - *install
+
       - name: Install the traces page's build
         run: npm ci --prefix server/traces/web
 
@@ -144,21 +187,46 @@ jobs:
       - name: Test the saves service
         run: npm run saves:test
 
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Verify asset paths
+        run: npm run check:pages
+
+  rooms:
+    name: Relay and fight service
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - *checkout
+      - *node
+      - *install
+
       - name: Install the relay's packages
         run: npm ci --prefix server/relay
 
       - name: Test the relay's rooms
         run: npm run relay:test
 
-      - name: Test the fight service's headroom
-        run: npm run fight:test
+      # pvp.test.mjs builds the deployment config and runs the resulting worker.
+      - name: Build and test the fight service
+        run: |
+          npm run fight:test
+          test -s server/fight/dist/fight.js
 
-      # The fight service's image builds this at deploy: a swap missing an export the fight imports fails it there.
-      - name: Build the fight service
-        run: npm run fight:build
-
-      - name: Type-check and build
-        run: npm run build
-
-      - name: Verify asset paths
-        run: npm run check:pages
+  # Branch protection requires this exact name. A skipped dependency must not skip the gate.
+  check:
+    name: Test, type-check and build
+    if: always() && github.event.pull_request.user.login != 'dependabot[bot]'
+    needs: [source, patch, standards, tests, services, rooms]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            test "$result" = success || exit 1
+          done
