@@ -34,7 +34,7 @@ float clouds(vec2 p) {
 void main() {
   vec2 pos = uv * size;
   vec2 grid = (pos / cell + 1.5) / vec2(textureSize(flow, 0));
-  vec2 shift = (texture(flow, grid).rg * 255. - 128.) * (cell / 8.);
+  vec2 shift = texture(flow, grid).rg * cell;
   vec2 p = (pos - shift) / clamp(size.y * .42, 230., 440.);
   p.y *= 1.36;
   p += vec2(-.032, .064) * time;
@@ -46,7 +46,7 @@ void main() {
   float fine = clouds(q * 2.4 + 2.8*broad + vec2(time * .056, 0.));
   float smoke = smoothstep(.37, .78, broad * .62 + fine * .38);
   float edge = smoothstep(.15, .55, abs(uv.x - .5));
-  float alpha = smoke * (.13 + .105 * edge + .045 * uv.y);
+  float alpha = smoke * (.18 + .1 * edge + .03 * uv.y);
   vec3 ash = mix(vec3(.50,.40,.35), vec3(.86,.57,.33), broad * uv.y);
   color = vec4(ash * alpha, alpha);
 }`;
@@ -86,10 +86,11 @@ function renderer(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(place('size'), innerWidth, innerHeight);
       gl.uniform1f(place('cell'), wake.cell);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, wake.width, wake.height, 0, gl.RG, gl.UNSIGNED_BYTE, wake.offsets);
+      // Settled strokes accumulate. RG8 used to clip their travel and step by a whole pixel.
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, wake.width, wake.height, 0, gl.RG, gl.FLOAT, wake.offsets);
     },
     draw(seconds: number, wake?: Wake) {
-      if (wake) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wake.width, wake.height, gl.RG, gl.UNSIGNED_BYTE, wake.offsets);
+      if (wake) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wake.width, wake.height, gl.RG, gl.FLOAT, wake.offsets);
       gl.uniform1f(clock, seconds);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
@@ -103,7 +104,7 @@ export function installSmoke(): void {
   canvas.className = 'smoke';
   canvas.setAttribute('aria-hidden', 'true');
   let render: ReturnType<typeof renderer>, wake: Wake;
-  let frame = 0, last = 0, seconds = 0, moving = 0;
+  let frame = 0, last = 0, seconds = 0, moving = 0, width = 0, height = 0;
   let previous: PointerEvent | undefined;
 
   function draw(now: number): void {
@@ -114,8 +115,7 @@ export function installSmoke(): void {
     seconds += dt / 1000;
     if (moving > 0) {
       moving -= dt;
-      if (moving <= 0) wake.offsets.fill(128);
-      else wake.step(dt * .06);
+      wake.step(dt * .06);
       render!.draw(seconds, wake);
     } else render!.draw(seconds);
   }
@@ -123,15 +123,20 @@ export function installSmoke(): void {
   function reset(): void {
     previous = undefined;
     if (frame) cancelAnimationFrame(frame);
-    frame = moving = 0;
+    frame = 0;
     if (document.hidden || !motion.matches) {
       canvas.remove();
       return;
     }
     render ??= renderer(canvas);
     if (!render) return;
-    wake = makeWake();
-    render.resize(wake);
+    if (!wake || width !== innerWidth || height !== innerHeight) {
+      width = innerWidth;
+      height = innerHeight;
+      moving = 0;
+      wake = makeWake();
+      render.resize(wake);
+    }
     if (!canvas.isConnected) document.body.prepend(canvas);
     frame = requestAnimationFrame(draw);
   }
@@ -144,7 +149,8 @@ export function installSmoke(): void {
       for (let i = 0; i < steps; i++) {
         wake.inject(event.clientX - dx * i / steps, event.clientY - dy * i / steps, dx / steps, dy / steps);
       }
-      moving = 3000;
+      // Retain the final flow texture as the starting point for the next stroke.
+      moving = 2000;
     }
     previous = event;
   });

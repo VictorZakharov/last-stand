@@ -11,7 +11,10 @@ offline, including the app's start URL. `lab pwa` checks game loads.
 
 Use `npm run lab -- landing --heroes` to check the stills against each film's opening frame, the background
 smoke, every link to the Heroes guide, its class tabs, combo links, reload and Back. It saves the guide at
-desktop, tablet and two phone sizes and the smoke behind the banner in `out/landing`.
+desktop, tablet and two phone sizes and the smoke across the banner in `out/landing`. The lab checks the
+artwork and controls against the smoke's stacking order and reads the wake after it settles. It counts the entries
+that fit on one screen and checks the skill grid and base figures stay above the fold on desktop. Add
+`--film` to record a hover loop and fade for each guide portrait in `guide-portraits-loading.mp4`.
 
 The lab reports the approximate first download at nginx's gzip level, excluding music and on-demand art.
 `out/landing/landing.jpg` is the 1200 × 630 masthead for the root link. After a change to the scene,

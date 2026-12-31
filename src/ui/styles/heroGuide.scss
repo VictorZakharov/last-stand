@@ -8,7 +8,7 @@
   &[data-theme="ranger"] { --light: #bde991; --hue: 87deg; --tint: #1a3817; }
   background: radial-gradient(ellipse at 20% 18%, var(--tint), transparent 54%), #0c0909;
   min-height: 100svh;
-  .book-bar, main { width: min(92%, 1280px); margin-inline: auto; }
+  .book-bar, main { width: min(94%, 1620px); margin-inline: auto; }
   .book-bar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -24,7 +24,7 @@
     gap: clamp(6px, 2vw, 32px);
     a {
       position: relative;
-      min-height: 78px;
+      min-height: clamp(60px, 8.6svh, 78px);
       padding-inline: 14px;
       img {
         border: 1px solid $frame;
@@ -55,10 +55,10 @@
   }
   section:not([hidden]) {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: clamp(28px, 4vw, 68px);
+    grid-template-columns: 23% 27% minmax(0, 1fr);
+    gap: clamp(18px, 1.75vw, 32px);
     align-items: start;
-    padding: clamp(25px, 4vh, 60px) 0 70px;
+    padding: clamp(16px, 10svh - 52px, 56px) 0 14px;
   }
   small, dt {
     color: var(--light);
@@ -68,56 +68,42 @@
     letter-spacing: .12em;
   }
   .hero-bio { text-align: center; }
-  .book-portrait {
-    position: relative;
-    isolation: isolate;
-    mask-image: linear-gradient(black 64%, transparent 97%);
-    aspect-ratio: 1.08;
-    &::before {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      inset: 0;
-      background: url('./sky.svg') center top / 134% auto no-repeat;
-      mask-image: radial-gradient(ellipse at 50% 56%, black 41%, transparent 72%);
-      filter: hue-rotate(var(--hue)) saturate(.8);
-    }
-    img {
-      width: 100%;
-      height: auto;
-      mask-image: linear-gradient(90deg, transparent, black 14% 86%, transparent);
-    }
+  .skill-book, summary, .steps { position: relative; z-index: 2; }
+  .painting {
+    margin-inline: -8%;
+    mask-image: radial-gradient(ellipse at 50% 50%, black 44%, transparent 71%);
   }
-  .hero-title { position: relative; margin-top: -24%; text-shadow: 0 3px 7px black, 0 0 14px black; }
-  h1 { width: auto; aspect-ratio: auto; font: 700 clamp(37px, 4.1vw, 64px)/1.16 $font-display; color: #ffedbf; }
-  .tagline { font-size: clamp(18px, 1.55vw, 23px); margin: 17px auto 24px; text-wrap: balance; }
+  .hero-title { position: relative; margin-top: -12%; text-shadow: 0 3px 7px black, 0 0 14px black; }
+  h1 { width: auto; aspect-ratio: auto; font: 700 clamp(34px, 3.1vw, 54px)/1.16 $font-display; color: #ffedbf; }
+  .tagline { font-size: clamp(18px, 1.4vw, 22px); line-height: 1.25; margin: 10px auto 15px; text-wrap: balance; }
   .traits {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 15px 8%;
+    gap: 11px 8%;
     margin: 0 auto;
-    padding: 21px 4%;
+    padding: 14px 4%;
     border-block: 1px solid $frame-dark;
     dt { color: $ink; }
-    dd { display: flex; gap: 5px; margin: 7px 0 0; transform: skewX(-18deg); }
+    dd { display: flex; gap: 4px; margin: 4px 0 0; transform: skewX(-18deg); }
     i { height: 6px; background: #382e28; flex: 1; }
     .lit { background: var(--light); box-shadow: 0 0 9px var(--tint); }
   }
-  summary { padding-block: 16px; color: $accent; font-family: $font-display; cursor: $cursor-hand; }
+  summary { padding-block: 11px; color: $accent; font-family: $font-display; cursor: $cursor-hand; }
   details p, li { text-align: left; margin-bottom: 10px; }
-  h2 { margin-bottom: 18px; font-size: 24px; text-transform: uppercase; }
+  h2 { margin-bottom: 20px; font-size: 22px; text-transform: uppercase; }
   .skill-list {
-    display: grid;
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    max-width: calc(var(--columns) * 100px);
-    margin-inline: auto;
-    gap: 13px 4px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: clamp(14px, 2.6svh, 26px);
     a {
+      width: calc(100% / var(--grid));
+      padding-inline: 2px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 7px;
-      font-size: clamp(13px, 1.1vw, 16px);
+      font-size: clamp(13px, 1.08vw, 17px);
       text-align: center;
       line-height: 1.05;
       text-wrap: balance;
@@ -144,7 +130,7 @@
     position: relative;
     display: block;
     flex-shrink: 0;
-    width: min(78%, 68px);
+    width: min(77%, clamp(54px, 9svh, 78px));
     aspect-ratio: 1;
     border-radius: 50%;
     border: 1px solid $frame;
@@ -156,8 +142,9 @@
   }
   .skill-detail {
     position: relative;
-    margin-top: 26px;
-    padding: clamp(20px, 2.5vw, 38px);
+    padding: clamp(18px, 2.6svh, 30px);
+    font-size: clamp(16px, min(1.2vw, 2.3svh), 19px);
+    line-height: 1.3;
     border: 1px solid $frame;
     background: radial-gradient(ellipse at 0 0, var(--tint), transparent 63%), #100d0b;
     box-shadow: inset 0 0 26px #050302aa, 0 10px 36px #0006;
@@ -175,39 +162,63 @@
       background-repeat: no-repeat;
       pointer-events: none;
     }
-    p { font-size: clamp(18px, 1.42vw, 21px); margin-top: 9px; }
-    h3 { color: #ffedbf; font: 700 clamp(25px, 2.4vw, 36px)/1.15 $font-display; }
-    h4 { font: 700 18px $font-display; color: $accent; margin: 0; }
+    p { margin-top: 6px; }
+    h3 { color: #ffedbf; font: 700 clamp(25px, 2.1vw, 36px)/1.15 $font-display; }
+    h4 { font: 700 17px $font-display; color: $accent; margin: 0; }
     .skill-title {
       display: flex;
       align-items: center;
-      gap: 22px;
-      margin-bottom: 17px;
-      .skill-icon { width: clamp(72px, 6vw, 98px); border-color: var(--light); box-shadow: 0 0 20px var(--tint); }
+      gap: 16px;
+      margin-bottom: 10px;
+      .skill-icon { width: clamp(54px, 8.5svh, 78px); border-color: var(--light); box-shadow: 0 0 20px var(--tint); }
     }
     .figures {
       display: flex;
       flex-wrap: wrap;
-      gap: 13px 6%;
+      gap: 6px 5%;
       border-block: 1px solid $frame-dark;
-      margin: 20px 0;
-      padding: 15px 0;
+      margin: 10px 0;
+      padding: 7px 0;
       dt { color: #ceb998; font-size: 12px; }
-      dd { margin: 0; font-size: 20px; color: #fff2d9; }
+      dd { margin: 0; color: #fff2d9; }
     }
-    .divider { display: flex; gap: 14px; align-items: center; margin-top: 24px; }
+    .divider { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
     .divider::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, $frame, transparent); }
-    .combo { margin-top: 14px; }
-    .combo h4 { font: 500 19px $font-body; color: var(--light); }
-    .steps, .steps a { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .steps { margin-top: 8px; color: $accent; }
+    .combo { margin-top: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 18px; }
+    .combo h4 { font: 500 1em $font-body; color: var(--light); }
+    .combo p { flex-basis: 100%; margin: 0; }
+    .steps, .steps a { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .steps { color: $accent; font-size: .94em; }
     .steps a:hover { text-decoration: underline; }
-    .steps .skill-icon { width: 30px; }
+    .steps .skill-icon { width: 25px; }
   }
-  @media (max-width: 1050px) {
-    section:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+  // A short desktop window still has room for the longest combat notes beside the skill grid.
+  @media (min-width: 1100px) and (max-height: 740px) {
+    section:not([hidden]) { padding-bottom: 10px; }
+    .skill-detail {
+      line-height: 1.25;
+      p + p { margin-top: 4px; }
+      .skill-title .skill-icon { width: 54px; }
+      .divider { margin-top: 10px; }
+      .combo { margin-top: 8px; }
+    }
+  }
+  @media (max-width: 1099px) {
+    section:not([hidden]) { grid-template-columns: 38% minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .skill-detail { grid-area: 1 / 2 / span 2; font-size: 17px; }
     .hero-tabs a { padding-inline: 8px; }
-    .traits { grid-template-columns: 1fr; }
+    .hero-bio { display: grid; grid-template-columns: 36% 1fr; align-items: center; }
+    .hero-title { margin: 0; }
+    .hero-title small { font-size: 12px; }
+    h1 { font-size: clamp(26px, 3vw, 34px); }
+    .tagline, .traits { display: none; }
+    .hero-bio:has(details[open]) {
+      .tagline, .traits { grid-column: 1 / -1; order: 1; }
+      .tagline { display: block; }
+      .traits { display: grid; width: 100%; }
+    }
+    details { grid-column: 1 / -1; }
+    summary { padding-block: 5px; font-size: 15px; }
   }
   @media (max-width: 800px) {
     main { max-width: 640px; }
@@ -216,18 +227,13 @@
     .hero-tabs a { min-height: 60px; }
     .hero-tabs img, .home .brand { display: none; }
     .play { width: 86px; min-height: 40px; font-size: 14px; }
-    .hero-bio { display: grid; grid-template-columns: 31% 1fr; align-items: center; }
-    .hero-title { margin: 0; }
-    .hero-title small { font-size: 12px; }
     h1 { font-size: clamp(27px, 7.5vw, 40px); }
-    .tagline, .traits { display: none; }
-    details { grid-column: 1 / -1; }
-    summary { padding-block: 5px; font-size: 15px; }
     h2 { font-size: 18px; margin: 8px 0 13px; }
-    .skill-list { gap: 12px 3px; }
+    .skill-list { row-gap: 12px; }
+    .skill-list a { width: calc(100% / var(--columns)); min-height: 44px; justify-content: center; }
     .skill-list a span:last-child { display: none; }
-    .skill-list .skill-icon { width: 90%; }
-    .skill-detail { margin-top: 20px; }
+    .skill-list .skill-icon { width: min(90%, 52px); }
+    .skill-detail { margin-top: 16px; padding: 18px; }
     .skill-detail .skill-title { gap: 14px; }
     .skill-detail .skill-title .skill-icon { width: 58px; }
   }
@@ -236,6 +242,8 @@
     .hero-tabs { gap: 1px; }
     .hero-tabs a { padding-inline: 5px; font-size: clamp(12px, 3.2vw, 15px); min-height: 54px; }
     .play { width: clamp(58px, 20vw, 80px); font-size: 12px; text-align: center; }
-    .skill-list { grid-template-columns: repeat(min(6, var(--columns)), minmax(0, 1fr)); }
+  }
+  @media (max-width: 375px) {
+    .skill-list a { width: calc(100% / min(6, var(--columns))); }
   }
 }

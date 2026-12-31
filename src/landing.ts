@@ -1,5 +1,6 @@
 // The public home page. Keep the engine, player storage, and heartbeat out of this entry.
 import { installParallax } from './landingParallax';
+import { hoverPortrait } from './landingPortrait';
 import { installSmoke } from './landingSmoke';
 import { installGallery } from './landingGallery';
 
@@ -49,31 +50,6 @@ if (typeof BroadcastChannel !== 'undefined') {
 const skillRows = new IntersectionObserver(entries => {
   for (const entry of entries) entry.target.classList.toggle('in-view', entry.isIntersecting);
 });
-
-// Keep the still behind the film. On leave, hold the last frame until it has faded away.
-const motion = matchMedia('(prefers-reduced-motion: no-preference)');
-function hoverPortrait(card: HTMLElement): void {
-  const film = card.querySelector('video')!;
-  const stop = () => {
-    if (!film.paused) film.pause();
-    film.classList.remove('playing');
-  };
-  card.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'mouse' || !motion.matches || document.hidden) return;
-    // A quick exit can interrupt play before the first frame, or the codec may be unavailable.
-    void film.play().then(() => {
-      if (!film.paused) film.classList.add('playing');
-    }).catch(() => {});
-  });
-  card.addEventListener('pointerleave', stop);
-  card.addEventListener('pointercancel', stop);
-  film.addEventListener('transitionend', () => {
-    if (film.paused) film.currentTime = 0;
-  });
-  film.addEventListener('error', stop);
-  motion.addEventListener('change', stop);
-  document.addEventListener('visibilitychange', stop);
-}
 
 // Let the browser handle touch momentum and trackpad scrolling. Mouse drags use the same
 // scroll position, with a short projection of release velocity before snapping to a skill.

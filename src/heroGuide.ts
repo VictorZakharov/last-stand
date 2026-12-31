@@ -1,6 +1,8 @@
+import { hoverPortrait } from './landingPortrait';
 import { installSmoke } from './landingSmoke';
 
 const pages = [...document.querySelectorAll<HTMLElement>('[data-hero]')];
+const stopPortrait = pages.map(p => hoverPortrait(p.querySelector<HTMLElement>('.painting')!));
 const tabs = document.querySelectorAll<HTMLAnchorElement>('[data-tab]');
 const book = document.body;
 
@@ -9,7 +11,10 @@ function showSkill(): void {
   const page = pages.find(p => p.dataset.hero === hero) ?? pages[0];
   const cards = [...page.querySelectorAll<HTMLElement>('[data-skill]')];
   const card = cards.find(c => c.dataset.skill === skill) ?? cards[0];
-  for (const p of pages) p.hidden = p !== page;
+  pages.forEach((p, i) => {
+    if (!p.hidden && p !== page) stopPortrait[i]();
+    p.hidden = p !== page;
+  });
   book.dataset.theme = page.dataset.hero;
   for (const tab of tabs) {
     if (tab.dataset.tab === page.dataset.hero) tab.setAttribute('aria-current', 'page');

@@ -57,16 +57,19 @@ export function heroGuide(html: string, skillsOf: (hero: string) => SkillDef[], 
     });
     return `<section data-hero="${id}" style="${size}" hidden>
       <div class="hero-bio">
-        <div class="book-portrait">${image}</div>
+        <div class="painting" aria-hidden="true">${image}
+          <video src="/docs/screenshots/hero-${id}.mp4" preload="none" muted playsinline loop></video>
+        </div>
         <div class="hero-title"><h1>${name}</h1><small>${escape(hall.role)}</small></div>
         <p class="tagline">${escape(tagline)}</p><dl class="traits">${traits}</dl>
         <details><summary>How to play</summary><p>${escape(notes.overview)}</p>
           <ul>${notes.tips.map(tip => '<li>' + escape(tip) + '</li>').join('')}</ul>
         </details>
       </div>
-      <div class="skill-book"><h2>Skills</h2><div class="skill-list" style="--columns:${Math.ceil(skills.length / 2)}">${tiles.join('')}</div>
-        <div class="skill-detail" aria-live="polite">${cards.join('')}</div>
+      <div class="skill-book"><h2>Skills</h2>
+        <div class="skill-list" style="--columns:${Math.ceil(skills.length / 2)}; --grid:${Math.ceil(Math.sqrt(skills.length))}">${tiles.join('')}</div>
       </div>
+      <div class="skill-detail" aria-live="polite">${cards.join('')}</div>
     </section>`;
   });
   return html.replace('<!-- hero tabs -->', tabs.join('')).replace('<!-- hero guide -->', pages.join(''));

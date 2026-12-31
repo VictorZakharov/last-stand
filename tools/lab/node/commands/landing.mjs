@@ -103,9 +103,12 @@ async function cover(page, folder) {
     header, .intro > :not(h1, .genre) { display: none }
     .hero, .scene { height: 630px }
     .scene { width: 100%; padding: 94px 0 0 36px }
-    .company { width: 76%; left: 37%; bottom: -10% }
-    .genre { font-size: 19px }
+    .company { width: 76%; left: 37%; bottom: -10%; translate: none }
+    .intro h1 { width: 100% }
+    .genre { font-size: 19px; margin-top: calc(5% + 18px); letter-spacing: .13em }
   ` });
+  if ((await page.locator('.company').boundingBox()).x < 400)
+    throw Error('The social preview put the heroes behind the logo');
   await page.screenshot({ path: join(folder, 'landing.jpg'), quality: 92 });
   await style.evaluate((sheet) => sheet.remove());
 }
@@ -170,16 +173,21 @@ async function recordGallery(page, folder) {
 }
 
 // At normal speed, let each hero turn, blink and loop once. Leaving freezes the frame for the fade.
-async function recordPortraits(page, folder) {
+async function recordPortraits(page, folder, guide = false) {
   const { startFilm } = await import('../../../stalls/film.mjs');
   const { writeLoading } = await import('../loadingFilm.mjs');
-  const cards = page.locator('.classes');
+  const cards = page.locator(guide ? 'main' : '.classes');
   await page.mouse.move(8, 280);
-  await cards.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  if (!guide) await cards.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await cards.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
   const recording = await startFilm(page, { full: true });
   await wait(350);
-  for (const card of await cards.locator('article').all()) {
+  for (const card of await cards.locator(guide ? '[data-hero]' : 'article').all()) {
+    if (guide) {
+      const hero = await card.getAttribute('data-hero');
+      await page.locator(`[data-tab="${hero}"]`).click();
+      await card.waitFor();
+    }
     const face = card.locator('.painting');
     const { x, y, width, height } = await face.boundingBox();
     const film = face.locator('video');
@@ -205,7 +213,9 @@ async function recordPortraits(page, folder) {
       throw Error('Expected the original still on exit');
   }
   const frames = await recording.stop();
-  console.log(await writeLoading([[{ filePrefix: 'portraits-' }, { frames }]], folder));
+  const filePrefix = guide ? 'guide-portraits-' : 'portraits-';
+  console.log(await writeLoading([[{ filePrefix }, { frames }]], folder));
+  if (guide) return;
   for (const face of await cards.locator('.painting').all()) await face.hover();
   await page.mouse.move(8, 280);
   await wait(400);
@@ -252,8 +262,80 @@ async function checkFraming(face) {
   if (Math.min(...errors.slice(1)) <= errors[0]) throw Error('Hover changes portrait size');
 }
 
+// Exercise the same anchors as a visitor, then measure the whole entry and the parts needed to pick a skill.
+async function checkEntries(links) {
+  window.scrollTo(0, 0);
+  const longer = [];
+  for (const [href, label] of links) {
+    if (!href.startsWith(location.origin + location.pathname + '#')) throw Error(href);
+    if (location.href !== href) {
+      const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
+      location.href = href;
+      await changed;
+    }
+    const page = document.querySelector('[data-hero]:not([hidden])');
+    const card = page.querySelector('[data-skill]:not([hidden])');
+    const link = page.querySelector('[data-pick][aria-current]');
+    if (card.querySelector('h3').textContent !== label || link.href !== href ||
+        !card.querySelector('p').textContent || document.documentElement.scrollWidth > innerWidth)
+      throw Error('Broken skill in the guide: ' + label);
+    if (innerWidth < 1100) continue;
+    const bottom = selector => Math.ceil(page.querySelector(selector).getBoundingClientRect().bottom + scrollY);
+    const stats = bottom('[data-skill]:not([hidden]) .figures');
+    if (Math.max(stats, bottom('.hero-bio'), bottom('.skill-list')) > innerHeight)
+      throw Error(`${label} stats or hero controls below the fold at ${innerWidth}: ${stats}`);
+    if (document.documentElement.scrollHeight > innerHeight)
+      longer.push(label + ' +' + (document.documentElement.scrollHeight - innerHeight));
+    if (card.dataset.skill === 'arrowRain' && innerWidth >= 1440 && document.documentElement.scrollHeight > innerHeight)
+      throw Error('Hailfletch should fit with both combos at ' + innerWidth);
+  }
+  return longer;
+}
+
+// Compare the rendered alpha at the same cloud time to isolate the mouse stroke from ambient drift.
+// The old field sprang back by itself and reset completely after three seconds.
+function readSmoke(canvas, stage) {
+  const gl = canvas.getContext('webgl2');
+  const program = gl.getParameter(gl.CURRENT_PROGRAM);
+  const clock = gl.getUniformLocation(program, 'time');
+  const time = gl.getUniform(program, clock);
+  const { width, height } = canvas;
+  const pixels = new Uint8Array(width * height * 4);
+  gl.uniform1f(clock, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  gl.uniform1f(clock, time);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (stage === 'before') canvas.original = pixels;
+  let difference = 0;
+  for (let i = 3; i < pixels.length; i += 4) difference += Math.abs(pixels[i] - canvas.original[i]);
+  if (stage === 'after') delete canvas.original;
+  return difference;
+}
+
+// Check the actual stacking order across parent contexts. Enable hit testing only for this read.
+function checkLayers(canvas, { art, controls }) {
+  if (getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Smoke takes clicks');
+  const y = scrollY;
+  canvas.style.pointerEvents = 'auto';
+  for (const selector of [...art, ...controls]) {
+    const el = document.querySelector(selector);
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const box = el.getBoundingClientRect();
+    const pointer = el.style.pointerEvents;
+    el.style.pointerEvents = 'auto';
+    const stack = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    el.style.pointerEvents = pointer;
+    const above = stack.indexOf(el) < stack.indexOf(canvas);
+    if (!stack.includes(canvas) || !stack.includes(el) || above !== controls.includes(selector))
+      throw Error('Wrong side of the smoke: ' + selector);
+  }
+  canvas.style.pointerEvents = '';
+  scrollTo({ top: y, behavior: 'instant' });
+}
+
 /** Follow an actual home skill, then check every destination against the class and skill shown. */
-async function checkHeroes(page, url, folder) {
+async function checkHeroes(page, url, folder, film) {
   page.setDefaultTimeout(5000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/traces/online', route =>
@@ -265,31 +347,57 @@ async function checkHeroes(page, url, folder) {
   await page.evaluate(() => document.fonts.ready);
   const layer = page.locator('canvas.smoke');
   await layer.waitFor();
-  await page.mouse.move(15, 700);
-  await page.mouse.move(600, 440, { steps: 18 });
+  await layer.evaluate(readSmoke, 'before');
+  await page.mouse.move(84, 300);
+  await page.mouse.move(1240, 360, { steps: 40 });
   await wait(180);
+  const stirred = await layer.evaluate(readSmoke, 'during');
   await page.screenshot({ path: join(folder, 'smoke.png') });
-  const behind = await layer.evaluate(canvas => {
-    const style = getComputedStyle(canvas);
-    return style.pointerEvents === 'none' && Number(style.zIndex) < 0 &&
-      Number(style.zIndex) > Number(getComputedStyle(document.querySelector('.hero'), '::before').zIndex);
+  await wait(3050);
+  const settled = await layer.evaluate(readSmoke, 'after');
+  console.log('Smoke alpha difference, stirred and settled:', stirred, settled);
+  if (stirred < 1000 || settled < stirred * .5) throw Error('The smoke returned to its original position');
+  await layer.evaluate(checkLayers, {
+    art: ['.intro h1 img', '.company .portrait.warrior', '.classes .warrior .painting'],
+    controls: ['header .socials a', '.intro .play', '#guide', '.free button', '.shots button',
+      '.classes .warrior .skills', 'footer a'],
   });
-  if (!behind) throw Error('Smoke must sit between the backdrop and the controls');
   for (const face of await page.locator('.classes .painting').all()) await checkFraming(face);
   await page.locator('.warrior [data-effect]').first().click();
   await page.waitForURL(url + 'heroes.html#warrior/tempest');
   await page.locator('[data-skill="tempest"]:visible').waitFor();
   const guide = page.locator('[data-hero]:visible');
   await page.evaluate(() => document.fonts.ready);
-  for (const [width, height] of [[1440, 900], [960, 760], [390, 844], [320, 640]]) {
+  await layer.evaluate(checkLayers, {
+    art: ['[data-hero="warrior"] .painting'],
+    controls: ['[data-tab="warrior"]', '[data-hero="warrior"] summary', '[data-pick="tempest"]',
+      '[data-skill="tempest"] .steps a'],
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await guide.locator('.painting').hover();
+  await page.mouse.move(4, 200);
+  if (await page.locator('video').evaluateAll(all => all.length !== 3 || all.some(v => v.readyState || !v.paused)))
+    throw Error('Expected three unloaded guide portraits with reduced motion');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const [width, height] of [[1440, 690], [960, 760], [390, 844], [320, 640]]) {
     await page.setViewportSize({ width, height });
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
       throw Error('Guide overflow at ' + width);
     await page.screenshot({ path: join(folder, 'heroes-' + width + '.png'), fullPage: true });
   }
-  await page.locator('[data-tab="mage"]').click();
-  await page.setViewportSize({ width: 1280, height: 820 });
-  await page.screenshot({ path: join(folder, 'heroes-mage.png'), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 690 });
+  if (film) {
+    const clear = await page.evaluateHandle(recordCursor, true);
+    await recordPortraits(page, folder, true);
+    await clear.evaluate(stop => stop());
+  }
+  for (const hero of ['warrior', 'ranger', 'mage']) {
+    await page.locator(`[data-tab="${hero}"]`).click();
+    const face = page.locator(`[data-hero="${hero}"] .painting`);
+    await face.waitFor();
+    await page.screenshot({ path: join(folder, 'heroes-' + hero + '-desktop.png'), fullPage: true });
+    await checkFraming(face);
+  }
   await guide.locator('[data-pick="starfall"]').click();
   await page.reload();
   await guide.getByRole('heading', { name: 'Starfall' }).waitFor();
@@ -301,23 +409,15 @@ async function checkHeroes(page, url, folder) {
   await guide.locator('.steps a').first().click();
   await page.goBack();
   await guide.getByRole('heading', { name: 'Hailfletch' }).waitFor();
-  const matched = await page.evaluate(async links => {
-    for (const [href, label] of links) {
-      if (!href.startsWith(location.origin + location.pathname + '#')) return href;
-      if (location.href !== href) {
-        const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
-        location.href = href;
-        await changed;
-      }
-      const page = document.querySelector('[data-hero]:not([hidden])');
-      const card = page.querySelector('[data-skill]:not([hidden])');
-      const link = page.querySelector('[data-pick][aria-current]');
-      if (card.querySelector('h3').textContent !== label || link.href !== href ||
-          !card.querySelector('p').textContent || document.documentElement.scrollWidth > innerWidth) return label;
+  const sizes = [[320, 640], [390, 844], [960, 760], [1280, 650], [1440, 690], [1454, 697], [1818, 871]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const beyond = await page.evaluate(checkEntries, skills);
+    if (width >= 1100) {
+      const count = skills.length - beyond.length;
+      console.log(`${width} × ${height}: ${count}/${skills.length} fit. Longer:`, beyond.join(', '));
     }
-    return '';
-  }, skills);
-  if (matched) throw Error('Broken skill in the guide: ' + matched);
+  }
   await page.locator('.home').click();
   await page.waitForURL(url + '#heroes');
   console.log(skills.length + ' skill links, hero tabs, reload, combos and return home passed');
@@ -371,6 +471,28 @@ async function checkTouch(page) {
   console.log('Touch swipes in both directions and skill tap passed');
 }
 
+// The screencast omits the OS pointer, so put its actual art at the same hotspot in the film.
+function recordCursor(keepOnClick) {
+  const events = new AbortController();
+  const arrow = document.createElement('div');
+  arrow.style.cssText = 'position:fixed;z-index:8;width:32px;height:32px;pointer-events:none';
+  document.body.append(arrow);
+  document.addEventListener('pointermove', event => {
+    const cursor = getComputedStyle(event.target).cursor.match(/^(url\(.*\)) (\d+) (\d+),/);
+    arrow.hidden = !cursor;
+    if (!cursor) return;
+    arrow.style.left = event.clientX - Number(cursor[2]) + 'px';
+    arrow.style.top = event.clientY - Number(cursor[3]) + 'px';
+    arrow.style.backgroundImage = cursor[1];
+  }, { signal: events.signal });
+  const stop = () => {
+    events.abort();
+    arrow.remove();
+  };
+  if (!keepOnClick) document.addEventListener('click', stop, { once: true });
+  return stop;
+}
+
 async function filmVisit(page, url, folder, phone, launchOnly = false) {
   const { startFilm } = await import('../../../stalls/film.mjs');
   const { writeLoading } = await import('../loadingFilm.mjs');
@@ -401,21 +523,7 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   if (await page.evaluate(() => performance.getEntriesByType('resource').some(entry => entry.name.endsWith('.mp4'))))
     throw Error('Downloaded a portrait before the first hover');
   if (!phone && !launchOnly) await recordGallery(page, folder);
-  // The screencast omits the OS pointer, so put its actual art at the same hotspot in the film.
-  await page.evaluate(() => {
-    const arrow = document.createElement('div');
-    arrow.style.cssText = 'position:fixed;z-index:8;width:32px;height:32px;pointer-events:none';
-    document.body.append(arrow);
-    document.addEventListener('pointermove', event => {
-      const cursor = getComputedStyle(event.target).cursor.match(/^(url\(.*\)) (\d+) (\d+),/);
-      arrow.hidden = !cursor;
-      if (!cursor) return;
-      arrow.style.left = event.clientX - Number(cursor[2]) + 'px';
-      arrow.style.top = event.clientY - Number(cursor[3]) + 'px';
-      arrow.style.backgroundImage = cursor[1];
-    });
-    document.addEventListener('click', () => arrow.remove(), { once: true });
-  });
+  await page.evaluate(recordCursor, false);
   if (!phone && !launchOnly) await recordPortraits(page, folder);
   const recording = launchOnly ? null : await startFilm(page, { full: true });
   if (!phone && !launchOnly) {
@@ -434,7 +542,7 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
     await wait(16);
   }
   if (!phone) await page.hover('.intro .play');
-  await wait(500);
+  await wait(!phone && !launchOnly ? 3400 : 500);
   if (
     !phone &&
     !launchOnly &&
@@ -777,7 +885,7 @@ export default {
       if (options.heroes) {
         const folder = join(OUT, 'landing');
         mkdirSync(folder, { recursive: true });
-        await checkHeroes(await browser.newPage({ reducedMotion: 'no-preference' }), url, folder);
+        await checkHeroes(await browser.newPage({ reducedMotion: 'no-preference' }), url, folder, options.film);
         return 0;
       }
       if (options.fonts) {

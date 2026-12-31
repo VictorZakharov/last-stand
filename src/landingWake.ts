@@ -7,8 +7,8 @@ export interface Wake {
   /** cells across and down, a border of one included */
   readonly width: number;
   readonly height: number;
-  /** offsets to sample the drifting smoke at, in cell eighths, centred on 128 */
-  readonly offsets: Uint8Array;
+  /** Interleaved x/y travel in grid cells. This is the last settled shape while the grid sleeps. */
+  readonly offsets: Float32Array;
   /** a stroke through `x`, `y` moving by `dx`, `dy`, in CSS pixels */
   inject(x: number, y: number, dx: number, dy: number): void;
   /** `dt` in frames of 60 Hz */
@@ -19,10 +19,9 @@ export function makeWake(): Wake {
   const cell = Math.max(8, innerWidth / 210, innerHeight / 130);
   const width = Math.ceil(innerWidth / cell) + 2;
   const height = Math.ceil(innerHeight / cell) + 2;
-  const offsets = new Uint8Array(width * height * 2).fill(128);
   const field = () => new Float32Array(width * height);
-  let across = field(), down = field(), u = field(), v = field();
-  let nextAcross = field(), nextDown = field(), nextU = field(), nextV = field();
+  let across = field(), down = field(), nextAcross = field(), nextDown = field();
+  let offsets = new Float32Array(width * height * 2), nextOffsets = new Float32Array(offsets.length);
   const divergence = field();
   let pressure = field(), nextPressure = field();
 
@@ -41,8 +40,8 @@ export function makeWake(): Wake {
   }
 
   function carry(dt: number): void {
-    const drag = .957 ** dt;
-    const decay = .976 ** dt;
+    // Dissipate momentum only. Relaxing the sampling coordinates pulls the smoke back like rubber.
+    const drag = .945 ** dt;
     for (let y = 1; y < height - 1; y++) {
       for (let x = 1, at = y * width + x; x < width - 1; x++, at++) {
         const fromX = Math.max(0, Math.min(width - 1.01, x - across[at] * dt));
@@ -56,18 +55,15 @@ export function makeWake(): Wake {
           + across[below] * lowLeft + across[below + 1] * lowRight);
         nextDown[at] = drag * (down[corner] * topLeft + down[corner + 1] * topRight
           + down[below] * lowLeft + down[below + 1] * lowRight);
-        const du = nextU[at] = decay * (u[corner] * topLeft + u[corner + 1] * topRight
-          + u[below] * lowLeft + u[below + 1] * lowRight) + x - fromX;
-        const dv = nextV[at] = decay * (v[corner] * topLeft + v[corner + 1] * topRight
-          + v[below] * lowLeft + v[below + 1] * lowRight) + y - fromY;
-        offsets[2 * at] = Math.max(0, Math.min(255, 128.5 + du * 8));
-        offsets[2 * at + 1] = Math.max(0, Math.min(255, 128.5 + dv * 8));
+        nextOffsets[2 * at] = offsets[2 * corner] * topLeft + offsets[2 * corner + 2] * topRight
+          + offsets[2 * below] * lowLeft + offsets[2 * below + 2] * lowRight + (x - fromX);
+        nextOffsets[2 * at + 1] = offsets[2 * corner + 1] * topLeft + offsets[2 * corner + 3] * topRight
+          + offsets[2 * below + 1] * lowLeft + offsets[2 * below + 3] * lowRight + (y - fromY);
       }
     }
     [across, nextAcross] = [nextAcross, across];
     [down, nextDown] = [nextDown, down];
-    [u, nextU] = [nextU, u];
-    [v, nextV] = [nextV, v];
+    [offsets, nextOffsets] = [nextOffsets, offsets];
   }
 
   function project(): void {
@@ -88,7 +84,8 @@ export function makeWake(): Wake {
   }
 
   return {
-    cell, width, height, offsets, inject,
+    cell, width, height, inject,
+    get offsets() { return offsets; },
     step(dt) {
       project();
       carry(dt);

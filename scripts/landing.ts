@@ -191,7 +191,7 @@ export function landingArt(): Plugin {
       if (guide?.type === 'asset') {
         guide.source = guide.source.toString().replace('</head>', `<style>
     body .skill-icon { background-image: url(./${sheet}) }
-    body .book-portrait::before { background-image: url(./${dial}) }
+    body .painting::before { background-image: url(./${dial}) }
     body .brand { background-image: url(./${sword}) }
   </style></head>`);
       }

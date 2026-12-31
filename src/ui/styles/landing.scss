@@ -167,17 +167,23 @@ nav [aria-current]::after {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: -1;
+  // Light the shadows of the paintings without dimming the gold lettering or the faces.
+  mix-blend-mode: lighten;
+  z-index: 1;
+}
+// Leave the art in the same air as the page. Only the controls sit in front of it (header at 3).
+.actions, .free, .shots, .classes .skills, #updates .play, footer {
+  position: relative;
+  z-index: 2;
 }
 .hero {
   position: relative;
   overflow: hidden;
-  // Only the backdrop goes behind the smoke. The artwork and the controls stay in front of it.
   &::before {
     content: '';
     position: absolute;
     inset: 0;
-    z-index: -2;
+    z-index: -1;
     background: linear-gradient(transparent 72%, $ground),
       radial-gradient(ellipse at 72% 54%, #742517 0%, #34100b 30%, transparent 62%),
       radial-gradient(ellipse at 25% 31%, #321811, transparent 42%), linear-gradient(#100a09, $ground);
@@ -246,7 +252,7 @@ nav [aria-current]::after {
   }
   &::after { left: 53%; top: 55%; }
 }
-.intro { position: relative; z-index: 1; width: 48%; text-align: center; }
+.intro { position: relative; width: 48%; text-align: center; }
 h1 {
   position: relative;
   aspect-ratio: 2 / 1;
@@ -380,7 +386,6 @@ h2 {
 .classes {
   article {
     position: relative;
-    isolation: isolate;
     --light: #ffc374;
     --hue: -8deg;
     --tint: #381206;
@@ -402,11 +407,13 @@ h2 {
   }
   .mage { --light: #9fdfff; --hue: 187deg; --tint: #0d2337; }
   .ranger { --light: #b7e993; --hue: 87deg; --tint: #162a18; }
+}
+// The still, baked film and sky must use the same crop on both public pages.
+.classes, .hero-guide {
   .painting {
     position: relative;
     aspect-ratio: 1.43;
     overflow: hidden;
-    z-index: -1;
     mask-image: linear-gradient(black 58%, transparent);
     &::before {
       content: '';
@@ -437,6 +444,9 @@ h2 {
       &.playing { opacity: 1; }
     }
   }
+}
+.classes {
+  h3, .role { position: relative; }
   h3 {
     color: #ffebbe;
     font-size: clamp(27px, 2.55vw, 40px);
