@@ -26,7 +26,7 @@ import { propTopAt, wallTopAt } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { groundHeight } from '../world/ground';
 import { lineClear } from '../world/navigation';
-import { carryEnemy, fellEnemy, hitEnemy } from './damage';
+import { carryEnemy, fellEnemy, hitEnemy, interruptEnemy } from './damage';
 import { BRACE, paceOf, type Strike } from './heldStrikes';
 import { outlineTargets } from './skills/targetOutline';
 
@@ -132,6 +132,7 @@ function breakGround(player: Player, def: SkillDef, way: Vec3, struck: ReadonlyS
     if (player.driven && dealt <= 0) continue;
     const x = foe.pos.x - at.x, z = foe.pos.z - at.z, far = Math.hypot(x, z) || 1;
     knockDown(player, foe, { x: x / far, z: z / far });
+    if (dealt > 0) stopWindup(player, foe);
   }
   return shaken;
 }
@@ -245,6 +246,7 @@ function runThrough(player: Player, def: SkillDef, struck: ReadonlySet<Enemy>): 
       from: off, stab: true, stabbed: POWER.each.back, blow: { dir: { x: way.x, z: way.z }, lift: 0.15 } });
     if (player.driven && dealt <= 0) continue;
     knockDown(player, foe, way);
+    if (dealt > 0) stopWindup(player, foe);
   }
   runLane(lane, THRUST_HIGH, shown);
   return through;
@@ -272,10 +274,19 @@ function cutOnTheWay(player: Player, def: SkillDef, way: Vec3, strike: 'right' |
       blow: { dir: goes, lift: 0.25 } });
     if (player.driven && dealt <= 0) continue;
     throwAside(player, foe, goes);
+    if (dealt > 0) stopWindup(player, foe);
     const at = new Vec3(foe.pos.x - way.x * foe.radius, foe.worldY + foe.height * 0.62, foe.pos.z - way.z * foe.radius);
     strikeMark({ form: 'cut', at, way: new Vec3(goes.x, -0.35, goes.z), colour: GOLD, on: foe.model.joints?.chest ?? foe.obj, chips: 0x8f887a, size: 1.1 });
   }
   return passed;
+}
+
+const canDisrupt = (foe: Enemy): boolean => !foe.boss && !foe.hero && !foe.guard && !foe.standIn && !foe.def.dummy;
+
+/** A Power Strike can rock a heavy foe without breaking its poise. Stop the pending blow
+ *  without adding a stun or cutting short the recovery of a blow already dealt. */
+export function stopWindup(player: Player, foe: Enemy): void {
+  if (canDisrupt(foe) && !foe.dazed && foe.windingUp) interruptEnemy(foe, player);
 }
 
 /** A foe no bigger than he can throw is knocked flat, the way the blow goes: whether it went down. */
@@ -283,7 +294,7 @@ export const knockDown = (player: Player, foe: Enemy, way: { x: number; z: numbe
   !foe.hero && (foe.def.heft ?? 1) <= (player.cls.knocksUpTo ?? Infinity) && fellEnemy(foe, way, player);
 
 /** Whether he can throw `foe` into the air. */
-export const isLight = (player: Player, foe: Enemy): boolean => !foe.boss && !foe.hero && !foe.guard && !foe.standIn && !foe.def.dummy
+export const isLight = (player: Player, foe: Enemy): boolean => canDisrupt(foe)
   && (foe.def.heft ?? 1) <= (player.cls.knocksUpTo ?? Infinity);
 
 /** A foe met by a cut across: thrown along the way the weapon goes if he can throw it, else knocked flat: whether it left its

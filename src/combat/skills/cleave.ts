@@ -38,7 +38,7 @@ import { SwingPath } from '../swingPath';
 import { headSeen } from '../../entities/models/chainEyes';
 import { CUT } from '../chainLinks';
 import { POWER } from '../../data/powerStrike';
-import { knockDown, landPower, throwAside, payPower, powerBlow, powerReady, showPower, weaponTakes, type Reach } from '../powerStrike';
+import { knockDown, landPower, stopWindup, throwAside, payPower, powerBlow, powerReady, showPower, weaponTakes, type Reach } from '../powerStrike';
 import { BRACE, deep, draggedTo, trailed, looksHigh, lowStrike, pairStrikes, paceOf, settling, type Brace, STRIKES, heldPower, pullBy, pulledTo, steppedTo, type Strike } from '../heldStrikes';
 import { powerSweep, sweepsRound } from '../powerSweep';
 import { CATCHES, CAUGHT, CROWNED, biteOf, bitten, checkedBeat, dragOf, heldFor } from '../bite';
@@ -1661,6 +1661,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           const pressure = downed ? 1 : dealt > 0 && maul && active?.motion
             ? topple(e, player, cutWay(active.motion, facing, false), (power - 1) / BRACE.power, form === DRIVE || form === WHEEL, force)
             : dealt > 0 && strong && open(e, player, strike === 'left' ? -1 : 1) ? 1 : dealt > 0 ? stagger(e, player, form === DRIVE || form === WHEEL, force) : 0;
+          if (peak && dealt > 0) stopWindup(player, e);
           const weight = (deep(strike) ? OPENED.stab : 1) * (heavy ? paired ? 1.6 : player.gear.twoHanded ? 2 : 1.6 : maul || mace ? 1.15 : paired ? 0.9 : 1) * (0.88 + 0.22 * pressure);
           const way = (edge && (blow?.rocks ?? blow?.dir)) ?? swingWay(p, e.pos, chop ? 0 : swing, 0.85, chop ? 1 : 0.6);
           // The head can already be deflected by the moving arm on
