@@ -2790,6 +2790,7 @@ export class Player {
     const data = this.model.joints?.root.userData;
     if (data && this.cls.id === 'warrior') {
       data.onStairs = this.local && !this.dash && this.steered && this.onStairs;
+      data.stairSurface = data.onStairs ? this.flight?.surface : undefined;
       data.stairPass = data.onStairs && this.flight ? onFlight(this.flight, this.pos, this.vel, this.facing) : undefined;
     }
     // (leaning into a curve, but not through his own eyes)

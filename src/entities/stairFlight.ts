@@ -8,7 +8,8 @@ import { paceToStop, stoppingRoom, type Flat, type Footing } from './movement';
 
 function flight(x: number, half: number, start: number, up: number, low: number,
   count: number, run: number, rise: number) {
-  return { x, half, start, up, low, count, run, rise };
+  const surface = (z: number) => low + rise * clamp(Math.ceil((z - start) * up / run), 0, count);
+  return { x, half, start, up, low, count, run, rise, surface };
 }
 
 const hall = flight(TERRACE.x, TERRACE.stairHalf, TERRACE.stairFoot, -1, 0,

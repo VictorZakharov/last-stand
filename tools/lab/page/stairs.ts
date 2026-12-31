@@ -12,7 +12,7 @@ import { LOFT } from '../../../src/data/houses/home';
 import { enterRoom } from '../../../src/game/rooms';
 import { openRuinsForPage } from '../../../src/game/trialsQuest';
 import { groundHeight, setAloft } from '../../../src/world/ground';
-import { bootOf, placed } from './bootSlip';
+import { bootOf, leastMoved, placed } from './bootSlip';
 import { holdHour } from '../../../src/game/clock';
 import { capture } from './cleaveShowcase';
 import { measureBody, ROM } from '../../../src/entities/models/anatomy';
@@ -56,7 +56,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const j = lab.joints;
   const boots = [j.ankleL, j.ankleR].map(foot => bootOf(foot, j.root));
-  const walk = async (name: string, x: number, top: number, bottom: number, height: number, down: boolean) => {
+  const walk = async (name: string, x: number, top: number, bottom: number, height: number, down: boolean,
+    reverse = false) => {
     const from = down ? top : bottom, to = down ? bottom : top;
     const dir = Math.sign(to - from), facing = dir < 0 ? Math.PI : 0;
     if (name === 'loft') setAloft(down);
@@ -64,7 +65,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     faceCamera(facing);
     settleCamera(G.player.pos);
     const start = G.player.obj.position.y;
-    const label = name + (down ? '-down' : '-up');
+    const label = name + (down ? '-down' : '-up') + (reverse ? '-reverse' : '');
     // Read the tops of the visible stones. The Sunken Stair uses a ramp for
     // collision, and the height grid interpolates across the other risers.
     const count = name === 'sunken' ? STAIR.steps : name === 'loft' ? LOFT.stair.steps : TERRACE.high / STEP_RISE;
@@ -77,6 +78,9 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       return (name === 'sunken' ? -height : 0) + Math.max(0, Math.min(count, n)) * height / count;
     };
     let running = 0, stride = 0, slow = 0;
+    let turn = 0, slip = 0, back = 0;
+    const last: Vec3[][] = [[], []];
+    const marks = new Set<number>();
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, gap = 0, bump = 0, velocity = 0, previous = 0;
@@ -84,11 +88,14 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     let kneeSpeed = 0, kneeFrame = 0, angleL = 0, angleR = 0;
     const steps: string[] = [];
     for (; f < 420 && settled < 30; f++) {
-      if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
-      const input = { keys: settled ? [] : ['w'] };
+      if (reverse && (turn || (G.player.pos.z - (top + bottom) / 2) * dir >= 0)) turn++;
+      if (settled || (reverse ? turn > 1 && (G.player.pos.z - from) * dir <= 0.12
+        : (to - G.player.pos.z) * dir <= 0.12)) settled++;
+      const resting = turn && !down && turn <= 36;
+      const input = { keys: settled || resting ? [] : [turn ? 's' : 'w'] };
       const z = G.player.pos.z;
       await lab.step(1, () => input);
-      if (options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
+      if (!reverse && options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
       const change = Math.max(Math.abs(j.kneeL.rotation.x - angleL), Math.abs(j.kneeR.rotation.x - angleR));
@@ -103,6 +110,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       if (pass?.weight === 1) {
         running++;
         stride += Math.abs(G.player.pos.z - z) * 60;
+        if (turn && (G.player.pos.z - z) * dir < 0) back++;
       }
       const phase = ik.contacts.map(foot => foot.state[0] + Math.round(foot.t * 10)).join('/');
       steps.push(`${f} ${phase} ${Math.round(angleL * 180 / Math.PI)}/${Math.round(angleR * 180 / Math.PI)}`);
@@ -116,7 +124,17 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
         const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
         const k = j[`knee${side}`].getWorldPosition(new Vec3());
         const a = j[`ankle${side}`].getWorldPosition(new Vec3());
-        const sole = placed(boots[side === 'L' ? 0 : 1], j[`ankle${side}`]);
+        const i = side === 'L' ? 0 : 1;
+        const sole = placed(boots[i], j[`ankle${side}`]);
+        const age = pass ? ((pass.s - i) % 2 + 2) % 2 : 0;
+        if (pass?.weight === 1 && age > 0.1 && age < 0.66) {
+          const over = (p: Vec3) => p.y - level(p.z);
+          slip = Math.max(slip, leastMoved(sole, last[i], over));
+          for (const p of sole) {
+            if (Math.abs(over(p)) < 0.02) marks.add(level(p.z));
+          }
+        }
+        last[i] = sole;
         for (const p of sole) {
           const off = p.y - (lab.player.cls.id === 'warrior' ? level(p.z) : groundHeight(p.x, p.z));
           clearance = Math.min(clearance, off);
@@ -160,10 +178,12 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       + `peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
     lines.push(`${label}: ${f} frames, ${rise.toFixed(2)} m, least distance below hip (m): knee ${(-knee).toFixed(2)}, `
       + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
-    if (!(Math.abs(rise - height) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
+    if (!(Math.abs(rise - (reverse ? 0 : height)) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
     if (![knee, ankle, rear, closest, extension].every(Number.isFinite)) problems.push(label + ' incomplete stride');
     if (extension < ROM['hip.flexion'][0] - 5) problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees`);
     if (lab.player.cls.id === 'warrior') {
+      lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame, return ${back}`);
+      if (reverse && back < 10) problems.push(label + ' never ran back');
       if (running < 25) problems.push(`${label} never ran the flight`);
       if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
       if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
@@ -191,6 +211,10 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
   }
   for (const down of [false, true]) {
     await walk('loft', (LOFT.stair.x0 + LOFT.stair.x1) / 2, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down);
+  }
+  // Turn immediately on the way down. On the way up, stop and settle before reversing.
+  if (lab.player.cls.id === 'warrior') for (const down of [false, true]) {
+    await walk('loft', (LOFT.stair.x0 + LOFT.stair.x1) / 2, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down, true);
   }
   return { text: lines.join('\n'), problems, moments };
 }

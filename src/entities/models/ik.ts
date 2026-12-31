@@ -3566,7 +3566,8 @@ export class LegIK {
       const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
       for (let side = -1; side <= 1; side += 2) {
         const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
-        gap = Math.min(gap, p.y - groundHeight(p.x, p.z));
+        const tread = this.j.root.userData.stairSurface;
+        gap = Math.min(gap, p.y - (tread ? tread(p.z) : groundHeight(p.x, p.z)));
       }
     }
     return gap;
