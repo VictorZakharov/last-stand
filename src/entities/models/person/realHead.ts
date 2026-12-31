@@ -160,6 +160,7 @@ export function materialOf(part: GrownPart, head: Marked, face: Expression, eye:
   const moves = kind === KIND.skin || kind === KIND.eye || kind === KIND.mouth || hair;
   return rustLook(material, {
     shader: SHADERS[groupOf(part.kind)], casts: false, static: true, maps: mapsOf(kind, head),
+    temporal: hair,
     numbers: (out) => out.set(numbers),
     own(out, to) {
       out.fill(0, to, to + 8);

@@ -45,7 +45,7 @@ const GROUPS: Group[] = [
     dial('fangs.fades', 'Eases in over (s)', 0.02, 0.2),
   ] },
   { name: 'Rendering (High)', dials: [
-    dial('rust.temporalAA', 'TAA · 0 off · 1 grass · 2 all', 0, 2, 1),
+    dial('rust.temporalAA', 'TAA · 0 off · 1 grass & hair · 2 all', 0, 2, 1),
   ] },
   { name: 'Steel Tempest', dials: [
     dial('spin.chestTrails', 'Chest behind hips (rad)', 0, 1),

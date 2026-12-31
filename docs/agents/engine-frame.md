@@ -21,8 +21,9 @@ Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are re
   reprojected samples before bloom. WebGPU warms both depth variants. WebGL2 draws at 1x even when
   High requests 4x. Reports use `drawnSceneSamples()` to read the engine's `scene_samples()`.
   Keep `sceneSamples()` for setting up the next frame, where 0 requests a single sample.
-  `rust.temporalAA=1` (default) limits both subpixel offsets and history to the village and forest grass.
-  The two blade looks opt in with `RustLook.temporal` (material bit 4096). Set it to 2 for the whole scene
+  `rust.temporalAA=1` (default) limits both subpixel offsets and history to grass and grown hair.
+  The two blade looks and `realHead.ts`'s hair (including brows and beards) opt in with
+  `RustLook.temporal` (material bit 4096). Set it to 2 for the whole scene
   or 0 to disable TAA via `--tune` or the preview's Dev → Fine tune → Rendering (High). The gameplay camera and UI overlays stay
   unjittered. Test a camera cut with Bulwark's `lab temporal`, the selected preset with `lab rustcheck
   --only quality`, and an actual pan with `lab village --only grassSteadyWalkAbove`. Two history pairs

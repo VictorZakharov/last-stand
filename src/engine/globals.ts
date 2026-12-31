@@ -58,7 +58,7 @@ export const TUNE = tunable('rust', {
   /** the baked lamps hidden by what stands still (0: their light through every wall, a profile's) */
   cacheShadows: 1,
   bloom: 1,
-  /** On levels with temporal sampling: 0 off, 1 grass only, 2 the whole scene. */
+  /** On levels with temporal sampling: 0 off, 1 grass and hair, 2 the whole scene. */
   temporalAA: 1,
   /** the bloom's share of its level's on a dense screen (3 device pixels or more to a CSS one; 1: the level's own) */
   bloomDense: 0.5,
