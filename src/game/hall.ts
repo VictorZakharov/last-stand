@@ -57,7 +57,7 @@ const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
 /** Ease round the Mage's staff on the way in. Its wide cradle is well in front of his eyes. */
 const STAFF_ANGLE = Math.PI / 10;
 /** Look between the Warrior's raised bracers throughout a two-handed showcase. */
-const STRIKE_SHOT = { angle: -40 * Math.PI / 180, below: 0.45 };
+const STRIKE_ANGLE = -Math.PI / 4;
 /** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
  *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
 const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
@@ -1219,7 +1219,7 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
   const slot = slots[nearest(along)];
   const weapon = slot?.profile.equipped.weapon;
   const strike = slot?.id === 'warrior' && isTwoHanded(weapon, CLASSES.warrior);
-  const angle = strike ? STRIKE_SHOT.angle : slot?.id === 'mage' && weapon ? STAFF_ANGLE : 0;
+  const angle = strike ? STRIKE_ANGLE : slot?.id === 'mage' && weapon ? STAFF_ANGLE : 0;
   const neutral = angle * rolled / NEAR.steps;
   const drift = reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift;
   const yaw = neutral + hallOrbit() + drift;
@@ -1233,8 +1233,7 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
     const face = faceOf(nearest(along), at), left = (NEAR.back / back) ** (rolled / NEAR.steps);
     const share = (1 - left) / (1 - NEAR.back / back), far = back * left;
     look.lerp(face, share);
-    const up = NEAR.up - (strike ? STRIKE_SHOT.below : 0);
-    pos.set(look.x + Math.sin(yaw) * far, Maths.lerp(pos.y, face.y + up, share), look.z + Math.cos(yaw) * far);
+    pos.set(look.x + Math.sin(yaw) * far, Maths.lerp(pos.y, face.y + NEAR.up, share), look.z + Math.cos(yaw) * far);
     // Move the eye and its target together along the screen's horizontal axis.
     for (const point of [pos, look]) {
       point.x += Math.cos(yaw) * panX;
