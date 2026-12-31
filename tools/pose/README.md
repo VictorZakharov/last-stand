@@ -75,6 +75,11 @@ For the Warrior with one Sword sheathed, compare the current motion and the stud
 The camera travels with him and keeps its compass direction. On bends the floor dots are half a metre apart
 along the route. The film shows his actual speed and a plan of his path with an arrow for his facing.
 Use `--from run` for a straight line. With `--from stop` he releases the key after 0.6 seconds.
+For a stop with a two-hander on his shoulder or both hands empty, use `--weapon Greataxe` or `--weapon bare`.
+These studies use the cloth outfit so the arms and knees stay visible. `--after 17` adds 17 simulation frames
+before the first picture to release on a different stride. The two takes use identical inputs.
+With `stopStudy.on=1`, compare the previous study to the quicker contacts using `--tries "catchSteps.on=0|1"`.
+The contact lines count frames from release. `--set "stopTrace.every=3"` reads every third frame too.
 
 ```bash
 node tools/pose/pose.mjs --walker warrior --from cuts --views track --seconds 3.6 --tries "swordRun.on=0|1" --film
@@ -82,6 +87,9 @@ node tools/pose/pose.mjs --walker warrior --from curve --views meet --seconds 4.
 node tools/pose/pose.mjs --walker warrior --from swerve --views top --seconds 3.2 --tries "swordRun.on=0|1" --film
 node tools/pose/pose.mjs --walker warrior --from reverse --views cross --seconds 3.9 --tries "swordRun.on=0|1" --film
 node tools/pose/pose.mjs --walker warrior --from stop --views cross --seconds 2.1 --tries "swordStop.back=1.7;swordStop.fold=0.85|swordStop.back=0.12;swordStop.fold=0.3" --film
+node tools/pose/pose.mjs --walker warrior --weapon Greataxe --from stop --views left,track,right,front --seconds 2.1 --tries "stopStudy.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --weapon bare --from stop --views left,track,right,front --seconds 2.1 --tries "stopStudy.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --weapon bare --from stop --views left,track,right,front --seconds 2.1 --set "stopStudy.on=1" --tries "catchSteps.on=0|1" --film
 node tools/pose/pose.mjs --walker warrior --from run --views right --at 0,0.1,0.2,0.3 --tries "swordRun.load=2|4"
 ```
 

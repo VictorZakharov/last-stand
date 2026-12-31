@@ -50,8 +50,10 @@ const CRATE_HELD = { ahead: 0.53, high: 0.74, lean: 0.06 };
 export interface WalkerAsked {
   /** who: `smith`, `odo`, `bertram` or the `warrior` */
   task: string;
-  /** `walk` with hands empty, `carry` a crate, or the Warrior's course with a sheathed Sword */
+  /** `walk` with hands empty, `carry` a crate, or the Warrior's running course */
   from: string;
+  /** A single Warrior weapon, a sheathed Sword by default. */
+  weapon?: string;
   after: number;
   seconds: number;
   views: string[];

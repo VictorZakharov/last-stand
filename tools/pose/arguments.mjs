@@ -24,6 +24,7 @@ export const FOLK = ['keeper', 'merchant', 'scholar', 'walker'];
 /** and the ones for a task of theirs alone */
 const FOLK_TAKES = {
   '--from': ['from', String],
+  '--weapon': ['weapon', String],
   '--after': ['after', Number],
   '--then': ['then', String],
   '--unseen': ['unseen', Number],

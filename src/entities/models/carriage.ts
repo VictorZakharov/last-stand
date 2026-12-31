@@ -58,8 +58,8 @@ const DRIVES = 10, DRIVES_DAMPED = 0.9;
 const FOLDS = 9, FOLDS_DAMPED = 0.42;
 /** ...and how quickly his weight comes down into the knee that stops him, and rises off it: after the foot, not with it */
 const SINKS = 9, SINKS_DAMPED = 0.7;
-/** braking, his back leans back this share of the way first, his hips sat back under it */
-const BACK_BENT = 1.7;
+/** The original brace, exposed to the pose studio so a stop can be tried before changing a motion. */
+const BRACE = tunable('brace', { back: 1.7 });
 // On a key release the hips already travel back and down onto the braking leg. Keep the chest over that
 // leg, with a little follow-through as he settles. A reversal still has the full brace for the push back.
 const STOP = tunable('swordStop', { back: 0.12, fold: 0.3 });
@@ -252,7 +252,7 @@ export class Carriage {
     // (bent at once: as the run's own bend went, the arm it had swung ahead of him stood out straight)
     j.elbowR.rotation.x -= bent * Math.max(right, 1.3 * braced) + BENDS_OFF * setsOff;
     if (cased) j.elbowR.rotation.x -= Math.max(0, j.elbowR.rotation.x + RUN_BENT) * this.runs * weight * CARRIAGE.on;
-    const brace = lerp(BACK_BENT, STOP.back, release);
+    const brace = lerp(BRACE.back, STOP.back, release);
     const thrown = Math.max(0, pitch) * (1 + this.thrownOn) + Math.min(0, pitch) * brace;
     // (from the hips up through the back; the head held nearer level, as eyes on the way ahead keep it)
     j.body.rotation.x += pitch * CARRIAGE.hipsAhead + Math.max(0, pitch) * CARRIAGE.tips * setsOff;

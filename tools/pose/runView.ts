@@ -59,7 +59,7 @@ export function runFloor(steps: RunningStep[]) {
 }
 
 /** Draw his actual path, facing and current speed. A pivot turns the arrow before he accelerates away. */
-export function courseCaption(name: string, steps: RunningStep[], study: boolean) {
+export function courseCaption(name: string, steps: RunningStep[], study: boolean, label?: string) {
   let left = 0, right = 0, top = 0, bottom = 0;
   for (const { position: p } of steps) {
     left = Math.min(left, p.z);
@@ -80,7 +80,7 @@ export function courseCaption(name: string, steps: RunningStep[], study: boolean
     pen.fillStyle = accent;
     pen.fillRect(20, 19, 3, 42);
     pen.font = '600 20px Segoe UI, sans-serif';
-    pen.fillText(study ? 'Run study' : 'Current run', 35, 35);
+    pen.fillText(label ?? (study ? 'Run study' : 'Current run'), 35, 35);
     pen.font = '16px Segoe UI, sans-serif';
     pen.fillStyle = '#edf3fa';
     pen.fillText(name, 35, 58);

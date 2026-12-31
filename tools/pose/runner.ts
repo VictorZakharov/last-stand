@@ -2,6 +2,7 @@
 import { Color, Mesh, UnlitMaterial, Vec3, type World } from '../../src/engine/api/index.ts';
 import { plane } from '../../src/engine/api/shapes/index.ts';
 import { radialDecal } from '../../src/core/textures';
+import warrior from '../../src/data/classes/warrior';
 import { WEIGHTY } from '../../src/entities/movement';
 import { footShape, gaitRate, legLength, type LegIK } from '../../src/entities/models/ik';
 import type { Joints } from '../../src/entities/models/rig';
@@ -10,6 +11,8 @@ import { buildWarrior } from '../../src/entities/models/warrior';
 import { HZ, runCourse, SPEED } from './runCourse';
 import { swordRunOn } from '../../src/entities/models/swordRun';
 import { courseCaption, runFloor } from './runView';
+import { readStop, stopBalance, tryingStop } from './stopBalance';
+import { catching, quickStop } from './quickStop';
 import type { Lab } from '../lab/page/lab';
 import { studio, studioPicture } from '../lab/page/studio';
 import { cameraOf, jpegOf, type WalkerAsked, type WalkerPlayed } from './walker';
@@ -50,7 +53,7 @@ function shadows(scene: World, joints: Joints) {
   };
 }
 
-/** One Warrior, with a single Sword at his belt, steering on the studio floor. */
+/** One Warrior steering on the studio floor with the chosen weapon. */
 export async function runWarrior(asked: WalkerAsked): Promise<WalkerPlayed> {
   if (!Number.isFinite(asked.seconds) || asked.seconds <= 0) throw new Error('give the run a duration in seconds');
   const were = asked.sets.map(({ path }) => ({ path, value: window.__tuned!(path) }));
@@ -62,7 +65,11 @@ export async function runWarrior(asked: WalkerAsked): Promise<WalkerPlayed> {
   }
 }
 
-async function take({ from, seconds, views, moments, film }: WalkerAsked): Promise<WalkerPlayed> {
+async function take({ from, weapon = 'Sword', after, seconds, views, moments, film }: WalkerAsked): Promise<WalkerPlayed> {
+  const weapons = warrior.bases?.weapon ?? [];
+  const bare = weapon === 'bare';
+  if (!bare && !weapons.includes(weapon)) throw new Error(`choose a weapon with --weapon bare, ${weapons.join(', ')}`);
+  const twoHanded = warrior.twoHanded?.includes(weapon) ?? false;
   const frames = film
     ? Array.from({ length: Math.round(seconds * film) }, (_, i) => Math.round(i * HZ / film))
     : (moments ?? []).map((at) => Math.round(at * HZ));
@@ -72,12 +79,16 @@ async function take({ from, seconds, views, moments, film }: WalkerAsked): Promi
   frames.sort((a, b) => a - b);
   const { name, steps } = runCourse(from, seconds);
   // His hand reaches farthest on the first long step after he turns back.
-  const bounds = from === 'reverse' || from === 'stop' ? { ...FRAME, half: 1.13 } : FRAME;
-  const caption = courseCaption(name, steps, swordRunOn());
+  const study = from === 'stop' && (twoHanded || bare);
+  const bounds = study ? { ...FRAME, half: twoHanded ? 1.04 : 0.84, high: 2.28 } :
+    from === 'reverse' || from === 'stop' ? { ...FRAME, half: 1.13 } : FRAME;
+  const quick = study && tryingStop() && catching();
+  const caption = courseCaption(`${bare ? 'Bare hands' : weapon} · ${name}`, steps, study ? quick : swordRunOn(),
+    study ? (quick ? 'Quick steps' : tryingStop() ? 'Previous stop' : 'Current stop') : undefined);
   const scene = studio(true);
   const hero = buildWarrior();
-  hero.setGear!({ weapon: 'Sword', offWeapon: null, twoHanded: false, shield: false,
-    chest: true, hands: true, helm: false, rarity: {} });
+  hero.setGear!({ weapon: bare ? null : weapon, offWeapon: null, twoHanded, shield: false,
+    chest: !study, hands: !study, helm: false, rarity: {} });
   const { root } = hero;
   const head = heroHead(hero)!;
   const joints = hero.joints!;
@@ -93,12 +104,32 @@ async function take({ from, seconds, views, moments, film }: WalkerAsked): Promi
   const pictures: WalkerPlayed['pictures'] = Object.fromEntries(views.map((view) => [view, []]));
   let phase = 0;
   let next = 0;
+  const restore = new Map<string, number[]>();
+  const read: string[] = [];
+  const lean: number[] = [];
+  const contacts = study && readStop(joints, read);
+  let stop: ReturnType<typeof quickStop> | undefined, release = 0, slide = 0;
   try {
     await head.ready;
     if (!head.who) throw new Error('the Warrior’s head did not load');
     head.atRest = true;
-    for (let frame = -LEAD; frame <= Math.round(seconds * HZ); frame++) {
+    if (!Number.isInteger(after) || after < 0 || after > HZ) throw new Error('choose 0 to 60 extra lead-in frames with --after');
+    for (let frame = -LEAD - after; frame <= Math.round(seconds * HZ); frame++) {
       const step = frame < 0 ? lead : steps[frame];
+      if (study && frame > 0 && !step.goal.lengthSq() && steps[frame - 1].goal.lengthSq()) {
+        const { settings, moment, carried, load } = stopBalance(joints, bare ? null : weapon, hero.carried![0]);
+        if (quick) {
+          release = frame;
+          stop = quickStop(joints, steps, frame, carried, bare);
+        }
+        if (tryingStop()) for (const [path, value] of Object.entries(settings)) {
+          restore.set(path, window.__tuned!(path));
+          window.__tune!(path, [value]);
+        }
+        read.push(`arm and weapon moment: ${moment.z.toFixed(2)} kg m forward, ${moment.x.toFixed(2)} left`
+          + (bare ? ', no weapon' : `; balance point ${load.z.toFixed(2)} m ahead of hips, ${load.y.toFixed(2)} above`)
+          + `; load factor ${carried.toFixed(2)}`);
+      }
       if (frame < 0) lead.position.z = frame / HZ * SPEED;
       root.position.copy(step.position);
       root.rotation.y = step.yaw;
@@ -107,10 +138,16 @@ async function take({ from, seconds, views, moments, film }: WalkerAsked): Promi
       joints.root.userData.headed = step.goal;
       legs.intend(step.braking ? halt : step.goal, step.facesWay, WEIGHTY, true);
       hero.animate({
-        t: (frame + LEAD) / HZ, dt: 1 / HZ, phase, move: step.speed / SPEED, moveDir: 1, lean: step.aside / SPEED,
+        t: (frame + LEAD + after) / HZ, dt: 1 / HZ, phase, move: step.speed / SPEED, moveDir: 1, lean: step.aside / SPEED,
         action: null, dead: -1, hit: 0, swordDraw: 0,
+        over: stop && Object.assign(() => {}, { fromRest: true as const, legs: () => stop!(frame - release) }),
       });
       hero.finishPose?.();
+      if (study && !step.goal.lengthSq()) {
+        const spine = joints.neck.getWorldPosition(new Vec3()).sub(joints.hips.getWorldPosition(new Vec3()));
+        lean.push(Math.atan2(spine.z, spine.y) * 180 / Math.PI);
+        if (contacts) slide = contacts(lean.length - 1, step.speed, lean[lean.length - 1]);
+      }
       if (frame !== frames[next]) continue;
       scene.updateMatrixWorld(true);
       shade.update();
@@ -124,8 +161,10 @@ async function take({ from, seconds, views, moments, film }: WalkerAsked): Promi
       }
       if (next === frames.length) break;
     }
-    return { pictures, steps: [], read: [] };
+    if (lean.length) read.push(`after release (${lean.length} frames), forward lean from ${Math.min(...lean).toFixed(1)}° to ${Math.max(...lean).toFixed(1)}°, planted drift up to ${(100 * slide).toFixed(1)} cm`);
+    return { pictures, steps: [], read };
   } finally {
+    for (const [path, value] of restore) window.__tune!(path, value);
     scene.remove(root);
     shade.dispose();
     floor.dispose();
