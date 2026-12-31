@@ -2667,6 +2667,13 @@ export class Engine {
         wasm.engine_set_temporal_aa(this.__wbg_ptr, enabled, reset);
     }
     /**
+     * Restrict temporal sampling to opaque materials marked with flag 4096.
+     * @param {boolean} selective
+     */
+    set_temporal_selective(selective) {
+        wasm.engine_set_temporal_selective(this.__wbg_ptr, selective);
+    }
+    /**
      * How a scene drawn at fewer pixels than the screen is laid onto it: through a cubic (`cubic`, its share
      * of the laying, 0 to 1: five reads a pixel, as sharp as the scene's own pixels) and by one filtered read,
      * which blurs it, for the rest; the cubic's `pull` (0.5
@@ -6890,7 +6897,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7494(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7504(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -7307,8 +7314,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2026, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7466);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2024, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7481);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -7371,14 +7378,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7494(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7494(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7504(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7504(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7466(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7481(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7466(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7481(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

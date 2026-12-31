@@ -920,6 +920,10 @@ export class Engine {
      */
     set_temporal_aa(enabled: boolean, reset: boolean): void;
     /**
+     * Restrict temporal sampling to opaque materials marked with flag 4096.
+     */
+    set_temporal_selective(selective: boolean): void;
+    /**
      * How a scene drawn at fewer pixels than the screen is laid onto it: through a cubic (`cubic`, its share
      * of the laying, 0 to 1: five reads a pixel, as sharp as the scene's own pixels) and by one filtered read,
      * which blurs it, for the rest; the cubic's `pull` (0.5
@@ -2092,6 +2096,7 @@ export interface InitOutput {
     readonly engine_set_solids_uncut: (a: number, b: number) => void;
     readonly engine_set_sprites: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_set_temporal_aa: (a: number, b: number, c: number) => void;
+    readonly engine_set_temporal_selective: (a: number, b: number) => void;
     readonly engine_set_upscale: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engine_set_volume: (a: number, b: number, c: number, d: number) => void;
     readonly engine_show_kept: (a: number, b: number, c: number, d: number) => void;
@@ -2378,12 +2383,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_2114: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2114_498: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2114_499: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3623: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3648: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2111: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_2124: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2124_499: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2124_500: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3630: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3647: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2128: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
@@ -2624,4 +2629,4 @@ export interface WorkerShapes {
 export declare function threaded(canvas:HTMLCanvasElement,front:Front,memory:WebAssembly.Memory,clock?:()=>number,gpu?:boolean):Promise<Engine&WorkerShapes>;
 export declare function workerFactory(factory:(webgl:boolean,kind:'mesh'|'render')=>Worker):void;
 export declare function serveBrowser(backend:{default:()=>Promise<unknown>;Engine:unknown;SkinBatch:unknown;pack_mesh:unknown},webgl:boolean,kind:string):void;
-// Generated binding SHA256 c6d64e68040286a67c968cf407a16e2c438dea516f486bfd507a44c5d8a05679
+// Generated binding SHA256 0be5d280843bb1f310de64385e2e6d2ce67eb7b796ae683d8558f8ade77c8d30

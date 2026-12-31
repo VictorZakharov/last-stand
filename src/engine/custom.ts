@@ -27,6 +27,8 @@ export function rustShader(shader: RustShader): RustShader {
 }
 
 export interface RustLook {
+  /** Opaque surfaces sampled when temporal AA is restricted to selected materials. */
+  temporal?: boolean;
   shader: RustShader;
   /** the shader's numbers (`m.c`), written each frame its material is drawn in */
   numbers(out: Float32Array): void;

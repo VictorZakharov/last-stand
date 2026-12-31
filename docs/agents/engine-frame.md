@@ -21,8 +21,9 @@ Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are re
   reprojected samples before bloom. WebGPU warms both depth variants. WebGL2 draws at 1x even when
   High requests 4x. Reports use `drawnSceneSamples()` to read the engine's `scene_samples()`.
   Keep `sceneSamples()` for setting up the next frame, where 0 requests a single sample.
-  `rust.temporalAA=0` disables TAA
-  in a lab command that takes `--tune`. The camera given to gameplay and the grade's UI overlays stay
+  `rust.temporalAA=1` (default) limits both subpixel offsets and history to the village and forest grass.
+  The two blade looks opt in with `RustLook.temporal` (material bit 4096). Set it to 2 for the whole scene
+  or 0 to disable TAA via `--tune` or the preview's Dev → Fine tune → Rendering (High). The gameplay camera and UI overlays stay
   unjittered. Test a camera cut with Bulwark's `lab temporal`, the selected preset with `lab rustcheck
   --only quality`, and an actual pan with `lab village --only grassSteadyWalkAbove`. Two history pairs
   cost 20 bytes per scene pixel with RGBA16Float light. WebGL2 packs log distance into RG8 in place of

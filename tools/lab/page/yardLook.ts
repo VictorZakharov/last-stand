@@ -290,6 +290,7 @@ async function faces(lab: Lab, options: YardLookOptions): Promise<Report> {
       }
       const centre = headBox(player).getCenter(new Vec3());
       const tiles = [];
+      let turn: Float32Array | undefined;
       for (const [label, distance, step, on] of [
         ['front', 1.55, 0, 1], ['side', 1.3, 0, 1], ['quarter', 1.2, 0, 1],
         ['turn', 1.2, 0.035, 1], ['no TAA', 1.2, 0.035, 0],
@@ -303,11 +304,28 @@ async function faces(lab: Lab, options: YardLookOptions): Promise<Report> {
           G.camera.lookAt(centre);
           G.camera.updateMatrixWorld(true);
           if (frame) drawNow(lab);
-          else tiles.push(tileOf(label, drawFrame(lab, box)));
+          else {
+            const shot = drawFrame(lab, box);
+            tiles.push(tileOf(label, shot));
+            if (label === 'turn') turn = shot.pixels;
+            if (label === 'no TAA' && turn) {
+              // Compare the middle of the face, excluding the moving grass behind the head.
+              const inset = Math.floor(size / 3);
+              let delta = 0;
+              for (let y = inset; y < size - inset; y++) {
+                for (let x = inset; x < size - inset; x++) {
+                  const i = 4 * (y * size + x);
+                  for (let c = i; c < i + 3; c++) delta += Math.abs(turn[c] - shot.pixels[c]);
+                }
+              }
+              const mean = delta * 255 / (3 * (size - 2 * inset) ** 2);
+              lines.push(`${preset}: turning face vs TAA off, mean RGB change ${mean.toFixed(2)}/255`);
+            }
+          }
         }
         const resolved = RUST.bridge!.handle.temporal_resolved();
         lines.push(`${head.who} ${label}: TAA ${resolved}`);
-        if (resolved !== !step) problems.push(`${preset} ${label}: unexpected temporal resolve`);
+        if (resolved !== !!on) problems.push(`${preset} ${label}: unexpected temporal resolve`);
         if (label === 'front') {
           let meshes = 0, invalid = 0;
           player.model.root.traverseVisible(node => {

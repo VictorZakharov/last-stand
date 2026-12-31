@@ -14,7 +14,8 @@ npm run lab -- yardlook --canary                    # the dressing taken out fir
 - **Cameras:** `corner`, `gate`, `inside`, `above` and `hero` (his face beside his hands and clothes) at every hour; `archers`, `target`, `warriors`, `sandbag`,
   `post`, `mending`, `barrel`, `weapons`, `flag` and `tally` close up, at the first hour alone. They are in the yard's own frame (`CAMERAS` in `page/yardLook.ts`).
 - **Faces** uses the Ranger on High. It shows all three heads in front and profile, then at the same angle
-  still, turning and turning without TAA. The front uses the reduced hair at 800 pixels per metre, where a
+  still, turning and turning without TAA. Grass TAA must stay active through the turn.
+  The front uses the reduced hair at 800 pixels per metre, where a
   split hair could spoil a whole mesh's dye. The other views use 2000. `--canary` plants a lost colour.
 - **Counts:** each frame drawn with the dressing's group (`yard dressing`) and without it at one moment, by the engine's
   own counts of draws and triangles. The sun's kept shadow map is not in them.
