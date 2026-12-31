@@ -131,6 +131,9 @@ export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
     transform(code, id) {
       const source = id.replaceAll('\\', '/');
       if (this.environment.mode === 'build' || checkSurfaces) {
+        if (source.endsWith('/src/engine/api/geometry/hull.ts')) {
+          return 'export { convexHull } from ' + JSON.stringify(resolve(import.meta.dirname, 'court.ts'));
+        }
         if (/\/src\/engine\/api\/(?:material\/index|scene\/(?:camera|lights))\.ts$/.test(source)) {
           return 'export * from ' + JSON.stringify(resolve(import.meta.dirname, 'surfaces.ts'));
         }

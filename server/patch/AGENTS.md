@@ -40,10 +40,14 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   build, naming the place. A helper only called is left as it is. A named function handed out by its name
   (`return { animate }`) lasts too: left alone, what it held was out of the save's sight, and a Stag taken up again was
   posed from nothing. Any such function in a body is now a `problem` that refuses the save.
+  A direct call alone needs no entry in the identity table. Constructors still do, even when
+  their only use is `new`. A holder already has an identity from the arena walk.
 - `combatMeasure.ts` checks effects with and without their views in `roomBuild.test.mjs`. Decoration alone must schedule
   no work and take no rolls on the server. Compare combat callback steps and shatter coordinates from
   the same seed. Keep `COMBAT_VIEW` local to each source module. An imported flag left both beam
   builders in the package after closure capture. The Patch player still draws them.
+  The Twins' flight, fuse and poison timers also run here. Compare their hits, stuns, warnings and
+  interruptions against the drawn attack. No skull, canvas or throw log belongs in a checkpoint.
 - `compare.mjs` plays two builds at the same fights, every boss, a crowd and AI parties in both arenas, and fails where
   one says anything the other doesn't: `node server/patch/compare.mjs <other>/fight.js` (under a minute; `--canary`),
   for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
@@ -70,6 +74,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   subsequent draws and the independent seed for the broken columns. The gable's depth rounds before
   centring. A tiny shift changes where an arrow meets it. `court.test.mjs` compares the positions and
   banner indices against the original shapes. Keep the room free of new outline and extrusion imports.
+  The Thornwood wall supplies the seven inputs for Quickhull. Store the face indices into those
+  procedural points in the exact winding and order the page uses. A shared first point fails the build.
+  Compare both walls and the walk and prop queries before and after breaking every third prop.
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The

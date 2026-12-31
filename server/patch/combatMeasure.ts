@@ -5,6 +5,10 @@ import { G } from '../../src/state';
 import { DANGERS, forgetDanger, groundHurts } from '../../src/combat/dangers';
 import { Enemy } from '../../src/entities/enemy';
 import { fx } from '../../src/entities/enemyAI';
+import { SKULL_KINDS, SKULLS_THROWN, skullThrown } from '../../src/entities/twinSkulls';
+import { readyBeltSkulls } from '../../src/entities/models/beltSkull';
+import type { Player } from '../../src/entities/player';
+import { particles } from '../../src/fx/particles';
 import { PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
 import { mulberry } from '../../src/util';
 import {
@@ -50,6 +54,56 @@ export function combatTrace() {
   } finally {
     Math.random = random;
     clearEffects();
+  }
+}
+
+/** The same flight, blast, poison ticks and cancellation with and without a picture. */
+export async function skullTrace() {
+  if (!import.meta.env?.FIGHT_SERVER) await readyBeltSkulls();
+  const { time, scene, players } = G, random = Math.random;
+  const { glow, smoke } = particles, emit = glow.spawn, puff = smoke.spawn;
+  const hits: [number, string, number][] = [];
+  let rolls = 0, step = 0;
+  const next = mulberry(38);
+  G.scene = new World();
+  G.players = [{
+    pos: new Vec3(), radius: 0.4, driven: true, active: true, stats: { resist: 0 }, snaredShare: 0,
+    stun(t: number) { hits.push([step, 'stun', t]); },
+    takeDamage(amount: number, type: string) { hits.push([step, type, amount]); return null; },
+  } as unknown as Player];
+  Math.random = () => { rolls++; return next(); };
+  try {
+    // The reference shares the worker's throwing particle canary. Only allow its page side to emit.
+    if (!import.meta.env?.FIGHT_SERVER) glow.spawn = smoke.spawn = () => {};
+    const launch = () => {
+      for (const kind of SKULL_KINDS) skullThrown(77, SKULL_KINDS.indexOf(kind), 5, 2, 4, 0, 0, 0.37, 12);
+    };
+    G.time = 0;
+    launch();
+    const pictures = G.scene.children.length;
+    for (step = 1; step <= 300; step++) {
+      const dt = step % 2 ? 0.04 : 0.06;
+      G.time += dt;
+      updateEffects(dt);
+    }
+    const warnings = DANGERS.map(({ from, until, reach }) => [from, until, reach]);
+    const left = effectCount();
+    launch();
+    updateEffects(0.1);
+    clearEffects();
+    launch();
+    updateEffects(0.4);
+    clearEffects();
+    updateEffects(5);
+    return { hits, warnings, rolls, pictures, left, kept: SKULLS_THROWN.length, live: effectCount() };
+  } finally {
+    clearEffects();
+    forgetDanger();
+    SKULLS_THROWN.length = 0;
+    Object.assign(G, { time, scene, players });
+    glow.spawn = emit;
+    smoke.spawn = puff;
+    Math.random = random;
   }
 }
 

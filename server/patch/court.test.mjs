@@ -20,6 +20,7 @@ test('arrow walls and prop tops keep every triangle of both courts', () => {
   assert.ok(Object.keys(table.banners).length > 1);
   assert.ok(table.stone.length > 0 && table.plates.every(plate => plate.length > 0));
   assert.ok(table.roof.length > 0);
+  assert.ok(Object.keys(table.hulls).length >= 7 && Object.values(table.hulls).every(row => row.length >= 12));
   // The far end rounds twice for a non-integral depth. Compare every
   // component in traversal order, including the banner indices and rolls.
   const dimensions = [4.153, 2.311, 7.637];

@@ -3,12 +3,13 @@ import '../../src/headless/page';
 import { bannerGeo, buildCryptSteps, buildHeadstoneGeo, gable } from '../../src/world/crypt';
 import { buildForestSteps } from '../../src/world/forest';
 import { built } from '../../src/entities/models/steps';
-import { wallHit } from '../../src/world/wall';
+import { Wall, wallHit } from '../../src/world/wall';
+import { hullOf } from '../../src/world/hull';
 import { breakProp } from '../../src/world/destructible';
 import { propTopAt, resolveWorld } from '../../src/world/collision';
 import { G } from '../../src/state';
 import { sigilPlates } from '../../src/world/standingSigil';
-import { Node, Vec3, World, type Geometry } from '../../src/engine/api/index.ts';
+import { Mesh, Node, Vec3, World, type Geometry } from '../../src/engine/api/index.ts';
 import type { Court } from './court.ts';
 
 /** The room's walkable boundary and the triangles an arrow or a blow meets.
@@ -56,6 +57,37 @@ function packed(g: Geometry): string {
   return Buffer.from(points.buffer, points.byteOffset, points.byteLength).toString('base64');
 }
 
+// Keep the face order chosen by Quickhull as indices into the procedural points.
+function faces(g: Geometry) {
+  const vertices = positions(g);
+  const hull = positions(hullOf(g).geometry);
+  const indices: number[] = [];
+  for (let i = 0; i < hull.length; i += 3) {
+    const found = vertices.findIndex((_, j) => j % 3 === 0
+      && Object.is(vertices[j], hull[i]) && Object.is(vertices[j + 1], hull[i + 1]) && Object.is(vertices[j + 2], hull[i + 2]));
+    if (found < 0) throw Error('A hull corner is missing from its source');
+    indices.push(found / 3);
+  }
+  return indices;
+}
+
+class MeasuredWall extends Wall {
+  readonly hulls: Court['hulls'] = {};
+  override add(...args: Parameters<Wall['add']>) {
+    const [node, , , hulled] = args;
+    if (hulled) {
+      const inputs = Array.isArray(hulled) ? hulled : node instanceof Mesh ? [node.geometry] : [];
+      if (!inputs.length) throw Error('Unmeasured thicket');
+      for (const input of inputs) {
+        const key = positions(input).slice(0, 3).join();
+        if (this.hulls[key]) throw Error('Ambiguous thicket shape');
+        this.hulls[key] = faces(input);
+      }
+    }
+    super.add(...args);
+  }
+}
+
 export function shapes(width = 2, height = 1, length = 2): Court {
   const banners: Court['banners'] = {};
   // Record the actual stream. The setup roll for the Crypt's columns is independent.
@@ -71,5 +103,7 @@ export function shapes(width = 2, height = 1, length = 2): Court {
   if (!Object.keys(banners).length) throw Error('No Crypt banners measured');
   const { back, field } = sigilPlates(false);
   const plates = [back, sigilPlates(true).back, field].map(packed);
-  return { banners, plates, stone: packed(buildHeadstoneGeo()), roof: positions(gable(width, height, length)) };
+  const wall = new MeasuredWall('forest');
+  built(buildForestSteps(new Node(), wall));
+  return { banners, plates, stone: packed(buildHeadstoneGeo()), roof: positions(gable(width, height, length)), hulls: wall.hulls };
 }

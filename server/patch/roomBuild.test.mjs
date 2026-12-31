@@ -133,7 +133,7 @@ test('receiver names respect constructors, default arguments and nested receiver
 test('combat leaves drawing out of the emitted room', () => {
   const room = readFileSync(new URL('./dist/server/fight.js', import.meta.url), 'utf8');
   for (const name of ['Void Lance: portal', 'Lifethread: beam', 'deepstone beam glow',
-    'guardian slash warning', 'lane edge', 'fire core', 'fx:rings', 'arrow rain']) {
+    'guardian slash warning', 'lane edge', 'fire core', 'fx:rings', 'arrow rain', "belt skull's glow"]) {
     assert.ok(!room.includes(name), name);
   }
 });
@@ -149,7 +149,16 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
       hooks: 0, rings: room ? 0 : 3, before: [1, 2, 1, 'ground'], after: [2, 'ground'],
       remaining: room ? 0 : 1, last: ['ground'], end: 0,
     });
-    return combat;
+    const skulls = await module.skullTrace();
+    assert.equal(skulls.left, 0);
+    assert.equal(skulls.live, 0);
+    assert.equal(skulls.hits.filter(([, type]) => type === 'fire').length, 1);
+    assert.equal(skulls.hits.filter(([, type]) => type === 'stun').length, 1);
+    assert.ok(skulls.hits.filter(([, type]) => type === 'vitality').length > 1);
+    assert.equal(skulls.warnings.length, 2);
+    if (room) assert.deepEqual([skulls.rolls, skulls.pictures, skulls.kept], [0, 0, 0]);
+    else assert.ok(skulls.pictures > 0 && skulls.kept > 0);
+    return { ...combat, skulls };
   }
   const reference = await trace(false), room = await trace(true);
   assert.ok(reference.pictures > 0 && reference.cosmeticRolls > 0 && reference.scheduled > 0);
@@ -158,6 +167,8 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
   assert.equal(room.pictures, 0);
   assert.equal(room.live, 0);
   assert.deepEqual(room.events, reference.events);
+  assert.deepEqual(room.skulls.hits, reference.skulls.hits);
+  assert.deepEqual(room.skulls.warnings, reference.skulls.warnings);
   assert.equal(room.scheduled, 0);
   assert.equal(room.cosmeticRolls, 0);
 });

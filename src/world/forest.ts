@@ -111,14 +111,13 @@ function mossyGround<M extends Material>(m: M): M {
 }
 
 /** Same build in fixed pieces for a server that has to give the next tick back to the room. */
-export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined> {
+export function* buildForestSteps(scene: Node, wall = new Wall('forest')): Generator<void, Biome, undefined> {
   const rng = mulberry(4242);
   const r = (a: number, b: number) => a + rng() * (b - a);
   const obstacles: Obstacle[] = [];
   const seats: Seat[] = [];
   const breakable = new PropSet(obstacles);
   const updaters: Updater[] = [];
-  const wall = new Wall('forest');
   const h = ARENA.daisHalf;
 
   // --- Materials ------------------------------------------------------------
