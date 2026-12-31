@@ -28,8 +28,8 @@ export function refinedHand(hand: Hand) {
       }
       const digit = Math.floor((skinIndex.getComponent(i, strongest) - 1) / 3);
       if (!nail) {
-        const web = soft((p.x + 0.044) / 0.011) * soft((p.y + 0.079) / 0.016);
-        p.y -= 0.002 * web;
+        const web = soft((p.x + hand.s * 0.044) / 0.011) * soft((p.y + 0.079) / 0.016);
+        p.y += 0.002 * web;
         p.z -= (p.z + 0.004) * 0.14 * web;
         const light = 1 + 0.013 * Math.sin(p.x * 240 + p.y * 130) * Math.cos(p.y * 207);
         const palm = ramp(normal.getZ(i), 0, -0.8);
@@ -60,7 +60,7 @@ export function refinedHand(hand: Hand) {
       }
       position.setXYZ(i, p.x, p.y, p.z);
     }
-    if (!nail) roundWeb(g);
+    if (!nail) roundWeb(g, hand.s);
     const rest = normal.clone();
     g.computeVertexNormals();
     // Keep the original forearm seam normals and the sculpted veins.
@@ -74,12 +74,12 @@ export function refinedHand(hand: Hand) {
 
 // Ease the two sharp corners where the thumb meets the index. Only average
 // across connected triangles so the facing sides stay separate.
-function roundWeb(g: Geometry) {
+function roundWeb(g: Geometry, side: number) {
   const p = g.attributes.position, faces = g.index!.array;
   const near = new Map<number, number[]>();
   for (let k = 0; k < faces.length; k++) {
     const i = faces[k];
-    if (Math.abs(p.getX(i) + 0.045) > 0.019 || Math.abs(p.getY(i) + 0.08) > 0.024) continue;
+    if (Math.abs(p.getX(i) + side * 0.045) > 0.019 || Math.abs(p.getY(i) + 0.08) > 0.024) continue;
     const ring = near.get(i) ?? [];
     ring.push(faces[k % 3 === 2 ? k - 2 : k + 1]);
     near.set(i, ring);
@@ -91,7 +91,7 @@ function roundWeb(g: Geometry) {
       sum.set(0, 0, 0);
       for (const j of ring) sum.add(v.fromBufferAttribute(prev, j));
       v.fromBufferAttribute(prev, i);
-      const weight = soft((v.x + 0.045) / 0.013) * soft((v.y + 0.08) / 0.016);
+      const weight = soft((v.x + side * 0.045) / 0.013) * soft((v.y + 0.08) / 0.016);
       v.lerp(sum.multiplyScalar(1 / ring.length), 0.8 * weight);
       p.setXYZ(i, v.x, v.y, v.z);
     }
