@@ -226,6 +226,7 @@ export class HeroBrain {
     let bestScore = Infinity;
     const first = p.skillAt('mouse0')?.def;
     const reach = first ? rangeOf(first) + 2 : Infinity;
+    const cleave = first?.impl === 'cleave' && this.level.picks;
     for (const e of G.enemies) {
       if (!e.alive || e.spawning > 0 || e.standIn || e.ally || e.def.dummy) continue;
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
@@ -233,10 +234,13 @@ export class HeroBrain {
       let score = d;
       // (the weakest first, and a foe a player drives, among those he can strike without walking off: a melee hero
       // sent after the weakest across a crowd walked more than he struck)
-      if (this.level.picks && d <= reach) score -= (1 - e.life / e.maxLife) * 6 + (controlFor(e.id) ? 5 : 0);
+      // Bull Rush and Power Strike can throw his mark clear of the next
+      // swing. Don't chase it past a foe he could hit where he stands.
+      const close = !cleave || d <= strikeReach(first, e);
+      if (this.level.picks && close && d <= reach) score -= (1 - e.life / e.maxLife) * 6 + (controlFor(e.id) ? 5 : 0);
       // (the foe it fights now kept unless another is plainly better: re-picked at each decision by a hair, a quick
       // level's aim went from foe to foe and never settled)
-      if (e === this.foe) score -= AI_HERO.keepFoe;
+      if (e === this.foe && close) score -= AI_HERO.keepFoe;
       // (one he can shoot before one behind a prop)
       if (score < bestScore && this.cover.blocks(first, e)) score += AI_HERO.cover.behind;
       if (score < bestScore) { bestScore = score; best = e; }
@@ -417,7 +421,7 @@ export class HeroBrain {
       this.useSkill();
       if (this.held.size > 0) return;
     }
-    if (this.sight.distanceTo(foe) > rangeOf(first.def) * 1.05 + foe.radius) return;
+    if (this.sight.distanceTo(foe) > strikeReach(first.def, foe)) return;
     if (this.cover.blocks(first.def, foe)) return;
     this.heldShut = 0;
     // (held on till it's a Power Strike wherever it can be one, as a player's: its own key casts nothing)
@@ -537,3 +541,5 @@ export class HeroBrain {
   }
 
 }
+
+const strikeReach = (def: SkillDef, foe: Enemy) => rangeOf(def) * 1.05 + foe.radius;
