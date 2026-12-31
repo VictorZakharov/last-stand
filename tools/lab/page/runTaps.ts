@@ -167,6 +167,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const top = Object.fromEntries(upper.map(key => [key, turns[key]]));
       const pop = snapsIn(lower, 18)[0], joint = jerksIn(top)[0];
       if (pop) lines.push(...course.slice(Math.max(0, pop.frame - 2), pop.frame + 3));
+      if (recoil.amount > 4) lines.push(...course.slice(Math.max(0, recoil.at - 4), recoil.at + 6));
       lines.push(`${title} ${fmt(travel)}m: neck jerk ${recoil.text()} cm, rise ${bounce.text()} cm, `
         + `back ${back.text()}°, behind ${behind.text()} cm, `
         + (samples ? `lower ${fmt(low / samples)} cm, knee ${fmt(bend / samples)}°, ` : '')

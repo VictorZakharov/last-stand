@@ -284,6 +284,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `runTaps.ts`: `runfilm --taps` presses, releases, alternates A/D and W/S, then holds W again.
   `strideRecovery.ts` keeps step contacts through interruptions to `warriorStop.ts` and `swordRun.ts`.
   Read the boot mesh against the ground. The gait and the catch can disagree through a restart.
+  For repeated taps read hip height against the hero's own idle pose and the straighter knee.
+  Check the neck over the root as well as over the hips. The whole body tipped back from the
+  ankles on longer presses while the spine alone still measured forward.
   `--measure` skips the film, `--trace` reads only the Greataxe and prints its left boot each frame.
 - `shop.ts`, `shopDay.ts`: `lab shop`'s measure (its rays, its day, its costs and canary) is
   [`commands/shop.md`](../commands/shop.md): read it before changing it.
