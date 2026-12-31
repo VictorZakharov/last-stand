@@ -13,6 +13,7 @@ import { Vec3 } from './sceneApi';
 const fmt = (n: number) => n.toFixed(1);
 const degrees = 180 / Math.PI;
 
+/** Film two S bends and approach the fountain on foot at a walk and at a run. */
 export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   await lab.showOn({ width: 960, height: 540, ratio: 1 });
@@ -65,9 +66,14 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
         const bank = Math.atan2(trunk.dot(waysOf(runner.facing).left), trunk.y) * degrees;
         left = Math.max(left, turn);
         right = Math.min(right, turn);
-        if (Math.abs(bank) > most) { most = Math.abs(bank); at = delta.length() * 60; rate = turn; }
+        if (Math.abs(bank) > most) {
+          most = Math.abs(bank);
+          at = delta.length() * 60;
+          rate = turn;
+        }
       }
-      lines.push(`S at ${fmt(speed)} m/s: peak bank ${fmt(most)} deg at ${fmt(at)} m/s, path turning ${fmt(rate * degrees)} deg/s`);
+      lines.push(`S at ${fmt(speed)} m/s: peak bank ${fmt(most)} deg at ${fmt(at)} m/s, `
+        + `path turning ${fmt(rate * degrees)} deg/s`);
       if (left < 0.5 || right > -0.5 || at < speed * 0.4) problems.push('missed an S bend');
     }
   } finally { runner.stats.moveSpeed = pace; }
@@ -102,7 +108,10 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
           if (speed < 2.5) {
             const inward = new Vec3(0, 0, -1).transformDirection(hand.matrixWorld).dot(left.negate());
             if (t < 24) still += inward / 24;
-            if (speed > 0.4) { palm = Math.min(palm, inward); samples++; }
+            if (speed > 0.4) {
+              palm = Math.min(palm, inward);
+              samples++;
+            }
           }
           peak = Math.max(peak, speed);
           loss = Math.max(loss, last - speed);
@@ -111,10 +120,13 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
           end = Math.hypot(hero.pos.x, hero.pos.z) - fountain;
         } else if (t === 249) exit = Math.abs(hero.pos.x);
       }
-      lines.push(`${name} to fountain: peak ${fmt(peak)}, ended ${fmt(last)} m/s, biggest speed drop ${loss.toFixed(2)} m/s/frame, `
-        + `clearance ${fmt(end * 100)} cm, lean at least ${fmt(least)} deg, free palm inward idle ${still.toFixed(2)} moving ${palm.toFixed(2)}, `
+      lines.push(`${name} to fountain: peak ${fmt(peak)}, ended ${fmt(last)} m/s, `
+        + `biggest speed drop ${loss.toFixed(2)} m/s/frame, clearance ${fmt(end * 100)} cm, `
+        + `lean at least ${fmt(least)} deg, free palm inward idle ${still.toFixed(2)} moving ${palm.toFixed(2)}, `
         + `side exit ${fmt(exit)} m; speed every 0.2 s ${speeds.join(' ')}`);
-      if (peak < hero.stats.moveSpeed * 0.85 || Math.abs(end) > 0.12 || last > 0.1) problems.push(name + ': missed stop');
+      if (peak < hero.stats.moveSpeed * 0.85 || Math.abs(end) > 0.12 || last > 0.1) {
+        problems.push(name + ': missed stop');
+      }
       if (loss > 0.4 || least < 0) problems.push(name + ': abrupt or backward stop');
       if (still < 0.8 || palm < 0.55 || samples < 6) problems.push(name + ': free palm');
       if (exit < 0.45) problems.push(name + ': stuck on turning away');

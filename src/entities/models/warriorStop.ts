@@ -379,18 +379,19 @@ export class WarriorStop {
   private settled = 0;
   private lastLoad?: StopLoad;
   private approach?: StopLoad;
+  private pivot?: StopLoad;
   private readonly goal = new Vec3();
   private yaw = 0;
   private ready = false;
 
   reset() {
-    this.active = this.recovery = this.lastLoad = this.approach = undefined;
+    this.active = this.recovery = this.lastLoad = this.approach = this.pivot = undefined;
     this.carry = undefined;
     this.ready = this.running = false;
     this.goal.set(0, 0, 0);
   }
 
-  /** Only a real release from locomotion. A direction reversal needs the ordinary turning brace. */
+  /** Catch a key release. A direction reversal keeps the live turning steps. */
   begin(j: Joints, dt: number, legs: LegIK, free: boolean, weapon: string, off: string, grip: Node, gripL: Node,
     shield: Node, cased: boolean, two: boolean, ground: (x: number, z: number) => number) {
     const goal = j.root.userData.headed as Vec3 | undefined;
@@ -398,7 +399,7 @@ export class WarriorStop {
       this.reset();
       return undefined;
     }
-    if (dt <= 0) return this.active?.style ?? this.lastLoad ?? this.approach;
+    if (dt <= 0) return this.active?.style ?? this.lastLoad ?? this.approach ?? this.pivot;
     // On the way to a solid the controller progressively shortens the stride.
     // Keep those live foot contacts, using the load only to balance the torso.
     const obstacle = !!j.root.userData.brakingForObstacle;
@@ -412,6 +413,12 @@ export class WarriorStop {
     const changed = this.running === released || opposite;
     this.step.copy(this.here).sub(this.was).multiplyScalar(1 / dt);
     const speed = this.step.dot(this.facing);
+    // Brace for a reversal with the same load as a release. Keep it through
+    // the first steps out so the hips don't swing back mid-turn.
+    const along = this.step.x * goal.x + this.step.z * goal.z;
+    const sent = goal.length();
+    if (released || obstacle || along >= sent * Math.min(4.6, sent * 0.85)) this.pivot = undefined;
+    else if (along < -2.8 * sent) this.pivot ??= balance(j, weapon, off, grip, gripL, shield, cased, two);
     // Just before toe-off, waiting for the next plant can pull the back knee straight
     // and then fold it in a frame. Finish this stride from the boot that is still back.
     const trailing = released && this.running && speed > 3.5 && sides.some(side => {
@@ -443,7 +450,7 @@ export class WarriorStop {
     this.yaw = yaw;
     this.ready = true;
     this.running = !released;
-    return this.active?.style ?? this.lastLoad ?? this.approach;
+    return this.active?.style ?? this.lastLoad ?? this.approach ?? this.pivot;
   }
 
   apply(dt: number) {

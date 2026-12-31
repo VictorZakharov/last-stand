@@ -1631,10 +1631,13 @@ export class LegIK {
     this.cutFor = along < CUT_ALONG && goes ? CUT_LASTS : Math.max(0, this.cutFor - g.dt);
     const turns = this.cutFor > 0 ? smooth((toTurn - QUICK_FROM) / QUICK_OVER) * Math.abs(wanted) / most : 0;
     this.cuts = damp(this.cuts, turns, QUICK_RATE, g.dt);
-    this.curveLeanTo = wanted;
+    // At a reversal he's asking for a full run while nearly standing. Keep the
+    // quick turning steps above, but bank only as far as his travel warrants.
+    const travel = steered && form.curveAt ? Math.min(1, this.vNow.length() / form.curveAt) : 1;
+    this.curveLeanTo = wanted * travel * travel;
     // (gathered and let go smoothly: a key pressed turns the push on at once)
     const dt = Math.min(g.dt, 0.05), rate = form.curveRate;
-    this.curveLeanRate += (rate * rate * (wanted - this.curveLean) - 2 * rate * this.curveLeanRate) * dt;
+    this.curveLeanRate += (rate * rate * (this.curveLeanTo - this.curveLean) - 2 * rate * this.curveLeanRate) * dt;
     this.curveLean += this.curveLeanRate * dt;
     this.curveLeans = this.curveLean * lean * this.w;
     this.j.body.rotation.z += this.curveLeans;

@@ -96,6 +96,8 @@ export interface RunLegs {
    *  (m/s: the same turn at half of it takes a quarter of the lean); and how quickly he takes the lean up (1/s) */
   curveMost: number;
   curveSpeed: number;
+  /** Also limit banking by the speed on the ground during a pivot (m/s for full lean). */
+  curveAt?: number;
   curveRate: number;
   /** the share of that lean he takes swerving from side to side, a turn kept to for `swervesFrom` or less (s); and how
    *  much longer he keeps to one that has all of it */
@@ -138,7 +140,7 @@ export const RANGER_LEGS: RunLegs = tunable('rangerLegs', { ...RUN_LEGS, aimsLow
  *  legs don't lean him by it again (by both, he hung so far out over the foot he pushed from that it slid 29 cm as he turned
  *  back). Backing up as he strikes, he keeps a fighter's stance (under his hips, his feet came down on one line with his
  *  knees together, his blows throwing his hips over them). */
-export const WARRIOR_LEGS: RunLegs = tunable('warriorLegs', { ...RUN_LEGS, pushLean: 0, backApart: 0.16 });
+export const WARRIOR_LEGS: RunLegs = tunable('warriorLegs', { ...RUN_LEGS, pushLean: 0, backApart: 0.16, curveAt: 4.6 });
 
 /** A run with a staff in one hand (rad). */
 export interface StaffRun {

@@ -17,7 +17,7 @@ export default {
     stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
     taps: { kind: 'switch', help: 'check posture and boot contact at 2 to 5 presses a second, including reversals' },
     trace: { kind: 'switch', help: 'with --taps, trace the Greataxe footfalls' },
-    measure: { kind: 'switch', help: 'with --stops or --taps, measure each frame without recording a movie' },
+    measure: { kind: 'switch', help: 'with --approach, --stops or --taps, measure without recording a movie' },
     side: { kind: 'switch', help: 'seen from his side as he sets off, where his lean shows' },
     weapon: {
       kind: 'choice',
@@ -28,14 +28,16 @@ export default {
   },
   each(side, options) {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
-    const { weapon = 'none', side: profile, stops, measure, taps } = options;
-    const take = { weapon, side: profile, tune, stops, measure, taps, trace: options.trace, approach: options.approach };
+    const { weapon = 'none', side: profile, stops, measure, taps, trace, approach } = options;
+    const take = { weapon, side: profile, tune, stops, measure, taps, trace, approach };
     return side.command('runfilm', take, { ms: stops && !measure ? 125000 : 86000, at: 'filming the run' });
   },
   textOf: asText,
   problemsOf: problemsIn,
   finish(results, options, session) {
-    if ((options.stops || options.taps || options.approach) && options.measure) return results.map(([, result]) => result.text).join('\n');
+    if ((options.stops || options.taps || options.approach) && options.measure) {
+      return results.map(([, result]) => result.text).join('\n');
+    }
     const root = session.outFor('runfilm');
     mkdirSync(root, { recursive: true });
     const dir = mkdtempSync(join(root, 'take-'));

@@ -6185,7 +6185,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       const loose = held && !shield.visible && !offHeld && !st.sit && !st.over && !st.puts
         && !a && !st.guard && !st.flinch && draw === 1;
       leftHang = damp(leftHang, loose ? (two ? leftAway : 1) : 0, 9, dt);
-      if (leftHang > 0.01) {
+      if (leftHang > 0.01 && !grippedL && !shield.visible) {
         j.handL.updateWorldMatrix(true, false);
         const axis = _hd.set(0, 1, 0).transformDirection(j.handL.matrixWorld);
         const palm = _hw3.set(0, 0, -1).transformDirection(j.handL.matrixWorld);
@@ -6207,7 +6207,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       slantL = slantEased(0, slantL, dt, !!a || leftAt === now);
       if (offHeld && !st.sit) rolls.L.settle(t, dt);
       // (the hand's turn is the forearm's: left to the wrist, the bracer still faced forwards over a turned hand)
-      if (leftHang > 0.01 && !grippedL) {
+      if (leftHang > 0.01 && !grippedL && !shield.visible) {
         const { w, y } = j.handL.quaternion;
         const turn = 2 * Math.atan2(y, w);
         const share = 0.8 * leftHang * Math.atan2(Math.sin(turn), Math.cos(turn));

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK, WEIGHTY, paceToStop, slowForProps, stepVelocity, stoppingRoom, timeToSlow } from '../../../src/entities/movement.ts';
+import {
+  QUICK, WEIGHTY, paceToStop, slowForProps, stepVelocity, stoppingRoom, timeToSlow,
+} from '../../../src/entities/movement.ts';
 
 const RUN = 5.8;
 const FRAME = 1 / 60;
