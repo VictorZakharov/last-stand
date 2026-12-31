@@ -434,7 +434,8 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
           if (shift > 0.5) problems.push(`${id} ${preset}: Look controls moved ${shift} px or were replaced`);
           if (!status.textContent?.includes('Loaded') || button.getAttribute('aria-busy') !== 'false')
             problems.push(id + ': no completion feedback for ' + preset);
-          if (hero.player !== before || hero.player.model.joints!.head !== head || (hero.due !== due && hero.due !== Infinity))
+          if (hero.player !== before || hero.player.model.joints!.head !== head ||
+              (hero.due !== due && hero.due !== Infinity))
             problems.push(id + ': a skin change replaced the rig or restarted the showcase');
           if (
             grownOn(hero.player.model)?.who !== lookHead(id, { preset, hair: null }) ||
@@ -446,7 +447,8 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
           if (!merged || !hero.player.heroAsOne.merged)
             problems.push(id + ': changed the gear rendering path during ' + preset);
           const elapsed = clock.realNow() - start;
-          if (round === 'first' && elapsed >= 500) problems.push(`${id} ${preset} took ${Math.round(elapsed)} ms on first pick`);
+          if (round === 'first' && elapsed >= 500)
+            problems.push(`${id} ${preset} took ${Math.round(elapsed)} ms on first pick`);
           lines.push(
             `${id} ${round} ${preset}: ${Math.round(elapsed)} ms, ${frames} frames, ` +
             `${shift.toFixed(2)} px shift`
