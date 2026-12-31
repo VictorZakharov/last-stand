@@ -86,7 +86,7 @@ export function reactions(role, own, other, frameMs) {
     const replay = remote.findIndex(a => a?.casting === skill);
     const fired = remote.findIndex(a => a?.landed.includes(skill));
     const hits = remote.flatMap(a => a?.landed ?? []);
-    if (!pose || !skill || first < 0 || replay < 0 || fired < replay || hits.length !== 1) {
+    if (!pose || !skill || first < 0 || replay < first || fired < replay || hits.length !== 1) {
       problems.push(`${role} at ${at}: ${skill}/${pose}, pose ${first}, replay ${replay}, fires ${hits}`);
     }
     rows.push([first, replay, fired].map(i => Math.round((i + 1) * frameMs)));
@@ -96,7 +96,10 @@ export function reactions(role, own, other, frameMs) {
   const tail = other.slice(300);
   const cast = tail.findIndex(s => s.roots?.partner && s.acts.partner?.shown === 'cast');
   const dash = tail.findIndex(s => s.acts.partner?.landed.includes('blink'));
-  if (blink && (cast < 0 || dash < cast)) problems.push(`${role} didn't show and replay Veilstep`);
+  const blinks = tail.flatMap(s => s.acts.partner?.landed ?? []).filter(skill => skill === 'blink');
+  if (blink && (cast < 0 || dash < cast || blinks.length !== 1)) {
+    problems.push(`${role} didn't show and replay Veilstep exactly once`);
+  }
   const blinkPose = blink ? `blink pose / fire ${Math.round((cast + 1) * frameMs)} / ` +
     `${Math.round((dash + 1) * frameMs)} ms, ` : '';
   const origin = other[299]?.roots?.partner;

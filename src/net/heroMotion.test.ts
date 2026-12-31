@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUICK, WEIGHTY, stepVelocity } from '../entities/movement.ts';
 import { HeroMotion, visualLead, Steering, type Intent } from './heroMotion.ts';
-import { COMBAT_HZ, Playout, ReportClock, Track } from './timeline.ts';
+import { COMBAT_HZ, PartnerPlayout, ReportClock, Track } from './timeline.ts';
 
 const frame = 1000 / 60;
 
@@ -13,7 +13,7 @@ test('the visual clock borrows a bounded share of the measured jitter reserve', 
 });
 
 test('preview cannot cross a stun or replay a cast, dash or shot twice', () => {
-  const queue = new Playout<string>();
+  const queue = new PartnerPlayout<string>();
   queue.push(100, 'stun');
   queue.push(120, 'cast');
   queue.push(200, 'fire');

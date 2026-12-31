@@ -15,6 +15,20 @@ alongside path error, largest move and input delay. `response` also times the pa
 reports its largest separation from the visible model. `shoot` keeps the host and guest running for two seconds
 after the last input, so arrows in flight and their damage reports can finish. Each impact gives both frame numbers.
 
+`response` times the local 4 cm crossing too. Use `node --test tools/lab/test/heroMotion.test.mjs` for
+the 60 and 144 Hz movement replay across four seeds per link. It uses the real steering cadence and movement
+rules, including full reversals. The comparison in this test is against the combat track within the same run.
+
+`pressure` records 240 moving frames under 72 foes. It uses elapsed time on each page, from the scripted input
+and from the end of that page's local player update to the handoff to the transport. Compare on the same
+machine. These measurements exclude the network and are separate from the simulated link clock.
+
+`reactions` pairs a Mage with a Ranger. It times three presses per hero through the partner's first pose
+request, actual replay and skill fire, then a sidestep and Veilstep (including the time its key is held).
+`npm run lab -- coop --class mage --scenarios reactions --ping 80 --jitter 20 --film` records each remote
+hero's first attack and evasion at 30 fps in `out/coop/film`. The pose timer observes the action handed to
+the model. It excludes the worker's return and physical display.
+
 `coop --scenarios outline-battle --pictures` puts two heroes in the Crypt with 72 attacking husks.
 The guest chooses white. The host looks at the guest over the shoulder, in first person and from above
 at close zoom. For each view the lab checks that foes block at least two body points, no prop blocks any,

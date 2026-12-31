@@ -100,6 +100,9 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   tag use `remote.display` for ordinary walking in a run. The goal and footing come from the local step after
   movement restrictions. Never move the combat track forward to reduce the display delay. Its correction for
   extrapolated positions then fires on ordinary reports and makes direction changes visibly rough.
+- `player.ts` shows the opening pose of the next announced action in a native fight. Never call a skill hook
+  from `openingPose`. Even pose hooks can change the real cast. Replay alone launches the shot, carries the
+  body or applies a hit. `lab coop --scenarios reactions --class mage` checks the pose and replay separately.
 - `player.ts` slows a hero for the end of his walk by what his own feet can brake, over the whole way left (`wayPace`,
   `paceToStop` in `movement.ts`), and for a spot that moves on with him only for what he gains on it (`walkAfter`): read
   `docs/agents/village.md`'s bullet on it before changing either. Eased over the last metre alone, the armed Warrior ran

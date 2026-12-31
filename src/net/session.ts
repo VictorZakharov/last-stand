@@ -37,7 +37,7 @@ import { clearPendingRoom, joinInRoom } from '../game/rooms';
 import { aloneIn, atTable, followedInto, inOwnHouse, sharesHome, showCarriedGear, visiting } from '../game/home';
 import { homePeerLeft } from './homeVisits';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
-import { COMBAT_HZ, Playout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
+import { COMBAT_HZ, PartnerPlayout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
 import { HeroMotion, Steering, visualLead, type Intent } from './heroMotion';
 import { WEIGHTY } from '../entities/movement';
 import { portraitOf, receivePortrait } from './portraits';
@@ -164,7 +164,7 @@ interface Peer {
   readyShare: number;
   /** its run in numbers and its round trips to the server, as it reports them (the scoreboard) */
   numbers: RunNumbers; rtt: number | null; pings: number[];
-  clock: Timeline; track: Track<StateMsg>; smooth: Smoother; actions: Playout<PlayerAction>;
+  clock: Timeline; track: Track<StateMsg>; smooth: Smoother; actions: PartnerPlayout<PlayerAction>;
   motion?: HeroMotion;
   /** whether its reports have placed its hero yet: made, he stands on the party's spawn by the fountain until his
    *  timeline reaches his first report, and showed there a moment (from play, "heroes on the fountain briefly") */
@@ -430,7 +430,7 @@ function returned(id: string, key: string): void {
     peer.track = new Track();
     peer.smooth = new Smoother();
     peer.motion = undefined;
-    peer.actions = new Playout();
+    peer.actions = new PartnerPlayout();
   }
   syncAway();
   syncReadying();
@@ -1674,7 +1674,7 @@ function playState(p: Player, pose: Pose, m: StateMsg): void {
 function addPeer(id: string, slot: number, look: Look, tag: string, colour: HeroColourId | null): void {
   const spacing = 1000 / COOP.sendRate;
   const peer: Peer = {
-    id, slot, tag, colour, player: null, look, inRun: !!occupied(id), room: 0, readying: false, readyShare: 0, clock: new Timeline(spacing), track: new Track(), smooth: new Smoother(), actions: new Playout(),
+    id, slot, tag, colour, player: null, look, inRun: !!occupied(id), room: 0, readying: false, readyShare: 0, clock: new Timeline(spacing), track: new Track(), smooth: new Smoother(), actions: new PartnerPlayout(),
     numbers: freshNumbers(), rtt: null, pings: [], placed: false, shownAt: NaN,
   };
   session.peers.set(id, peer);
