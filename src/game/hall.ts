@@ -7,6 +7,8 @@ import { Color, Frustum, LitMaterial, Mat4, Material, Maths, Mesh, Node, Sphere,
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { crowdFar } from '../entities/models/crowd';
+import { headOn } from '../entities/models/head';
+import { grownOn } from '../entities/models/person/heroHead';
 import { detailAt } from '../entities/models/farDetail';
 import { Player } from '../entities/player';
 import { buildOffstage, standOffstage } from '../entities/heroBuild';
@@ -884,6 +886,7 @@ export function dropHeroesBuilt(): void {
 function keepHero(id: string, profile: Profile, player: Player): NonNullable<ReturnType<typeof kept.get>> {
   const hero = { player, gear: gearOf(profile), profile, slot: saveSlot(), level: qualityLevel() };
   player.quiet = true;
+  player.spellLight = 0.055;
   kept.set(id, hero);
   performance.mark('hero built ' + id);
   return hero;
@@ -919,7 +922,7 @@ function heroIn(id: string, profile: Profile, attach = true): Player {
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** the latest look asked for of each class's hall hero whose head is on its way (`restyleHallHero`) */
-const restyling = new Map<string, string>();
+const restyling = new Map<string, Promise<void>>();
 /** Whether class `id`'s new look is on its way (the Look page says so meanwhile). */
 export const hallHeroRestyling = (id: string): boolean => restyling.has(id);
 
@@ -931,11 +934,14 @@ export const hallHeroRestyling = (id: string): boolean => restyling.has(id);
 export async function restyleHallHero(id: string): Promise<void> {
   const h = heroes.find((x) => x.id === id);
   if (!h) return;
-  const look = profileLook(h.profile), { preset } = look;
-  if (h.player.heroLook.preset !== preset) restyling.set(id, preset);
+  const look = profileLook(h.profile);
+  const changed = h.player.heroLook.preset !== look.preset;
   for (const player of [h.player, spares.get(id)?.player]) player?.wearLook(look);
-  await h.player.headReady();
-  if (restyling.get(id) === preset) restyling.delete(id);
+  if (!changed) return;
+  const swap = grownOn(h.player.model)?.swapped ?? Promise.resolve();
+  restyling.set(id, swap);
+  await swap;
+  if (restyling.get(id) === swap) restyling.delete(id);
 }
 
 /** A hall hero's glowing weapon head kept under the bloom and given a halo of its own (`HEAD`, `HALO`): its colour,
@@ -1132,7 +1138,19 @@ export function closeHall(): void {
 /** The other looks of the hero in focus grown before one is picked. */
 export function previewFocused(): void {
   const target = slots[focus]?.hero;
-  if (target) previewLooks(target.id, target.player.heroLook.preset);
+  if (target) previewPlayer(target.player);
+}
+
+function previewPlayer(player: Player): void {
+  const { model, heroLook } = player;
+  previewLooks(player.cls.id, heroLook.preset, model.joints && headOn(model.joints.head)?.told);
+}
+
+/** The Ranger's alternate heads include a sewn outfit. Give them a head start after reveal,
+ *  when they no longer compete with the starting row. */
+export function previewRanger(): void {
+  const player = G.player.cls.model === 'ranger' ? G.player : kept.get('ranger')?.player;
+  if (player) previewPlayer(player);
 }
 
 /** Hero `i` in focus, the one left standing at rest: the camera comes to him (`cut`: at once; a drag let go glides onto
@@ -1141,6 +1159,7 @@ export function focusHall(i: number, cut = false): void {
   const n = slots.length;
   const left = slots[focus]?.hero;
   focus = ((i % n) + n) % n;
+  panX = panY = orbit = 0;
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
   clearTimeout(previewTimer);
@@ -1185,7 +1204,7 @@ const nearest = (along: number): number => Math.max(0, Math.min(slots.length - 1
  *  it, `stageCamera`). */
 function shotAlong(along: number, t: number, glide?: number): Shot {
   const at = hallSpot(along).setY(hallPlinth(nearest(along)).y);
-  const yaw = reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift;
+  const yaw = orbit + (reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift);
   const back = SHOT.back * further;
   const lift = upright ? SHOT.upright : 0;
   const pos = new Vec3(at.x + Math.sin(yaw) * back, at.y + SHOT.high + lift, at.z + Math.cos(yaw) * back);
@@ -1197,8 +1216,34 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
     const share = (1 - left) / (1 - NEAR.back / back), far = back * left;
     look.lerp(face, share);
     pos.set(look.x + Math.sin(yaw) * far, Maths.lerp(pos.y, face.y + NEAR.up, share), look.z + Math.cos(yaw) * far);
+    // Move the eye and its target together along the screen's horizontal axis.
+    for (const point of [pos, look]) {
+      point.x += Math.cos(yaw) * panX;
+      point.z -= Math.sin(yaw) * panX;
+      point.y += panY;
+    }
   }
-  return { pos, look, fov: SHOT.fov, glide: glide ?? (G.time < rolledTill ? NEAR.glide : undefined) };
+  return { pos, look, fov: SHOT.fov, glide: glide ?? (G.time < inspectingTill ? 22 : G.time < rolledTill ? NEAR.glide : undefined) };
+}
+
+let panX = 0, panY = 0, orbit = 0, inspectingTill = 0;
+export const hallZoomed = (): boolean => rolled > 0;
+
+/** A drag in CSS pixels. At the closest distance the boots are almost two view heights below the face. */
+export function panHall(dx: number, dy: number): void {
+  if (!rolled) return;
+  const back = SHOT.back * further;
+  const depth = back * (NEAR.back / back) ** (rolled / NEAR.steps);
+  const scale = 2 * depth * Math.tan(SHOT.fov * Math.PI / 360) / innerHeight;
+  panX = Maths.clamp(panX - dx * scale, -Math.min(0.95, innerWidth * scale * 0.35), Math.min(0.95, innerWidth * scale * 0.35));
+  panY = Maths.clamp(panY + dy * scale, -1.7, 0.32);
+  inspectingTill = G.time + 0.35;
+}
+
+/** A quarter of the window either way gives the full three-quarter view. */
+export function turnHall(dx: number): void {
+  orbit = -Maths.clamp(dx / innerWidth, -0.25, 0.25) * Math.PI;
+  inspectingTill = G.time + 0.35;
 }
 
 /** how far the camera is rolled in on the hero in focus (turns of the wheel), and the game time it's followed fast till */
@@ -1211,6 +1256,10 @@ const ROLLED_FOR = 0.8;
 export function zoomHall(turns: number): void {
   const now = Maths.clamp(rolled + turns, 0, NEAR.steps);
   if (now === rolled) return;
+  if (now < rolled) {
+    panX *= now / rolled;
+    panY *= now / rolled;
+  }
   rolled = now;
   rolledTill = G.time + ROLLED_FOR;
 }

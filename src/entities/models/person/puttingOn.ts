@@ -53,11 +53,11 @@ export function grownAhead(who: Who): void {
 const groupsOfHero = (who: HeroWho): readonly LookGroup[] => (isDressed(who) ? [1, 4, 7, 2, 9] : [1, 4, 7]);
 /** Heroes' heads `whos` readied before they're wanted, the first first: what they're drawn with compiled and each grown
  *  in his soonest fineness, in the worker. */
-export function heroesAhead(whos: readonly HeroWho[]): void {
+export function heroesAhead(whos: readonly HeroWho[], told?: string): void {
   const [soonest] = inOrder();
   if (!soonest) return;
   folkOpened([...new Set(whos.flatMap(groupsOfHero))]);
-  for (const who of whos) void grownFace(who, soonest);
+  for (const who of whos) void grownFace(who, soonest, told);
 }
 
 /** Who a grown head is put on. */

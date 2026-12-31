@@ -69,6 +69,9 @@ export class HeroHead {
 
   /** Whose head he's seen with, none before the first has come, and what his face does now. */
   get who(): HeroWho | undefined { return this.shown?.who; }
+  get stage(): number { return this.coming?.stage ?? 0; }
+  /** Keep the picker pending until the swap, even past the loading screen's timeout. */
+  get swapped(): Promise<void> { this.follow(); return this.on; }
   get expression(): Readonly<Expression> { return this.face; }
 
   /** His hair, brows and beard in `rgb` (`HairColour.rgb`), or his own. */

@@ -15,13 +15,14 @@ import { spendPress, wasPressed } from '../core/input';
 import { sfx } from '../core/audio';
 import { outline } from './overlay/outline';
 import { openHall, closeHall, dragHall, dropHall, focusHall, frameHall, hallAlong, hallFocus, hallSlots,
-  hallPlinth, hallPlayable, hallProgress, hallOpen, zoomHall, type HallSlot } from '../game/hall';
+  hallPlinth, hallPlayable, hallProgress, hallOpen, zoomHall, hallZoomed, panHall, turnHall,
+  hallHeroRestyling, type HallSlot } from '../game/hall';
 import { placeSilhouette } from './heroProgress';
 import { makeSkillSlot } from './hud';
 import { hideTooltip } from './tooltip';
 import { renderAttributes } from './attributes';
 import { renderHeroGear } from './heroGear';
-import { renderHeroLook } from './heroLook';
+import { renderHeroLook, lookProgress } from './heroLook';
 import { openSaves, savesOpen } from './saves';
 import { dropLandscapeAsk, landscapeOnly, whenLandscape } from './landscape';
 import { onReadying } from '../game/warm';
@@ -44,7 +45,10 @@ let first = false;
 let shift = { x: 0, y: 0 };
 /** a press on the screen's backdrop: where it went down and the camera's place along the row then, whether it's
  *  dragging the scene, and how fast it last moved (css px a ms, eased) and when */
-interface Press { x: number; y: number; along: number; dragging: boolean; v: number; lastX: number; lastT: number }
+interface Press {
+  mode: 'row' | 'pan' | 'turn'; pointer: number; x: number; y: number; along: number;
+  dragging: boolean; v: number; lastX: number; lastY: number; lastT: number;
+}
 let press: Press | null = null;
 /** where the choice stands on him, a share of his height from his feet (his thighs: his face and his skill clear) */
 const CHOICE_UP = 0.3;
@@ -98,14 +102,16 @@ export function initHeroSelect(h: HeroSelectHooks): void {
   // it is the backdrop's: a click there chooses him, a swipe drags)
   for (const el of [$('.hs-shade')]) {
     el.addEventListener('pointerdown', (e) => {
-      if (!hallOpen() || press) return;
+      if (!hallOpen() || press || (e.button !== 0 && e.button !== 2)) return;
       // (the kit tells it the press as the browser would, its pointer still the one pressed)
       try { el.setPointerCapture(e.pointerId); } catch { /* not a pointer of the page's now */ }
       const now = performance.now();
-      press = { x: e.clientX, y: e.clientY, along: hallAlong(), dragging: false, v: 0, lastX: e.clientX, lastT: now };
+      const mode = e.button === 2 ? 'turn' : e.pointerType === 'mouse' && hallZoomed() ? 'pan' : 'row';
+      press = { mode, pointer: e.pointerId, x: e.clientX, y: e.clientY, along: hallAlong(),
+        dragging: false, v: 0, lastX: e.clientX, lastY: e.clientY, lastT: now };
     });
     el.addEventListener('pointermove', (e) => {
-      if (press) dragTo(press, e.clientX);
+      if (press?.pointer === e.pointerId) dragTo(press, e.clientX, e.clientY);
       lightHero(!press?.dragging && e.pointerType === 'mouse' ? heroAt(e.clientX, e.clientY) : -1);
     });
     el.addEventListener('pointerleave', () => lightHero(-1));
@@ -121,9 +127,12 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       return true;
     });
     el.addEventListener('pointerup', (e) => {
-      if (!press) return;
+      if (press?.pointer !== e.pointerId) return;
       const p = press;
       press = null;
+      if (p.mode === 'turn') { turnHall(0); return; }
+      if (p.mode === 'pan') dragTo(p, e.clientX, e.clientY);
+      if (p.dragging && p.mode === 'pan') return;
       if (p.dragging) letGo(p, e.clientX);
       else tapAt(e.clientX, e.clientY);
       // (a hero chosen as the finger lifted: the screen is gone before the browser's click after the tap, which would
@@ -131,10 +140,8 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       // a run once the fight was warm)
       if (!heroSelectOpen()) eatClickAfter();
     });
-    el.addEventListener('pointercancel', (e) => {
-      if (press?.dragging) letGo({ ...press, v: 0 }, e.clientX);
-      press = null;
-    });
+    el.addEventListener('pointercancel', (e) => { if (press?.pointer === e.pointerId) cancelDrag(); });
+    window.addEventListener('blur', cancelDrag);
   }
   new ResizeObserver(layOut).observe($('.hs-panel'));
   window.addEventListener('resize', layOut);
@@ -303,6 +310,7 @@ export function closeHeroSelect(chosen?: { id: string; profile: Profile }): void
   if (!heroSelectOpen()) return;
   // (the lobby or a run comes next, and a phone held upright is asked to turn from now on: ui/landscape.ts)
   dropLandscapeAsk();
+  press = null;
   landscapeOnly();
   hideTooltip();
   lightHero(-1);
@@ -333,15 +341,29 @@ function spacing(): number {
 
 /** A press moved to `x`: past `DRAG_START`, the scene dragged with it (the row the other way: the camera follows
  *  the scene's motion as a pan), its speed kept for the flick. */
-function dragTo(p: Press, x: number): void {
+function dragTo(p: Press, x: number, y: number): void {
   const dx = x - p.x;
-  if (!p.dragging && Math.abs(dx) < DRAG_START) return;
+  if (!p.dragging && (p.mode === 'pan' ? Math.hypot(dx, y - p.y) : Math.abs(dx)) < DRAG_START) return;
   p.dragging = true;
+  if (p.mode === 'turn') return turnHall(dx);
+  if (p.mode === 'pan') {
+    panHall(x - p.lastX, y - p.lastY);
+    p.lastX = x;
+    p.lastY = y;
+    return;
+  }
   const now = performance.now(), dt = now - p.lastT;
   if (dt > 0) p.v = 0.3 * p.v + 0.7 * (x - p.lastX) / dt;
   p.lastX = x;
   p.lastT = now;
   dragHall(p.along - dx / spacing());
+}
+
+function cancelDrag(): void {
+  const p = press;
+  press = null;
+  if (p?.mode === 'turn') turnHall(0);
+  if (p?.mode === 'row' && p.dragging && hallOpen()) letGo({ ...p, v: 0 }, p.lastX);
 }
 
 /** A drag let go at `x`: carried on by its speed (unless it stood still before the lift), and the hero nearest
@@ -374,6 +396,7 @@ function onScreen(i: number): { x: number; top: number; bottom: number } | null 
  */
 export function placeChoice(): void {
   if (!heroSelectOpen() || !hallOpen()) return;
+  if (displayed && hallHeroRestyling(displayed.id)) lookProgress(displayed);
   if (filling) {
     filling = false;
     const namesAt = shownBox(tabsEl()).top;

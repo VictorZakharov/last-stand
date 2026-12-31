@@ -374,7 +374,7 @@ function startView(player: Player, opens: number): LanceView {
     stopHum: opens > 0 && !player.quiet ? sfx.lanceCharge(opens) : undefined,
     // a glow at the hand and a pool where it hits, a few metres across: green light washed over a wide
     // circle of ground reads as a haze round the whole cast
-    lightA: flash({ color: 0x5dffa8, intensity: 2, distance: 4, life: 1, hold: 999 }),
+    lightA: flash({ color: 0x5dffa8, intensity: 2 * player.spellLight, distance: 4, life: 1, hold: 999 }),
     lightB: flash({ color: 0x5dffa8, intensity: 0, distance: 4.5, life: 1, hold: 999 }),
   };
 }
@@ -463,7 +463,7 @@ function drawPortal(st: LanceView, player: Player, def: Def, dt: number, t: numb
   } else st.spill = 1;
   // Through the eyes the portal is close enough to burn a bright green
   // stripe into the forearm. Keep its reflected light on the fingers.
-  st.lightA.peak = (2 + 5 * open) * st.spill * (eyes ? 0.085 : 1);
+  st.lightA.peak = (2 + 5 * open) * st.spill * (eyes ? 0.085 : player.spellLight);
 
   if (!firing) {
     // sparks thrown off the tracing head, falling away
@@ -511,7 +511,7 @@ function drawBeam(st: LanceView, player: Player, dt: number, ft: number, len: nu
     mat.uniforms.uYard.value = yard ? 1 : 0;
   }
   st.lightB.light.position.copy(_end);
-  st.lightB.peak = 10 * Math.min(1, st.spill + drawn / 3);
+  st.lightB.peak = 10 * player.spellLight * Math.min(1, st.spill + drawn / 3);
 
   // sparks streaming along the beam: few and small, since a dense stream of soft particles smears
   // into a haze round it

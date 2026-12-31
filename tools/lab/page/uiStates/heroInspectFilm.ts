@@ -1,0 +1,67 @@
+// The selection screen at 20 fps. Start with the Warrior for Power Strike and the Mage for Void Lance.
+import { G } from '../../../../src/state';
+import { hallFocus, hallSlots } from '../../../../src/game/hall';
+import type { Pictured } from '../lab';
+import { closeHeroes, openHeroes } from '../uiHeroes';
+import { asked, caught, type Steps } from '../uiKit';
+
+const frames: Pictured[] = [];
+const problems: string[] = [];
+const missed = { name: 'pan missed', what: 'the left drag never moved' };
+const STATE: Steps = {
+  order: 64,
+  whenNamed: true,
+  screen: '1280x720@1',
+  async open(lab) {
+    frames.length = problems.length = 0;
+    await openHeroes(lab);
+    await lab.reduceMotion(false);
+    const focus = hallFocus(), hero = hallSlots()[focus].hero!;
+    const at = { x: 385, y: 330 };
+    const film = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        await lab.step(3);
+        if (!asked.canary) frames.push(await lab.screenNow('inspect-' + String(frames.length).padStart(3, '0')));
+      }
+    };
+    for (let i = 0; i < 8; i++) await lab.wheel(at, -100);
+    await film(14);
+    hero.due = G.time;
+    await film(6);
+    if (!hero.cast) throw new Error('Showcase did not start');
+    await film(hero.id === 'mage' ? 78 : 56);
+    const drag = async (dx: number, dy: number, right = false) => {
+      const button = right ? 'right' : 'left';
+      const start = G.camera.position.clone();
+      if (!asked.canary || right) await lab.mouseDown(at, button);
+      for (let i = 1; i <= 9; i++) {
+        await lab.mouseTo({ x: at.x + dx * i / 9, y: at.y + dy * i / 9 });
+        await film(1);
+      }
+      await film(4);
+      const x = G.camera.position.x - start.x;
+      if (!asked.canary || right) await lab.mouseUp({ x: at.x + dx, y: at.y + dy }, button);
+      await film(6);
+      if (hallFocus() !== focus || hallSlots()[focus]?.hero !== hero) throw new Error('Drag chose a hero');
+      if (right) {
+        if (Math.abs(x) < 0.85 || Math.abs(x) > 1.55 || Math.abs(G.camera.position.x - start.x) > 0.15)
+          problems.push('orbit or return missed ' + x.toFixed(2));
+      } else if ((start.x - G.camera.position.x) * Math.sign(dx) < 0.07 ||
+          (G.camera.position.y - start.y) * Math.sign(dy) < 0.09) problems.push(missed.name);
+    };
+    await drag(135, -220);
+    await drag(-135, 220);
+    await drag(360, 0, true);
+    await drag(-360, 0, true);
+    for (let i = 0; i < 8; i++) await lab.wheel(at, 100);
+    await film(16);
+  },
+  async close(lab) {
+    await lab.reduceMotion(true);
+    await closeHeroes(lab);
+  },
+  check: () => ({ lines: [frames.length + ' frames at 20 fps'], problems }),
+  pictures: async () => frames,
+  canary: caught(missed),
+};
+export default STATE;

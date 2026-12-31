@@ -706,6 +706,8 @@ export class Player {
   /** a hero whose held spells make no sound (the hall of heroes' showcases: Void Lance's hum played on the opening
    *  screen, unasked); his own player's and a partner's sound as they're held */
   quiet = false;
+  /** Reflected light from the lance, scaled down for the hall's close-up. */
+  spellLight = 1;
   /** whether a hero built now goes to sit (`sits`): the lab holds it off for every hero it meets (a village check
    *  that never set up stood the boot's hero idle, and he walked off to the campfire's logs) */
   static sitsAtFirst = true;

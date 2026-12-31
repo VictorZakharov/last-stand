@@ -130,7 +130,7 @@ import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
-import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, previewFocused, queueHallBehind, slowRowStood,
+import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, previewFocused, previewRanger, queueHallBehind, slowRowStood,
   takeSpareHero, retireAfterHall, retireHallAfterDraw, spawnDummies, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
@@ -568,6 +568,7 @@ async function boot() {
   let showVillage!: () => void;
   const shown = new Promise<void>(resolve => { showVillage = resolve; });
   warmAfterReveal(shown, loadingLeft);
+  void loadingLeft.then(previewRanger);
   if (firstVisit) {
     // (the other looks of the hero in focus only once the loading screen has left: their worker is the row's till then)
     void loadingLeft.then(previewFocused);

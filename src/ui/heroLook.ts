@@ -6,8 +6,9 @@
 import { CLASSES } from '../data/classes/index';
 import { HAIR_COLOURS, lookDef, looksOf, type HeroLook } from '../data/heroLooks';
 import { type HallHero, hallSlots, hallFocus, hallHeroRestyling, restyleHallHero } from '../game/hall';
-import { pickLook, profileLook } from '../game/looks';
+import { lookHead, pickLook, profileLook } from '../game/looks';
 import { sfx } from '../core/audio';
+import { grownOn } from '../entities/models/person/heroHead';
 
 // Scoped to this opening of the hall. Returning to a hero shows his actual status.
 const picked = new WeakSet<HallHero>();
@@ -43,7 +44,9 @@ export function renderHeroLook(): void {
     root.dataset.hero = id;
   }
   const status = root.querySelector<HTMLElement>('.hl-status')!;
-  const label = busy ? 'Look · Loading…' : picked.has(hero) ? 'Look · Loaded' : 'Look';
+  const head = grownOn(hero.player.model);
+  const label = busy ? loadingLabel(hero) : !picked.has(hero) ? 'Look'
+    : head?.who === lookHead(id, look) ? 'Look · Loaded' : 'Look · Failed';
   if (status.textContent !== label) status.textContent = label;
   for (const b of root.querySelectorAll<HTMLButtonElement>('.hl-preset')) {
     const on = b.dataset.look === look.preset;
@@ -60,6 +63,18 @@ export function renderHeroLook(): void {
     b.onclick = () => pick({ ...look, hair });
   }
   root.querySelector('.hl-note')!.textContent = `${hairName(look)} hair, brows and beard`;
+}
+
+const loadingLabel = (hero: HallHero): string => {
+  const stage = grownOn(hero.player.model)?.stage || 1;
+  return `Loading ${stage}/3 · ${['Face', 'Hair and gear', 'Finishing'][stage - 1]}`;
+};
+
+/** Update just the live label as the worker, rig and GPU finish their parts. */
+export function lookProgress(hero: HallHero): void {
+  const status = page().querySelector('.hl-status');
+  const label = loadingLabel(hero);
+  if (status && status.textContent !== label) status.textContent = label;
 }
 
 /** What the hair colour picked is called. */
