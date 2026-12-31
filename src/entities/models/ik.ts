@@ -3516,6 +3516,7 @@ export class LegIK {
     }
     else if (this.runner && ROM_ON && this.shape) this.standOnEdge(g, f, i);
     else clampAnkleRoll(ankle.quaternion, i === 0);
+    if (this.j.root.userData.onStairs && !f.own) this.clearSole(i, 0);
     const tipped = this.tipOf(this.legs[i]);
     f.tipTurned = tipped - f.tip;
     f.tip = tipped;
@@ -3529,6 +3530,33 @@ export class LegIK {
       f.hipForward = f.hipAside = NaN;
     }
     this.legOverPose(f, this.legs[i], f.own, g.dt);
+  }
+
+  /** Account for the finished boot roll and pitch. Raise a corner still
+   * below a tread by bending the knee, keeping the foot's heading. */
+  clearSole(i: number, margin: number): void {
+    const shape = this.shape?.[i];
+    if (!shape) return;
+    const { thigh, knee, ankle } = this.legs[i], j = this.j;
+    const half = (shape.heel + shape.toe) * SOLE_HALF;
+    for (let pass = 0; pass < 3; pass++) {
+      ankle.updateWorldMatrix(true, false);
+      let lift = 0;
+      for (let c = 0; c < 4; c++) {
+        const p = _corner.set(c & 1 ? half : -half, -shape.sole, c & 2 ? shape.toe : -shape.heel);
+        p.applyMatrix4(ankle.matrixWorld);
+        lift = Math.max(lift, groundHeight(p.x, p.z) + margin - p.y);
+      }
+      if (lift < 0.001) return;
+      ankle.getWorldQuaternion(_above);
+      const target = ankle.getWorldPosition(_target);
+      target.y += lift;
+      j.hips.worldToLocal(target);
+      const pole = j.hips.worldToLocal(knee.getWorldPosition(_pole)).sub(thigh.position);
+      reachArm(thigh, knee, j.P.thighL, j.P.shinL, target, pole, -1);
+      ankle.quaternion.copy(knee.getWorldQuaternion(_tip).invert().multiply(_above));
+      clampAnkle(ankle.quaternion, i === 0, true);
+    }
   }
 
   /** The leg as shown, as much of the way from the pose to the solver's as it is the solver's. */
