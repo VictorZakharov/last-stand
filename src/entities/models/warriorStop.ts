@@ -427,11 +427,11 @@ export class WarriorStop {
       }
     } else if (this.active && !this.active.advance(dt, this.here, this.facing, released)) this.active = undefined;
     this.was.copy(this.here);
-    // Start from a visible pose. The unposed skeleton at spawn (or after a
-    // teleport) is not an arm swing to carry into the standing gear pose.
+    // Track the standing pose as drawn, after the weapon has been placed.
+    // Start filtering only on movement, never from the bind pose at spawn.
     this.settled = released && !this.active && !this.recovery ? this.settled + dt : 0;
-    if (this.settled > 0.45) this.carry = undefined;
-    else if (this.ready && (!released || this.running)) this.carry ??= new CarryThrough(j, legs, ground);
+    if (!this.ready && released) this.settled = 1;
+    this.carry ??= new CarryThrough(j, legs, ground);
     this.goal.copy(goal);
     this.yaw = yaw;
     this.ready = true;
@@ -442,6 +442,6 @@ export class WarriorStop {
   apply(dt: number) {
     this.active?.apply(this.here, dt);
     this.recovery?.apply(this.here, this.yaw, dt, this.running);
-    this.carry?.follow(dt);
+    this.carry?.follow(dt, this.settled < 0.45);
   }
 }

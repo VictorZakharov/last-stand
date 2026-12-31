@@ -31,8 +31,16 @@ export class CarryThrough {
     this.chain = [j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, j.neck, j.head, j.chest, j.spine]
       .map(node => ({ node, previous: node.quaternion.clone(), velocity: new Quat() }));
   }
-  follow(dt: number) {
+  follow(dt: number, moving: boolean) {
     if (dt <= 0) return;
+    if (!moving) {
+      for (const { node, previous, velocity } of this.chain) {
+        previous.copy(node.quaternion);
+        velocity.identity();
+      }
+      for (const { node, previous } of this.ankles) previous.copy(node.quaternion);
+      return;
+    }
     const limit = 185 * dt * dt;
     for (const { node, previous, velocity } of this.chain) {
       const q = node.quaternion;
