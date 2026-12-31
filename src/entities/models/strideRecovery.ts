@@ -194,7 +194,14 @@ export class StrideRecovery {
       if (desire > need) { need = desire; next = boot; }
     }
     const swing = boots.find(boot => boot.duration);
-    if (next && (!swing || swing.duration - swing.time <= 0.038 + 0.048 * running)) next.lift(duration, this.still > 0);
+    if (next) {
+      // On a pivot the loaded shin can run out of room before the other boot
+      // lands. Let it push off a few frames early instead of locking the knee.
+      const stretched = !this.still && next.planted > 0.05 && next.bend < 0.63
+        && next.shown.clone().sub(here).dot(velocity) < -0.12;
+      const lead = stretched ? 0.094 : 0.038 + 0.048 * running;
+      if (!swing || swing.duration - swing.time <= lead) next.lift(duration, this.still > 0);
+    }
     for (const boot of boots) {
       if (!boot.duration) continue;
       boot.time += dt;

@@ -21,6 +21,7 @@ interface Pattern {
   on: number;
   gap: number;
   count: number;
+  hold?: number;
 }
 const patterns: Pattern[] = [
   { name: 'run then tap', first: 'w', run: 78, on: 10, gap: 10, count: 5 },
@@ -28,6 +29,7 @@ const patterns: Pattern[] = [
   { name: 'alternating', first: 'd', other: 'a', run: 0, on: 12, gap: 6, count: 6 },
   { name: 'reversing', first: 'w', other: 's', run: 0, on: 15, gap: 0, count: 7 },
   { name: 'run then reverse', first: 'd', other: 'a', run: 76, on: 15, gap: 15, count: 4 },
+  { name: 'resume running', first: 'w', run: 0, on: 9, gap: 8, count: 4, hold: 63 },
 ];
 const equipment = [
   ['twoHanded', 'Greataxe'], ['shield', 'Mace'], ['bare', undefined], ['oneHanded', 'Sword'],
@@ -74,10 +76,10 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const up = new Peak(), slide = new Peak(), recoil = new Peak(), bounce = new Peak(), back = new Peak();
       const feet = boots.map(() => ({ was: [] as Vec3[], down: false, slip: 0 }));
       const period = on + gap;
-      const end = period * count;
+      const end = period * count + (pattern.hold ?? 0);
       let previous = '';
       for (let i = -run - 25; i < end + 85; i++) {
-        const key = i < -run ? '' : i < 0 ? first : i >= end || i % period < gap ? '' :
+        const key = i < -run ? '' : i < 0 ? first : i >= end ? '' : i >= period * count ? first : i % period < gap ? '' :
           other && (Math.floor(i / period) + (run ? 1 : 0)) % 2 ? other : first;
         const input = { keys: key ? [key] : [], m0: false, aim: hero.pos.clone().addScaledVector(forward, 8) };
         const before = hero.pos.clone();
