@@ -1,1 +1,1 @@
-Zoom in close to your hero without changing the camera angle.
+Zoom down to eye level without swinging around your hero.

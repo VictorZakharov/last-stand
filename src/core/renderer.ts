@@ -593,14 +593,17 @@ export function flashHurt(amount: number): void { rig.hurt = Math.min(1, rig.hur
 export function setLowLife(low: number, beat: number): void { grade.uniforms.uLow.value = low; grade.uniforms.uBeat.value = beat; }
 export function setZoom(z: number): void { leaveFace(); rig.targetZoom = clamp(z, zoomLeast(), zoomMost()); }
 
+/** How far the top view is tilted from its closest towards its usual pitch at `zoom` (0 to 1). */
+const topTilt = (zoom: number): number => clamp((zoom - CAMERA.minZoom) / (1 - CAMERA.minZoom), 0, 1);
+
 /** Where the top view's camera stands at `zoom`, over what it follows now and turned as it's turned. From the floor he
  *  stands on: from the ground whatever it was, zoomed in he rose up the frame as he climbed to the terrace, "this one
  *  is not (head cut off), and I didn't do anything, just climbed up". */
 function topEyeAt(zoom: number, out: Vec3): Vec3 {
   const distance = CAMERA.distance * zoom;
-  const pitch = CAMERA.pitch;
+  const pitch = CAMERA.closePitch + (CAMERA.pitch - CAMERA.closePitch) * topTilt(zoom);
   const across = Math.cos(pitch) * distance;
-  return out.set(rig.focus.x + Math.sin(rig.yaw) * across, rig.floor + CAMERA.focusHeight + Math.sin(pitch) * distance,
+  return out.set(rig.focus.x + Math.sin(rig.yaw) * across, rig.floor + Math.sin(pitch) * distance,
     rig.focus.z + Math.cos(rig.yaw) * across);
 }
 
@@ -1527,8 +1530,11 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   rig.yaw = damp(rig.yaw, rig.targetYaw, 18, dt);
   let fov: number = CAMERA.fov, near = 0.5;
   if (rig.view === 'top') {
+    // (tilted towards the horizon as it zooms in)
+    const k = topTilt(rig.zoom);
+    const lookY = 0.6 + (1 - k) * 0.7;
     topEyeAt(rig.zoom, cam.position);
-    _look.set(rig.focus.x, rig.floor + CAMERA.focusHeight, rig.focus.z);
+    _look.set(rig.focus.x, rig.floor + lookY, rig.focus.z);
     cam.lookAt(_look);
   } else {
     // close views sit right on the character: no follow lag, or the aim would swim
@@ -1591,7 +1597,7 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   else if (rig.view !== 'first') {
     // Leave the close-up for combat, but allow it beside dummies and allies.
     if (G.enemies.some((foe) => foe.alive && !foe.ally && !foe.def.dummy)) leaveFace();
-    const closer = towardsFace(cam, dt, _look.set(focus.x, floor, focus.z), head, fov, near);
+    const closer = towardsFace(cam, dt, _look.set(focus.x, floor, focus.z), head, rig.view === 'third' ? rig.look : null, fov, near);
     if (closer) {
       ({ fov, near } = closer);
       cameraClear(cam.position, focus.x, floor + height * 0.9, focus.z);

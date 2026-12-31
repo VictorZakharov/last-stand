@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vec3, type Node } from '../engine/api/index.ts';
 import { clamp, damp } from '../util';
 
 /**
- * Zoom past the usual limit centres the head without changing the direction chosen by the player.
+ * Zoom past the usual limit lowers the camera to eye level on the player’s chosen bearing.
  * One turn of the wheel stops at the view's closest, and the next goes on from there.
  */
 const FACE = {
@@ -15,9 +15,11 @@ const FACE = {
   up: 0.12, follows: 5,
   /** how far off the camera ends (m), how much it sees (degrees), and what's nearer than this isn't drawn (m) */
   off: 1.55, fov: 38, near: 0.15,
+  /** manual tilt from eye level over the shoulder (rad) */
+  low: -0.3, high: 0.5,
 };
 
-let share = 0, wanted = 0, tracking = false;
+let share = 0, wanted = 0, tracking = false, entryPitch = 0;
 /** the camera as it stood before it went on to his face: what the crosshair and the pointer aim along */
 const own = new PerspectiveCamera();
 
@@ -55,8 +57,8 @@ const smooth = (t: number): number => t * t * (3 - 2 * t);
 const over = new Vec3();
 const _face = new Vec3(), _back = new Vec3();
 
-/** Move the eye towards a point behind the head along the current view axis. */
-export function towardsFace(cam: PerspectiveCamera, dt: number, feet: Vec3, joint: Node, fov: number, near: number):
+/** Keep the view’s horizontal direction. Only manual look changes it or tilts the close-up. */
+export function towardsFace(cam: PerspectiveCamera, dt: number, feet: Vec3, joint: Node, round: number | null, fov: number, near: number):
   { fov: number; near: number } | null {
   const come = tracking;
   share = damp(share, wanted, FACE.rate, dt);
@@ -72,7 +74,18 @@ export function towardsFace(cam: PerspectiveCamera, dt: number, feet: Vec3, join
   faceOn(joint, _face).sub(feet);
   if (come) over.lerp(_face, 1 - Math.exp(-FACE.follows * dt)); else over.copy(_face);
   _face.addVectors(feet, over);
-  _back.set(0, 0, FACE.off).applyQuaternion(cam.quaternion);
-  cam.position.lerp(_face.add(_back), s);
+  if (!come) entryPitch = round ?? 0;
+  // Centre the head by moving the pivot, so the shoulder offset never steers the camera sideways.
+  _back.set(0, 0, 1).applyQuaternion(cam.quaternion);
+  const far = cam.position.distanceTo(_face);
+  cam.position.addScaledVector(_back, -far).lerp(_face, s);
+  const from = Math.asin(clamp(_back.y, -1, 1));
+  const to = round === null ? 0 : clamp(round - entryPitch, FACE.low, FACE.high);
+  const pitch = from + (to - from) * s;
+  _back.y = 0;
+  _back.normalize().multiplyScalar(Math.cos(pitch));
+  _back.y = Math.sin(pitch);
+  cam.position.addScaledVector(_back, far + (FACE.off - far) * s);
+  cam.lookAt(_face.copy(cam.position).sub(_back));
   return { fov: fov + (FACE.fov - fov) * s, near: near + (Math.min(near, FACE.near) - near) * s };
 }
