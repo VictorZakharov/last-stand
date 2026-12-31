@@ -1354,7 +1354,7 @@ export async function runCoop(side, options) {
       problems.push(...await joinsToWatch(pair, callPage, lines, watch));
       return { text: lines.join('\n'), problems };
     }
-    for (const name of scenarios ?? Object.keys(about)) {
+    for (const name of scenarios ?? Object.keys(about).filter(key => key !== 'response')) {
       if (!about[name]) throw labError(`coop: no scenario ${name} (there are ${Object.keys(about).join(', ')})`);
       const unplayable = await callPage(guest, 'coopUnplayable', { name });
       if (unplayable && scenarios) throw labError(`coop: ${name}: ${unplayable} (--class picks a hero that has)`);
@@ -1368,7 +1368,12 @@ export async function runCoop(side, options) {
       const { frames, pictures: at } = await callPage(side.page, 'coopScenarioFrames', { name });
       // (the games' own hitches read on a link of no jitter: node/coopHitches.mjs)
       pair.steady(name === 'hitches');
-      if (pictures && at.length) {
+      if (name === 'response') {
+        const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing', { on })));
+        await draw(true);
+        try { await pair.run(settle + frames, name); }
+        finally { await draw(false); }
+      } else if (pictures && at.length) {
         const files = await pair.runPicturing(settle + frames, name, at.map((frame) => settle + frame));
         lines.push(`${name}: pictured ${files.length} screens in ${PICTURES}`);
       } else await pair.run(settle + frames, name);
