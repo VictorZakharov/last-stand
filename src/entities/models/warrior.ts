@@ -13,6 +13,7 @@ import { WRIST_INSIDE, footToFloor, freeHands, onFloor, restHands, satBy, sitPos
 import { buildHumanoid, joint, resetPose, walkCycle, idle, heroFall, pulse, ramp, reachArm, groundFeet, runShareOf, disposeGeometries } from './rig';
 import { facesOutMirrored, Sculpt, stripRig, lathe, fighterWrapSteps } from './shapes';
 import { buildTrousers, type TrouserCut } from './trousers';
+import { warriorBoot } from './warriorBoot';
 import { ovalTube, wristBent, wristOf } from './wrist';
 import { fineRungs } from './fineRungs';
 import { FurSway } from './furSway';
@@ -52,7 +53,7 @@ import type { CutBody } from '../../combat/cleaveProfile';
 import { syncCrowdUnder } from './crowdSync';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, shoulderFur, sun } from './warriorDress';
-import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
+import { taperTube, plate, edgeTube, strap, belt, stud, disc, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
 import { headFor, headPlace, toGroup, handSkin, wearHead, HEAD_MM } from './head';
 import type { HeroWho } from './person/who';
 import { NECKLINE_BACK, onTunic, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
@@ -1184,24 +1185,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     projectUV(kg, steelRegion('knee'), (x, y) => [(x / 0.082 + 1) / 2, (y / 0.085 + 1) / 2]);
     A.add(kg, engraved, kn, [0, -0.01, 0]);
     for (const y of [0.05, -0.075]) A.add(belt(0.088, 0.086, y, 0.02, 0.006, 0, 14), leather, kn);
-    // the boot's shaft from below the knee to the ankle, and a fur cuff over its top
-    S.add(scaleUV(lathe([[0.056, -0.42], [0.064, -0.37], [0.077, -0.27], [0.085, -0.16], [0.088, -0.11], [0.086, -0.1]], 18), 2, 1.5), leather, kn, [0, 0, 0.005], [0, 0, 0], [1, 1, 1.06]);
+    warriorBoot(S, { ...finish, strap: leatherDark }, kn, an, kn === j.kneeL ? 1 : -1);
+    yield;
     S.add(yield* furTuftsSteps(rng, 48, (i, o) => { const a = (i / 48) * Math.PI * 2; o.p.set(Math.sin(a) * 0.086, -0.105, Math.cos(a) * 0.091); o.d.set(Math.sin(a), 0.7, Math.cos(a)); }, 0.04, 0.01), furM, kn);
-    for (const y of [-0.23, -0.34]) {
-      const r = 0.087 + (y + 0.16) * 0.12;
-      S.add(belt(r, r * 1.06, y, 0.02, 0.006, 0, 16), leatherDark, kn);
-      S.add(buckle(0.026, 0.026, 0.005), plateM, kn, [r + 0.006, y, 0], [0, Math.PI / 2, 0]);
-    }
-    // the foot: a rounded boot on a thick sole, a steel cap over the toe
-    const foot = [V(0, -0.028, -0.05), V(0, -0.03, 0.04), V(0, -0.037, 0.14), V(0, -0.046, 0.21)];
-    S.add(scaleUV(taperTube(foot, (t) => 0.05 - 0.02 * t * t, 12, 12), 1, 2), leather, an, [0, 0, 0], [0, 0, 0], [1.12, 0.82, 1]);
-    S.add(taperTube(foot.map((p) => V(0, 0, p.z)), (t) => 0.056 - 0.02 * t * t, 12, 12), leatherDark, an, [0, -0.064, 0], [0, 0, 0], [1.15, 0.2, 1.04]);
-    const toe: SurfaceFn = (u, v, p) => {
-      const a = Math.PI * u, r = 0.056 - 0.013 * v - 0.042 * v ** 12;
-      return p.set(Math.cos(a) * r, -0.06 + r * Math.sin(a) * 1.02, 0.117 + 0.113 * v);
-    };
-    S.add(plate(toe, 10, 9, 0, undefined, V(0, -0.06, 0.17)), darkSteel, an);
-    S.add(edgeTube(toe, 'v0', 0.003, 10), brass, an);
     yield;
   }
 
