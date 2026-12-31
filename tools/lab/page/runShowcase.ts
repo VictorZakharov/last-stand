@@ -204,10 +204,11 @@ async function releases(lab: Lab, take: RunTake): Promise<Report> {
     turnBy(lane.facing - Math.PI - cameraYaw() + (side ? Math.PI / 2 : 0));
     settleCamera(hero.pos);
     const controls = new CleaveInputs(name, false, true);
-    const arms = new ArmJumps(lab), braking = new Carriage(lab);
+    const arms = new ArmJumps(lab);
+    let braking: Carriage | undefined;
     const release = side ? 90 : 107;
     const start = release - 36;
-    let least = Infinity, speed = 0, retreat = 0, last = 0, final = 0;
+    let least = Infinity, speed = 0, retreat = 0, last = 0, final = 0, peak = 0;
     for (let tick = 0; tick < release + 96; tick++) {
       const input = { keys: tick < release ? [side ? 'd' : 'w'] : [], m0: false, aim: ahead(hero.pos, forward) };
       const before = hero.pos.clone();
@@ -220,20 +221,25 @@ async function releases(lab: Lab, take: RunTake): Promise<Report> {
       const hip = joints.hips.getWorldPosition(new Vec3());
       const axis = waysOf(hero.facing).forward;
       const offset = neck.clone().sub(hero.pos).dot(axis);
-      if (tick === release - 1) speed = hero.pos.distanceTo(before) * 60;
+      if (tick === release - 1) {
+        speed = hero.pos.distanceTo(before) * 60;
+        braking = new Carriage(lab);
+      }
       if (tick >= release) {
         const angle = Math.atan2(neck.sub(hip).dot(axis), neck.y) * DEGREES;
         least = Math.min(least, angle);
+        if (last - offset > retreat) peak = tick - release;
         retreat = Math.max(retreat, last - offset);
         final = hero.pos.distanceTo(before) * 60;
-        braking.read();
+        braking!.read();
       }
       last = offset;
       // The motion is measured at 60 Hz, the film at 30 fps.
       if (!take.measure && (tick - start) % 2 === 0) moments.push(capture(lab, moments.length, controls, true, 0.87));
     }
     lines.push(`${name} ${side ? 'side' : 'third'}: ${speed.toFixed(1)} to ${final.toFixed(1)} m/s, `
-      + `least lean ${least.toFixed(1)} deg, peak recoil ${(100 * retreat).toFixed(1)} cm/tick`, braking.course());
+      + `least lean ${least.toFixed(1)} deg, peak recoil ${(100 * retreat).toFixed(1)} cm/tick at +${peak}`,
+      braking!.course());
     if (speed < 3 || final > 0.15) problems.push(`${name}: did not run to a stop`);
     if (least < -2 || retreat > 0.055) problems.push(`${name}: backward lurch during release`);
     problems.push(...arms.popped().map(line => `${name}: ${line}`));

@@ -6428,6 +6428,17 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 0, flaskWant);
     st.puts?.things();
     if (st.over) { st.over(); st.puts?.stays(); sets.bend(); }
+    if (!fp && !a && !st.over && !st.sit && !st.puts && st.dead < 0 && !st.guard && j.root.userData.headed) {
+      // Fit the visible palm after the idle/run blend. Rotating the joint here would move the
+      // weapon or shield away from the grip the arm has just solved for.
+      for (const left of [true, false]) {
+        const wrist = left ? j.handL : j.handR, palm = (left ? handL : handR).vis;
+        _wg[0].copy(wrist.quaternion).multiply(palm.quaternion);
+        if (clampWrist(_wg[0], left, _wg[1], GRIPPED_FLEXION)) {
+          palm.quaternion.copy(wrist.quaternion).invert().multiply(_wg[1]);
+        }
+      }
+    }
     wrists.L.bend(handL.vis);
     wrists.R.bend(handR.vis);
     if (!gloved) { wrapL(); wrapR(); }

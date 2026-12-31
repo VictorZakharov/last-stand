@@ -27,7 +27,7 @@ export default {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     const { weapon = 'none', side: profile, stops, measure } = options;
     const take = { weapon, side: profile, tune, stops, measure };
-    return side.command('runfilm', take, { ms: 86000, at: 'filming the run' });
+    return side.command('runfilm', take, { ms: stops && !measure ? 125000 : 86000, at: 'filming the run' });
   },
   textOf: asText,
   problemsOf: problemsIn,

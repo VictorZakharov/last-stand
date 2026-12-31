@@ -3,7 +3,8 @@
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { tunable } from '../../core/tuning';
 import { clamp, lerp, smooth } from '../../util';
-import { predictMotion, WEIGHTY } from '../movement';
+import { predictMotion, QUICK, WEIGHTY } from '../movement';
+import { clampAnkle } from './anatomy';
 import { jointLoad, payloadOf } from './armLoad';
 import type { FootShape, LegIK } from './ik';
 import { reachArm, type Joints } from './rig';
@@ -78,6 +79,7 @@ class Catch {
   private readonly before = new Vec3();
   private readonly road = { at: { ...zero }, v: { ...zero } };
   private readonly entry: Vec3;
+  private readonly entryPitch: number;
   private frame = 0;
   private dt = 1;
   private fade = 0;
@@ -93,10 +95,13 @@ class Catch {
     this.yaw = Math.atan2(forward.x, forward.z);
     this.across = new Vec3(forward.z, 0, -forward.x);
     this.entry = forward.clone().multiplyScalar(speed);
+    const trunk = j.neck.getWorldPosition(new Vec3()).sub(j.hips.getWorldPosition(new Vec3()));
+    this.entryPitch = clamp(Math.atan2(trunk.dot(forward), trunk.y) * 180 / Math.PI, 2, 24);
     this.end = this.where(120);
     // Slow releases, steps on stairs and exceptionally fast runs retain terrain IK.
     this.planned = speed >= 3.5 && speed <= 7.6 && Math.abs(ground(origin.x, origin.z) - origin.y) < 0.045;
-    const arms = style.cased ? [] : [j.shoulderL, j.elbowL, j.handL, ...(style.two ? [] : [j.shoulderR, j.elbowR, j.handR])];
+    const arms = style.cased ? [j.shoulderR, j.elbowR] :
+      [j.shoulderL, j.elbowL, j.handL, ...(style.two ? [] : [j.shoulderR, j.elbowR, j.handR])];
     this.follow = [j.hips, j.spine, j.chest, j.neck, j.head, ...arms].map(node => ({
       node, a: node.quaternion.clone(), b: node.quaternion.clone(),
     }));
@@ -107,7 +112,7 @@ class Catch {
   }
 
   private where(t: number) {
-    predictMotion(this.entry, zero, t / ticks, this.road, WEIGHTY);
+    predictMotion(this.entry, zero, t / ticks, this.road, this.style.free ? QUICK : WEIGHTY);
     return this.origin.clone().add(new Vec3(this.road.at.x, 0, this.road.at.z));
   }
 
@@ -145,7 +150,8 @@ class Catch {
       j[`knee${side}`].getWorldPosition(this.poles[side]).sub(origin).normalize();
     }
     this.marks.push(air, first);
-    const count = clamp(Math.round((this.speed * 6.1 - frame) / 11) + 1, 2, 5);
+    const brake = this.style.free ? QUICK.brake : WEIGHTY.brake;
+    const count = clamp(Math.round((this.speed * ticks / brake - frame) / 11) + 1, 2, 5);
     let hit = frame;
     for (let i = 1; i <= count; i++) {
       const side = i % 2 ? air.side : first.side, sign = side === 'L' ? 1 : -1;
@@ -238,7 +244,7 @@ class Catch {
     // Read lean after the leg solver, so its speed-dependent whole-body tilt counts once.
     const waist = j.hips.getWorldPosition(new Vec3());
     const trunk = j.neck.getWorldPosition(new Vec3()).sub(waist);
-    const angle = lerp(10.5, 17 + 2 * style.carried, ease(frame, 0, 14)) * (1 - 0.32 * ease(frame, first + 6, last));
+    const angle = lerp(this.entryPitch, 17 + 2 * style.carried, ease(frame, 0, 14)) * (1 - 0.32 * ease(frame, first + 6, last));
     const delta = (angle * Math.PI / 180 - Math.atan2(trunk.dot(forward), trunk.y)) * (1 - ease(frame, last, last + 26));
     j.spine.rotation.x += delta * 0.79;
     j.chest.rotation.x += delta * 0.49;
@@ -293,6 +299,19 @@ class Catch {
       if (out) pole.lerp(new Vec3(0, -1, 0).applyQuaternion(thigh.quaternion), out);
       reachArm(thigh, knee, j.P.thighL, j.P.shinL, j.hips.worldToLocal(at), pole, -1);
       ankle.quaternion.copy(knee.getWorldQuaternion(new Quat()).invert().multiply(turn));
+      if (clampAnkle(ankle.quaternion, side === 'L', true)) {
+        // At maximum shin travel roll onto the toe early. Keep the toe at its original point
+        // by moving the ankle around it and solving the knee for that corrected point.
+        const { toe, sole } = this.soles[side];
+        const pivot = new Vec3(0, -sole, toe).multiplyScalar(scale);
+        const fixed = pivot.clone().applyQuaternion(turn);
+        ankle.getWorldQuaternion(turn);
+        const correction = fixed.sub(pivot.applyQuaternion(turn));
+        at.add(correction.applyQuaternion(inverse).multiplyScalar(1 / scale));
+        reachArm(thigh, knee, j.P.thighL, j.P.shinL, at, pole, -1);
+        ankle.quaternion.copy(knee.getWorldQuaternion(new Quat()).invert().multiply(turn));
+        clampAnkle(ankle.quaternion, side === 'L', true);
+      }
     }
   }
 
