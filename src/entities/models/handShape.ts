@@ -276,9 +276,14 @@ export function handVeins(skin: Geometry, toward: number): void {
   const n = new Vec3();
   for (let i = 0; i < position.count; i++) {
     const y = -1000 * position.getY(i);
-    if (y <= 12 || y >= 93 || normal.getZ(i) <= 0.3) continue;
+    if (y <= 12 || y >= 120 || normal.getZ(i) <= 0.3) continue;
     const x = 1000 * toward * position.getX(i);
-    if (Math.abs(x) >= 31) continue;
+    // A warm band across the knuckles, receding towards the little finger.
+    const offset = (y - 92 - 0.17 * x) / 12;
+    const flush = Math.exp(-offset * offset) * clamp((normal.getZ(i) - 0.3) / 0.7, 0, 1);
+    color.setXYZ(i, color.getX(i) * (1 + 0.04 * flush), color.getY(i) * (1 - 0.13 * flush),
+      color.getZ(i) * (1 - 0.11 * flush));
+    if (y >= 93 || Math.abs(x) >= 31) continue;
     // A fork coming off the thumb side and a shorter branch on the little finger side.
     const fork = 14 + 3 * Math.sin(y * 0.105);
     const a = (x - fork - 0.28 * Math.max(0, y - 47)) / 2.4;

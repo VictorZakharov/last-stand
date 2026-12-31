@@ -74,7 +74,7 @@ function* fingerMaps(): Generator<void, PBRCanvases, undefined> {
   for (let i = 0; i < 16500; i++) {
     if (i % 1500 === 0) yield;
     const x = random() * 512, y = random() * 512;
-    c.fillStyle = i % 5 ? '#72301d20' : '#fff3dd80'; c.fillRect(x, y, 1, 1);
+    c.fillStyle = i % 5 ? '#72301d16' : '#fff3dd80'; c.fillRect(x, y, 1, 1);
     r.fillStyle = i % 4 ? '#ffffff' : '#b2b2b2'; r.fillRect(x, y, 1, 1);
     n.fillStyle = i % 2 ? '#9593fb' : '#6b70fb'; n.fillRect(x, y, 1, 1);
   }
@@ -284,7 +284,7 @@ export function* prepareHandMaps(): Generator<void, void, undefined> {
 }
 
 export function wristSkin(mat: LitMaterial) {
-  mat.roughness = 0.83;
+  mat.roughness = 0.78;
   Object.assign(mat, pbrMaterialMaps(skinMaps ??= built(fingerMaps()), 1, 0.42));
 }
 
