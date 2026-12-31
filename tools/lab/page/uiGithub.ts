@@ -1,18 +1,19 @@
-// The link to the game's source on GitHub (`.gh-link` in the pause menu and How to play, `.ld-gh` on the loading
-// screen): `lab ui`'s `loading`, `help` and `pause` states check it's shown whole, clear of every other control
-// beside it, and a finger's height on touch. The canary pushes it out of the window. Every box is read where it's
-// shown: the UI kit draws the pause menu and How to play, their page's elements kept out of sight (`boxOf`).
+// On the loading screen and in the pause and help menus, each project link must be visible and easy to tap.
+// Read the boxes where the kit actually draws them. The DOM copies of the menus are out of sight.
 import { boxText, describe } from './uiKit';
 import type { Found, Planted } from './uiKit';
 import { boxOf, revealOf, seenOf, type Lab } from './lab';
 import { plantLayout } from './kitPlant';
 
-/** the links, wherever they are */
-const LINKS = '.gh-link, .ld-gh';
+/** Both destinations must be present, even if the other link still fits. */
+const LINKS = {
+  GitHub: 'https://github.com/VictorZakharov/last-stand',
+  Discord: import.meta.env.DISCORD_INVITE,
+};
 /** what else takes a click or a tap near a link: it mustn't lie over any of them */
 const CONTROLS = 'button, a[href], input, select, summary, [role="tab"]';
 /** text a link stands beside, which it mustn't cover either (the loading screen's tip, the link under it) */
-const BESIDE = '.ld-tip, .ld-sub, .ld-bar';
+const BESIDE = '.ld-tip, .ld-sub, .ld-bar, .ld-powered';
 /** a finger's height on touch, in css px as the screen shows it (the controls' least, `src/ui/AGENTS.md`) */
 const FINGER_PX = 28;
 /** how far the canary moves a link down, in css px: past any window */
@@ -47,42 +48,44 @@ async function scrolledTo(lab: Lab, link: HTMLElement): Promise<void> {
 }
 
 /** the problems of one shown link `link`, in `state`, as it shows scrolled to */
-function linkProblems(link: HTMLElement, state: string): string[] {
+function linkProblems(link: HTMLElement, state: string, name: string): string[] {
   const problems: string[] = [];
   const box = boxOf(link);
   const inside = box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
-  if (!inside) problems.push(`${state}: GitHub link out of the window (${placed(box)})`);
+  if (!inside) problems.push(`${state}: ${name} link out of the window (${placed(box)})`);
   const room = link.closest('.modal-box, #loading') ?? document.body;
   for (const other of room.querySelectorAll(`${CONTROLS}, ${BESIDE}`)) {
     if (other === link || link.contains(other) || other.contains(link) || !drawn(other)) continue;
-    if (overlap(box, boxOf(other))) problems.push(`${state}: GitHub link over ${describe(other)}`);
+    if (overlap(box, boxOf(other))) problems.push(`${state}: ${name} link over ${describe(other)}`);
   }
   if (document.body.classList.contains('touch') && box.height < FINGER_PX) {
-    problems.push(`${state}: GitHub link ${box.height.toFixed(1)} css px tall on touch, under ${FINGER_PX}`);
+    problems.push(`${state}: ${name} link ${box.height.toFixed(1)} css px tall on touch, under ${FINGER_PX}`);
   }
   const target = link.getAttribute('target');
   const rel = link.getAttribute('rel') ?? '';
   if (target !== '_blank' || !rel.includes('noopener') || !rel.includes('noreferrer')) {
-    problems.push(`${state}: GitHub link opens with target=${target} rel="${rel}"`);
+    problems.push(`${state}: ${name} link opens with target=${target} rel="${rel}"`);
   }
   return problems;
 }
 
-/**
- * Every GitHub link shown: within the window, over no other control beside it, a finger's height on touch, opened in
- * a new tab without an opener. `canary`: the first shown moved out of the window.
- */
+/** Check GitHub and its neighbouring Discord invite. The canary pushes GitHub out of the window. */
 export async function githubFits(state: string, canary: boolean, lab: Lab): Promise<Found> {
-  const shown = [...document.querySelectorAll<HTMLElement>(LINKS)].filter(drawn);
-  if (shown.length === 0) return { lines: ['  no GitHub link shown'], problems: [`${state}: no GitHub link shown`] };
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.project-link, .ld-links a')].filter(drawn);
   const problems: string[] = [];
   const lines: string[] = [];
-  for (const link of shown) {
+  for (const [name, url] of Object.entries(LINKS)) {
+    const link = links.find(candidate => candidate.href === url);
+    if (!link) {
+      problems.push(`${state}: no ${name} link shown for ${url}`);
+      continue;
+    }
     await scrolledTo(lab, link);
-    lines.push(`  GitHub link ${placed(boxOf(link))}`);
-    // (planted through the kit where it draws the link: an inline style moves nothing it draws)
-    const unplant = canary && link === shown[0] ? await plantLayout(lab, link, { down: CANARY_SHIFT_PX }) : null;
-    problems.push(...linkProblems(link, state));
+    lines.push(`  ${name} link ${placed(boxOf(link))}`);
+    // Plant through the kit where it draws the link. Inline styles cannot move a kit control.
+    const plant = canary && name === 'GitHub';
+    const unplant = plant ? await plantLayout(lab, link, { down: CANARY_SHIFT_PX }) : null;
+    problems.push(...linkProblems(link, state, name));
     await unplant?.();
   }
   return { lines, problems };

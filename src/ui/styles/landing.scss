@@ -540,6 +540,7 @@ footer {
   border-top: 1px solid $edge;
   padding-block: 32px;
   .brand { margin-right: auto; }
+  .community { display: flex; flex-wrap: wrap; justify-content: center; gap: inherit; }
 }
 dialog {
   color: $ink;
