@@ -11,6 +11,7 @@ import { CLOAK_FADE, REVEAL_SECONDS } from '../data/challenges';
 import { BIG_FOE_REELS, Recoil, type Impact } from './impact';
 import { Stumble } from './stumble';
 import { BOSS_AI, ENEMIES, HERO, SCALING, type EnemyId } from '../data/enemies';
+import { SENTINEL } from '../data/foes/sentinel';
 import { buildModel } from './models/index';
 import { reachOf, readyHulls, type Reach } from './models/hulls';
 import { groundHeight } from '../world/ground';
@@ -772,6 +773,17 @@ export class Enemy {
   cancelAction(): void {
     this.action?.cleanup?.();
     this.action = null;
+  }
+
+  /** A guest sees only the pose clock. Where the fight runs, check the actual releases still to come. */
+  get windingUp(): boolean {
+    const a = this.action;
+    if (!a) return false;
+    if (!this.net) return a.events.some(event => !event.done);
+    // The Sentinel's sweep and throw have their own clocks. Waking and ripening are not attacks.
+    if (this.def.ai === 'sentinel' && a.name === 'slash') return a.t < SENTINEL.slash.warn;
+    if (this.def.ai === 'sentinel' && a.name === 'hurl') return a.t < SENTINEL.hurl.windup;
+    return (a.name === 'attack' || a.name === 'throw' || a.name === 'slam') && a.t < a.dur * this.hitShare(a.name);
   }
 
   /** Dazed for `s` seconds (less for a foe that resists freezing, a boss): it drops what it was doing and stands there,
