@@ -390,8 +390,12 @@ export function buildHand(hand: Node, s: number, glove: Material, skin: Material
   // (the skin shaded by the colours its sculpt gave it, `shadeSkin`: each mesh's own copy of the material, which other
   // skin without them shares)
   for (const m of [h.skin, h.bareSkin]) if (m) (m.material as LitMaterial).vertexColors = true;
-  // The fighter's wider hand shows the repeat of the transverse folds at the glove's scale.
-  for (const m of [h.skin, h.bareSkin]) if (m) wrinkled(m.material as LitMaterial, build.fist ? 2 : 1);
+  for (const m of [h.skin, h.bareSkin]) if (m) {
+    const material = m.material as LitMaterial;
+    // The fighter's wider hand shows the repeat of the transverse folds at the glove's scale.
+    if (build.fist) triplanar(material, GRAIN_TILE * 0.45);
+    wrinkled(material);
+  }
   h.nails = skinnedOn(vis, shape.nails, skin, skeleton, false);
   const nail = h.nails.material as LitMaterial;
   // (a fighter's bare fists are seen close through his own eyes, each a quarter of the view: tinted as the others'
@@ -427,7 +431,7 @@ function shutOf(h: Hand, bones: Bone[], bareSkin: Material, skin: Material): voi
   const fist = skinnedOn(h.vis, shape.skin, bareSkin, skeleton, true);
   const material = fist.material as LitMaterial;
   material.vertexColors = true;
-  wrinkled(material, 2);
+  wrinkled(triplanar(material, GRAIN_TILE * 0.45));
   const nails = skinnedOn(h.vis, shape.nails, skin, skeleton, false);
   const nail = nails.material as LitMaterial;
   nail.color.copy(material.color).lerp(NAIL_TINT, 0.45);
