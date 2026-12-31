@@ -29,6 +29,7 @@ const FROM_THE_SIDE: Record<string, string> = { w: 'd', d: 's', a: 'w' };
 
 /** A take of him running. */
 export interface RunTake {
+  approach?: boolean;
   taps?: boolean;
   trace?: boolean;
   stops?: boolean;
@@ -136,6 +137,7 @@ class ArmJumps {
 
 /** `lab runfilm`: the run filmed at 60 frames a second, a line for each part. */
 export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
+  if (take.approach) return (await import('./runApproach')).runApproach(lab, take);
   if (take.taps) return (await import('./runTaps')).runTaps(lab, take);
   if (take.stops) return releases(lab, take);
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
