@@ -7,15 +7,20 @@ import { type Hand } from '../../../src/entities/models/hands';
 import { clamp, smooth, mulberry } from '../../../src/util';
 import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 import { finishPalm, palmRelief } from './palmStudy';
+import { fitNailBeds, knuckleRelief } from './handDetailStudy';
 
 /** Successive refinements rendered alongside the original hand and the separate sculpt. */
-export const studies = ['refined', 'thumb', 'anatomy', 'knuckles', 'full', 'taper', 'palm', 'fingers'] as const;
+export const studies = [
+  'refined', 'thumb', 'anatomy', 'knuckles', 'full', 'taper', 'palm', 'fingers', 'detail',
+] as const;
 
 /** Refine the existing Mage surface while keeping the rig and tendon detail.
  * Work in the rest frames so the thumb and nail move together through the curl. */
 export function refinedHand(hand: Hand, version: typeof studies[number]) {
   const thumbStudy = version !== 'refined';
-  const shapedPalm = version === 'palm' || version === 'fingers';
+  const detail = version === 'detail';
+  const taperedFingers = version === 'fingers' || detail;
+  const shapedPalm = version === 'palm' || taperedFingers;
   const taper = version === 'taper' || shapedPalm;
   const full = version === 'full' || taper;
   const joints = version === 'knuckles' || full;
@@ -42,8 +47,8 @@ export function refinedHand(hand: Hand, version: typeof studies[number]) {
         if (thumbStudy) {
           // Lift the saddle into the index and fill the hollow on its back.
           const saddle = soft((p.x + hand.s * 0.047) / 0.015) * soft((p.y + 0.08) / 0.018);
-          p.y -= 0.0035 * saddle;
-          p.z += 0.0024 * saddle * ramp(p.z, -0.008, 0.004);
+          p.y -= (detail ? 0.006 : 0.0035) * saddle;
+          p.z += (detail ? 0.0036 : 0.0024) * saddle * ramp(p.z, -0.008, 0.004);
           const pad = soft((p.x + hand.s * 0.035) / 0.017) * soft((p.y + 0.05) / 0.026);
           p.z -= 0.002 * pad * ramp(p.z, -0.004, -0.019);
           if (anatomy) thenar(p, hand.s);
@@ -75,7 +80,7 @@ export function refinedHand(hand: Hand, version: typeof studies[number]) {
           p.x *= 1 - 0.037 * joint;
           p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
         }
-        if (version === 'fingers' && digit < 4) {
+        if (taperedFingers && digit < 4) {
           // Start just before the last joint so it doesn't stand proud. Narrow
           // the nail with its bed, leaving more depth for the rounded pulp.
           const end = ramp((t - len[1]) / len[2], -0.48, 0.89);
@@ -110,6 +115,7 @@ export function refinedHand(hand: Hand, version: typeof studies[number]) {
     }
     if (!nail) roundWeb(g, hand.s, thumbStudy);
     if (!nail && shapedPalm) palmRelief(g);
+    if (detail && !nail) knuckleRelief(g, hand);
     const rest = normal.clone();
     g.computeVertexNormals();
     // Keep the original forearm seam normals and the sculpted veins.
@@ -118,8 +124,9 @@ export function refinedHand(hand: Hand, version: typeof studies[number]) {
       p.fromBufferAttribute(rest, i).lerp(new Vec3().fromBufferAttribute(g.attributes.normal, i), blend).normalize();
       g.attributes.normal.setXYZ(i, p.x, p.y, p.z);
     }
-    if (!nail && shapedPalm) finishPalm(g, mesh.material as LitMaterial);
+    if (!nail && shapedPalm) finishPalm(g, mesh.material as LitMaterial, detail);
   }
+  if (detail) fitNailBeds(hand);
 }
 
 // Ease the two sharp corners where the thumb meets the index. Only average

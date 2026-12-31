@@ -2,6 +2,7 @@
 import { Attribute, type Geometry, type LitMaterial } from './sceneApi.ts';
 import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 import { clamp, mulberry, smooth } from '../../../src/util';
+import { skinLines } from './handDetailStudy';
 
 const fade = (v: number, a: number, b: number) => smooth(clamp((v - a) / (b - a), 0, 1));
 const bell = (v: number) => Math.exp(-v * v);
@@ -46,7 +47,7 @@ export function palmRelief(g: Geometry) {
 
 // Keep the original maps in the left half. The palm gets its own projection
 // on the right so the lines cannot show through on the back or the nails.
-function palmMaps(mat: LitMaterial) {
+function palmMaps(mat: LitMaterial, detail: boolean) {
   const sheet = (source: LitMaterial['map']) => {
     const image = source?.image;
     if (!(image instanceof HTMLCanvasElement)) throw new Error('Expected a painted Mage skin map');
@@ -99,11 +100,12 @@ function palmMaps(mat: LitMaterial) {
     const length = 2 + random() * 9, tilt = (random() - 0.5) * 12;
     crease([x, y, x + 2, y + 0.3, x + length * 0.7, y + tilt * 0.6, x + length, y + tilt], 0.18, 0.09);
   }
-  return pbrMaterialMaps({ albedo: c.canvas, normal: n.canvas, rough: r.canvas }, 1, 0.42);
+  if (detail) skinLines(c, n, r);
+  return pbrMaterialMaps({ albedo: c.canvas, normal: n.canvas, rough: r.canvas }, 1, detail ? 0.65 : 0.42);
 }
 
 /** Split the palm's UVs after computing smooth normals, retaining the original joint weights. */
-export function finishPalm(g: Geometry, mat: LitMaterial) {
+export function finishPalm(g: Geometry, mat: LitMaterial, detail = false) {
   const { position: p, normal, uv } = g.attributes;
   const indices = Uint32Array.from(g.index!.array);
   const copies = new Map<number, number>();
@@ -131,5 +133,6 @@ export function finishPalm(g: Geometry, mat: LitMaterial) {
     g.setAttribute(key, new Attribute(data, size));
   }
   g.setIndex(indices);
-  Object.assign(mat, palmMaps(mat));
+  Object.assign(mat, palmMaps(mat, detail));
+  if (detail) mat.roughness = 0.63;
 }
