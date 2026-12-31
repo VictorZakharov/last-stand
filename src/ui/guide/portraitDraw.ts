@@ -297,6 +297,8 @@ function framedFor(m: Framed, width: number, height: number): void {
  */
 export function drawnNow(m: Framed, width: number, height: number,
   graded: Grade): Promise<HTMLCanvasElement> | null {
+  // Start the matte worker while the first two frames are still being drawn and read back.
+  matterNow();
   framedFor(m, width, height);
   const grade = portraitGrade(graded);
   const unready = PIPELINES.unready;

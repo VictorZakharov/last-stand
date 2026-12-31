@@ -44,6 +44,8 @@ export interface Held {
   /** how much larger than fits his scene he's shown, his feet where they were: one whose blade stands over his head,
    *  fitted by its tip, was half the size of the others */
   grow?: number;
+  /** minimum time (s) for a change of stance to settle before the picture */
+  settle?: number;
 }
 
 /** what each hero does with each way's weapon; one with no pose of its own stands at rest */
@@ -55,7 +57,8 @@ export const POSES: Record<string, Record<string, Held>> = {
     twoHanded: { round: 0.5, down: -0.1 },
     dual: { action: { name: 'flurry', t: 0.6 }, round: 0.4, down: -0.1 },
     oneHanded: { action: { name: 'chop', t: 0.5 }, also: { swordDraw: 1 }, round: 0.4, down: -0.1 },
-    shieldBare: { action: { name: 'block', t: 1 }, round: -0.35, down: -0.1 },
+    // After a one-handed strike, the shorter settle left the feet and shield offset from a fresh block.
+    shieldBare: { action: { name: 'block', t: 1 }, round: -0.35, down: -0.1, settle: 1.6 },
     // (from the side his fists leave his face to: from the other one covered his mouth)
     bare: { also: { guard: true }, round: -1.05, down: -0.12 },
   },
@@ -89,7 +92,8 @@ export const heldOf = (id: HeroArt): Held => {
 
 /** `model` brought into `held`, some steps a piece. */
 export function* posed(model: Pick<Model, 'animate'>, held: Held): Generator<void, void, undefined> {
-  const { s, step } = SETTLE;
+  const { step } = SETTLE;
+  const s = Math.max(SETTLE.s, held.settle ?? 0);
   const steps = Math.round(s / step);
   for (let at = 0; at < steps; at++) {
     const done = Math.min(1, (at * step) / (s * 0.6));

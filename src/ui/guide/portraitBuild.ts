@@ -135,7 +135,10 @@ function furnitureId(id: Who): FurnitureId | undefined {
  *  few a frame. */
 export function* handedOver(id: Who, root: Node): Generator<void, void, undefined> {
   const meshes: Mesh[] = [];
-  root.traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part as Mesh); });
+  const collect = (part: Node): void => { if ((part as Mesh).isMesh) meshes.push(part as Mesh); };
+  // A posed hero still holds all the other weapons and clothes. Only prepare the pieces in this picture.
+  if (isHeroArt(id)) root.traverseVisible(collect);
+  else root.traverse(collect);
   for (let at = 0; at < meshes.length; at += HANDED_A_FRAME) {
     const some = meshes.slice(at, at + HANDED_A_FRAME);
     piece(`${id}: handed over`, () => AHEAD.prepare?.(some));

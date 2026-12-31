@@ -1,0 +1,1 @@
+Guide heroes appear in their gear, then fade into each weapon pose.

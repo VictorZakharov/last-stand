@@ -45,8 +45,12 @@ export default {
     },
     faces: {
       kind: 'switch',
-      help: 'open Heroes and leave it untouched. Time each visible tab portrait from G through its first draw '
+      help: 'open Heroes untouched. Check the tabs and standing hero on the first frame and the fade to weapon art '
         + '(its canary: faceless)',
+    },
+    film: {
+      kind: 'switch',
+      help: 'record the standing hero fading into the weapon illustration at 30 fps (implies --faces)',
     },
     open: {
       kind: 'choice',
@@ -93,6 +97,7 @@ export default {
       wheel: Boolean(options.wheel),
       heroes: Boolean(options.heroes),
       faces: Boolean(options.faces),
+      film: Boolean(options.film),
       clicks: Boolean(options.clicks),
       open: options.open ?? (options.canary === 'shifting' ? 'foes' : undefined),
       slow: options.slow,

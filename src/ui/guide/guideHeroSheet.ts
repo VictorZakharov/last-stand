@@ -93,7 +93,12 @@ const FRAMING: Sheet = [
 const HIMSELF: Sheet = [
   { at: '.gh-scene', flex: true, box: () => ({ position: 'relative', shrink: 0, overflow: 'hidden',
     ...(STACKED() ? { height: SCENE.tall } : { width: by(SCENE.wide, SCENE.short), minHeight: 0 }) }) },
-  { at: '.gh-hero', box: { position: 'absolute', inset: 0 }, paint: (element, w, h) => stage(stand)(element, w, h) },
+  { at: '.gh-hero', box: { position: 'absolute', inset: 0 }, paint: stage(stand) },
+  { at: '.gh-standing', box: { position: 'absolute', inset: 0 }, paint: stage(stand), ease: .25, look: { opacity: 0 } },
+  { at: '.gh-hero.waiting .gh-standing', look: { opacity: 1 } },
+  { at: '.gh-hero.none .gh-standing', look: { opacity: 1 } },
+  { at: '.gh-pose', box: { position: 'absolute', inset: 0 }, paint: stage(stand), ease: .25 },
+  { at: '.gh-hero.waiting .gh-pose', look: { opacity: 0 } },
   // (a strip across the scene at the ring's middle: how far across he stands is a share of its width on a tablet)
   { at: '.gh-spin', box: () => ({ position: 'absolute', height: SPIN, inset: [stand(0).ring - SPIN / 2, 0, 'auto', 0] }),
     paint: (element, w, h) => heroSpinner(element, stand(w).across, h) },

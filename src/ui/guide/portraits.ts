@@ -22,6 +22,7 @@ import { portraitPoses as poses } from '../../audio/hollis/poses';
 import { frameRect, sceneApart } from '../../core/renderer';
 import { drawnNow, SIZE } from './portraitDraw';
 import { faceAt, faceSheet, sitter, tabLook, type Sitter } from './hallFaces';
+import { clearFigures, stepFigures } from './hallFigure';
 import { PLAIN_GRADE, type Grade } from '../../engine/globals';
 import { piece, portraitPlant, stagedSteps, type Making, type Who } from './portraitBuild';
 import { CACHE, keep, kept, keptOne } from './portraitStore';
@@ -99,6 +100,9 @@ function picturesShare(): number {
   if (visible && sinceStep > SLOW_FRAME.over) {
     return Math.min(SLOW_FRAME.most, sinceStep * (hero && own && !standIn(own) ? SLOW_FRAME.gone : SLOW_FRAME.share));
   }
+  // Once the page is painted, use the whole hero budget to settle the requested pose. A busy
+  // previous frame otherwise halves the budget for every step of a weapon switch.
+  if (hero && !stillMaking()) return HERO_WAITED.most;
   const { least, most } = visible ? HERO_WAITED : { least: LEAST_MS, most: WHILE_OPEN.ms };
   return Math.min(most, Math.max(least, room));
 }
@@ -261,7 +265,7 @@ export function forgetPortrait(id: Who): void {
  *  while it waits for it. */
 export function stepPortraits(all = true): void {
   if (portraitPlant.notWhileOpen) return;
-  if (held) return;
+  if (held) return stepFigures();
   // (all of them once the guide is opened; while the talk's card waits for his picture, his alone, already queued)
   if (all) startPortraits();
   const began = perfClock.now();
@@ -271,6 +275,7 @@ export function stepPortraits(all = true): void {
   steppedAt = began;
   buildOnly(JOB, { ms: picturesShare(), most: WHILE_OPEN.most });
   picturesLast = perfClock.now() - began;
+  if (all) stepFigures();
 }
 
 /** Hold model builds while the Guide opens. The already prepared heads need only a single sheet. */
@@ -357,6 +362,7 @@ function wantedFirst(): void {
 
 /** A harness's: every picture forgotten, to be made again as on a first visit (`lab guide`). */
 export function forgetPortraits(): void {
+  clearFigures();
   // (the guide's alone: the scholar's is his talk's card's, made as it asks for it)
   for (const id of [...guides(), ...[...made.keys()].filter(isHeroArt)]) made.delete(id);
   lastShown.clear();
@@ -377,6 +383,7 @@ const letGoIdle = (): void =>
 
 /** Drop the guide's backlog. Let the current picture finish, as well as any requested by other screens. */
 export function stopGuidePortraits(): void {
+  clearFigures();
   started = false;
   if (sceneApart.take === drawFaces) sceneApart.take = null;
   sitting = [];

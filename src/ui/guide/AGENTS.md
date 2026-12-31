@@ -92,6 +92,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   `npm run lab -- guidewalk --heroes` (every hero and way clicked on a first visit, again, and on a later one) and with
   `--slow 3`, the CPU slowed three times. It also holds each picture beside him built for it alone and settled for
   twice as long: what one pose leaves in him must not show in the next.
+- `heroArt.ts` gives the shield-only block 1.6 s of simulated time before its still. With 0.8 s the stance
+  after a one-handed strike differed from a fresh block in 3.2% of the picture on Very Low, now 0.3%
+  (`guidewalk --heroes --boot verylow --screen 1280x720`). Other weapons keep the shorter settle.
 - `portraits.ts`, `turning.ts` draw the weapon clicked as its page is being made. Starting only after the page
   showed and then waiting up to six more frames to draw it took up to 434 ms on a busy desktop. Allow two frames
   for the page before drawing even on a busy frame. Pictures made ahead still wait for spare time.
@@ -99,6 +102,12 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   empty on a cold return. Frame each head on its eyes and draw the ready heads together during Guide layout.
   Never move a live model or wait for clothes. Keep the resulting tabs in memory by face, outside the shared
   class cache. `lab guidewalk --faces --cold` checks for filled portraits in the first visible frame.
+- `hallFigure.ts` photographs the Hall's equipped hero, or the local player's rig when his plinth is empty.
+  Read the visible source pieces even when a batch hides them from the camera. Freeze joints relative to
+  the root and share the meshes' geometry and materials. Do not move, dress or dispose the live rig.
+  The picture lasts one opening and stays separate from weapon art. Only pages that used it get two
+  layers with the ring behind each figure. The kit fades them without painting every frame and skips motion
+  under reduced motion. See `lab guidewalk --film --cold`.
 - `portraits.ts`, `heroArt.ts` give any remaining small hero portraits the visible page's budget while Heroes is open.
   Each used to wait up to 60 frames to draw after its meshes were ready. The ranger's head and clothes come
   together from the people worker. An outfit changes its cache key, so request the starter cut when Heroes
