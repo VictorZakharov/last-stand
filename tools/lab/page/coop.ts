@@ -441,6 +441,8 @@ export interface FoeSample {
 
 /** What one game shows in one frame of a scenario. */
 export interface Sample {
+  /** Sample rendered roots independently of the positions used by combat. */
+  roots?: { self: XZ; partner: XZ | null };
   /** In response only, input applied this frame and the partner's root after the frame was drawn. */
   response?: { pressed: boolean; root: XZ | null };
   /** its game's clock (`G.time`, s) */
@@ -1969,11 +1971,13 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     watchLoadFrame(frame);
     if (!scenario) return;
     const sample = sampleNow();
-    if (play.scenario === 'response') {
+    if (lab.drawing && (play.scenario === 'response' || play.scenario === 'walk')) {
       const other = G.players.find(p => !p.local)?.obj;
       const pos = other?.position;
-      sample.response = { pressed, root: lab.drawing && other?.visible && pos ? [pos.x, pos.z] : null };
+      const own = G.player.obj.position;
+      sample.roots = { self: [own.x, own.z], partner: other?.visible && pos ? [pos.x, pos.z] : null };
     }
+    if (play.scenario === 'response') sample.response = { pressed, root: sample.roots?.partner ?? null };
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;

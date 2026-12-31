@@ -1146,7 +1146,7 @@ function describeThrows(host, guest) {
  * blink's crossing: no one sees it move there).
  */
 function drawnAt(samples, who) {
-  return samples.map((sample) => (sample.shown?.[who] === false ? null : sample[who]));
+  return samples.map(sample => sample.shown?.[who] === false ? null : (sample.roots ?? sample)[who]);
 }
 
 /**
