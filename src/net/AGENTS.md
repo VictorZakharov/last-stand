@@ -198,6 +198,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   it stands at itself, so a trade asked in one spot never ends in the other. Between waves it's of the profile alone,
   what each carried in, never the run's bag, and it ends as the choice goes (`updateTrade`: "the choice after the wave
   was made"). `lab coop --scenarios gear-between`.
+- `unseenReports.ts` compares flat reports in wire order. Always serialize nested fields again in case
+  the last reported object has since changed in place.
 - `version.ts`: an invite between pages that can't play together says which of the two is the older, and sends nothing
   (the protocol's part `invite-version-1`). A page says its `PROTOCOL` and build time with its friends presence, and
   the saves service passes them on: a friend whose page says none is older than the change; a service from before it

@@ -209,10 +209,10 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `walkPath.ts`: a house's room's walk grid (quarter-metre cells, a 0.08 m margin), where a walk starts
   from, and what it leaves out: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The walk in a room.
   For Highwarden's search and diagonal costs, read `castle/AGENTS.md` under `walkPath.ts`.
-- `wall.ts`: `roomOut` predicts braking along a ray from the map centre. At the Hall of Heroes, a ray from the
-  right shoulder met the open door beside the hero and brought him to a stop with W held. A free
-  layout brakes only for a face before him (`faceAhead`). `keepIn` still slides the whole body along the door. Check with
-  `lab village --only hallDoorWalk` (approach, restart beside either leaf, walk out, stop against both leaves).
+- `wall.ts` stops `keepIn` at the first pass leaving x and z identical, never within a tolerance.
+  In free layouts brake only for a face ahead (`faceAhead`). A radial `roomOut` ray from the shoulder hit
+  the open hall door beside the hero and stopped W. Keep sliding the body along it. Check approach, both
+  leaves and exit with `lab village --only hallDoorWalk`.
 - `wall.ts`: a ray enters a part where it enters the part's box (`Part.box`, the world's axes; its sphere first, quicker
   to miss), and the parts are met in that order until the next is entered past a surface met. By the sphere alone, a
   room's walls (each run of plaster, panel, rail and skirting as long as the room round its middle) were entered at 0
