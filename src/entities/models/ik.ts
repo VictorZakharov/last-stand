@@ -3562,21 +3562,22 @@ export class LegIK {
     const half = (shape.heel + shape.toe) * SOLE_HALF;
     const f = this.j.root.userData.stairFlight as Flight | undefined;
     const intervals = f ? 16 : this.j.root.userData.onStairs ? 4 : 1;
+    // During a pivot the turned toe can cross the lip between sole
+    // samples. Check one sample spacing ahead before swinging clear.
+    const guard = f && catchLip && !this.j.root.userData.stairPass ? (shape.heel + shape.toe) / intervals : 0;
     ankle.updateWorldMatrix(true, false);
     let gap = Infinity;
     for (let c = 0; c <= intervals; c++) {
       const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
       for (let side = -1; side <= 1; side += 2) {
         const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
-        const level = f ? f.surface(p.z) : groundHeight(p.x, p.z);
+        const level = f ? f.surface(p.z + guard * f.up) : groundHeight(p.x, p.z);
         if (catchLip && f) {
           // When the knee is still catching up, keep the toe on the near
           // side of the riser until it can clear it.
           if (level - p.y > 0.018 && level > f.low) {
             const lip = f.start + f.up * (Math.round((level - f.low) / f.rise) - 1) * f.run;
-            // Leave room for the toe to turn as the thigh swings clear.
-            // At the loft reversal the last few millimetres caught the edge.
-            gap = Math.min(gap, (lip - p.z) * f.up - 0.01);
+            gap = Math.min(gap, (lip - p.z) * f.up - guard - 0.003);
           }
         } else gap = Math.min(gap, p.y - level);
       }
