@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolve } from 'node:path';
+import { runnerImport } from 'vite';
+import fight from '../fight/whole.config.ts';
+import { measured } from '../fight/gameBodies.ts';
 import { measureCourt, omitPresentation } from './presentation.ts';
 
 const original = await measureCourt();
 const table = original.shapes();
 const room = await measureCourt([omitPresentation(true, true)], {
   __COURT__: JSON.stringify(table), 'import.meta.env.PATCH_ROOM': 'true',
+});
+
+test('one Warrior tap hits once in front, never behind, out of reach or through cover', async () => {
+  const { module } = await runnerImport(resolve(import.meta.dirname, 'swingMeasure.ts'), {
+    root: fight.root, logLevel: 'error', plugins: [...fight.plugins, omitPresentation(true, true)], resolve: fight.resolve,
+    define: { ...fight.define, ...await measured(), __COURT__: JSON.stringify(table), 'import.meta.env.PATCH_ROOM': 'true' },
+  });
+  assert.deepEqual(module.swingTrace(false), { posed: false, fired: 1, hits: [1, 0, 0, 1] });
+  assert.deepEqual(module.swingTrace(true), { posed: false, fired: 1, hits: [1, 0, 0, 0] });
 });
 
 test('leaf cards are gone but the next roll and every canopy contact stay put', () => {
