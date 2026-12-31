@@ -21,7 +21,7 @@ const STATE: Steps = {
     await openHeroes(lab);
     const source = hallSlots().find(slot => slot.id === 'mage')?.hero?.player.model.hands?.R;
     if (!source) throw new Error('Missing Mage rig');
-    for (const style of ['current', 'study', 'refined', 'thumb', 'anatomy', 'knuckles'] as const) {
+    for (const style of ['current', 'study', 'refined', 'thumb', 'anatomy', 'knuckles', 'full'] as const) {
       const scene = studio(true), wrist = new Node();
       scene.add(wrist);
       const hand = handLike(source, wrist);

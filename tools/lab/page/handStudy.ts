@@ -9,9 +9,10 @@ import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 
 /** Refine the existing Mage surface without replacing its pores, tendons, UVs or weights.
  * Work in the rest frames so the thumb and nail move together through the curl. */
-export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy' | 'knuckles') {
+export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy' | 'knuckles' | 'full') {
   const thumbStudy = version !== 'refined';
-  const anatomy = version === 'anatomy' || version === 'knuckles';
+  const joints = version === 'knuckles' || version === 'full';
+  const anatomy = version === 'anatomy' || joints;
   const skin = hand.bareSkin!;
   const frames = [...hand.f, hand.thumb].map((d, i) => {
     const local = new Mat4().multiplyMatrices(skin.skeleton.boneInverses[2 + 3 * i], skin.bindMatrix);
@@ -68,6 +69,7 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
           p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
         }
         if (digit === 4) {
+          if (version === 'full') thumbThickness(p, len[1], len[2]);
           if (anatomy) thumbContour(p, len[1], len[2]);
           if (thumbStudy) thumbProfile(p, len[1], len[2], hand.s, nail);
           p.y -= 0.005 * ramp(t, 0.002, len[1]);
@@ -76,10 +78,10 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
       }
       // The root spans both palm and thumb weights. Work on the continuous
       // surface after the contour changes, independent of the dominant bone.
-      if (version === 'knuckles' && !nail) {
+      if (joints && !nail) {
         const { local, world, len } = frames[4];
         p.applyMatrix4(local);
-        thumbKnuckles(p, len[1] + 0.005, hand.s);
+        thumbKnuckles(p, len[1] + 0.005, hand.s, version === 'full');
         p.applyMatrix4(world);
       }
       position.setXYZ(i, p.x, p.y, p.z);
@@ -130,7 +132,7 @@ const ramp = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a)
 // The MCP head sits just behind the base hinge. Take volume off its flanks
 // and carry a low extensor ridge forward to the narrower IP head. Fade out
 // before the nail bed so its rim stays seated on the fourth-pass fingertip.
-function thumbKnuckles(p: Vec3, joint: number, side: number) {
+function thumbKnuckles(p: Vec3, joint: number, side: number, full: boolean) {
   const t = -p.y;
   const region = ramp(t, -0.026, -0.012) * ramp(t, joint + 0.006, joint + 0.001)
     * ramp(Math.hypot(p.x, p.z), 0.027, 0.016);
@@ -144,6 +146,19 @@ function thumbKnuckles(p: Vec3, joint: number, side: number) {
   p.x *= 1 - region * (0.10 * base + 0.075 * hinge);
   p.z += region * back * (base * (0.0026 * crown - 0.0021)
     + hinge * (0.0014 * crown - 0.00125) + 0.00072 * tendon);
+  if (full) p.z -= region * back * (0.0018 * base + 0.00085 * hinge);
+}
+
+// Widen the shaft and fingertip in the straight bone frame, before bending
+// the skin and nail together. Leave the base alone and ease through the
+// distal joint so the added thickness comes mostly from the fleshy sections.
+function thumbThickness(p: Vec3, joint: number, tip: number) {
+  const t = -p.y;
+  const free = ramp(t, 0.003, joint * 0.59);
+  const hinge = soft((t - joint) / 0.010);
+  const pad = ramp(t, joint, joint + 0.55 * tip);
+  p.x *= 1 + free * (0.19 - 0.13 * hinge - 0.045 * pad);
+  p.z *= 1 + free * (0.20 - 0.17 * hinge - 0.055 * pad);
 }
 
 // Fan the muscle from the heel of the palm to the thumb's first knuckle.
