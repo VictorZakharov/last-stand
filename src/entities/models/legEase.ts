@@ -45,7 +45,7 @@ export class LegEase {
       if (stairs && this.kept && dt > 0) {
         for (let i = 0; i < joints.length; i++) {
           const angle = leg.last[i].angleTo(joints[i]);
-          if (angle > 0) share = Math.min(share, (i === 1 ? 13 : 10) * dt / angle);
+          if (angle > 0) share = Math.min(share, 13 * dt / angle);
         }
       }
       joints.forEach((joint, i) => {

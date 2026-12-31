@@ -2593,7 +2593,7 @@ export class Player {
       const change = legs?.runner;
       // A level walking stride spans three or four narrow treads. Shorten
       // it on a staircase, winding down with the last step on the landing.
-      const stairRate = this.onStairs ? Math.PI * Math.min(2.75, Math.max(goalSpeed, gs) / 0.43) : 0;
+      const stairRate = this.onStairs ? Math.PI * Math.min(2.75, Math.max(goalSpeed, gs) / 0.36) : 0;
       const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change), stairRate);
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     }

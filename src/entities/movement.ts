@@ -99,7 +99,7 @@ export function stairPace(goal: Flat, pos: Flat, footing: Footing, height: (x: n
     }
     if (i - at <= 2 && rise * last > 0) {
       const left = Math.max(0, (at - 1) * step);
-      const pace = rise > 0 ? 1.25 : 1.2;
+      const pace = rise > 0 ? 1.1 : 1.06;
       const factor = Math.min(1, paceToStop(left, footing, pace) / speed);
       goal.x *= factor;
       goal.z *= factor;

@@ -3540,6 +3540,10 @@ export class LegIK {
     const half = (shape.heel + shape.toe) * SOLE_HALF;
     const a = j.P.thighL, b = j.P.shinL;
     const stairs = j.root.userData.onStairs;
+    const foot = this.feet[i];
+    if (stairs && foot.state === 'swing') {
+      margin += 0.026 * smooth(foot.t / 0.2) * smooth((1 - foot.t) / 0.15);
+    }
     for (let pass = 0; pass < (stairs ? 5 : 3); pass++) {
       ankle.updateWorldMatrix(true, false);
       const target = ankle.getWorldPosition(_target);
@@ -3547,11 +3551,13 @@ export class LegIK {
       const high = hip.y - 0.42 * (a + b) * this.frame.scale;
       let lift = 0;
       // On a short tread the middle can hit the edge with both ends clear.
-      for (let c = 0; c < (stairs ? 10 : 4); c++) {
-        const along = c < 4 ? (c & 2 ? shape.toe : -shape.heel) : (shape.toe + shape.heel) * ((c >> 1) - 1) / 4 - shape.heel;
-        const p = _corner.set(c & 1 ? half : -half, -shape.sole, along);
-        p.applyMatrix4(ankle.matrixWorld);
-        lift = Math.max(lift, groundHeight(p.x, p.z) + margin - p.y);
+      const intervals = stairs ? 4 : 1;
+      for (let c = 0; c <= intervals; c++) {
+        const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
+        for (let side = -1; side <= 1; side += 2) {
+          const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
+          lift = Math.max(lift, groundHeight(p.x, p.z) + margin - p.y);
+        }
       }
       if (lift < 0.001 && (!stairs || target.y <= high)) return;
       ankle.getWorldQuaternion(_above);
