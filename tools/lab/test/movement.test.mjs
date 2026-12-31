@@ -31,6 +31,15 @@ test('walk a flight in either direction and run past a kerb or a single drop', (
   }
 });
 
+test('steps behind the runner cannot shorten the next stride on flat ground', () => {
+  for (const sign of [-1, 1]) for (const d of [0.01, 0.4, 0.8, 1.25, 1.6]) {
+    const goal = { x: 0, z: RUN };
+    const height = (_x, z) => sign * Math.min(0, Math.floor(z / 0.32)) * 0.16;
+    assert.equal(stairPace(goal, { x: 0, z: d }, WEIGHTY, height), false);
+    assert.equal(goal.z, RUN);
+  }
+});
+
 test('a held direction brakes to the first circle at walking and running speeds', () => {
   for (const footing of [WEIGHTY, QUICK]) for (const speed of [2, 6.2, 9]) {
     const reach = stoppingRoom(speed, footing);
