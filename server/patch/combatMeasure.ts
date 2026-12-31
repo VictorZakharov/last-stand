@@ -8,7 +8,7 @@ import { DANGERS, forgetDanger, groundHurts } from '../../src/combat/dangers';
 import { Enemy } from '../../src/entities/enemy';
 import { stoneAt } from '../../src/entities/deepstone';
 import { branchAt, BRANCHES, seedFlung } from '../../src/entities/rootmother';
-import { fx } from '../../src/entities/enemyAI';
+import { enemyById, fx } from '../../src/entities/enemyAI';
 import { SKULL_KINDS, SKULLS_THROWN, skullThrown } from '../../src/entities/twinSkulls';
 import { readyBeltSkulls } from '../../src/entities/models/beltSkull';
 import type { Player } from '../../src/entities/player';
@@ -172,10 +172,16 @@ export function slamTrace() {
     const after = owners();
     b.breakOff();
     updateEffects(0.1);
-    return { hooks, rings, before, after, remaining, last: owners(), end: effectCount() };
+    // A replay can restart at the same timestamp with the same ids.
+    const cached = enemyById(a.id) === a;
+    a.removed = true;
+    const next = make(a.id);
+    G.enemies[count] = next;
+    const replaced = cached && enemyById(a.id) === next;
+    return { hooks, rings, before, after, remaining, last: owners(), end: effectCount(), replaced };
   } finally {
     G.time = was;
-    G.enemies.length = count;
+    for (const foe of G.enemies.splice(count)) foe.removed = true;
     forgetDanger();
     clearEffects();
   }

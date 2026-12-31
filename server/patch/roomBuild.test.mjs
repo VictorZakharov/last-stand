@@ -169,24 +169,24 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
     const combat = module.combatTrace();
     assert.deepEqual(module.slamTrace(), {
       hooks: 0, rings: room ? 0 : 3, before: [1, 2, 1, 'ground'], after: [2, 'ground'],
-      remaining: room ? 0 : 1, last: ['ground'], end: 0,
+      remaining: room ? 0 : 1, last: ['ground'], end: 0, replaced: true,
     });
-      const { skulls, hits, rolls, scheduled, live, landed } = await module.throwTrace();
-      assert.deepEqual(landed, room ? [] : [true, false]);
-      assert.equal(live, 0);
-      assert.ok(hits.length >= 3);
-      assert.equal(hits[0][0], 6); // the stone
-      assert.equal(hits[1][0], 10); // the unblocked branch
-      assert.ok(hits[2][0] > 10); // its bramble
+    const { skulls, hits, rolls, scheduled, live, landed } = await module.throwTrace();
+    assert.deepEqual(landed, room ? [] : [true, false]);
+    assert.equal(live, 0);
+    assert.ok(hits.length >= 3);
+    assert.equal(hits[0][0], 6); // the stone
+    assert.equal(hits[1][0], 10); // the unblocked branch
+    assert.ok(hits[2][0] > 10); // its bramble
     assert.equal(skulls.left, 0);
     assert.equal(skulls.live, 0);
     assert.equal(skulls.hits.filter(([, type]) => type === 'fire').length, 1);
     assert.equal(skulls.hits.filter(([, type]) => type === 'stun').length, 1);
     assert.ok(skulls.hits.filter(([, type]) => type === 'vitality').length > 1);
     assert.equal(skulls.warnings.length, 2);
-      if (room) assert.deepEqual([rolls, skulls.pictures, skulls.kept, scheduled], [0, 0, 0, 3]);
+    if (room) assert.deepEqual([rolls, skulls.pictures, skulls.kept, scheduled], [0, 0, 0, 3]);
     else assert.ok(skulls.pictures > 0 && skulls.kept > 0);
-      return { ...combat, skulls, hits };
+    return { ...combat, skulls, hits };
   }
   const reference = await trace(false), room = await trace(true);
   assert.ok(reference.pictures > 0 && reference.cosmeticRolls > 0 && reference.scheduled > 0);
@@ -196,7 +196,7 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
   assert.equal(room.live, 0);
   assert.deepEqual(room.events, reference.events);
   assert.deepEqual(room.skulls.hits, reference.skulls.hits);
-    assert.deepEqual(room.hits, reference.hits);
+  assert.deepEqual(room.hits, reference.hits);
   assert.deepEqual(room.skulls.warnings, reference.skulls.warnings);
   assert.equal(room.scheduled, 0);
   assert.equal(room.cosmeticRolls, 0);
