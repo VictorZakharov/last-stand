@@ -69,6 +69,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       settleCamera(hero.pos);
       const controls = new CleaveInputs(weapon === 'Sword' ? 'Sheathed sword' : weapon ?? 'Bare hands', false, true);
       const turns: Record<string, Turn[]> = {};
+      const course: string[] = [];
       let last = new Vec3(), delta = new Vec3(), air = 0, speed = 0, travel = 0, changes = 0;
       const up = new Peak(), slide = new Peak(), recoil = new Peak(), bounce = new Peak(), back = new Peak();
       const feet = boots.map(() => ({ was: [] as Vec3[], down: false, slip: 0 }));
@@ -107,9 +108,14 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
           (turns[part] ??= []).push([q.x, q.y, q.z, q.w]);
         }
         let planted = false;
+        const trace: string[] = [];
         for (const [side, ankle] of [j.ankleL, j.ankleR].entries()) {
           const foot = feet[side], at = placed(boots[side], ankle);
           const down = Math.min(...at.map(height)) <= 0.008;
+          const footfall = ik.contacts[side];
+          const knee = side ? j.kneeR : j.kneeL;
+          trace.push(`${footfall.state[0]}${Math.round(footfall.t * 10)} `
+            + `${Math.round(knee.rotation.x * 180 / Math.PI)}° ${fmt(Math.min(...at.map(height)) * 100)}`);
           if (take.trace && gear === 'twoHanded' && i >= 0 && !side) {
             const support = ik.contacts[side];
             const point = ankle.getWorldPosition(new Vec3());
@@ -127,6 +133,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
           foot.was = at;
         }
         air = planted ? 0 : air + 1;
+        course.push(`${i} ${key || '-'} ${fmt(speed)} hip ${fmt(hips.y * 100)} ${trace.join(' / ')}`);
         up.read(air, i);
         if (!take.measure && gear === 'twoHanded' && i % 2 === 0) {
           controls.read(i + 2, input, lab, false);
@@ -136,6 +143,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const lower = Object.fromEntries(legs.map(key => [key, turns[key]]));
       const top = Object.fromEntries(upper.map(key => [key, turns[key]]));
       const pop = snapsIn(lower, 18)[0], joint = jerksIn(top)[0];
+      if (pop) lines.push(...course.slice(Math.max(0, pop.frame - 2), pop.frame + 3));
       lines.push(`${title} ${fmt(travel)}m: neck jerk ${recoil.text()} cm, rise ${bounce.text()} cm, back ${back.text()}°, `
         + `air ${up.text()}, slip ${slide.text()} cm, leg ${where(pop)}, upper ${where(joint)}`);
       const check = (fault: boolean, why: string) => { if (fault) problems.push(`${title}: ${why}`); };

@@ -409,7 +409,7 @@ export class WarriorStop {
     // and then fold it in a frame. Finish this stride from the boot that is still back.
     const trailing = released && this.running && speed > 3.5 && sides.some(side => {
       const ankle = j[`ankle${side}`].getWorldPosition(new Vec3()).sub(this.here);
-      return ankle.dot(this.facing) < -0.42 && ankle.y > 0.15;
+      return ankle.dot(this.facing) < -0.26 && ankle.y > 0.11;
     });
     if (!this.ready || this.step.length() > 16) this.reset();
     else if (!this.recovery && (trailing || (!released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)))) {
