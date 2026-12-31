@@ -6,33 +6,60 @@ import { createServer } from 'vite';
 import { HALL_RUN, HALL_STEPS, STEP_RISE, TERRACE } from '../../../src/data/hallTerrace.ts';
 import { hallStride } from '../../../src/entities/hallSteps.ts';
 
-test('Ranger heel and toe through each weight transfer', async () => {
+for (const [hero, scale, toe] of [['Ranger', 1.08, 0.24], ['Warrior', 1.1, 0.27]]) {
+  test(hero + ' heel and toe through each weight transfer', () => checkTransfer(scale, toe));
+}
+
+async function checkTransfer(scale, toe) {
   const server = await createServer({
     configFile: false, server: { middlewareMode: true, watch: null, hmr: false },
     optimizeDeps: { noDiscovery: true }, logLevel: 'error',
   });
   try {
-    const { buildHumanoid, groundFeet, resetPose } = await server.ssrLoadModule('/src/entities/models/rig.ts');
+    const { buildHumanoid, groundFeet, resetPose, walkCycle } = await server.ssrLoadModule('/src/entities/models/rig.ts');
     const { setRelief } = await server.ssrLoadModule('/src/world/ground.ts');
     const { measureBody } = await server.ssrLoadModule('/src/entities/models/anatomy.ts');
     const { HallContact } = await server.ssrLoadModule('/tools/lab/page/hallContact.ts');
     const actual = new HallContact(), floating = new HallContact();
     const { LitMaterial, Vec3 } = await server.ssrLoadModule('/src/engine/api/index.ts');
     setRelief({ half: 1, n: 3, cell: 1, heights: new Float32Array(9), dais: false });
-    const j = buildHumanoid({ skin: new LitMaterial({ color: 0x875632 }) });
-    const shape = { toe: 0.24, heel: 0.08, sole: 0.07 };
+    const j = buildHumanoid({ skin: new LitMaterial({ color: 0x875632 }) }, { shinL: 0.41 });
+    const speed = HALL_RUN * 3;
+    j.root.scale.setScalar(scale);
+    const shape = { toe: toe / scale, heel: 0.08 / scale, sole: 0.07 };
     j.root.userData.legs = { measureFeet: () => [shape, shape] };
     j.root.rotation.y = Math.PI;
     const p = new Vec3(), samples = 60;
     let hover = 0, sink = 0, where = '', frames = 0;
+    let previousHip = -Infinity;
+    const rolls = new Set();
     for (let k = -2 * samples; k <= HALL_STEPS * samples; k++) {
       const along = k / samples;
       resetPose(j);
       j.root.position.set(TERRACE.x, Math.max(0, along * STEP_RISE), TERRACE.stairFoot - along * HALL_RUN);
-      hallStride(j, j.root.position, { x: 0, z: -1.28 }, Math.PI, HALL_RUN / (1.28 * samples), true);
+      hallStride(j, j.root.position, { x: 0, z: -speed }, Math.PI, HALL_RUN / (speed * samples), true);
       if (along < 0) continue;
-      assert.equal(j.root.userData.hallStride.weight, 1);
+      const stride = j.root.userData.hallStride;
+      assert.equal(stride.weight, 1);
+      walkCycle(j, along, speed / 7, { arm: 0.25 });
       groundFeet(j, 0.07);
+      const pelvis = j.hips.getWorldPosition(p).y;
+      assert.ok(pelvis >= previousHip - 1e-6, 'pelvis dropped at ' + along);
+      previousHip = pelvis;
+      // At push-off the sole leaves the stone, but the toe must stay put.
+      for (const side of ['L', 'R']) {
+        const target = side === 'L' ? stride.left : stride.right;
+        const tread = target.y / STEP_RISE;
+        if (stride['pitch' + side] < 0.1 || Math.abs(tread - Math.round(tread)) > 1e-6) continue;
+        const ankle = j['ankle' + side];
+        ankle.localToWorld(p.set(0, -shape.sole, shape.toe));
+        const edge = TERRACE.stairFoot - Math.round(tread) * HALL_RUN;
+        assert.ok(Math.abs(p.z - edge - 0.02) < 0.002, 'sliding toe at ' + along);
+        assert.ok(Math.abs(p.y - target.y) < 0.002, 'lost toe contact at ' + along);
+        ankle.localToWorld(p.set(0, -shape.sole, -shape.heel));
+        assert.ok(p.y > target.y + 0.025, 'flat heel at ' + along);
+        rolls.add(side);
+      }
       actual.read(j, j.root.position.z);
       floating.read(j, j.root.position.z, true);
       const angles = measureBody(j);
@@ -59,6 +86,7 @@ test('Ranger heel and toe through each weight transfer', async () => {
       frames++;
     }
     assert.equal(frames, HALL_STEPS * samples + 1);
+    assert.equal(rolls.size, 2);
     assert.deepEqual(actual.check(false), [], actual.summary());
     assert.deepEqual(floating.check(true), [], floating.summary());
     assert.ok(floating.check(false).includes('Lost support'));
@@ -67,4 +95,4 @@ test('Ranger heel and toe through each weight transfer', async () => {
   } finally {
     await server.close();
   }
-});
+}

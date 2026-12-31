@@ -4,7 +4,7 @@ import { Box3, Euler, Geometry, Mat4, Material, Mesh, Node, Quat, Vec3 } from '.
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { clampAnkle, clampAnkleRoll, ROM, ROM_ON } from './anatomy';
 import type { LegIK } from './ik';
-import type { HallStride } from '../hallSteps';
+import { HALL_TOE, type HallStride } from '../hallSteps';
 import { groundHeight, reliefNow, upperFloor } from '../../world/ground';
 import { tunable } from '../../core/tuning';
 import { armSwayOf, type ArmSway } from './armSway';
@@ -227,7 +227,7 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   const phase = legs?.bodyPhase?.(cyclePhase) ?? cyclePhase;
   const phaseL = legs?.bodyPhase?.(cyclePhase, 0) ?? cyclePhase, phaseR = legs?.bodyPhase?.(cyclePhase, 1) ?? cyclePhase;
   const stride = o.stride ?? 0.55, knee = o.knee ?? 1.0, arm = o.arm ?? 0.45, armL = o.armL ?? arm, bob = o.bob ?? 0.06, dir = o.dir ?? 1;
-  const s = Math.sin(phase) * dir, c = Math.cos(phase);
+  let s = Math.sin(phase) * dir, c = Math.cos(phase);
   const sL = Math.sin(phaseL) * dir, cL = Math.cos(phaseL), sR = Math.sin(phaseR) * dir, cR = Math.cos(phaseR);
   // (each arm against its own thigh as the legs were last placed, by the thighs' swing apart: crouched, both point
   // forward, and that held both arms back)
@@ -252,9 +252,22 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   if (o.steadies) [armSL, armSR, ...forearmLate] = steadySwing(j, o.steadies, [armSL, armSR, ...forearmLate]);
   const stair = legs && j.root.userData.hallStride as HallStride | undefined;
   if (stair?.weight) {
-    armSL += (stair.swing - armSL) * stair.weight;
-    armSR += (stair.swing - armSR) * stair.weight;
-    j.spine.rotation.x += 0.115 * stair.weight;
+    const w = stair.weight;
+    armSL += (stair.swing - armSL) * w;
+    armSR += (stair.swing - armSR) * w;
+    s += (stair.swing - s) * w;
+    c += (-stair.shift - c) * w;
+    // Carry the chest over the loaded leg and keep the gaze up the flight.
+    j.spine.rotation.x += 0.2 * w;
+    j.neck.rotation.x -= 0.105 * w;
+    j.body.position.x += 0.021 * stair.shift * w;
+    // The free arm bends for balance. Leave the grip of a loaded arm
+    // to the model, just as for a run.
+    const freeR = (o.pump ?? 1) * w, freeL = (o.pumpL ?? o.pump ?? 1) * w;
+    j.elbowL.rotation.x -= 0.34 * freeL;
+    j.elbowR.rotation.x -= 0.34 * freeR;
+    j.shoulderL.rotation.x -= 0.1 * freeL;
+    j.shoulderR.rotation.x -= 0.1 * freeR;
   }
   j.thighL.rotation.x += -sL * stride * amt;
   j.thighR.rotation.x += sR * stride * amt;
@@ -265,7 +278,8 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   // the arms: a walk's hang nearly straight and swing from the shoulder; a run's pump, bent near a right angle, as far
   // as what each carries lets it (a loaded arm the model poses itself). +x swings an arm back; armSL is the left's
   // share of its swing back, -armSR the right's
-  const armRun = Math.max(armsRun, setsOff * Math.min(1, 0.45 + Math.abs(apart ?? 1))), armAmt = Math.max(amt, 0.8 * setsOff);
+  const armRun = Math.max(armsRun, setsOff * Math.min(1, 0.45 + Math.abs(apart ?? 1)));
+  const armAmt = Math.max(amt, 0.8 * setsOff, 0.68 * (stair?.weight ?? 0));
   const pumpL = (o.pumpL ?? o.pump ?? 1) * armRun, pumpR = (o.pump ?? 1) * armRun;
   // (what an arm doesn't pump of a runner's it swings as at a walk: a carried bow follows its arm's walking swing)
   const thrown = armForm?.arm ?? RUN_ARM + DRIVE_ARM * (o.drive ?? 0), backBy = armForm?.armBack ?? RUN_ARM_BACK + DRIVE_BACK * (o.drive ?? 0);
@@ -708,10 +722,17 @@ function shortenStep(j: Joints, thigh: Node, knee: Node, ankle: Node, footH: num
 function onTread(j: Joints, thigh: Node, knee: Node, ankle: Node, legs: LegIK, stair: HallStride) {
   const root = j.root, left = thigh === j.thighL;
   const boot = legs.measureFeet()[left ? 0 : 1];
-  _step.copy(left ? stair.left : stair.right);
-  _step.y += boot.sole;
-  ankle.getWorldPosition(_a).lerp(_step, stair.weight);
+  const pitch = left ? stair.pitchL : stair.pitchR;
+  // Rotate about the toe, not the ankle. The targets describe a level
+  // sole, so carry the ankle by the difference of the two toe offsets.
   root.getWorldQuaternion(_fw);
+  _step.copy(left ? stair.left : stair.right);
+  _step.z += Math.max(0, boot.toe * root.scale.y - HALL_TOE);
+  _step.addScaledVector(_toe.set(0, 0, boot.toe).applyQuaternion(_fw), root.scale.y);
+  _fw.multiply(_q0.setFromAxisAngle(X_AXIS, pitch));
+  _step.addScaledVector(_toe.set(0, -boot.sole, boot.toe).applyQuaternion(_fw), -root.scale.y);
+  const floor = left ? stair.left.y : stair.right.y;
+  ankle.getWorldPosition(_a).lerp(_step, stair.weight);
   _level.copy(ankle.quaternion);
   // When the shin goes ahead of the foot the ankle reaches its limit.
   // Raise the heel about the toe. Rotating in place drove the toe through
@@ -723,9 +744,9 @@ function onTread(j: Joints, thigh: Node, knee: Node, ankle: Node, legs: LegIK, s
     ankle.quaternion.copy(_level).slerp(_k.invert().multiply(_fw), stair.weight);
     clampAnkle(ankle.quaternion, left, true, true);
     ankle.localToWorld(_toe.set(0, -boot.sole, boot.toe));
-    if (_toe.y > _step.y - boot.sole - 0.001) break;
+    if (_toe.y > floor - 0.001) break;
     ankle.getWorldPosition(_a);
-    _a.y += (_step.y - boot.sole - _toe.y) * stair.weight;
+    _a.y += (floor - _toe.y) * stair.weight;
   }
 }
 
@@ -738,7 +759,10 @@ export function groundFeet(j: Joints, footH: number): void {
   const stair = legs && root.userData.hallStride as HallStride | undefined;
   if (stair?.weight) {
     j.hips.getWorldPosition(_hip);
-    j.body.position.y += (stair.hip - _hip.y) * stair.weight;
+    // Treads are in world metres. Body translation, leg lengths and
+    // the sole depth are local to the differently scaled hero rigs.
+    const height = j.P.thighL + j.P.shinL + footH - j.thighL.position.y - 0.025;
+    j.body.position.y += (height + (stair.hip - _hip.y) / root.scale.y) * stair.weight;
     root.updateMatrixWorld(true);
   }
   for (const [thigh, knee, ankle] of [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]] as const) {

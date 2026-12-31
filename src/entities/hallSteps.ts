@@ -5,7 +5,7 @@ import { Vec3 } from '../engine/api/index.ts';
 import type { Flat } from './movement';
 import type { Joints } from './models/rig';
 
-const climbSpeed = HALL_RUN * 4;
+const climbSpeed = HALL_RUN * 3;
 const ease = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
@@ -27,15 +27,20 @@ export function hallPace(pos: Flat, goal: Flat): void {
 export interface HallStride {
   weight: number;
   swing: number;
+  shift: number;
+  pitchL: number;
+  pitchR: number;
+  /** Height of the surface supporting the hips through the transfer, in world metres. */
   hip: number;
   left: Vec3;
   right: Vec3;
 }
 
 const height = (index: number) => Math.max(0, Math.min(count, index)) * STEP_RISE;
-// The Ranger's welt projects 24 cm ahead of the ankle on a 32 cm tread.
-// Let the back of the heel overhang instead of driving the toe into stone.
-const ankleZ = (index: number) => TERRACE.stairFoot - (index - 0.8125) * HALL_RUN;
+// Reserve 2 cm in front of the toe. The rig moves a longer boot back
+// by its extra length so the same swing clears the riser for every hero.
+export const HALL_TOE = 0.24;
+const ankleZ = (index: number) => TERRACE.stairFoot - index * HALL_RUN + HALL_TOE + 0.02;
 
 /** The stance foot stays in one spot for a full tread. On the free side
  * lift the toe clear before coming forward, then lower onto the next stone.
@@ -52,26 +57,37 @@ export function hallStride(j: Joints, pos: Flat, velocity: Flat, facing: number,
     * ease(1 - Math.abs(velocity.x) / (Math.abs(velocity.z) + 0.01));
   if (!stride) {
     if (!forward) return;
-    data.hallStride = stride = { left: new Vec3(), right: new Vec3(), weight: 0, hip: 0, swing: 0 };
+    data.hallStride = stride = { left: new Vec3(), right: new Vec3(), weight: 0, hip: 0,
+      swing: 0, shift: 0, pitchL: 0, pitchR: 0 };
   }
   const mix = ease((along + 2.8) / 1.6) * ease((count + 1.6 - along) / 1.6) * forward;
   stride.weight += Math.max(-dt * 6, Math.min(dt * 9, mix - stride.weight));
   if (!stride.weight) return;
-  const phase = along + 1.29, n = Math.floor(phase), u = phase - n;
+  const phase = along + 1.22, n = Math.floor(phase), u = phase - n;
+  // Shoulders oppose the arriving thigh. Weight passes over that leg
+  // half a beat later, while the other boot passes it.
   stride.swing = Math.cos(Math.PI * phase);
+  stride.shift = Math.sin(Math.PI * phase);
   const support = n % 2 === 0 ? stride.left : stride.right;
   const swing = support === stride.left ? stride.right : stride.left;
   const dir = support === stride.left ? -1 : 1;
-  const half = j.P.hipW * 0.51;
+  const half = j.P.hipW * 0.46;
   support.set(pos.x + dir * half, height(n), ankleZ(n));
-  // The last swing clears the final riser before moving onto level
-  // stone. It has only one rise left to gain, not two.
-  const rise = ease((u - 0.015) / (n === count ? 0.35 : 0.54));
-  const reach = ease((u - 0.27) / 0.66);
-  const clearance = 0.044 * Math.sin(Math.PI * ease(u));
+  // Roll off the toe, carrying the heel forward before the boot leaves
+  // the stone. Unwind as the shin comes through, well before contact.
+  const push = 0.22 * ease((u - 0.65) / 0.35);
+  const trail = 0.22 * (1 - ease((u - 0.12) / 0.55));
+  stride.pitchL = support === stride.left ? push : trail;
+  stride.pitchR = support === stride.right ? push : trail;
+  // The toe is only 2 cm short of the first riser. Lift early, but
+  // keep moving forward as it clears the second edge.
+  const rise = ease(u / (n === count ? 0.30 : 0.56));
+  const reach = ease((u - 0.20) / 0.78);
+  const clearance = 0.045 * Math.sin(Math.PI * u) ** 2;
   swing.set(pos.x - dir * half, height(n - 1) + (height(n + 1) - height(n - 1)) * rise + clearance,
     ankleZ(n - 1) - 2 * HALL_RUN * reach);
-  // Sink slightly as the leading boot receives the weight, then push up.
-  stride.hip = height(n - 1) + (height(n) - height(n - 1)) * ease((u - 0.06) / 0.9)
-    + (j.P.thighL + j.P.shinL) * 0.996 - 0.014 * Math.sin(2 * Math.PI * u);
+  // Keep rising across the handover. Starting each push from rest made
+  // the head dip twice on every stone.
+  const lift = u - 0.07 * Math.sin(2 * Math.PI * u);
+  stride.hip = height(n - 1) + (height(n) - height(n - 1)) * lift;
 }
