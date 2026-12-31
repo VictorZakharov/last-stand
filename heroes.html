@@ -16,9 +16,18 @@
 <body class="hero-guide">
   <header>
     <div class="book-bar">
-      <a href="./#heroes" class="home"><span class="brand"></span>Home</a>
+      <div class="page-links">
+        <a href="./#heroes" class="home" aria-label="Home"><span class="brand"></span><span>Home</span></a>
+        <a href="./pictures.html" aria-label="Pictures" title="Pictures">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="1"/><circle cx="8" cy="9" r="2"/>
+            <path d="m3 18 5-5 3 3 5-6 6 7"/>
+          </svg>
+          <span>Pictures</span>
+        </a>
+      </div>
       <div class="hero-tabs" role="navigation" aria-label="Heroes"><!-- hero tabs --></div>
-      <a class="play" href="./play">Play now</a>
+      <a class="play" href="./play">Play<span> now</span></a>
     </div>
   </header>
   <main aria-label="Heroes guide">

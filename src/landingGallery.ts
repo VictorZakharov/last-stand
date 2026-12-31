@@ -1,6 +1,8 @@
 // Keep thumbnails under the full images during decode. Moving the row as one lets the next
 // shot follow the pointer, including a slow drag that comes back to its starting place.
-export function installGallery(gallery: HTMLDialogElement, buttons: HTMLButtonElement[]): void {
+export function installGallery(): void {
+  const gallery = document.querySelector<HTMLDialogElement>('#gallery')!;
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('.shots button')];
   const get = <T extends HTMLElement = HTMLElement>(selector: string) => gallery.querySelector<T>(selector)!;
   const slides = get('.slides');
   const previous = get<HTMLButtonElement>('.previous');

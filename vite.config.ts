@@ -211,7 +211,7 @@ export default defineConfig({
     assetsInlineLimit: (file) => (file.endsWith('.webm') ? false : undefined),
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
-      input: ['index.html', 'heroes.html', 'play.html'].map((name) => fileURLToPath(new URL(name, import.meta.url))),
+      input: ['index.html', 'heroes.html', 'pictures.html', 'play.html'].map((name) => fileURLToPath(new URL(name, import.meta.url))),
     },
   },
   // the tools' output is never the game's: the lab and stalls keep their browsers' profiles there (`tools/lab/out/tmp`),

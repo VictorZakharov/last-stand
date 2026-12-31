@@ -8,9 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const base = process.env.PAGES_BASE || './';
-for (const page of ['index.html', 'heroes.html', 'play.html']) {
+for (const page of ['index.html', 'heroes.html', 'pictures.html', 'play.html']) {
   const html = readFileSync(join(repositoryRoot, 'dist', page), 'utf8');
-  const references = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
+  const references = [...html.matchAll(/(?:src|href|data-full)="([^"]+)"/g)].map((match) => match[1]);
   const local = references.filter((reference) => !/^(data:|https?:|#)/.test(reference));
   const invalid = local.filter((reference) => !reference.startsWith(base));
 

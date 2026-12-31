@@ -15,6 +15,7 @@ on:
       - 'public/**'
       - 'heroes.html'
       - 'index.html'
+      - 'pictures.html'
       - 'play.html'
       - 'docs/screenshots/*.jpg'
       - 'docs/screenshots/hero-*.mp4'

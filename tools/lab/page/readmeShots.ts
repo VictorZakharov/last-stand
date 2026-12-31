@@ -26,7 +26,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { lookAlong, standIn } from './light';
 import { crossbow } from './readmeCrossbow';
 import * as fights from './readmeFights';
-import { armoury, castle, dusk, gallery, home, keep, kitchen } from './readmePhotos';
+import { armoury, castle, dusk, gallery, home, keep, kitchen, library, shop } from './readmePhotos';
 import * as tables from './readmeTables';
 import { versus } from './readmeVersus';
 import { closeHeroes, openHeroes } from './uiHeroes';
@@ -34,7 +34,7 @@ import { closeHeroes, openHeroes } from './uiHeroes';
 /** The shots, in the order they're taken: the lobby's first, then the fights', and the chess (its table is never
  *  left). */
 export const SHOTS = [
-  'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'bertram',
+  'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'library', 'shop', 'bertram',
   'forest', 'party', 'stag', 'twins', 'crossbow', 'versus', 'deep', 'chess',
 ] as const;
 /** Named screenshot used in the README or on the home page. */
@@ -281,7 +281,7 @@ async function party(lab: Lab): Promise<Pictured> {
 }
 
 /** the places photographed (`readmePhotos.ts`, whose own `taken` is no shot) */
-const places = { dusk, castle, keep, kitchen, armoury, gallery, home };
+const places = { dusk, castle, keep, kitchen, armoury, gallery, home, library, shop };
 
 const TAKE: Record<ShotName, (lab: Lab) => Promise<Pictured>> = {
   village, hall, ...places, ...tables, forest, party, crossbow, versus, ...fights,

@@ -9,6 +9,10 @@ including 175% zoom with 125% OS scaling in `zoom-175.jpg`.
 worker over a previous cache with an old logo, check the current logo and read both navigation responses
 offline, including the app's start URL. `lab pwa` checks game loads.
 
+Use `npm run lab -- landing --pictures` to follow the home and guide links, count visible pictures at ten
+window sizes and check every thumbnail and full JPEG. Add `--film` to record the viewer opening, stepping
+to the next screenshot and closing again in `pictures-loading.mp4`.
+
 Use `npm run lab -- landing --heroes` to check the stills against each film's opening frame, the background
 smoke, every link to the Heroes guide, its class tabs, combo links, reload and Back. It saves the guide at
 desktop, tablet and two phone sizes and the smoke across the banner in `out/landing`. The lab checks the

@@ -7,7 +7,8 @@ import { OUT, REPO } from '../paths.mjs';
 
 const SIZES = [
   [1440, 900], [3840, 2160], [1920, 1080], [1366, 768], [1280, 720], [1180, 820], [1024, 700],
-  [820, 1180], [844, 390], [832, 384], [751, 298], [720, 545], [628, 545], [420, 560],
+  [1121, 820], [981, 760], [781, 620], [820, 1180], [844, 390], [832, 384], [751, 298],
+  [720, 545], [628, 545], [420, 560],
   [390, 844], [384, 832], [360, 740], [320, 568],
 ];
 
@@ -68,6 +69,7 @@ async function offlineRoutes(page, url) {
   });
   const tab = await context.newPage();
   const routes = [[url, 'id="overview"'], [url + 'heroes.html', 'data-skill="tempest"'],
+    [url + 'pictures.html', 'class="pictures"'],
     [start + '?net=local', 'id="loading"']];
   for (const [address, marker] of routes) {
     const response = await tab.goto(address, { waitUntil: 'commit', timeout: 8000 });
@@ -89,6 +91,8 @@ function installSize() {
   const dist = join(REPO, 'dist');
   const files = JSON.parse(readFileSync(join(dist, 'sw.js'), 'utf8').match(/^const FILES = (.*);$/m)[1]);
   if (files.some(file => file.endsWith('.mp4'))) throw Error('Hover film in the offline install');
+  if (files.some(file => file.endsWith('.jpg') || file.includes('-thumb-')))
+    throw Error('Gallery art in the offline install');
   const bytes = files.reduce((total, file) => {
     const data = readFileSync(join(dist, file === './' ? 'index.html' : file));
     return total + (/\.(css|js|html|json|webmanifest|svg)$/.test(file) ? gzipSync(data, { level: 1 }) : data).length;
@@ -474,6 +478,93 @@ async function checkHeroes(page, url, folder, film) {
   await page.locator('.home').click();
   await page.waitForURL(url + '#heroes');
   console.log(skills.length + ' skill links, hero tabs, reload, combos and return home passed');
+}
+
+// Count complete frames, including the bottom edge. Never let a desktop pass on the first row alone.
+function visiblePictures() {
+  const top = document.querySelector('header').getBoundingClientRect().bottom;
+  for (const item of document.querySelectorAll('header a, header h1')) {
+    const box = item.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > top) throw Error('Header overlaps pictures at ' + innerWidth);
+  }
+  return [...document.querySelectorAll('.shots button')].filter(button => {
+    const box = button.getBoundingClientRect();
+    return box.width >= 120 && box.height >= 65 && box.top >= top && box.bottom <= innerHeight
+      && box.left >= 0 && box.right <= innerWidth;
+  }).length;
+}
+
+/** Follow both links to Pictures, decode the actual images and exercise the shared viewer. */
+async function checkPictures(page, url, folder, film) {
+  page.setDefaultTimeout(6000);
+  await page.route('**/traces/online', route =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+  await page.goto(url);
+  const address = url + 'pictures.html';
+  if (await page.locator('#gameplay a').evaluate(a => a.href) !== address) throw Error('Gameplay link');
+  await page.locator('nav a[href$="pictures.html"]').click();
+  await page.waitForURL(address);
+  await page.evaluate(() => document.fonts.ready);
+  const thumbs = page.locator('.shots img');
+  const originals = await thumbs.evaluateAll(async images => {
+    for (const image of images) {
+      image.loading = 'eager';
+      await image.decode();
+      if (!image.alt || !image.src.includes('-thumb-') || image.naturalWidth !== 448) throw Error(image.src);
+    }
+    if (performance.getEntriesByType('resource').some(r => r.name.endsWith('.jpg'))) throw Error('Early JPEG');
+    return images.map(img => new URL(img.dataset.full, location.href).href);
+  });
+  if (new Set(originals).size !== originals.length) throw Error('Duplicate screenshots');
+  for (const [width, height] of [[1440, 900], [1440, 690], [1920, 1080], [1366, 768], [1280, 720],
+    [1280, 550], [1024, 768], [820, 1180], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    const count = await page.evaluate(visiblePictures);
+    console.log(width + 'x' + height + ' shows ' + count + ' pictures');
+    if ([1440, 1024, 390].includes(width))
+      await page.screenshot({ path: join(folder, 'pictures-' + width + '-' + height + '.jpg'), quality: 94 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    if (count < (width >= 1024 ? 16 : 4) || overflow)
+      throw Error('Gallery does not fit at ' + width);
+  }
+  await page.locator('.page-links a[href$="heroes.html"]').tap();
+  await page.locator('header a[href$="pictures.html"]').tap();
+  await page.waitForURL(address);
+  await thumbs.first().tap();
+  const full = page.locator('#gallery[open] img[aria-hidden="false"]');
+  for (const [i, original] of originals.entries()) {
+    if (i) await page.keyboard.press('ArrowRight');
+    const src = await full.evaluate(async img => {
+      await img.decode();
+      return img.naturalWidth === 1600 && img.naturalHeight === 900 && img.src;
+    });
+    if (src !== original) throw Error('Missing full picture ' + original);
+  }
+  await page.keyboard.press('Escape');
+  await page.locator('.shots button:last-child:focus').waitFor();
+  if (film) await filmPictures(page, folder);
+  await page.locator('header .home').click();
+  await page.waitForURL(url);
+  console.log(originals.length + ' distinct full-size screenshots and both routes passed');
+}
+
+/** Open a shot, step to its neighbour and return to the grid at normal speed. */
+async function filmPictures(page, folder) {
+  const { startFilm } = await import('../../../stalls/film.mjs');
+  const { writeLoading } = await import('../loadingFilm.mjs');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const recording = await startFilm(page, { full: true });
+  await wait(500);
+  await page.click('.shots button:nth-child(4)');
+  await wait(1100);
+  await page.keyboard.press('ArrowRight');
+  await wait(1200);
+  await page.keyboard.press('Escape');
+  await page.locator('#gallery[open]').waitFor({ state: 'hidden' });
+  await wait(550);
+  const frames = await recording.stop();
+  console.log(await writeLoading([[{ filePrefix: 'pictures-' }, { frames }]], folder));
 }
 
 async function checkTouch(page) {
@@ -917,6 +1008,7 @@ export default {
     canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
     film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
     heroes: { kind: 'switch', help: 'follow the skill links and picture the guide and smoke' },
+    pictures: { kind: 'switch', help: 'check the screenshot grid, both links and every full-size picture' },
     fonts: {
       kind: 'switch',
       help: 'check the opening screen with font downloads blocked, comparing lab pwa’s previous build if present',
@@ -930,11 +1022,18 @@ export default {
     host.serve(join(REPO, 'dist'));
     // After a film on Windows, Edge exited but Playwright stalled removing its temporary profile.
     // Keep the browser profile as the lab's sessions do. Each visit still gets a fresh context.
-    const profile = (options.film || options.heroes) && process.platform === 'win32'
+    const profile = (options.film || options.heroes || options.pictures) && process.platform === 'win32'
       ? join(OUT, 'profiles', 'landing-film') : null;
     const browser = await launchBrowser({ nativeNavigation: true, profile });
     try {
       const url = await host.start();
+      if (options.pictures) {
+        const folder = join(OUT, 'landing');
+        mkdirSync(folder, { recursive: true });
+        const page = await browser.newPage({ hasTouch: true, reducedMotion: 'reduce' });
+        await checkPictures(page, url, folder, options.film);
+        return 0;
+      }
       if (options.heroes) {
         const folder = join(OUT, 'landing');
         mkdirSync(folder, { recursive: true });
