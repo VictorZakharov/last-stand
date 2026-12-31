@@ -6180,7 +6180,11 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     }
     else if (!fp && st.dead < 0 && !twoHeld && !leftEased) {
       // The free hand hangs with its palm to his thigh. As the pose left it, its back faced forwards.
-      leftHang = damp(leftHang, lone && !a && !grippedL && !st.sit && draw === 1 ? 1 - Math.min(1, move * 2) : 0, 9, dt);
+      // Keep the thumb forward through the arm swing. With a long weapon
+      // the hand is free only as far as it has come off the lower grip.
+      const loose = held && !shield.visible && !offHeld && !st.sit && !st.over && !st.puts
+        && !a && !st.guard && !st.flinch && draw === 1;
+      leftHang = damp(leftHang, loose ? (two ? leftAway : 1) : 0, 9, dt);
       if (leftHang > 0.01) {
         j.handL.updateWorldMatrix(true, false);
         const axis = _hd.set(0, 1, 0).transformDirection(j.handL.matrixWorld);

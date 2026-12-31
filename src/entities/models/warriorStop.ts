@@ -398,7 +398,8 @@ export class WarriorStop {
       return undefined;
     }
     if (dt <= 0) return this.active?.style ?? this.lastLoad;
-    const released = goal.x === 0 && goal.z === 0;
+    const obstacle = j.root.userData.brakingForObstacle;
+    const released = obstacle || (goal.x === 0 && goal.z === 0);
     j.root.getWorldPosition(this.here);
     this.facing.set(0, 0, 1).transformDirection(j.root.matrixWorld);
     const yaw = Math.atan2(this.facing.x, this.facing.z);
@@ -413,7 +414,8 @@ export class WarriorStop {
       return ankle.dot(this.facing) < -0.26 && ankle.y > 0.11;
     });
     if (!this.ready || this.step.length() > 16) this.reset();
-    else if (!this.recovery && (trailing || (!released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)))) {
+    else if (!this.recovery && ((obstacle && this.running) || trailing ||
+      (!released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)))) {
       this.recovery = new StrideRecovery(j, legs, ground, this.was, this.here, yaw, this.yaw);
       this.lastLoad = this.active?.style ?? balance(j, weapon, off, grip, gripL, shield, cased, two);
       this.active = undefined;

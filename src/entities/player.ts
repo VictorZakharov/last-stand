@@ -434,6 +434,7 @@ export class Player {
     return this.active && this.steered && !this.dash && !this.casting && !this.channel && !this.staggered &&
       !this.sitting.placed && !this.flying && !this.lift && this.knock.lengthSq() < 0.01 ? this.goal : null;
   }
+  private brakingForObstacle = false;
   /** how far his weapon's light is over him, out of the way of the blow (0 to 1) */
   private struckLit = 0;
   /** The direction the player is steering, before an attack asks for a stride. */
@@ -1321,6 +1322,7 @@ export class Player {
 
   // --- input & skills -------------------------------------------------------------
   handleInput(dt: number): void {
+    this.brakingForObstacle = false;
     // (the seat the cursor rests on, outlined once E would sit him on it: none paused, out of the run, in a wave; through
     // the eyes the crosshair's, as over the shoulder, #720: "Sitting options should appear in all camera views")
     const peace = G.mode !== 'run' || G.run?.phase !== 'fighting';
@@ -1422,7 +1424,15 @@ export class Player {
     // and a push the other way, `entities/movement.ts`)
     this.goal.set(tx, 0, tz);
     if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
-    this.slowForWall(this.goal);
+    const directed = len > 0 && !this.dash && !this.sitting.walking && !skill?.impl.pursue;
+    this.slowForWall(this.goal, directed);
+    if (directed) {
+      this.slowForProps(this.goal);
+      // A held key is still intent to run, but the pose needs to know that
+      // the world is taking away the forward stride before actual contact.
+      this.brakingForObstacle = this.goal.lengthSq() < 0.98 * (tx * tx + tz * tz)
+        && Math.abs(tx * this.goal.z - tz * this.goal.x) < 0.45 * Math.hypot(tx, tz);
+    }
     stepVelocity(this.vel, this.goal, dt, this.footing);
     this.steered = true;
 
@@ -2010,35 +2020,69 @@ export class Player {
    * The speed `goal` asks of him out toward the wall no more than he can brake from in the room left before it (as
    * one slows walking up to a wall): stopped by it in a frame from a run, the legs were thrown past their ranges.
    */
-  private slowForWall(goal: Vec3): void {
+  private slowForWall(goal: Vec3, directed: boolean): void {
     const brake = Math.min(WALL_BRAKE, BRAKE_SHARE * this.footing.brake);
-    this.slowForRim(goal, brake);
+    this.slowForRim(goal, brake, directed);
     const speed = Math.hypot(goal.x, goal.z);
     if (speed < 1e-3) return;
-    const reach = (speed * speed) / (2 * brake);
+    const reach = (speed * speed) / (2 * brake) + (directed ? speed * 0.25 : 0);
     const { pos, radius } = this;
     // (a little under his girth: a wall he slides along is beside him, never before him)
     if (!G.arena.wall.faceAhead(pos.x, pos.z, goal.x / speed, goal.z / speed, radius - WALL_BESIDE, reach, FACE_AHEAD)) return;
     const { off, nx, nz } = FACE_AHEAD;
     const into = -(goal.x * nx + goal.z * nz);
-    const most = Math.sqrt(2 * brake * Math.max(0, off - WALL_BESIDE));
+    const most = directed ? paceToStop(off - WALL_BESIDE, this.footing)
+      : Math.sqrt(2 * brake * Math.max(0, off - WALL_BESIDE));
     if (into <= most) return;
     goal.x += nx * (into - most);
     goal.z += nz * (into - most);
   }
 
   /** The same by an arena's rim, straight out from its middle. */
-  private slowForRim(goal: Vec3, brake: number): void {
+  private slowForRim(goal: Vec3, brake: number, directed: boolean): void {
     const r = Math.hypot(this.pos.x, this.pos.z);
     if (r < 1e-3) return;
     const ux = this.pos.x / r, uz = this.pos.z / r;
     const out = goal.x * ux + goal.z * uz;
     if (out <= 0) return;
     const room = G.arena.wall.roomOut(this.pos.x, this.pos.z, this.radius);
-    const most = Math.sqrt(2 * brake * Math.max(0, room));
+    const most = directed ? paceToStop(room, this.footing) : Math.sqrt(2 * brake * Math.max(0, room));
     if (out <= most) return;
     goal.x -= ux * (out - most);
     goal.z -= uz * (out - most);
+  }
+
+  /** Sweep the player's circle along the requested path. Brake only into
+   * the nearest solid, leaving the component along its face free to slide. */
+  private slowForProps(goal: Vec3): void {
+    const speed = Math.hypot(goal.x, goal.z);
+    if (speed < 1e-3) return;
+    const ux = goal.x / speed, uz = goal.z / speed, up = standsAloft();
+    const relaxed = this.sitting.relaxed ?? heroReading.relaxed(this);
+    let nearest = speed * speed / (2 * BRAKE_SHARE * this.footing.brake) + speed * 0.25;
+    let nx = 0, nz = 0, room = Infinity;
+    for (const o of G.arena.obstacles) {
+      if (o.aloft !== undefined && o.aloft !== up) continue;
+      const dx = o.x - this.pos.x, dz = o.z - this.pos.z;
+      const radius = o.r + (relaxed?.circles.includes(o) ? Math.min(this.radius, relaxed.r) : this.radius);
+      const along = dx * ux + dz * uz;
+      if (along <= 0 || along > nearest + radius) continue;
+      const across = dx * uz - dz * ux;
+      if (Math.abs(across) >= radius) continue;
+      const hit = along - Math.sqrt(radius * radius - across * across);
+      if (hit >= nearest) continue;
+      const distance = Math.hypot(dx, dz);
+      nearest = hit;
+      room = distance - radius;
+      nx = dx / distance;
+      nz = dz / distance;
+    }
+    if (room === Infinity) return;
+    const into = goal.x * nx + goal.z * nz;
+    const most = paceToStop(room, this.footing);
+    if (into <= most) return;
+    goal.x -= nx * (into - most);
+    goal.z -= nz * (into - most);
   }
 
   /** Moves him by (dx, dz) over `dt`, kept off the world (`kept`) in steps of `WORLD_STEP` at most, so nothing thinner
@@ -2759,7 +2803,10 @@ export class Player {
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
     // (leaning into a curve, but not through his own eyes)
     if (this.local && !this.dash && this.steered) {
-      if (this.model.joints) this.model.joints.root.userData.headed = this.goal;
+      if (this.model.joints) {
+        this.model.joints.root.userData.headed = this.goal;
+        this.model.joints.root.userData.brakingForObstacle = this.brakingForObstacle;
+      }
       legs?.intend(this.turnsBack() ? NO_WAY : this.goal, this.facesWay, this.footing, !this.eyes);
     } else if (this.chair.at) legs?.intend(this.goal, this.facesWay, undefined, !this.eyes);
   }
