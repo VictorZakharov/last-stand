@@ -1584,7 +1584,8 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
       // he turned 32 degrees aside of the dummy he held an upswing for)
       const past = shoulderOf ? 0 : Math.max(0, side - FIGHTING.side), up = shoulderOf ? 0 : fightUp;
       if (past > 0 || up > 0) {
-        _fwd.multiplyScalar(boom + SEES_PAST.at);
+        // Keep the correction angle fixed as the wheel changes the boom.
+        _fwd.multiplyScalar(CAMERA.third.boom + SEES_PAST.at);
         _fwd.set(_fwd.x - cy * past, _fwd.y - up, _fwd.z + sy * past).normalize();
       }
     } else {
@@ -1597,8 +1598,8 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   const head = focus === G.player?.pos ? G.player.model.joints?.head : null;
   if (!head) leaveFace(true);
   else if (rig.view !== 'first') {
-    // (a fight keeps the camera behind him: come round to his front, he'd fight what he can't see)
-    if (rig.view === 'third' && G.enemies.length) leaveFace();
+    // Leave the close-up for combat, but allow it beside dummies and allies.
+    if (G.enemies.some((foe) => foe.alive && !foe.ally && !foe.def.dummy)) leaveFace();
     const closer = towardsFace(cam, dt, _look.set(focus.x, floor, focus.z), head, rig.view === 'third' ? rig.look : null, fov, near);
     if (closer) {
       ({ fov, near } = closer);

@@ -284,6 +284,7 @@ export const fistWay = ({ slants = 0 }: HandJoints, out: Vec3): Vec3 => out.set(
  *  `hold` turns it, its fingers and thumb closed on it, and where the stick runs through it noted (`HandJoints.crosses`, for
  *  `seatHeld` and `fistAxisLocal`). */
 export function holdStick(h: HandJoints, dir: Vec3, r: number, slant = 0): void {
+  h.holds = null;
   hold(h, dir, r, undefined, slant);
   closeOnStick(h, r, slant);
 }
@@ -298,6 +299,7 @@ const WIDEST = MUG.gripR;
  *  little finger, nearly straight, through a leant one; opened for the broom as wide as for a mug, his thumb swung so
  *  far out that the skin beside it stood off his hand as a fin. */
 export function openForStick(h: HandJoints, slant: number, r: number): void {
+  h.holds = null;
   poseHand(h, 0.5, 0.14, 0, 0, 0);
   if (STICK.on) digitsRound(h, r < WIDEST ? WIDEST : STICK.opened, slant);
 }

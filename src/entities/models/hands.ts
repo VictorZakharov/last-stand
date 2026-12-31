@@ -38,6 +38,9 @@ export interface HandJoints {
   crosses?: number;
   /** and how it leant across the palm there (rad, `hold`'s `slant`; stickGrip.ts) */
   slants?: number;
+  /** the handle it's closed on (`hold`): its radius (m), where its middle is in the hand's own frame, and its `slant`; none
+   *  once it's posed otherwise */
+  holds?: { r: number; y: number; z: number; slant: number } | null;
 }
 
 /** A hero's hand: those joints, and what's drawn on them. */
@@ -501,6 +504,7 @@ export function handCapsules(h: HandJoints): [JointPoint, JointPoint, number][] 
  *  be positioned differently", #425) */
 export const THUMB_ROLL = -1.3;
 export function poseHand(h: HandJoints, curl: number, spread: number, point = 0, t = 0, twitch = 0): void {
+  h.holds = null;
   shut(h, false);
   if (h.build.fist && isDrawn(h)) shadeShut(h, false);
   h.vis.position.set(0, 0, 0); h.vis.quaternion.identity();
@@ -1430,6 +1434,7 @@ function poseClosedFist(h: Hand, line: Vec3): void {
 
 /** Close from rest and aim the knuckle row along `line` (world), keeping the hand along the forearm. */
 export function closeFist(h: Hand, line: Vec3): void {
+  h.holds = null;
   poseClosedFist(h, line);
   if (h.build.fist) shadeShut(h, true);
 }
@@ -1533,6 +1538,7 @@ export interface Round { radiusAt: (x: number) => number; r: number; cy: number;
  * other side. The hand's turn on its wrist is left at rest. (`roundSeat` says where the round's axis runs.)
  */
 export function wrapRound(h: HandJoints, round: Round): void {
+  h.holds = null;
   shut(h, false);
   if (h.build.fist && isDrawn(h)) shadeShut(h, false);
   h.vis.position.set(0, 0, 0);
@@ -1664,6 +1670,7 @@ export function hold(h: HandJoints, dir: Vec3, r: number, up?: Vec3, slant = 0):
   // the fingers close snugly round it
   // (across a slanted grip each finger meets the handle a little higher or lower)
   const tan = Math.tan(slant);
+  h.holds = { r, y: GRIP_Y, z: cz, slant };
   for (const f of h.f) wrap(f, GRIP_Y - f.j[0].position.x * tan, cz, rh + f.r);
   // the thumb closes over them from the other side
   wrap(h.thumb, GRIP_Y - h.thumb.j[0].position.x * tan, cz, rh + h.thumb.r + THUMB_OVER, -1);
