@@ -13,6 +13,7 @@ import { enterRoom } from '../../../src/game/rooms';
 import { openRuinsForPage } from '../../../src/game/trialsQuest';
 import { setAloft } from '../../../src/world/ground';
 import { measureBody, ROM } from '../../../src/entities/models/anatomy';
+import { HallContact } from './hallContact';
 
 /** Movement setup for checking foot contact on stairs. */
 export interface StairOptions { pictures: boolean; canary: boolean; script: boolean }
@@ -38,37 +39,50 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     settleCamera(G.player.pos);
     const start = G.player.obj.position.y;
     const label = name + (down ? '-down' : '-up');
+    const contact = name === 'hall' && !down ? new HallContact() : null;
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
-    let settled = 0, extension = 0;
+    let settled = 0, extension = 0, highKnees = 0;
     for (; f < 240 && settled < 30; f++) {
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
       await lab.step(1, () => ({ keys: settled ? [] : ['w'] }));
       j.root.updateWorldMatrix(true, true);
+      contact?.read(j, G.player.pos.z, options.canary);
       const angles = measureBody(j);
       extension = Math.min(extension, angles['hipL.flexion'], angles['hipR.flexion']);
+      let raised = false;
       for (const side of ['L', 'R'] as const) {
         const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
         const k = j[`knee${side}`].getWorldPosition(new Vec3());
         const a = j[`ankle${side}`].getWorldPosition(new Vec3());
         if (options.canary && f === 25 && side === 'L') a.copy(hip);
         knee = Math.max(knee, k.y - hip.y);
+        if (k.y > hip.y - 0.1) raised = true;
         ankle = Math.max(ankle, a.y - hip.y);
         if ((a.z - hip.z) * dir < -0.1) rear = Math.max(rear, a.y - hip.y);
         closest = Math.min(closest, hip.distanceTo(a));
       }
-      if (options.pictures && name === 'sunken' && [24, 36, 48, 60].includes(f)) {
-        // The stair walls hide the legs from the side. Hide the masonry only for this picture.
-        const village = G.arena.shownGroup();
-        const shown = village.visible;
-        village.visible = false;
-        try {
-          moments.push(lab.picture(`${label}-${f}`, ['left'], [], { distance: 4.2 }));
-        } finally { village.visible = shown; }
+      if (raised) highKnees++;
+      const pictured = down ? [24, 36, 48, 60].includes(f) : f >= 8 && f % 3 === 0 && !settled;
+      if (options.pictures && name === 'hall' && pictured) {
+        // Look over the parapet from the foot of the stairs. Keep the treads, risers and
+        // surroundings in both views, following the same route independently of the hip pose.
+        const at = new Vec3(x, G.player.obj.position.y + 0.88, G.player.pos.z);
+        const frame = { at, facing: facing - 0.24 * dir };
+        const side = lab.picture(`${label}-${f}`, ['left'], [], {
+          ...frame, distance: 4.5, aboveGround: at.y + 1.65,
+        });
+        side.tiles.push(...lab.capture(['leftHigh'], { ...frame, distance: 3.15 }));
+        moments.push(side);
       }
     }
     const rise = (G.player.obj.position.y - start) * (down ? -1 : 1);
+    if (contact) {
+      lines.push(contact.summary());
+      problems.push(...contact.check(options.canary));
+    }
     lines.push(`${label}: ${f} frames, ${rise.toFixed(2)} m, least distance below hip (m): knee ${(-knee).toFixed(2)}, `
-      + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
+      + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}, `
+      + `${highKnees} frames with a knee within 10 cm of hip height`);
     if (!(Math.abs(rise - height) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
     if (![knee, ankle, rear, closest, extension].every(Number.isFinite)) problems.push(label + ' incomplete stride');
     if (extension < ROM['hip.flexion'][0] - 5) problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees`);

@@ -4,6 +4,7 @@ import { Box3, Euler, Geometry, Mat4, Material, Mesh, Node, Quat, Vec3 } from '.
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { clampAnkle, clampAnkleRoll, ROM, ROM_ON } from './anatomy';
 import type { LegIK } from './ik';
+import type { HallStride } from '../hallSteps';
 import { groundHeight, reliefNow, upperFloor } from '../../world/ground';
 import { tunable } from '../../core/tuning';
 import { armSwayOf, type ArmSway } from './armSway';
@@ -249,6 +250,12 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   let armSL = swungLate(chain, run, 0, apart ?? sL), armSR = swungLate(chain, run, 0, apart ?? sR);
   let forearmLate = [Math.sin(phaseL - RUN_FOREARM_LAG) * dir, Math.sin(phaseR - RUN_FOREARM_LAG) * dir];
   if (o.steadies) [armSL, armSR, ...forearmLate] = steadySwing(j, o.steadies, [armSL, armSR, ...forearmLate]);
+  const stair = legs && j.root.userData.hallStride as HallStride | undefined;
+  if (stair?.weight) {
+    armSL += (stair.swing - armSL) * stair.weight;
+    armSR += (stair.swing - armSR) * stair.weight;
+    j.spine.rotation.x += 0.115 * stair.weight;
+  }
   j.thighL.rotation.x += -sL * stride * amt;
   j.thighR.rotation.x += sR * stride * amt;
   j.kneeL.rotation.x += (Math.max(0, cL * dir) * knee + 0.08) * amt;
@@ -656,7 +663,6 @@ function shortenStep(j: Joints, thigh: Node, knee: Node, ankle: Node, footH: num
   _hip.setFromMatrixPosition(thigh.matrixWorld);
   _step.setFromMatrixPosition(ankle.matrixWorld);
   const x = _hip.x, z = _hip.z, dy = _hip.y - _step.y;
-  const lift = smooth(ramp(0.68 - dy / length, 0, 0.18));
   const left = thigh === j.thighL;
   const foot = legs.feet[left ? 0 : 1], other = legs.feet[left ? 1 : 0];
   const level = groundHeight(x, z);
@@ -672,11 +678,15 @@ function shortenStep(j: Joints, thigh: Node, knee: Node, ankle: Node, footH: num
     const flex = Math.atan2(d.z, -d.y);
     if (flex < HIP_BACK) thigh.quaternion.premultiply(_q0.setFromAxisAngle(X_AXIS, flex - HIP_BACK));
   }
+  // When the last push came from below, bring the heel forward under the knee instead of
+  // tucking it at the seat. Ease out on the landing as the lower contact catches up.
+  const climbing = smooth(ramp(level - Math.min(foot.P.y, other.P.y), 0.07, 0.27));
+  const lift = smooth(ramp(0.68 + 0.14 * climbing - dy / length, 0, 0.18));
   if (!lift) return;
-  // Ease the heel up to half a leg below the hip, lower behind as it comes down the flight.
   const dx = _step.x - x, dz = _step.z - z;
   const descending = ramp(foot.P.y - level, 0, 0.24);
-  const high = Math.min(_step.y, _hip.y - (0.51 + 0.08 * descending) * length);
+  const clearance = 0.51 + Math.max(0.08 * descending, 0.15 * climbing);
+  const high = Math.min(_step.y, _hip.y - clearance * length);
   // If the old tread is too high, bring the boot in before lowering it. Keep the knee pointing
   // forward even if the uncorrected leg has already turned right over.
   let reach = Math.min(1, 0.43 * length / Math.max(0.001, Math.hypot(dx, dz)));
@@ -695,13 +705,47 @@ function shortenStep(j: Joints, thigh: Node, knee: Node, ankle: Node, footH: num
   clampAnkle(ankle.quaternion, left, false);
 }
 
+function onTread(j: Joints, thigh: Node, knee: Node, ankle: Node, legs: LegIK, stair: HallStride) {
+  const root = j.root, left = thigh === j.thighL;
+  const boot = legs.measureFeet()[left ? 0 : 1];
+  _step.copy(left ? stair.left : stair.right);
+  _step.y += boot.sole;
+  ankle.getWorldPosition(_a).lerp(_step, stair.weight);
+  root.getWorldQuaternion(_fw);
+  _level.copy(ankle.quaternion);
+  // When the shin goes ahead of the foot the ankle reaches its limit.
+  // Raise the heel about the toe. Rotating in place drove the toe through
+  // the stone as the other leg came through.
+  for (let pass = 0; pass < 3; pass++) {
+    j.hips.worldToLocal(_a);
+    reachArm(thigh, knee, j.P.thighL, j.P.shinL, _a, _pole.set(left ? 0.06 : -0.06, 0, 1), -1);
+    knee.getWorldQuaternion(_k);
+    ankle.quaternion.copy(_level).slerp(_k.invert().multiply(_fw), stair.weight);
+    clampAnkle(ankle.quaternion, left, true, true);
+    ankle.localToWorld(_toe.set(0, -boot.sole, boot.toe));
+    if (_toe.y > _step.y - boot.sole - 0.001) break;
+    ankle.getWorldPosition(_a);
+    _a.y += (_step.y - boot.sole - _toe.y) * stair.weight;
+  }
+}
+
 export function groundFeet(j: Joints, footH: number): void {
   const root = j.root;
   root.updateMatrixWorld(true);
   // The village and interiors have their own relief, without the arena's dais.
   const legs = IK_ON && reliefNow()?.dais === false ? root.userData.legs as LegIK | undefined : undefined;
   const landings = legs && ROM_ON && upperFloor()?.landings?.length;
+  const stair = legs && root.userData.hallStride as HallStride | undefined;
+  if (stair?.weight) {
+    j.hips.getWorldPosition(_hip);
+    j.body.position.y += (stair.hip - _hip.y) * stair.weight;
+    root.updateMatrixWorld(true);
+  }
   for (const [thigh, knee, ankle] of [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]] as const) {
+    if (legs && stair?.weight === 1) {
+      onTread(j, thigh, knee, ankle, legs, stair);
+      continue;
+    }
     if (legs) shortenStep(j, thigh, knee, ankle, footH, legs);
     // the floor under the foot, in the root's frame (the dais's step stands above the floor round it: measured from the
     // root, a foot planted on it was in the air, neither laid flat nor kept within the ankle's range)
@@ -771,5 +815,6 @@ export function groundFeet(j: Joints, footH: number): void {
         thigh.updateWorldMatrix(false, true);
       }
     }
+    if (legs && stair?.weight) onTread(j, thigh, knee, ankle, legs, stair);
   }
 }

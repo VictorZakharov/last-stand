@@ -319,4 +319,28 @@ async function room(id: RoomId, views: string[] | null, view: ViewMode): Promise
   return roomPictures(id, await named(), views, view);
 }
 
-Object.assign(window, { poseStudio: { play, keeper, merchant, scholar, walker, room, stage, booted } });
+async function stairs(asked: KeeperAsked): Promise<KeeperPlayed> {
+  await booted;
+  const { stairStudy } = await import('./stairs');
+  const scene = studio(true);
+  const study = stairStudy(asked, scene);
+  const pictures: KeeperPlayed['pictures'] = Object.fromEntries(asked.views.map(v => [v, []]));
+  const moments = [...(asked.moments ?? [])];
+  for (let k = 0; k <= asked.seconds * STEPS; k++) {
+    const t = k / STEPS;
+    const at = study.pose(t);
+    if (asked.film ? k % Math.round(STEPS / asked.film) : !moments.length || t < moments[0] - 1e-6) continue;
+    moments.shift();
+    for (const side of asked.views) {
+      const span = new Vec3().setScalar(side === 'feet' ? 0.42 : 0.94);
+      const centre = at.clone();
+      if (side === 'feet') centre.y -= 0.58;
+      const camera = cameraOn(new Box3(centre.clone().sub(span), centre.clone().add(span)),
+        side === 'feet' ? [1, 0.12, -0.18] : VIEWS[side], [0, 1, 0], LENS, SHAPE);
+      pictures[side].push(jpegOf(await studioPicture({ drawing: false } as Lab, scene, camera, SHAPE)));
+    }
+  }
+  return { pictures, steps: [], read: study.read() };
+}
+
+Object.assign(window, { poseStudio: { play, keeper, merchant, scholar, walker, room, stage, stairs, booted } });
