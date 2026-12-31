@@ -16,6 +16,20 @@ function badLinks(base) {
   return [...document.querySelectorAll('a.play')].filter((link) => link.href !== base + 'play').length;
 }
 
+/** The icons must be reachable without opening the menu and go to the same places as the footer. */
+function headerLinksFit() {
+  const links = [...document.querySelectorAll('header .socials a')];
+  const footer = [...document.querySelectorAll('footer .community a')];
+  return links.length === 2 && footer.length === 2 && footer.every(({ href }) => {
+    const link = links.find(icon => icon.href === href);
+    if (!link?.getAttribute('aria-label') || link.target !== '_blank') return false;
+    const box = link.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth
+      && link.querySelector('svg')?.getBoundingClientRect().width > 0 && link.contains(hit);
+  });
+}
+
 /** Install in a fresh scope and read the actual offline navigation responses. No renderer needed. */
 async function offlineRoutes(page, url) {
   const start = await page.evaluate(async () => {
@@ -401,8 +415,10 @@ async function checkHome(page, url, { canary, film }) {
         && play.width > 100 && play.left >= 0 && play.right <= innerWidth;
     });
     if (!fits) failures.push(`overflow at ${width}x${height}`);
+    if (!await page.evaluate(headerLinksFit)) failures.push(`header links at ${width}x${height}`);
     if ([1440, 820, 390].includes(width)) {
       console.log(`Picturing the home page at ${width}x${height}`);
+      await page.locator('header').screenshot({ path: join(folder, `header-${width}.png`) });
       await page.screenshot({ fullPage: true, path: join(folder, `${width}.jpg`), quality: 92 });
     }
   }
