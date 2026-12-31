@@ -4,6 +4,9 @@
 // stride was left behind and the hips went 20 to 26 degrees past their ranges, or a foot stepped out of turn and the
 // legs galloped. The leg IK plans its strides by the same motion (`predictMotion`).
 
+import type { Obstacle } from '../types';
+import type { Relaxed } from '../world/seatKit';
+
 /** how quickly the velocity eases towards the one asked for (1/s) */
 const EASE = 9;
 /** the most the feet can speed the body up by along the way it goes (m/s²: a sprinter's start is 8 to 10) */
@@ -67,6 +70,44 @@ export function paceToStop(left: number, { brake }: Footing, speed = 0): number 
   const slows = STOPS.share * brake, lags = slows / STOPS.settles;
   // (to go by at `speed`, asked of him that much sooner than there: his own speed is a moment behind it)
   return Math.sqrt((speed + lags) ** 2 + 2 * slows * Math.max(0, left - speed / EASE)) - lags;
+}
+
+/** Inverse of paceToStop for a full stop. Include the time spent easing the velocity. */
+export function stoppingRoom(speed: number, { brake }: Footing): number {
+  return speed * speed / (2 * STOPS.share * brake) + speed / STOPS.settles;
+}
+
+/** Sweep the player's circle along the requested path. Brake only into
+ * the nearest solid, leaving the component along its face free to slide. */
+export function slowForProps(goal: Flat, pos: Flat, girth: number, footing: Footing,
+  obstacles: readonly Obstacle[], up: boolean, relaxed?: Relaxed | null): void {
+  const speed = Math.hypot(goal.x, goal.z);
+  if (speed < 1e-3) return;
+  const ux = goal.x / speed, uz = goal.z / speed;
+  let nearest = stoppingRoom(speed, footing);
+  let nx = 0, nz = 0, room = Infinity;
+  for (const o of obstacles) {
+    if (o.aloft !== undefined && o.aloft !== up) continue;
+    const dx = o.x - pos.x, dz = o.z - pos.z;
+    const radius = o.r + (relaxed?.circles.includes(o) ? Math.min(girth, relaxed.r) : girth);
+    const along = dx * ux + dz * uz;
+    if (along <= 0 || along > nearest + radius) continue;
+    const across = dx * uz - dz * ux;
+    if (Math.abs(across) >= radius) continue;
+    const hit = along - Math.sqrt(radius * radius - across * across);
+    if (hit >= nearest) continue;
+    const distance = Math.hypot(dx, dz);
+    nearest = hit;
+    room = distance - radius;
+    nx = dx / distance;
+    nz = dz / distance;
+  }
+  if (room === Infinity) return;
+  const into = goal.x * nx + goal.z * nz;
+  const most = paceToStop(room, footing);
+  if (into <= most) return;
+  goal.x -= nx * (into - most);
+  goal.z -= nz * (into - most);
 }
 
 /** Where a body moving at `v` and steered towards `goal` will be after `time` (s), from where it is now, and its

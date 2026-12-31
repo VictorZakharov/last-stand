@@ -11,7 +11,7 @@ import { drinkChoice } from '../game/drinkChoice';
 const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
-import { paceToStop, QUICK, stepVelocity, WEIGHTY, type Footing } from './movement';
+import { paceToStop, QUICK, slowForProps, stepVelocity, stoppingRoom, WEIGHTY, type Footing } from './movement';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
@@ -1427,7 +1427,8 @@ export class Player {
     const directed = len > 0 && !this.dash && !this.sitting.walking && !(skill && !skill.impl.channel && skill.impl.pursue);
     this.slowForWall(this.goal, directed);
     if (directed) {
-      this.slowForProps(this.goal);
+      slowForProps(this.goal, this.pos, this.radius, this.footing, G.arena.obstacles, standsAloft(),
+        this.sitting.relaxed ?? heroReading.relaxed(this));
       // A held key is still intent to run, but the pose needs to know that
       // the world is taking away the forward stride before actual contact.
       this.brakingForObstacle = this.goal.lengthSq() < 0.98 * (tx * tx + tz * tz)
@@ -2025,7 +2026,7 @@ export class Player {
     this.slowForRim(goal, brake, directed);
     const speed = Math.hypot(goal.x, goal.z);
     if (speed < 1e-3) return;
-    const reach = (speed * speed) / (2 * brake) + (directed ? speed * 0.25 : 0);
+    const reach = directed ? stoppingRoom(speed, this.footing) : (speed * speed) / (2 * brake);
     const { pos, radius } = this;
     // (a little under his girth: a wall he slides along is beside him, never before him)
     if (!G.arena.wall.faceAhead(pos.x, pos.z, goal.x / speed, goal.z / speed, radius - WALL_BESIDE, reach, FACE_AHEAD)) return;
@@ -2050,39 +2051,6 @@ export class Player {
     if (out <= most) return;
     goal.x -= ux * (out - most);
     goal.z -= uz * (out - most);
-  }
-
-  /** Sweep the player's circle along the requested path. Brake only into
-   * the nearest solid, leaving the component along its face free to slide. */
-  private slowForProps(goal: Vec3): void {
-    const speed = Math.hypot(goal.x, goal.z);
-    if (speed < 1e-3) return;
-    const ux = goal.x / speed, uz = goal.z / speed, up = standsAloft();
-    const relaxed = this.sitting.relaxed ?? heroReading.relaxed(this);
-    let nearest = speed * speed / (2 * BRAKE_SHARE * this.footing.brake) + speed * 0.25;
-    let nx = 0, nz = 0, room = Infinity;
-    for (const o of G.arena.obstacles) {
-      if (o.aloft !== undefined && o.aloft !== up) continue;
-      const dx = o.x - this.pos.x, dz = o.z - this.pos.z;
-      const radius = o.r + (relaxed?.circles.includes(o) ? Math.min(this.radius, relaxed.r) : this.radius);
-      const along = dx * ux + dz * uz;
-      if (along <= 0 || along > nearest + radius) continue;
-      const across = dx * uz - dz * ux;
-      if (Math.abs(across) >= radius) continue;
-      const hit = along - Math.sqrt(radius * radius - across * across);
-      if (hit >= nearest) continue;
-      const distance = Math.hypot(dx, dz);
-      nearest = hit;
-      room = distance - radius;
-      nx = dx / distance;
-      nz = dz / distance;
-    }
-    if (room === Infinity) return;
-    const into = goal.x * nx + goal.z * nz;
-    const most = paceToStop(room, this.footing);
-    if (into <= most) return;
-    goal.x -= nx * (into - most);
-    goal.z -= nz * (into - most);
   }
 
   /** Moves him by (dx, dz) over `dt`, kept off the world (`kept`) in steps of `WORLD_STEP` at most, so nothing thinner

@@ -87,6 +87,8 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   importing `rootCage.ts` would have pulled her code into the page's first chunk. `Player.vines` counts the vines
   holding him (each `root` a hold of its own, all let go by `letGo` or a dash), for the row's ×N.
 - `impact.ts`: `docs/agents/cleave.md`.
+- `movement.ts` pairs `stoppingRoom` with `paceToStop` for a held key or stick at a wall, the rim or a solid circle.
+  Keep speed along its face. `runfilm --approach` holds the key at the village fountain, then steers away.
 - `partnerChair.ts`: a chess chair a co-op partner draws out and in, shown on the other games: `docs/agents/sitting.md`,
   `lab coop --scenarios chess-chair`.
 - `player.ts`: a hero is moved through the world in steps of `WORLD_STEP` (0.1 m) at most, each kept off the props and the wall (`moveThroughWorld`): a dash moves him 0.45 m a frame at 60 frames a second and 1.45 m at 20, and tested once a frame his middle passed the training yard's fence (a slab 0.12 m thick) and was pushed off it on its far side, out of the yard (#870, Bloodrush; `lab village --only dashKeptInYard`, at 20 frames a second all 5 dashes went through). A walk is one step a frame as before. A walk along a route (`routeStep`) heads for its next point once within

@@ -1,10 +1,45 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK, WEIGHTY, paceToStop, stepVelocity, timeToSlow } from '../../../src/entities/movement.ts';
+import { QUICK, WEIGHTY, paceToStop, slowForProps, stepVelocity, stoppingRoom, timeToSlow } from '../../../src/entities/movement.ts';
 
 const RUN = 5.8;
 const FRAME = 1 / 60;
 const GRAVITY = 9.81;
+
+test('a held direction brakes to the first circle at walking and running speeds', () => {
+  for (const footing of [WEIGHTY, QUICK]) for (const speed of [2, 6.2, 9]) {
+    const reach = stoppingRoom(speed, footing);
+    assert.ok(Math.abs(paceToStop(reach, footing) - speed) < 1e-8);
+    for (const dt of [1 / 20, FRAME, 1 / 144]) for (const r of [0.15, 2.6]) {
+      const pos = { x: -reach - 1, z: 0 }, v = { x: speed, z: 0 };
+      const obstacles = [{ x: 5, z: 0, r: 0.6 }, { x: r + 0.35, z: 0, r }];
+      for (let time = 0; time < 4; time += dt) {
+        const goal = { x: speed, z: 0 };
+        slowForProps(goal, pos, 0.35, footing, obstacles, false);
+        const previous = v.x;
+        stepVelocity(v, goal, dt, footing);
+        pos.x += v.x * dt;
+        assert.ok(v.x <= previous + 1e-8 && previous - v.x <= footing.brake * dt + 1e-8);
+        assert.ok(pos.x < 0.05, `past the surface by ${pos.x} at ${speed} m/s`);
+      }
+      assert.ok(Math.abs(pos.x) < 0.05 && v.x < 0.01);
+    }
+  }
+});
+
+test('preserve sliding, steering away, clear passages, seat clearance and separate floors', () => {
+  const circle = { x: 0, z: 0, r: 1 };
+  const approach = (x, z, dx, dz, obstacle = circle, relaxed) => {
+    const goal = { x: dx, z: dz };
+    slowForProps(goal, { x, z }, 0.4, WEIGHTY, [obstacle], false, relaxed);
+    return goal;
+  };
+  assert.deepEqual(approach(-1.4, 0, 4, 3), { x: 0, z: 3 });
+  assert.deepEqual(approach(-1.4, 0, -5, 0), { x: -5, z: 0 });
+  assert.deepEqual(approach(-2, 1.41, 6, 0), { x: 6, z: 0 });
+  assert.deepEqual(approach(-2, 0, 6, 0, { ...circle, aloft: true }), { x: 6, z: 0 });
+  assert.ok(approach(-1.4, 0, 4, 0, circle, { circles: [circle], r: 0.1 }).x > 0);
+});
 
 /** Seconds from `from` until the body goes `share` of the way it is asked to at a run (m/s along x). */
 function secondsTo(from, share, footing) {
