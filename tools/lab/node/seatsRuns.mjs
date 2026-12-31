@@ -199,7 +199,8 @@ function problemsOf(result, seats, groups, duel) {
   if (duel) return problems;
   const dedicated = groups.some(group => group.fs);
   if (dedicated && !(result.fightUp > 0)) problems.push('no fight server traffic measured');
-  if (result.worlds < (dedicated ? 29 : 19)) problems.push(`a player heard ${result.worlds.toFixed(1)} snapshots a second`);
+  const minimum = dedicated ? 29 : 19;
+  if (result.worlds < minimum) problems.push(`a player heard ${result.worlds.toFixed(1)} snapshots a second`);
   for (const { id, turns } of seats) {
     const mine = groups.some(({ heroes, mobs }) => heroes.includes(id) || mobs.includes(id));
     const { clear = 0, next = 0, over = 0 } = turns;

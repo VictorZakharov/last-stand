@@ -39,6 +39,25 @@ const SILENT = 300;
 const APART_MOST = 250;
 const APART_OVER = 5;
 
+/** Keep the fraction of a render frame when sending. A stall needs only the newest state. */
+export class ReportClock {
+  private readonly interval: number;
+  private left = 0;
+
+  constructor(hz: number) { this.interval = 1 / hz; }
+
+  due(dt: number): boolean {
+    if (this.left === 0 || dt >= this.interval) {
+      this.left = this.interval;
+      return true;
+    }
+    this.left -= dt;
+    if (this.left > 1e-9) return false;
+    this.left += this.interval;
+    return true;
+  }
+}
+
 /** One partner's clock: the sender's time to show, a little behind its freshest report. */
 export class Timeline {
   /** the latest messages: when each arrived here and its sender time less that (the larger, the quicker it came) */

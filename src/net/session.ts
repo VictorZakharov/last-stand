@@ -37,7 +37,7 @@ import { clearPendingRoom, joinInRoom } from '../game/rooms';
 import { aloneIn, atTable, followedInto, inOwnHouse, sharesHome, showCarriedGear, visiting } from '../game/home';
 import { homePeerLeft } from './homeVisits';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
-import { Playout, Smoother, Timeline, Track, type Pose } from './timeline';
+import { Playout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
 import { portraitOf, receivePortrait } from './portraits';
 import { cleanTag, sameTag, saveTag, tagProblem } from './nameTag';
 import { changedColour, colourOf, freeColour, ownColour, saveColour, savedColour, setRoomColour, roomColoursOf } from './heroColour';
@@ -478,7 +478,7 @@ function scoped(ch: string, data: unknown): boolean {
 
 let hooks: SessionHooks;
 let joinTimer: ReturnType<typeof setTimeout> | undefined;
-let sendT = 0;
+const reports = new ReportClock(COOP.sendRate);
 /** when the local player's numbers go out next (s) */
 let numbersT = 0;
 /** this hero's village reports so far, for who hears each (net/villageReports.ts) */
@@ -2045,10 +2045,8 @@ export function updateSession(dt: number, raising: number): void {
     const run = [n.dealt, n.taken, n.mitigated, n.healed].map(Math.round);
     send('st', { n: [...run, n.kills, n.downs, n.revives, Math.round(G.time - n.since)], p: Math.round(serverPings().rtt ?? -1) } satisfies NumbersMsg);
   }
-  sendT -= dt;
-  const due = sendT <= 0;
+  const due = reports.due(dt);
   if (due) {
-    sendT = 1 / COOP.sendRate;
     const p = G.player, s = p.stats, sat = p.sitting.pose;
     const r2 = (v: number) => Math.round(v * 100) / 100;
     const [vx, vz] = reportedVelocity(p);
