@@ -81,6 +81,7 @@ import {
 } from './warriorFists';
 import { fistsThrown } from './fistsThrown';
 import type { Hand } from './hands';
+import { mageHand, prepareHandMaps } from './mageHand';
 import type { OnBelt } from '../sitMotions';
 import { reachForGrip } from './colossusHands';
 import {
@@ -1148,9 +1149,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     B.add(scaleUV(cuff, 2, 0.3), cloth, el, [0, BARE_CUFF, 0], [0, 0, 0], flat);
     yield;
   }
-  const handL = buildHand(j.handL, 1, leather, bareSkin, ARM.k, bareSkin, ARM.hand);
+  yield* prepareHandMaps();
+  const handL = buildHand(j.handL, 1, leather, bareSkin, ARM.k, bareSkin, ARM.hand, mageHand);
   yield;
-  const handR = buildHand(j.handR, -1, leather, bareSkin, ARM.k, bareSkin, ARM.hand);
+  const handR = buildHand(j.handR, -1, leather, bareSkin, ARM.k, bareSkin, ARM.hand, mageHand);
   yield;
   // (the glove's end closed over the hand's, on the hand: bent far on its forearm, its flat cut end and the bare rim
   // round it stood out past the cuff)

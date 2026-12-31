@@ -1,6 +1,6 @@
-import { type Geometry, type LitMaterial, Mat4, Vec3 } from './sceneApi.ts';
-import type { Hand } from '../../../src/entities/models/hands';
-import { clamp, mulberry, smooth } from '../../../src/util';
+import { type Geometry, Mat4, Vec3 } from '../../engine/api/index.ts';
+import type { Hand } from './hands';
+import { clamp, mulberry, smooth } from '../../util';
 
 const bell = (x: number) => Math.exp(-x * x);
 const fade = (x: number) => smooth(clamp(x, 0, 1));
@@ -42,14 +42,20 @@ function bedHeight(q: Vec3, faces: Vec3[]) {
   return height;
 }
 
-/** Seat the studio's full-resolution plates on the reshaped fingertips. Keep the buried sidewalls. */
+/** Seat both sizes of plates on the reshaped fingertips. Keep the buried sidewalls. */
 export function fitNailBeds(hand: Hand) {
   const skin = hand.bareSkin!, g = skin.geometry, nails = hand.nails.geometry;
   const { position, skinIndex, color } = nails.attributes;
   const indices = g.index!.array;
-  // handShape.nail builds 7 columns by 8 rows, then a ring of 26 buried vertices.
-  const stride = 7 * 8 + 26;
-  if (position.count !== stride * 5) throw new Error('The nail study requires full hand detail');
+  // The plate is followed by a buried copy of each perimeter point.
+  const coarse = position.count === 5 * 17;
+  const cols = coarse ? 3 : 7, rows = coarse ? 3 : 8;
+  const plate = cols * rows, stride = plate + 2 * (cols + rows - 2);
+  const rim: number[] = [];
+  for (let x = 0; x < cols; x++) rim.push(x);
+  for (let y = 1; y < rows; y++) rim.push(y * cols + cols - 1);
+  for (let x = cols - 2; x >= 0; x--) rim.push(plate - cols + x);
+  for (let y = rows - 2; y > 0; y--) rim.push(y * cols);
   for (let start = 0; start < position.count; start += stride) {
     const bone = skinIndex.getX(start);
     const local = new Mat4().multiplyMatrices(skin.skeleton.boneInverses[bone], skin.bindMatrix);
@@ -62,8 +68,8 @@ export function fitNailBeds(hand: Hand) {
       if (a.y > 0.004 || Math.abs(a.x) > 0.023 || Math.abs(a.z) > 0.024) continue;
       faces.push(a, points[indices[i + 1]], points[indices[i + 2]]);
     }
-    for (let j = 0; j < 56; j++) {
-      const i = start + j, u = j % 7 / 3 - 1, v = Math.floor(j / 7) / 7;
+    for (let j = 0; j < plate; j++) {
+      const i = start + j, u = 2 * (j % cols) / (cols - 1) - 1, v = Math.floor(j / cols) / (rows - 1);
       const q = new Vec3().fromBufferAttribute(position, i).applyMatrix4(local);
       q.y += (-0.0003 - 0.00075 * u * u) * (1 - v) + 0.0006 * v * u * u;
       const z = bedHeight(q, faces);
@@ -78,20 +84,18 @@ export function fitNailBeds(hand: Hand) {
       position.setXYZ(i, q.x, q.y, q.z);
     }
     // Carry the rim with the new outline, turning inward under the cuticle.
-    const rim = [0, 1, 2, 3, 4, 5, 6, 13, 20, 27, 34, 41, 48, 55, 54, 53, 52, 51, 50, 49, 42, 35, 28, 21, 14, 7];
     for (const [k, j] of rim.entries()) {
       const q = new Vec3().fromBufferAttribute(position, start + j).applyMatrix4(local);
       q.z -= 0.00085;
       q.applyMatrix4(world);
-      position.setXYZ(start + 56 + k, q.x, q.y, q.z);
+      position.setXYZ(start + plate + k, q.x, q.y, q.z);
     }
   }
   nails.computeVertexNormals();
-  (hand.nails.material as LitMaterial).roughness = 0.42;
 }
 
 /** Break up the parallel finger folds and add fine intersecting lines on the back of the hand. */
-export function skinLines(c: CanvasRenderingContext2D, n: CanvasRenderingContext2D, r: CanvasRenderingContext2D) {
+export function* skinLines(c: CanvasRenderingContext2D, n: CanvasRenderingContext2D, r: CanvasRenderingContext2D) {
   const rand = mulberry(9513);
   for (const g of [c, n, r]) {
     g.resetTransform();
@@ -115,6 +119,7 @@ export function skinLines(c: CanvasRenderingContext2D, n: CanvasRenderingContext
     }
   };
   for (let i = 0; i < 22000; i++) {
+    if (i % 500 === 0) yield;
     const x = rand() * 1024, y = rand() * 1024;
     line(x, y, 2 + 8 * rand(), (rand() - 0.5) * 10, 0.04 + rand() * 0.085, 0.5 + rand() * 0.65);
   }

@@ -6,9 +6,12 @@ import { clamp, mulberry, smooth } from '../../util';
 import { frameIn } from './sdf';
 import { ownShell, type Hand } from './hands';
 import { handVeins } from './handShape';
+import { refineHand } from './handContour';
+import { palmMaps } from './handPalm';
 import { built } from './steps';
 
 const sideCache = new WeakMap<Geometry, { skin: Geometry; tips: Geometry; glove: Geometry; nails: Geometry }>();
+let painted: PBRCanvases | undefined;
 let skinMaps: PBRCanvases | undefined;
 let hideMaps: PBRCanvases | undefined;
 
@@ -192,7 +195,7 @@ function sculpt(h: Hand) {
   // forearm's oval across the overlap, flaring gradually into the palm.
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    if (y < -0.03) continue;
+    if (h.build.fist || y < -0.03) continue;
     const r = Math.hypot(x / 0.029, z / 0.018);
     if (r < 0.7) continue;
     const along = smooth(clamp((y + 0.03) / 0.027, 0, 1));
@@ -200,7 +203,7 @@ function sculpt(h: Hand) {
     const k = 1 + along * ((1.017 - fold * 0.12) / r - 1);
     pos.setXYZ(i, x * k, y, z * k);
   }
-  wristRelief(pos, h.s);
+  if (!h.build.fist) wristRelief(pos, h.s);
   thumbWeb(pos, h.s);
   skin.setAttribute('position', pos);
   skin.setAttribute('normal', skin.attributes.normal.clone());
@@ -208,7 +211,7 @@ function sculpt(h: Hand) {
   const normal = skin.attributes.normal, original = new Vec3();
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    if (y < -0.016) continue;
+    if (h.build.fist || y < -0.016) continue;
     const along = smooth(clamp((y + 0.016) / 0.014, 0, 1));
     v.set(pos.getX(i) / (0.029 ** 2), 0, pos.getZ(i) / (0.018 ** 2)).normalize();
     v.lerp(original.fromBufferAttribute(normal, i), 1 - along).normalize();
@@ -216,10 +219,8 @@ function sculpt(h: Hand) {
   }
   // The original colour buffer belongs to the Ranger's plain sculpt too.
   skin.setAttribute('color', skin.attributes.color.clone());
-  handVeins(skin, -h.s, h.f);
+  if (!h.build.fist) handVeins(skin, -h.s, h.f);
   skin.setAttribute('uv', new Attribute(uv, 2));
-  const tips = ownShell(skin);
-  tips.setIndex(h.skin.geometry.index);
 
   const nails = ownShell(h.nails.geometry);
   const plate = nails.attributes.position.clone(), shade = nails.attributes.color.clone();
@@ -249,6 +250,13 @@ function sculpt(h: Hand) {
   nails.setAttribute('normal', nails.attributes.normal.clone());
   nails.computeVertexNormals();
 
+  h.bareSkin!.geometry = skin;
+  h.nails.geometry = nails;
+  refineHand(h);
+  const tips = ownShell(skin);
+  tips.setIndex(h.skin.geometry.index);
+  if (h.build.fist) return { skin, tips, nails, glove: h.glove.geometry };
+
   const glove = ownShell(h.glove.geometry), leather = glove.attributes.position.clone();
   const grain = new Float32Array(leather.count * 2);
   for (let i = 0; i < leather.count; i++) {
@@ -276,6 +284,11 @@ export function* prepareHandMaps(): Generator<void, void, undefined> {
     skinMaps ??= maps;
     yield;
   }
+  if (!painted) {
+    const maps = yield* palmMaps(skinMaps);
+    painted ??= maps;
+    yield;
+  }
   if (!hideMaps) {
     const maps = yield* leatherMaps();
     hideMaps ??= maps;
@@ -297,18 +310,23 @@ export function mageHand(h: Hand): void {
   }
   h.glove.geometry = cached.glove;
   h.skin.geometry = cached.tips;
-  h.bareSkin!.geometry = cached.skin;
+  h.bareSkin!.geometry = h.build.fist ? ownShell(cached.skin) : cached.skin;
   h.nails.geometry = cached.nails;
   for (const mesh of [h.bareSkin!, h.skin, h.glove]) {
     const mat = mesh.material as LitMaterial;
-    mat.userData.triplanar = 0;
     const leather = mesh === h.glove;
+    if (leather && h.build.fist) continue;
+    mat.userData.triplanar = 0;
     if (leather) {
       Object.assign(mat, pbrMaterialMaps(hideMaps ??= built(leatherMaps()), 1, 0.6));
       mat.color.set(0xffffff);
-    } else wristSkin(mat);
+    } else {
+      painted ??= built(palmMaps(skinMaps ??= built(fingerMaps())));
+      Object.assign(mat, pbrMaterialMaps(painted, 1, 0.65));
+      mat.roughness = 0.69;
+    }
   }
   const nail = h.nails.material as LitMaterial;
-  nail.color.multiplyScalar(1.12);
-  nail.roughness = 0.48;
+  if (!h.build.fist) nail.color.multiplyScalar(1.12);
+  nail.roughness = 0.42;
 }
