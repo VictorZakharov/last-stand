@@ -37,7 +37,7 @@ import { clearPendingRoom, joinInRoom } from '../game/rooms';
 import { aloneIn, atTable, followedInto, inOwnHouse, sharesHome, showCarriedGear, visiting } from '../game/home';
 import { homePeerLeft } from './homeVisits';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
-import { Playout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
+import { COMBAT_HZ, Playout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
 import { portraitOf, receivePortrait } from './portraits';
 import { cleanTag, sameTag, saveTag, tagProblem } from './nameTag';
 import { changedColour, colourOf, freeColour, ownColour, saveColour, savedColour, setRoomColour, roomColoursOf } from './heroColour';
@@ -479,6 +479,7 @@ function scoped(ch: string, data: unknown): boolean {
 let hooks: SessionHooks;
 let joinTimer: ReturnType<typeof setTimeout> | undefined;
 const reports = new ReportClock(COOP.sendRate);
+const combatReports = new ReportClock(COMBAT_HZ);
 /** when the local player's numbers go out next (s) */
 let numbersT = 0;
 /** this hero's village reports so far, for who hears each (net/villageReports.ts) */
@@ -1468,6 +1469,7 @@ function reportedVelocity(p: Player): [number, number] {
  *  the slot of the partner it raises (`rs`, none: raising nobody), its energy's share and its life, and how far it's sat on a seat (`entities/sitting.ts`: its
  *  share, its hips' height and its feet's way ahead, m). */
 interface StateMsg {
+  hz?: number;
   /** Life share for the duel referee's tie-break, with the rack's gear setting applied. */
   duelLife?: number;
   /** Only visitors name the owner. */
@@ -1539,7 +1541,7 @@ function onState(from: string, m: StateMsg, at: number): void {
   }
   peer.track.add(m.t, { x: m.x, z: m.z, vx: m.vx, vz: m.vz, f: m.f }, m);
   const inRun = m.run === 1;
-  if (inRun) peer.clock.closeUp();
+  if (inRun) peer.clock.closeUp(m.t, m.hz);
   else peer.clock.placed(m.t);
   const watches = partnerWatches(peer.player, m.wt);
   if (inRun !== peer.inRun || watches) { peer.inRun = inRun; syncAway(); hooks.changed(); }
@@ -2046,11 +2048,14 @@ export function updateSession(dt: number, raising: number): void {
     send('st', { n: [...run, n.kills, n.downs, n.revives, Math.round(G.time - n.since)], p: Math.round(serverPings().rtt ?? -1) } satisfies NumbersMsg);
   }
   const due = reports.due(dt);
-  if (due) {
+  // Keep the village, unseen heroes, player-led world snapshots and Patch on their existing budgets.
+  const fast = !patchBuild && G.mode === 'run' && G.player.out !== 'watching' && G.player.out !== 'banked';
+  if (fast ? combatReports.due(dt) : due) {
     const p = G.player, s = p.stats, sat = p.sitting.pose;
     const r2 = (v: number) => Math.round(v * 100) / 100;
     const [vx, vz] = reportedVelocity(p);
     const state = {
+      ...(fast ? { hz: COMBAT_HZ } : {}),
       t, x: r2(p.pos.x), z: r2(p.pos.z), vx: r2(vx), vz: r2(vz), f: r2(p.facing), ax: r2(p.aim.x), az: r2(p.aim.z),
       run: G.mode === 'run' ? 1 : 0, ...(raising >= 0 ? { rs: raising } : {}), e: r2(p.energy / s.maxEnergy), l: r2(p.life), av: portraitOf(p), rm: roomIndex(),
       ...(standsAloft() ? { ku: 1 as const } : {}),

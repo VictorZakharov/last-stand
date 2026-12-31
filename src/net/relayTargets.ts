@@ -10,19 +10,28 @@ export class RelayTargets {
   private serial = 0;
   private ready = false;
   private waiting = 0;
+  packed = false;
 
   get groups(): boolean { return this.version >= GROUP_RELAY; }
 
-  saved(n: number | undefined): void {
-    if (n === this.serial && n > 0) this.ready = true;
+  reset(): void {
+    this.ids = [];
+    this.ready = this.packed = false;
+  }
+
+  saved(n: number | undefined, packed = false): void {
+    if (n !== this.serial || !n || !this.ids.length) return;
+    this.ready = true;
+    this.packed = packed && this.version >= 7;
   }
 
   packet(ch: string, d: unknown, to?: string | readonly string[]) {
     if (to === undefined) return { ch, d };
-    if (!this.groups || typeof to === 'string' || to.length < MIN_SEATS) return { ch, d, to };
+    const world = ch === 'w' && this.version >= 7;
+    if (!this.groups || typeof to === 'string' || to.length < (world ? 1 : MIN_SEATS)) return { ch, d, to };
     if (this.ids.length !== to.length || !this.ids.every((id, i) => id === to[i])) {
       this.ids = to.slice();
-      this.ready = false;
+      this.ready = this.packed = false;
       this.waiting = 0;
       return { ch, d, to, saveTo: ++this.serial };
     }

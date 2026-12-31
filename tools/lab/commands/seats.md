@@ -2,8 +2,8 @@
 
 `npm run lab -- seats` (`node/seatsRuns.mjs`; once: `npm ci --prefix server/relay`, `npm run fight:build`): the native
 game's room at 8, 16, 32 and 64 players in play. Each player is a real WebSocket on the real relay, scripted to send
-what a page sends at a page's rates (`node/seatPlay.mjs`): his state 20 times a second to whoever hears it, his casts
-and numbers, a hero's blows and votes, a mob player's foe asked for and steered, a duel's hits and falls. The relay, the
+what a page sends at a page's rates (`node/seatPlay.mjs`), including 60 positions a second in combat, 20 in the village,
+casts and numbers, a hero's blows and votes, a mob player's foe asked for and steered, a duel's hits and falls. The relay, the
 fight service and the players each have processes of their own, so each one's CPU is read apart. No page is drawn.
 
 Each fight goes through a wave (measured for `--seconds`, 15 by default), Continue, a boss's wave and Bank, and every
@@ -21,7 +21,7 @@ game had carried on (by the game's own `Timeline`, `Track` and `Smoother`, 60 fr
 player of each group); the host's upload, all fight workers' upload to the relay including WebSocket headers,
 what a player hears and both servers' CPU and memory.
 
-It fails on any report lost, a player who never heard another, under 29 snapshots a second on our dedicated
+It fails on any report lost, a player who never heard another, under 58 snapshots a second on our dedicated
 server (19 player-led), missing worker traffic during a server fight, a turn of the run missed or
 heard twice, a fight's word heard in the village, or a harness that ran late itself (a busy PC measures nothing: other
 sessions' labs beside it read 1.6 s in the relay, where a free PC reads 1 to 2 ms).

@@ -11,6 +11,57 @@ const SPEED = 4.8;
 /** he turns back every two seconds */
 const TURNS = 2000;
 
+test('a fast clock keeps its interpolation interval at different display rates', () => {
+  for (const fps of [30, 60, 144]) {
+    const clock = new Timeline(50);
+    let sent = 0;
+    for (let i = 0; i < fps * 15; i++) {
+      const now = i * 1000 / fps;
+      while (sent <= now) {
+        clock.world(sent, 60, sent);
+        sent += FRAME;
+      }
+      const at = clock.advance(now);
+      assert.ok(Math.abs(now - at - clock.behind) < 4.1, `${fps} fps at ${now}`);
+    }
+  }
+});
+
+test('fast playout follows actual sender cadence and reserves more on a jittery connection', () => {
+  function margin(period: number, jitter: number) {
+    const clock = new Timeline(EVERY);
+    for (let i = 0; i < 600; i++) {
+      const t = i * period, now = t + 40 + (i % 5) * jitter / 4;
+      clock.world(t, 60, now);
+      clock.advance(now);
+    }
+    return clock.behind;
+  }
+  assert.ok(margin(1000 / 60, 0) < 21);
+  assert.ok(margin(1000 / 60, 40) > 54);
+  assert.ok(margin(1000 / 30, 0) > 36);
+});
+
+test('incremental delay rank matches sorting through duplicate arrivals and window expiry', () => {
+  const clock = new Timeline(EVERY);
+  const history: { at: number; delay: number }[] = [];
+  let wanted = NaN;
+  let fastest = Infinity;
+  for (let now = 0; now < 24000; now += 20) {
+    const delay = now % 2000 < 1500 ? 20 : 20 + (now % 37);
+    clock.heard(now - delay, now);
+    clock.advance(now);
+    history.push({ at: now, delay });
+    while (now - history[0].at > 8000) history.shift();
+    const sorted = history.map(v => v.delay).sort((a, b) => a - b);
+    fastest = Math.min(fastest, delay) + (now ? 0.04 : 0);
+    const late = sorted[Math.floor(sorted.length * 0.98)] - fastest;
+    const target = EVERY + Math.max(15, late);
+    wanted = now ? wanted + Math.max(-0.2, Math.min(0.8, target - wanted)) : target;
+    assert.ok(Math.abs(clock.behind - wanted) < 0.0001, `at ${now}`);
+  }
+});
+
 test('a 20 Hz sender keeps the fraction of a frame and discards a stall', () => {
   for (const fps of [15, 20, 30, 60, 75, 90, 120, 144]) {
     const clock = new ReportClock(20);

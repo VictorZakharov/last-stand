@@ -13,6 +13,9 @@ const WINDOW = 8000;
 const WAIT_FOR = 0.98;
 /** the least and most it plays behind the freshest report, beyond the reports' own spacing, ms */
 const MARGIN_LEAST = 15;
+/** A fast stream can cover a short delay within a frame. Keep the measured tail on uneven links. */
+const FAST_MARGIN = 4;
+export const COMBAT_HZ = 60;
 const MARGIN_MOST = 250;
 /** how quickly how far behind it plays may grow (the link got worse: quickly) and shrink (slowly), ms a second */
 const GROW = 40;
@@ -58,11 +61,25 @@ export class ReportClock {
   }
 }
 
+/** Ascending rank of a gap, including duplicates. The window changes only on receive. */
+function rank(values: number[], gap: number): number {
+  let lo = 0, hi = values.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (values[mid] < gap) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /** One partner's clock: the sender's time to show, a little behind its freshest report. */
 export class Timeline {
   /** the latest messages: when each arrived here and its sender time less that (the larger, the quicker it came) */
   private heardAt: number[] = [];
   private gaps: number[] = [];
+  private sorted: number[] = [];
+  private fast = false;
+  private previous = NaN;
   /** the quickest message's gap, forgotten slowly */
   private freshest = -Infinity;
   private newest = -Infinity;
@@ -92,6 +109,7 @@ export class Timeline {
    *  much further behind, to be read between two of them still. Carried on past each, he overshot every turn he took by
    *  some 30 cm at the middle, up to a metre. */
   placed(sent: number): void {
+    this.fast = false;
     this.placedAt.push(sent);
     if (this.placedAt.length > APART_OVER) this.placedAt.shift();
     let widest = this.usual;
@@ -101,21 +119,39 @@ export class Timeline {
 
   /** Every report comes from now on, or he was somewhere else till now: played as close behind as they allow at
    *  once. */
-  closeUp(): void {
-    if (this.spacing > this.usual) this.behind = this.playing = NaN;
+  closeUp(sent?: number, hz?: number): void {
+    if (!this.fast && this.spacing > this.usual) this.behind = this.playing = NaN;
     this.placedAt.length = 0;
-    this.spacing = this.usual;
+    this.cadence(sent, hz);
+  }
+
+  /** Estimate what the source can sustain from its stamps. Arrival jitter is measured separately. */
+  private cadence(sent?: number, hz?: number): void {
+    const fast = hz === COMBAT_HZ;
+    const period = fast ? 1000 / COMBAT_HZ : hz === 30 ? 1000 / 30 : this.usual;
+    const gap = (sent ?? NaN) - this.previous;
+    if (fast !== this.fast || !fast || !(gap > 0 && gap < SILENT)) {
+      if (fast !== this.fast) this.behind = this.playing = NaN;
+      this.spacing = period;
+    } else {
+      // Follow a slower sender quickly, let a single long frame age out.
+      this.spacing += (Math.max(period, gap) - this.spacing) * (gap > this.spacing ? 0.35 : 0.12);
+    }
+    this.fast = fast;
+    this.previous = sent ?? NaN;
   }
 
   /** Play one snapshot behind the dedicated server. Older workers and Patch use the usual spacing. */
   world(sent: number, hz: number | undefined, now: number): void {
-    this.spacing = hz === 30 ? 1000 / hz : this.usual;
+    this.cadence(sent, hz);
     this.heard(sent, now);
   }
 
   /** A message stamped `sent` (the sender's clock, ms) arrived now. */
   heard(sent: number, now = performance.now()): void {
+    if (!Number.isFinite(sent) || !Number.isFinite(now)) return;
     const gap = sent - now;
+    this.sorted.splice(rank(this.sorted, gap), 0, gap);
     this.heardAt.push(now);
     this.gaps.push(gap);
     this.freshest = Math.max(this.freshest, gap);
@@ -123,7 +159,7 @@ export class Timeline {
     this.newest = Math.max(this.newest, sent);
     while (this.heardAt.length > 1 && now - this.heardAt[0] > WINDOW) {
       this.heardAt.shift();
-      this.gaps.shift();
+      this.sorted.splice(rank(this.sorted, this.gaps.shift()!), 1);
     }
   }
 
@@ -147,8 +183,13 @@ export class Timeline {
     this.spokeAgain = false;
     if (Number.isNaN(this.playing) || missedNothing || Math.abs(place - this.playing) > JUMP) this.playing = place;
     else {
-      const off = place - this.playing;
-      const rate = Math.abs(off) < STEADY ? 1 : 1 + Math.max(-CATCH_MOST, Math.min(CATCH_MOST, off / CATCH_UP));
+      // A fast stream budgets just one report. Compare against where this frame would land,
+      // or the render interval itself eats the reserve (a whole report at 60 fps).
+      const off = place - this.playing - (this.fast ? step : 0);
+      const steady = this.fast ? FAST_MARGIN : STEADY;
+      // Build a missing jitter reserve promptly, without jumping over events or speeding a hero up.
+      const ease = this.fast && off < 0 ? 400 : CATCH_UP;
+      const rate = Math.abs(off) < steady ? 1 : 1 + Math.max(-CATCH_MOST, Math.min(CATCH_MOST, off / ease));
       this.playing += step * rate;
     }
     this.held = this.playing > this.newest + PAST_NEWEST;
@@ -160,9 +201,13 @@ export class Timeline {
   /** How far behind the freshest report to play: the reports' spacing and the lateness most messages come within,
    *  grown quickly and shrunk slowly towards it. */
   private behindNow(step: number): number {
-    const lateness = this.gaps.map((gap) => this.freshest - gap).sort((a, b) => a - b);
-    const late = lateness[Math.min(lateness.length - 1, Math.floor(lateness.length * WAIT_FOR))];
-    const wanted = this.spacing + Math.min(MARGIN_MOST, Math.max(MARGIN_LEAST, late));
+    // Subtracting from the same freshest timestamp reverses the order. Read the exact percentile in O(1).
+    const n = this.sorted.length;
+    const late = this.freshest - this.sorted[n - 1 - Math.floor(n * WAIT_FOR)];
+    const margin = this.fast ? FAST_MARGIN : MARGIN_LEAST;
+    // Leave room for the clock's dead band on either side of the measured tail.
+    const guard = this.fast ? FAST_MARGIN : 0;
+    const wanted = this.spacing + Math.min(MARGIN_MOST, Math.max(margin, late + guard));
     if (Number.isNaN(this.behind)) return wanted;
     const change = wanted - this.behind;
     return this.behind + Math.max(-SHRINK * step / 1000, Math.min(GROW * step / 1000, change));

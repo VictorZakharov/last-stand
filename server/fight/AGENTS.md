@@ -73,11 +73,15 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   so once the old one stopped no service was left (`test/service.test.mjs`, on a real relay). `startService`
   runs it in-process for the lab (`emptyS`, `faults.admitAll`: the canary).
 - `room.worker.mjs`: one room's fight, the server's build's `openPeer` (`src/headless/fightPeer.ts`) joined to the
-  room through the relay as its server's peer (`&fs=1`, the token its first word), stepped at 30 Hz in steps of at
+  room through the relay as its server's peer (`&fs=1`, the token its first word), stepped in slices of at
   most 0.1 s. Each second it tells the service its steps' busy time and their 90th percentile, and around a run's
   start that a battleground is building. It ends after 30 s with no player in the room, or when the relay closes it.
   Send one snapshot per worker turn and mark its rate for the guest timeline. A catch-up sends every step's
   events and only the last step's snapshot. Leave the shared peer's default at 20 Hz for Patch and replays.
+  Workers start at 30 Hz. After the relay confirms a binary audience, step at 60 Hz on a rolling deadline.
+  `src/net/worldDelta.ts` keeps the original precision and order and refreshes the whole table every second.
+  A missed frame suspends only the dependent table until the next complete one. The independent events
+  still reach the game. Unexpected row shapes or precision use JSON and reset the encoder.
 - `headroom.mjs`: **refusing rooms by measured headroom, never a fixed count** (from the owner: "decline new rooms if
   its under heavy load already... to ensure good experience for existing players"): the rooms' busy time over the
   last 60 s against the cores' (refused at 70%, open again under 60%), any room's 90th-percentile step over 25 ms,

@@ -11,6 +11,7 @@ import { BRANCHES } from '../../../src/entities/rootmother';
 import { input } from '../../../src/core/input';
 import { cameraYaw } from '../../../src/core/renderer';
 import { hostRoom, joinRoom, session } from '../../../src/net/session';
+import { noteInput } from '../../../src/net/afk';
 import * as colourSession from '../../../src/net/session';
 import type { HeroColourId } from '../../../src/data/heroColours';
 import * as netlog from '../../../src/net/netlog';
@@ -440,6 +441,8 @@ export interface FoeSample {
 
 /** What one game shows in one frame of a scenario. */
 export interface Sample {
+  /** In response only, input applied this frame and the partner's root after the frame was drawn. */
+  response?: { pressed: boolean; root: XZ | null };
   /** its game's clock (`G.time`, s) */
   time: number;
   /** its own hero */
@@ -923,7 +926,22 @@ function staffsHostInput(frame: number): Frame {
   return {};
 }
 
+/** Start from rest in alternate directions. 49 frames visits every phase of both send intervals at 60 Hz. */
+function responseInput(frame: number): Frame {
+  const f = frame - 30;
+  return f >= 0 && f % 49 < 12 ? { keys: [Math.floor(f / 49) % 2 ? 'a' : 'd'] } : {};
+}
+
 const SCENARIOS: Record<string, Scenario> = {
+  response: {
+    about: 'twenty starts per hero from the key press to the first remote draw with movement',
+    frames: 30 + 20 * 49,
+    host: [10, 19],
+    guest: [12, 21],
+    foes: [],
+    hostInput: responseInput,
+    guestInput: responseInput,
+  },
   staffs: {
     about:
       'the guest, a mage, sets three dazed foes alight with a fire staff, then heals the hurt host with a ' +
@@ -1915,6 +1933,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
   // (a finger on the drawn revive button as it shows, in `down-touch`; lifted once the scenario is over)
   if (scenario) await touchReviveTurn(lab);
   else await touchReviveEnd(lab);
+  let pressed = false;
   const inputOf = (frame: number): Frame => {
     const end = endInput();
     if (end) return end;
@@ -1934,7 +1953,11 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (!scenario || play.extra !== null) return {};
     const at = play.frame + frame - SETTLE_FRAMES;
     if (at < 0) return {};
-    return play.role === 'host' ? scenario.hostInput(at) : scenario.guestInput(at);
+    const input = play.role === 'host' ? scenario.hostInput(at) : scenario.guestInput(at);
+    pressed = !!input.keys?.length;
+    // Scripted key presses bypass the browser event that clears the player's idle flag.
+    if (pressed) noteInput();
+    return input;
   };
   const record = (frame: number): void => {
     play.turnFrame = frame + 1;
@@ -1946,6 +1969,11 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     watchLoadFrame(frame);
     if (!scenario) return;
     const sample = sampleNow();
+    if (play.scenario === 'response') {
+      const other = G.players.find(p => !p.local)?.obj;
+      const pos = other?.position;
+      sample.response = { pressed, root: lab.drawing && other?.visible && pos ? [pos.x, pos.z] : null };
+    }
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;

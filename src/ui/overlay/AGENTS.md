@@ -57,6 +57,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - **Every slot has clear pixels on its four sides** (`GUTTER` in `atlas.ts`), those along the atlas's own edges too: a
   picture there was sampled past its edge with its own row again, and the guide's tabs had a top edge up to 22 levels
   lighter wherever a repack put them there (`lab guidewalk --still`).
+- **Retry the world's rows once when a paint requests a repack** (`layoutWorldRows`). In co-op the 74 by 57
+  Idle header could be the first paint that needed a new shelf. Waiting for the next frame left just its life bar.
+  Rebuild all the rows together since packing again can move their texture coordinates.
 - **A nearly full atlas is packed again before a text is refused** (`NEAR_FULL` in `atlas.ts`: under a tenth of its
   side left below the last shelf, with the repack's spare area given back). Packed again only once a slot was
   refused (`full`), the text refused was drawn blank for a frame: Create room's first text after the guide walked

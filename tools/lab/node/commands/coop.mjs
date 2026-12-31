@@ -27,7 +27,7 @@ export default {
       kind: 'list',
       usage: 'a,b',
       choices: [
-        'walk', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike',
+        'walk', 'response', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike',
           'throws', 'wave', 'ping',
         'down-touch',
         'chess', 'chess-chair', 'chess-drag',
@@ -64,7 +64,7 @@ export default {
         'versus', 'ai-heroes',
       ],
       help:
-        'the scenarios (all the hero can play by default): walk, foes, shoot, evade (a ranger or a mage), dodge, ' +
+        'response (opt in, key to remote draw), or the usual scenarios: walk, foes, shoot, evade (ranger or mage), ' +
         "betas alone: a beta feature (the castle) goes by the host's choice for the whole party, which nobody " +
         'in it can change (its canary the guest deaf to it); ' +
         'castle alone: take the party into Highwarden and back, checking the folk on arrival and partners in ' +

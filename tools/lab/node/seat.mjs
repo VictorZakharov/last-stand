@@ -4,6 +4,7 @@
 import { createRequire } from 'node:module';
 import { mulberry } from '../../../src/util.ts';
 import { RelayTargets } from '../../../src/net/relayTargets.ts';
+import { WorldStreams } from '../../../src/net/worldDelta.ts';
 
 const { WebSocket } = createRequire(new URL('../../../server/relay/package.json', import.meta.url))('ws');
 
@@ -135,7 +136,8 @@ export class Seat {
       query.set('max', String(max));
     }
     const url = `ws://127.0.0.1:${this.port}/room/${APP}/${this.code}?${query}`;
-    const socket = new WebSocket(url, { headers: { Origin: ORIGIN } });
+    const socket = new WebSocket(url + '&world=1', { headers: { Origin: ORIGIN } });
+    const streams = new WorldStreams();
     this.socket = socket;
     const targets = this.targets = new RelayTargets();
     return new Promise((resolve, reject) => {
@@ -145,7 +147,14 @@ export class Seat {
         done(value);
       };
       socket.on('error', (error) => settle(reject, error));
-      socket.on('message', (raw) => {
+      socket.on('message', (raw, binary) => {
+        if (binary) {
+          if (socket !== this.socket) return;
+          const packet = streams.read(raw);
+          if (!packet?.d.s) throw Error('an unreadable dedicated world reached a seat');
+          this.got(JSON.stringify(packet), raw.length);
+          return;
+        }
         const text = raw.toString();
         if (text.startsWith('{"t":"hi"')) {
           const hi = JSON.parse(text);
