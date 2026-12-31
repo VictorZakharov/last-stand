@@ -49,7 +49,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     const controls = new CleaveInputs(label, false, true);
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
-    let depth = 0, air = 0, flight = 0, bump = 0, velocity = 0, previous = 0;
+    let depth = 0, air = 0, flight = 0, gap = 0, bump = 0, velocity = 0, previous = 0;
     let worst = '';
     let kneeSpeed = 0, kneeFrame = 0, angleL = 0, angleR = 0;
     const steps: string[] = [];
@@ -101,6 +101,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       }
       air = clearance > 0.02 ? air + 1 : 0;
       flight = Math.max(flight, air);
+      gap = Math.max(gap, clearance);
       const picture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [32, 44, 55, 69, 93].includes(f);
       if (options.pictures && picture) {
         // The stair walls hide the legs from the side. Hide the masonry only for this picture.
@@ -116,12 +117,16 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     lines.push(`${label} quickest knee ${(kneeSpeed * 180 / Math.PI).toFixed(1)} deg at ${kneeFrame}`);
     if (kneeSpeed > Math.PI / 10) lines.push(`${label} bends ${steps.slice(Math.max(0, kneeFrame - 3), kneeFrame + 3).join(', ')}`);
     lines.push(`${label} sole below tread ${(depth * 100).toFixed(1)} cm at ${worst}, `
-      + `both boots up ${flight} frames, peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
+      + `both boots up ${flight} frames, highest gap ${(gap * 100).toFixed(1)} cm, peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
     lines.push(`${label}: ${f} frames, ${rise.toFixed(2)} m, least distance below hip (m): knee ${(-knee).toFixed(2)}, `
       + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
     if (!(Math.abs(rise - height) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
     if (![knee, ankle, rear, closest, extension].every(Number.isFinite)) problems.push(label + ' incomplete stride');
     if (extension < ROM['hip.flexion'][0] - 5) problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees`);
+    if (lab.player.cls.id === 'warrior') {
+      if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
+      if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
+    }
     // The knee can come level with the hip on a high step. The heel must stay well below it,
     // particularly on descent, and the shin should never fold right back against the thigh.
     const folded = ankle > -0.25 || (down && rear > -0.32) || knee > 0.05 || closest < 0.35;
