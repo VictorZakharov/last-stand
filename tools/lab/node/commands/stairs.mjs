@@ -9,7 +9,7 @@ export default {
   options: {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'ranger' },
-    pictures: { kind: 'switch', help: 'picture the stride on the Sunken Stair' },
+    pictures: { kind: 'switch', help: 'picture the stride on the Hall of Heroes steps from the side and above' },
     script: { kind: 'switch', help: 'build the hero with the script leg solver' },
     canary: { kind: 'switch', help: 'check that a leg folded into the torso is caught' },
   },

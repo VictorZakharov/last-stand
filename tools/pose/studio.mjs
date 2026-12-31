@@ -8,7 +8,7 @@ import { HERE, OUT, ROOT } from './places.mjs';
 /** the page's server's port (the next free one where another studio has it) */
 const PORT = 5290;
 /** the page: a picture's height in pixels is the window's */
-const WINDOW = { width: 900, height: 720 };
+const WINDOW = process.env.POSE_SMALL === '1' ? { width: 600, height: 480 } : { width: 900, height: 720 };
 /** how long the page may take to come up, and a motion to play (ms) */
 const MOST = 90_000;
 /** what a browser asks of any page by itself */

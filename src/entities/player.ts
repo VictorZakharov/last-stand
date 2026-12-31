@@ -12,6 +12,7 @@ const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { paceToStop, QUICK, stepVelocity, WEIGHTY, type Footing } from './movement';
+import { hallPace, hallStride } from './hallSteps';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
@@ -1422,6 +1423,7 @@ export class Player {
     // and a push the other way, `entities/movement.ts`)
     this.goal.set(tx, 0, tz);
     if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
+    if (G.arena.place === 'village' && !G.arena.room && !this.dash) hallPace(this.pos, this.goal);
     this.slowForWall(this.goal);
     stepVelocity(this.vel, this.goal, dt, this.footing);
     this.steered = true;
@@ -2897,6 +2899,8 @@ export class Player {
       const resting = bedPose(this.model, seat, t);
       const idle = this.standsIdle(move, action);
       const blow = this.sceneStep || this.scenePose || this.inScene ? null : this.incoming;
+      if (this.model.joints) hallStride(this.model.joints, this.pos, this.vel, this.facing, owed,
+        G.arena.place === 'village' && !G.arena.room && !this.dash && !seat && dead < 0 && !scenePose && !this.lift);
       this.animateModel({
         giantHands: this.giantHands,
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
