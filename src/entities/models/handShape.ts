@@ -840,7 +840,7 @@ const TIP_WARM: [number, number, number] = [1.04, 0.9, 0.87];
  *  joint and up its side (shares of the digit's width), and its colour, a little darker and redder (multiplying the
  *  skin's: much darker, the joints read as bruised, part of "a hand of 90 year old") */
 const KNUCKLE_SKIN = { along: 0.75, side: 0.35 };
-const KNUCKLE_TINT: [number, number, number] = [0.92, 0.86, 0.85];
+const KNUCKLE_TINT: [number, number, number] = [0.96, 0.76, 0.73];
 
 /** How much of the wrinkled skin over a finger joint's back the point is in (0 to 1): over each finger's two outer
  *  joints and the thumb's, the knuckles the glove leaves bare. Skin even all along the fingers read as plastic (#425:
@@ -848,13 +848,18 @@ const KNUCKLE_TINT: [number, number, number] = [0.92, 0.86, 0.85];
 function knuckleSkinAt(digits: DigitShape[], frames: Float64Array[][], x: number, y: number, z: number): number {
   let most = 0;
   digits.forEach((digit, i) => {
-    for (const n of [1, 2]) {
+    for (let n = 1; n <= 2; n++) {
       const e = frames[i][n];
+      // A joint's crease ends at the sides of its own finger. Without the
+      // transverse falloff the little finger painted a stripe across all four.
+      const across = (e[0] * x + e[4] * y + e[8] * z + e[12]) / digit.width;
+      if (Math.abs(across) >= 1.1) continue;
       const ly = e[1] * x + e[5] * y + e[9] * z + e[13];
       const lz = e[2] * x + e[6] * y + e[10] * z + e[14];
-      const along = ly / (digit.width * KNUCKLE_SKIN.along);
+      if (lz < 0 || lz > 1.3 * digit.width) continue;
+      const along = ly / (digit.width * KNUCKLE_SKIN.along) + 0.24 * across * across;
       const back = clamp(lz / (digit.width * KNUCKLE_SKIN.side), 0, 1);
-      most = Math.max(most, Math.exp(-along * along) * back);
+      most = Math.max(most, Math.exp(-along * along) * back * (1 - (across / 1.1) ** 2));
     }
   });
   return most;
@@ -1232,11 +1237,11 @@ function nailShade(along: number, out: number): [number, number, number] {
   const moon = Math.max(0, 1 - Math.abs(along - NAIL_MOON) / NAIL_FOLD) * (1 - out * out);
   const free = clamp((along - (1 - NAIL_FREE)) / NAIL_FREE, 0, 1);
   const side = Math.max(0, out - 0.7) / 0.3;
-  const dark = 1 - 0.32 * fold - 0.18 * side;
+  const dark = 1 - 0.34 * fold - 0.24 * side;
   return [
-    dark * (1 + 0.06 * moon + 0.1 * free),
-    dark * (0.95 + 0.1 * moon + 0.16 * free),
-    dark * (0.93 + 0.1 * moon + 0.18 * free),
+    dark * (1 + 0.06 * moon + 0.18 * free),
+    dark * (0.93 + 0.16 * moon + 0.32 * free),
+    dark * (0.91 + 0.15 * moon + 0.3 * free),
   ];
 }
 

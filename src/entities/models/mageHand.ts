@@ -53,10 +53,10 @@ function* fingerMaps(): Generator<void, PBRCanvases, undefined> {
           g.stroke();
         };
         const fine = Math.abs(j) > 1;
-        fold(c, -1.6, '#fff8e995', 1.5);
-        fold(c, 0, fine ? '#79362639' : '#70332772', fine ? 1.1 : 1.65);
-        fold(n, -1, '#804bf5', 1.7);
-        fold(n, 1, '#80b5f5', 1.7);
+        fold(c, -1.6, '#fff8e954', 1.3);
+        fold(c, 0, fine ? '#79362626' : '#70332759', fine ? 1 : 1.45);
+        fold(n, -1, '#8058f5', 1.4);
+        fold(n, 1, '#80a8f5', 1.4);
         fold(r, 0, '#fafafa', 3);
       }
     }
@@ -309,6 +309,6 @@ export function mageHand(h: Hand): void {
     } else wristSkin(mat);
   }
   const nail = h.nails.material as LitMaterial;
-  nail.color.multiplyScalar(1.24);
-  nail.roughness = 0.36;
+  nail.color.multiplyScalar(1.12);
+  nail.roughness = 0.48;
 }
