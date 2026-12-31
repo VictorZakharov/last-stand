@@ -6,6 +6,7 @@ The README's and the home page's screenshots (where else pictures may be committ
 - **Who shows which:** the README's grid is `stag`, `dusk`, `twins`, `bertram`, `chess`, `home`, `versus`, `castle` and `keep`; further down it shows `hall`, `crossbow` (under the Ranger), `kitchen`, `gallery` and `armoury`. A grid caption is one short line in `<sub>`: longer, they wrap, the pictures of a row stand uneven and the grid runs off a phone's screen. The home page (`index.html`) shows `forest`, `party` and `village`. `deep` (the Trials' cavern) is taken too and shown nowhere: `versus` took its place in the grid.
 - **The key diagrams** (`keys-<class>.png`) are `npm run icons -- keys`, read from the classes' data (`tools/icons/README.md`).
 - **The home page** (`landing.jpg`) is the 1200 × 630 link preview, made by `npm run lab -- landing` after a build and copied here from `tools/lab/out/landing`. The game at /play retains its own picture.
+- **The hero cards** use `npm run lab -- herolooks --cards --cold --screen 1024x1024@1`. Copy the three `hero-<class>.webp` pictures from `tools/lab/out/herolooks` here. The studio uses the first look for each hero. It draws them against black and white and uses the Guide's matte to let the sky show through. Check the crop and name on each card with `npm run lab -- landing` after a build.
 
 What a picture is for:
 

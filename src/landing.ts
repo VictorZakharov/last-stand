@@ -1,5 +1,5 @@
 // The public home page. Keep the engine, player storage, and heartbeat out of this entry.
-import { installMagic } from './landingMagic';
+import { installParallax } from './landingParallax';
 import { installGallery } from './landingGallery';
 
 declare const __DEV_TOOLS__: boolean;
@@ -210,7 +210,7 @@ guide.onclick = event => {
 };
 
 installGallery(get('#gallery'), [...document.querySelectorAll<HTMLButtonElement>('.shots button')]);
-installMagic(get('.hero'), get('.company'));
+installParallax(get('.hero'), get('.company'));
 
 // Leave navigation to the link. Where supported, the browser moves our crest directly onto
 // the real loader in /play, keeping the rest of the page visible while the document arrives.

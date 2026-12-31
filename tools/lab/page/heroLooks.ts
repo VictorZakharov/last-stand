@@ -36,6 +36,7 @@ import { cameraOn, countsOf, shoot, studio, studioPicture, type Shot } from './s
 
 /** Class and colour combinations for appearance checks. */
 export interface HeroLooksOptions {
+  cards?: boolean;
   /** the classes to read (every class by default) */
   classes?: string[];
   switches?: boolean;
@@ -998,6 +999,7 @@ export async function heroLooks(lab: Lab, options: HeroLooksOptions): Promise<Re
       ? { view: 'third' }
       : {}
   );
+  if (options.cards) return (await import('./heroCards')).heroCards(lab);
   if (options.orb || options.lantern) return beltFilm(lab, options.orb ? 'Orb' : 'Lantern', !!options.canary);
   if (options.brims) return brims(lab, !!options.canary);
   if (options.wardrobe || options.regalia || jewelry) return wardrobe(lab, jewelry, options.regalia);

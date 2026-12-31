@@ -25,6 +25,8 @@ $cut: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px),
 * { box-sizing: border-box; }
 html { color-scheme: dark; scroll-padding-top: 96px; }
 body {
+  --cursor-hand-art: url('./pointing-hand.svg');
+  --cursor-hand: var(--cursor-hand-art) 11 2, pointer;
   margin: 0;
   color: $ink;
   background: $ground;
@@ -208,15 +210,6 @@ nav [aria-current]::after {
       transform: translate3d(calc(var(--dx) * var(--depth)), calc(var(--dy) * var(--depth)), 0);
     }
   }
-}
-// (its light is premultiplied, with its brightness for alpha: that screens the page without a blend mode)
-.magic {
-  position: fixed;
-  pointer-events: none;
-  z-index: 5;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
@@ -412,16 +405,14 @@ h2 {
       filter: hue-rotate(var(--hue)) saturate(.8);
     }
   }
-  .portrait {
-    top: 11%;
-    height: 191%;
-    width: 64%;
-    left: 18%;
-    mask-image: linear-gradient(90deg, transparent, black 6% 94%, transparent);
+  .painting img {
+    position: absolute;
+    width: 84%;
+    height: auto;
+    left: 8%;
+    top: -11%;
+    mask-image: linear-gradient(90deg, transparent, black 10% 90%, transparent);
   }
-  .mage .portrait { left: 7%; }
-  .ranger .portrait { left: 29%; background-position: right top; }
-  .warrior .portrait { width: 72%; left: 12%; background-position: 49% top; }
   h3 {
     color: #ffebbe;
     font-size: clamp(27px, 2.55vw, 40px);

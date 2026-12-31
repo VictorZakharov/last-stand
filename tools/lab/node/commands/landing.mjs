@@ -26,7 +26,8 @@ function headerLinksFit() {
     const box = link.getBoundingClientRect();
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     return box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth
-      && link.querySelector('svg')?.getBoundingClientRect().width > 0 && link.contains(hit);
+      && link.querySelector('svg')?.getBoundingClientRect().width > 0 && link.contains(hit)
+      && getComputedStyle(hit).cursor.endsWith(' 11 2, pointer');
   });
 }
 
@@ -77,6 +78,8 @@ async function offlineRoutes(page, url) {
       await checkFonts(tab, 'offline');
     }
   }
+  // The response is all we need here. Close the offline tab before it boots the game during browser shutdown.
+  await tab.close();
   console.log('Offline home and installed game returned their own pages.');
 }
 
@@ -244,14 +247,25 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
     arrow.style.cssText = 'position:fixed;z-index:8;width:32px;height:32px;pointer-events:none';
     document.body.append(arrow);
     document.addEventListener('pointermove', event => {
-      arrow.style.left = event.clientX - 3 + 'px';
-      arrow.style.top = event.clientY - 2 + 'px';
-      arrow.style.background = event.target.closest('a,button') ? 'var(--cursor-hand-art)' : 'var(--cursor-art)';
+      const cursor = getComputedStyle(event.target).cursor.match(/^(url\(.*\)) (\d+) (\d+),/);
+      arrow.hidden = !cursor;
+      if (!cursor) return;
+      arrow.style.left = event.clientX - Number(cursor[2]) + 'px';
+      arrow.style.top = event.clientY - Number(cursor[3]) + 'px';
+      arrow.style.backgroundImage = cursor[1];
     });
     document.addEventListener('click', () => arrow.remove(), { once: true });
   });
   const recording = launchOnly ? null : await startFilm(page, { full: true });
-  if (!phone) await page.mouse.move(650, 470);
+  if (!phone && !launchOnly) {
+    await page.mouse.move(300, 120);
+    for (const link of await page.locator('header .socials a').all()) {
+      const box = await link.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 20 });
+      await wait(450);
+    }
+    await page.mouse.move(300, 120, { steps: 20 });
+  }
   const start = Date.now();
   while (!phone && !launchOnly && Date.now() - start < 4000) {
     const t = (Date.now() - start) * Math.PI / 2000;
@@ -263,10 +277,10 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   if (
     !phone &&
     !launchOnly &&
-    (!(await page.locator('.wake').count()) ||
+    (await page.locator('.magic, .wake').count() ||
       !(await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx'))))
   ) {
-    throw Error('Mouse moved without a wake or parallax');
+    throw Error('Expected banner parallax without a mouse trail');
   }
   // Films end on the real inline scene. The focused launch check also starts the game.
   if (!launchOnly)
@@ -396,6 +410,15 @@ async function checkHome(page, url, { canary, film }) {
     }
   });
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    const hand = getComputedStyle(document.querySelector('header .socials a')).cursor;
+    const image = new Image();
+    image.src = hand.match(/^url\("(.*)"\)/)?.[1] ?? '';
+    await image.decode();
+    if (image.naturalWidth !== 32 || image.naturalHeight !== 32) throw Error('Missing pointing hand');
+    const cards = document.querySelectorAll('.classes .painting img');
+    if (new Set(Array.from(cards, card => card.src)).size !== 3) throw Error('Expected three hero portraits');
+  });
   await page.evaluate(() => Promise.all([...document.images].filter((image) => image.src).map((image) => {
     image.loading = 'eager';
     return image.decode();
@@ -457,11 +480,13 @@ async function checkHome(page, url, { canary, film }) {
   await page.locator('#account').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#account').waitFor({ state: 'hidden' });
-  if (await page.locator('.wake').count()) failures.push('magic trail with reduced motion');
+  if (await page.locator('.magic, .wake').count()) failures.push('magic trail with reduced motion');
   await page.click('#guide');
   await page.locator('#instructions[open] a.play').waitFor();
   await page.click('#instructions .close');
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('.classes').screenshot({ path: join(folder, 'classes.png') });
+  await page.locator('#news li:has(use[href="#party"])').screenshot({ path: join(folder, 'village.png') });
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator('.shots button').first().click();
   const full = page.locator('#gallery img[aria-hidden="false"]');
@@ -575,7 +600,10 @@ export default {
     const { StaticHost } = await import('../staticHost.mjs');
     const host = new StaticHost('/last-stand/');
     host.serve(join(REPO, 'dist'));
-    const browser = await launchBrowser({ nativeNavigation: true });
+    // After a film on Windows, Edge exited but Playwright stalled removing its temporary profile.
+    // Keep the browser profile as the lab's sessions do. Each visit still gets a fresh context.
+    const profile = options.film && process.platform === 'win32' ? join(OUT, 'profiles', 'landing-film') : null;
+    const browser = await launchBrowser({ nativeNavigation: true, profile });
     try {
       const url = await host.start();
       if (options.fonts) {
@@ -592,7 +620,11 @@ export default {
         return 0;
       }
       const context = await browser.newContext({ reducedMotion: 'reduce' });
-      return await checkHome(await context.newPage(), url, options);
+      try {
+        return await checkHome(await context.newPage(), url, options);
+      } finally {
+        await context.close();
+      }
     } finally {
       await browser.close();
       await host.close();

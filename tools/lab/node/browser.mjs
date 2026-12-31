@@ -91,9 +91,9 @@ export function takeKeptContext(browser) {
  * eight sessions made every map again and compiled every program, each taking 45 to 55 s, eight at once, where a
  * boot on a kept one takes 10.
  */
-async function launchOnProfile(profile, channel, contextOptions, scale) {
+async function launchOnProfile(profile, channel, contextOptions, args) {
   try {
-    const options = { headless: true, channel, args: [...gpuArgs(), ...scaleArgs(scale)], ...contextOptions };
+    const options = { headless: true, channel, args, ...contextOptions };
     const context = await chromium.launchPersistentContext(profile, options);
     // (the page it opens with closed: two pages alive at once, one loses the focus)
     for (const page of context.pages()) await page.close();
@@ -125,12 +125,12 @@ export async function launchBrowser(options = {}) {
   const failures = [];
   for (const channel of CHANNELS) {
     try {
-      const kept = profile ? await launchOnProfile(profile, channel, contextOptions, scale) : null;
       const args = [...gpuArgs(), ...scaleArgs(scale), ...extraArgs];
       // Playwright disables PaintHolding and RenderDocument. With its defaults a cross-document
       // transition never gets pagereveal, even with both pages visible. Use Chrome's normal
       // navigation for that check, overriding the disabled list only on this browser.
       if (nativeNavigation) args.push('--disable-features=Translate');
+      const kept = profile ? await launchOnProfile(profile, channel, contextOptions, args) : null;
       const browser = kept ?? await chromium.launch({ headless: true, channel, args });
       OPEN_BROWSERS.add(browser);
       browser.on('disconnected', () => OPEN_BROWSERS.delete(browser));
