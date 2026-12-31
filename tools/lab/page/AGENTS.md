@@ -291,6 +291,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   The last run repeats the first to expose thermal drift. A compiling pipeline invalidates the comparison.
   `--backdrop` times the road present, its children hidden and the original frame restored. It estimates
   an upper bound for road culling savings. Only the runs with the road in view represent play.
+  With `--census`, also omit the dais heroes, forge, fountain neighbours and meadow in turn just
+  during rendering. Compare the full runs at both ends for drift.
 - `shop.ts`, `shopDay.ts`: `lab shop`'s measure (its rays, its day, its costs and canary) is
   [`commands/shop.md`](../commands/shop.md): read it before changing it.
 - `storageReads.ts`: `perf` wraps `localStorage.getItem` once to count each key and fails a phase reading on

@@ -436,7 +436,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     problems.push(...check.problems);
   }
   if (command.depths) lines.push(...await compareDepths());
-  else if (command.backdrop) lines.push(...await compareBackdrop());
+  else if (command.backdrop) lines.push(...await compareBackdrop(!!command.census));
   else if (command.realtime) lines.push(await villagePace());
   return { text: lines.join('\n'), problems, moments: [pictured],
     counts: { measured: frames.length, ...uploads?.counts }, replay: motion?.replay, frameDetails: motion?.details };

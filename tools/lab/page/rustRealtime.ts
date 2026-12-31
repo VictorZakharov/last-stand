@@ -2,11 +2,12 @@
 import { qualityLevel, qualitySetting } from '../../../src/core/quality';
 import { RUST } from '../../../src/engine';
 import { TUNE } from '../../../src/engine/globals';
+import type { Node } from '../../../src/engine/api/index.ts';
 import { G } from '../../../src/state';
 import { timingRange } from './rustSamples';
 
 /** Measure the most that culling road scenery could save. Leave the crossing live. */
-export async function compareBackdrop(): Promise<string[]> {
+export async function compareBackdrop(census = false): Promise<string[]> {
   const road = G.arena.roomOf('wagon').group;
   const level = qualityLevel();
   const pieces = road.children.filter(node => node.visible);
@@ -22,7 +23,22 @@ export async function compareBackdrop(): Promise<string[]> {
   } finally {
     for (const piece of pieces) piece.visible = true;
   }
-  return ['  with road' + first, '  without road' + without, '  restored' + await villagePace()];
+  const rows = ['  with road' + first, '  without road' + without];
+  if (census) {
+    const village = G.arena.groupOf('village');
+    const groups: [string, Node[]][] = [
+      ['dais', G.scene.children.filter(node => node !== G.player.obj && node.name.startsWith('hero '))],
+      ['smith', village.children.filter(node => /^(donkey|donkey cart|swords and men|forge)$/.test(node.name))],
+      ['square', village.children.filter(node => /^(Alys|Edwin|Fountain neighbour )/.test(node.name))],
+      ['meadow', [G.arena.village.meadow]],
+    ];
+    for (const [name, nodes] of groups) {
+      if (!nodes.some(node => node.visible)) continue;
+      rows.push('  without ' + name + await villagePace(nodes));
+    }
+  }
+  rows.push('  restored' + await villagePace());
+  return rows;
 }
 
 /** Compare pass combinations and repeat the original as a check on drift. */
@@ -52,12 +68,13 @@ export async function compareDepths(): Promise<string[]> {
 }
 
 /** Count main scene frames the engine drew, excluding browser refreshes the game's GPU fence let go. */
-export async function villagePace(): Promise<string> {
+export async function villagePace(omit: Node[] = []): Promise<string> {
   const bridge = RUST.bridge;
   if (!bridge || !window.__holdFrameFence) throw new Error('rust --realtime needs the engine and frame fence');
   const clock = window.__labClock;
   const draw = bridge.draw;
   const times: number[] = [];
+  let triangles = 0, draws = 0;
   const levels = new Set<string>();
   const start = clock.realNow();
   // Leave the first three seconds out, including the jump from the lab clock and any work the picture queued.
@@ -65,16 +82,23 @@ export async function villagePace(): Promise<string> {
   let last = -1;
   try {
     bridge.draw = function (...args) {
-      const result = draw.apply(this, args);
-      if (args[0] === G.scene && clock.t !== last) {
-        last = clock.t;
-        const now = clock.realNow();
-        if (now >= from) {
-          times.push(now);
-          levels.add(qualityLevel());
+      const skipped = omit.length && args[0] === G.scene ? omit.filter(node => node.visible) : [];
+      for (const node of skipped) node.visible = false;
+      try {
+        return draw.apply(this, args);
+      } finally {
+        for (const node of skipped) node.visible = true;
+        if (args[0] === G.scene && clock.t !== last) {
+          last = clock.t;
+          const now = clock.realNow();
+          if (now >= from) {
+            times.push(now);
+            triangles += bridge.stats.triangles;
+            draws += bridge.stats.draws;
+            levels.add(qualityLevel());
+          }
         }
       }
-      return result;
     };
     window.__holdFrameFence(false);
     clock.mode = 'real';
@@ -91,5 +115,6 @@ export async function villagePace(): Promise<string> {
   const intervals = times.slice(1).map((time, index) => time - times[index]);
   const seconds = (times[times.length - 1] - times[0]) / 1000;
   return `  live scene: ${(intervals.length / seconds).toFixed(1)} FPS (${intervals.length} intervals in `
-    + `${seconds.toFixed(2)} s, ${timingRange(intervals)}, ${qualitySetting()} at ${[...levels].join(' then ')})`;
+    + `${seconds.toFixed(2)} s, ${timingRange(intervals)}, ${qualitySetting()} at ${[...levels].join(' then ')}, `
+    + `${Math.round(draws / times.length)} draws, ${Math.round(triangles / times.length)} triangles)`;
 }
