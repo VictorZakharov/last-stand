@@ -52,7 +52,8 @@ export function describeResponse(host, guest, frameMs) {
     line: line + `\n  combat position: ${positions.length} starts, ${median} ms median, ` +
       `max visual offset ${Math.round(split * 100)} cm\n` +
       `  input to local draw: ${local.length} starts, ${Math.round(local[Math.ceil(local.length / 2) - 1])} ms median`,
-    problem: problem ?? (positions.length !== 2 * PRESSES ? 'missing a combat position' : null),
+    problem: problem ?? (positions.length !== 2 * PRESSES || local.length !== 2 * PRESSES
+      ? 'missing a combat position or local draw' : null),
   };
 }
 
@@ -92,6 +93,12 @@ export function reactions(role, own, other, frameMs) {
   }
   const medians = [0, 1, 2].map(i => rows.map(r => r[i]).sort((a, b) => a - b)[1]);
   const blink = own.some(s => s.acts.self.landed.includes('blink'));
+  const tail = other.slice(300);
+  const cast = tail.findIndex(s => s.roots?.partner && s.acts.partner?.shown === 'cast');
+  const dash = tail.findIndex(s => s.acts.partner?.landed.includes('blink'));
+  if (blink && (cast < 0 || dash < cast)) problems.push(`${role} didn't show and replay Veilstep`);
+  const blinkPose = blink ? `blink pose / fire ${Math.round((cast + 1) * frameMs)} / ` +
+    `${Math.round((dash + 1) * frameMs)} ms, ` : '';
   const origin = other[299]?.roots?.partner;
   const dodge = other.slice(300).findIndex(s => {
     const p = s.roots?.partner;
@@ -100,7 +107,7 @@ export function reactions(role, own, other, frameMs) {
   if (dodge < 0) problems.push(`${role} never moved to dodge`);
   return {
     line: `${role}: input to partner pose / replay / fire ${medians.join(' / ')} ms (median of three), ` +
-      `${blink ? 'blink' : 'sidestep'} to remote movement ${Math.round((dodge + 1) * frameMs)} ms`,
+      blinkPose + `${blink ? 'blink' : 'sidestep'} to remote movement ${Math.round((dodge + 1) * frameMs)} ms`,
     problems,
   };
 }

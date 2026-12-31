@@ -1394,6 +1394,8 @@ export async function runCoop(side, options) {
       pair.steady(false);
       const samplesOf = (page) => callPage(page, 'coopSamples');
       const [hostSamples, guestSamples] = await Promise.all([side.page, guest].map(samplesOf));
+      if (name === 'reactions' && ![hostSamples, guestSamples].some(samples =>
+        samples.some(s => s.acts.self.landed.includes('blink')))) throw labError('reactions needs a mage to blink');
       const judged = judgeScenario({ name, about: about[name], host: hostSamples, guest: guestSamples, frameMs });
       lines.push(...judged.lines);
       // (a scenario's own canary, which must be caught: the belt's skulls, the Stag's stakes)

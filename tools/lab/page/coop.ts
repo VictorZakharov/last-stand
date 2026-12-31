@@ -1903,6 +1903,7 @@ let endTiming: (() => void) | undefined;
 let filmingResponses = false;
 const responsesFilm: string[] = [];
 
+/** Take the visible partner's recorded bow, spell or dodge at 30 frames per second. */
 export function coopResponsesFilm(): string[] {
   return responsesFilm.splice(0);
 }
@@ -2031,7 +2032,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (play.scenario === 'pressure' && Number.isFinite(sentAt - playerAt)) {
       sample.dispatch = { input: sentAt - inputAt, player: sentAt - playerAt };
     }
-    if (play.scenario === 'reactions' && lab.drawing) {
+    if (lab.drawing && ['response', 'walk', 'reactions'].includes(play.scenario)) {
       const partner = G.players.find(p => !p.local)!;
       const pos = partner.obj.position;
       sample.roots = { self: [G.player.obj.position.x, G.player.obj.position.z],
@@ -2041,12 +2042,6 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
         const at = new Vec3(pos.x, pos.y + 1, pos.z);
         responsesFilm.push(filmFrame(lab, { at, from: new Vec3(1, 0.4, -1), distance: 4.6, fov: 36 }));
       }
-    }
-    if (lab.drawing && (play.scenario === 'response' || play.scenario === 'walk')) {
-      const other = G.players.find(p => !p.local)?.obj;
-      const pos = other?.position;
-      const own = G.player.obj.position;
-      sample.roots = { self: [own.x, own.z], partner: other?.visible && pos ? [pos.x, pos.z] : null };
     }
     if (play.scenario === 'response') sample.response = { pressed, root: sample.roots?.partner ?? null };
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
