@@ -161,6 +161,15 @@ The road shares a gate with Wardenhollow and a bridge with Highwarden. The team,
   keep individual replies in the visitor's profile. Check the release at bad weather, a
   parting and a change of leader with `villageTalk.test.ts`.
 
+## Measuring the road
+
+`lab rust --village --realtime` counts draws over five seconds of real frames with GPU fences.
+Add `--depths --boot medium` to compare depth passes and opaque shaders in one boot.
+The final run repeats the first to expose thermal drift. Discard runs that compile pipelines.
+`--backdrop` measures the road, hides its children and restores the same view. The difference
+is an upper bound on savings from culling. Use the visible road for gameplay measurements.
+`--census` also hides the dais heroes, forge, fountain neighbours and meadow in turn while drawing.
+
 ## Map pages
 
 M opens on the local detail of either settlement, or the full map on the road between them. The gate, the waymarks and

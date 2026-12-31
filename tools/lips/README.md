@@ -34,8 +34,9 @@ Each row gives the exact `text`, `start` and `end` in seconds and an optional sp
 For a change of register or speed across a session, supply optional `pitch` and `pace` ratios (both default to 1).
 The splitter keeps existing MP3s. Set `STREET_OUT` to stage new takes outside the game while reviewing them.
 
-For a human reader, `node tools/lips/record.mjs tools/lips/out guard` turns the missing guard lines into
-`guard.html` in that folder. Open it locally in Chrome or Edge. Record and review one line at a time,
+An empty `missing.json` means every caption has a recording. For a role listed there, run
+`node tools/lips/record.mjs tools/lips/out ROLE` with its role name to prepare a human recording session.
+Open the resulting HTML locally in Chrome or Edge. Record and review one line at a time,
 then save the ZIP before closing the page. Extract it in a private folder and run the splitter above on
 `sessions.json`. The sheet never sends audio over the network.
 Listen at any reported noisy boundary and verify new takes before publishing.

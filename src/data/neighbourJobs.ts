@@ -299,34 +299,51 @@ const gateSergeant: Answers = {
 const guard: Answers = {
   title: 'Guard',
   work: [
-    "I know half the household by the sound of their heels.",
-    "I'm learning how many places a suit of mail can pinch.",
-    "I count the minutes to relief by the ache in my knees.",
-    "I keep my eyes moving. The rest of me can stand still.",
-    "I've been practising a nod you can see through a closed helm.",
+    "When I come off, remind me to tell you the odd little noises.",
+    "I’ve an eye on the bridge.",
+    "I can hear you coming even over the squeak of these hinges.",
+    "I’ll give you the names still due in when we change.",
+    "I can spare a word while it’s quiet.",
   ],
   advice: [
-    "I keep the middle of a doorway clear. People come through in a hurry.",
-    "I'd let a loaded porter take the stairs first.",
-    "I listen before I turn a blind corner in the keep.",
-    "I give a drawn blade two paces, even in friendly hands.",
-    "I keep to one side when the watch changes. Mind the spear ends.",
+    "Stand clear of the doors for me. They swing wide.",
+    "Stay on this side of me. I’ll hear you better.",
+    "Keep the way clear for me.",
+    "I’ll listen. Keep your eyes on the bend.",
+    "I like to hand over a short list.",
   ],
   reply: [
-    "Keep that way clear for me. My relief knows where to find me.",
-    "I'd welcome a word about the road, if you've just come in.",
-    "I have to keep my post. A little company is welcome.",
-    "Give me the space to turn without catching your sleeve.",
-    "I can see the approach from here. Take a moment for yourself.",
+    "I’ve been meaning to ask. How’s the road treating you?",
+    "I’ll listen. Anything to report?",
+    "Go on. I can hear you.",
+    "I recognise that tread. Where are you bound today?",
+    "Give me a moment. I’d rather keep all my fingers.",
   ],
   thanks: [
-    "I'll carry that to the end of my watch.",
-    "Most folk look straight through me. Much obliged.",
-    "We're glad of someone who remembers there's a face under the iron.",
-    "I stand a little taller hearing that.",
+    "I’m glad it’s you.",
+    "I’ve time yet. What else did you need?",
+    "I can spare a word while it’s quiet. Another thing before you go?",
+    "I’ll pass the word when they change the watch.",
     "That's the first kind word I've had through this visor.",
   ],
 };
+
+/** Keep each guard's five choices per topic in the same order on return
+ * visits. Only the sentry watching the bridge can see the river bend. */
+export function postAnswers(id: string, role: string): Answers {
+  if (role !== 'guard') return jobs[role];
+  const bridge = id === 'castle:guard:bridge';
+  const hall = id === 'castleKeep:guard:hall';
+  const armoury = id === 'castleKeep:guard:armoury';
+  const result = { ...guard, work: guard.work.slice(), advice: guard.advice.slice(), reply: guard.reply.slice() };
+  if (!bridge) {
+    result.work[1] = 'It’s been a long watch.';
+    result.advice[3] = 'If you’re looking for the clerk, try the scales.';
+  }
+  if (!hall) result.work[2] = 'I recognise that tread.';
+  if (!armoury) result.reply[4] = 'If you want a quiet word, now’s your chance.';
+  return result;
+}
 
 const hallKeeper: Answers = {
   title: 'Hall Keeper',

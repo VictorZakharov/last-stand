@@ -7,6 +7,7 @@ import { LINES } from '../../../src/data/castleLines.ts';
 import { driverReplies } from '../../../src/data/driverTalk.ts';
 import { dilemmas, lostButton } from '../../../src/data/neighbourDilemmas.ts';
 import { greetings } from '../../../src/data/neighbourGreetings.ts';
+import { postAnswers } from '../../../src/data/neighbourJobs.ts';
 import { news } from '../../../src/data/neighbourNews.ts';
 import { streetStories } from '../../../src/data/streetStories.ts';
 import { main } from '../cli.ts';
@@ -68,6 +69,27 @@ test('Odo has distinct curio, furniture and imminent delivery lines and one wago
   assert.equal(counter.filter(row => row.kind === 'order').length, 5);
   assert.equal(counter.filter(row => row.kind === 'wagon').length, 1);
   assert.ok(counter.every(row => row.role === 'odo'));
+});
+
+test('every guard can play all four topics, both handovers and their next-visit replies', async () => {
+  const { streetClip } = await fromGame<typeof import('../../../src/audio/streetClip.ts')>('audio/streetClip');
+  const { ask, answers } = dilemmas.guard;
+  const guards = new Map(rows.filter(r => r.role === 'guard').map(r => [r.id, r.female]));
+  assert.ok(guards.size >= 28);
+  for (const [id, female] of guards) {
+    const { work, advice, reply, thanks } = postAnswers(id, 'guard');
+    const lines = [...work, ...advice, ...reply, ...thanks, ask, ...answers.flatMap(a => [a.reply, a.recall])];
+    assert.equal(new Set(lines).size, 25);
+    assert.equal(work.some(s => s.includes('bridge')), id === 'castle:guard:bridge');
+    assert.equal(work.some(s => s.includes('hinges')), id === 'castleKeep:guard:hall');
+    for (const text of lines) {
+      assert.ok(has(id, text), id + ' missing from script: ' + text);
+      const clip = streetClip(id, female, text);
+      assert.ok(clip, id + ' missing recording: ' + text);
+      const stem = lineName('guard', text);
+      assert.ok(clip.url.includes(stem + '.webm') && clip.fallback.includes(stem + '.mp3'), id + ' wrong voice: ' + text);
+    }
+  }
 });
 
 test('every actor has recorded dialogue and every packaged take has a matching caption', async () => {

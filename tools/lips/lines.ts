@@ -6,7 +6,7 @@ import { LINES } from '../../src/data/castleLines.ts';
 import { driverReplies } from '../../src/data/driverTalk.ts';
 import { wordsOf } from '../../src/data/moods.ts';
 import { dilemmas, type Dilemma } from '../../src/data/neighbourDilemmas.ts';
-import { jobs } from '../../src/data/neighbourJobs.ts';
+import { postAnswers } from '../../src/data/neighbourJobs.ts';
 import { news } from '../../src/data/neighbourNews.ts';
 import { roadReports } from '../../src/data/roadTalk.ts';
 import { streetStories, type StreetStory } from '../../src/data/streetStories.ts';
@@ -46,7 +46,7 @@ function questions(actor: Neighbour, say: Say) {
     const second = book.concern(actor);
     if (second) advice(actor, second, say);
   }
-  const choices = driverReplies[id] ?? jobs[role];
+  const choices = driverReplies[id] ?? postAnswers(id, role);
   const topics: Topic[] = ['work', 'advice', 'reply', 'thanks'];
   for (const topic of topics) {
     for (const text of choices[topic]) say(actor, 'question', text);

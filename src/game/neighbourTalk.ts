@@ -4,7 +4,7 @@ import { volumeSettings } from '../core/audio';
 import { spendPress, wasPressed } from '../core/input';
 import { dilemmas, type Dilemma } from '../data/neighbourDilemmas';
 import { driverReplies } from '../data/driverTalk';
-import { jobs } from '../data/neighbourJobs';
+import { jobs, postAnswers } from '../data/neighbourJobs';
 import { Vec3 } from '../engine/api/index';
 import { saveProfile } from '../loot/profile';
 import { placeLife } from '../net/placeLife';
@@ -129,7 +129,7 @@ function reply(talk: Talk, topic: Question | 'leave', follow?: { words: string; 
   else if (topic === 'first' || topic === 'second') {
     if (previous) response = book.prepare(id, page => page.suggest(id, previous, topic === 'first' ? 1 : 2, clock));
   } else if (asking) response = { words: asking.ask };
-  else response = book.prepare(id, page => page.answer(id, topic, (driverReplies[id] ?? jobs[role])[topic], clock));
+  else response = book.prepare(id, page => page.answer(id, topic, (driverReplies[id] ?? postAnswers(id, role))[topic], clock));
   if (!response) return;
   talk.asking = asking;
   talk.thanks = topic === 'thanks';

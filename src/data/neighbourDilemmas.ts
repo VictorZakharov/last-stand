@@ -154,17 +154,17 @@ const gateSergeant: Dilemma = {
 };
 
 const guard: Dilemma = {
-  ask: 'My relief always asks if it’s been quiet. How much do you tell someone starting a long watch?',
+  ask: 'Have you got a moment? I like to hand over a short list.',
   answers: [
     {
-      label: 'What caught your eye',
-      reply: 'Even the little things, then. A loose shutter can sound a good deal like a boot on a stair.',
-      recall: 'You said to mention what caught my eye. It’s the small noises I’d want explained when I take over.',
+      label: 'Explain the noises',
+      reply: 'Aye. Saves you hunting ghosts all night.',
+      recall: 'The ironwork sings when it cools.',
     },
     {
-      label: 'What’s still to come',
-      reply: 'Who’s due back and which door they’ll want. Half the waiting is easier if you know what it’s for.',
-      recall: 'I remember your advice for my relief. Knowing who’s still out makes for a better watch.',
+      label: 'List late arrivals',
+      reply: 'I’ll give you the names still due in.',
+      recall: 'No sense keeping you guessing.',
     },
   ],
 };
