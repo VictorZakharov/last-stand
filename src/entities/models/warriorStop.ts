@@ -405,8 +405,14 @@ export class WarriorStop {
     const changed = this.running === released || opposite;
     this.step.copy(this.here).sub(this.was).multiplyScalar(1 / dt);
     const speed = this.step.dot(this.facing);
+    // Just before toe-off, waiting for the next plant can pull the back knee straight
+    // and then fold it in a frame. Finish this stride from the boot that is still back.
+    const trailing = released && this.running && speed > 3.5 && sides.some(side => {
+      const ankle = j[`ankle${side}`].getWorldPosition(new Vec3()).sub(this.here);
+      return ankle.dot(this.facing) < -0.42 && ankle.y > 0.15;
+    });
     if (!this.ready || this.step.length() > 16) this.reset();
-    else if (!this.recovery && !released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)) {
+    else if (!this.recovery && (trailing || (!released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)))) {
       this.recovery = new StrideRecovery(j, legs, ground, this.was, this.here, yaw, this.yaw);
       this.lastLoad = this.active?.style ?? balance(j, weapon, off, grip, gripL, shield, cased, two);
       this.active = undefined;

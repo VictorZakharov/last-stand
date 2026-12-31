@@ -52,6 +52,8 @@ class Boot {
   readonly knee = new Vec3();
   readonly native = new Vec3();
   readonly nativeTurn = new Quat();
+  readonly shown = new Vec3();
+  readonly shownTurn = new Quat();
   readonly sign: number;
   time = 0;
   duration = 0;
@@ -61,8 +63,8 @@ class Boot {
   constructor(readonly side: Side, readonly shape: FootShape) { this.sign = side === 'L' ? 1 : -1; }
   lift(duration: number, idle = false) {
     this.idle = idle;
-    this.from.copy(this.at);
-    this.lifted.copy(this.rotation);
+    this.from.copy(this.shown);
+    this.lifted.copy(this.shownTurn);
     this.duration = duration;
     this.time = 0;
     this.planted = 0;
@@ -95,13 +97,15 @@ export class StrideRecovery {
       const ankle = j[`ankle${side}`];
       ankle.getWorldPosition(boot.at).sub(here).applyQuaternion(reverse).add(last);
       ankle.getWorldQuaternion(boot.rotation).premultiply(reverse);
+      boot.shown.copy(boot.at);
+      boot.shownTurn.copy(boot.rotation);
       const front = new Vec3(0, 0, 1).applyQuaternion(boot.rotation);
       boot.yaw = Math.atan2(front.x, front.z);
       const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
       j[`knee${side}`].getWorldPosition(boot.knee).sub(hip).normalize().applyQuaternion(reverse);
       if (boot.at.y > this.floor(boot) + 0.012) {
         const ahead = boot.at.clone().sub(last).dot(new Vec3(Math.sin(previous), 0, Math.cos(previous)));
-        boot.lift(ahead > 0 ? 0.05 : 0.19);
+        boot.lift(ahead > 0 ? 0.083 : 0.19);
       }
       return boot;
     });
@@ -197,8 +201,8 @@ export class StrideRecovery {
       const k = smooth(t);
       boot.at.copy(boot.from).lerp(boot.target, k);
       boot.rotation.copy(boot.lifted).slerp(boot.aim, k);
-      const high = Math.min(0.067 + 0.058 * running, 0.035 + boot.from.distanceTo(boot.target) * 0.24);
-      boot.at.y = Math.max(boot.at.y, this.floor(boot)) + high * Math.sin(Math.PI * t) ** 1.3 * ease(boot.duration, 0.05, 0.15);
+      const high = Math.min(0.067 + 0.058 * running, 0.042 + boot.from.distanceTo(boot.target) * 0.24);
+      boot.at.y = Math.max(boot.at.y, this.floor(boot)) + high * Math.sin(Math.PI * t) ** 1.45 * ease(boot.duration, 0.05, 0.15);
       if (t === 1) {
         boot.duration = 0;
         boot.yaw = yaw + boot.sign * 0.11;
@@ -227,21 +231,18 @@ export class StrideRecovery {
       const angle = rotation.clone().slerp(boot.nativeTurn, weight);
       const pivot = new Vec3(0, -boot.shape.sole, boot.shape.toe).multiplyScalar(scale);
       const toe = pivot.clone().applyQuaternion(angle).add(target);
+      const roll = boot.duration ? 1 - ease(boot.time / boot.duration, 0, 0.32) : 1;
       for (let pass = 0; pass < 4; pass++) {
         reachArm(thigh, knee, j.P.thighL, j.P.shinL, j.hips.worldToLocal(target.clone()), pole, -1);
         ankle.quaternion.copy(knee.getWorldQuaternion(new Quat()).invert().multiply(angle));
         if (!clampAnkle(ankle.quaternion, side === 'L', true)) break;
-        // Roll about a planted toe. In the air the ankle leads instead. Pivoting about
-        // an airborne toe made his knee pop when the leg folded furthest.
+        // Keep the toe on the arc the step gave it, from its actual point of takeoff.
         ankle.getWorldQuaternion(angle);
         const tip = pivot.clone().applyQuaternion(angle);
-        if (!boot.duration) target.copy(toe).sub(tip);
-        else {
-          const floor = this.ground(target.x, target.z);
-          const clear = Math.min(0.025, Math.max(0, at.y - this.floor(boot)));
-          if (target.y + tip.y >= floor + clear) break;
-          target.y = floor + clear - tip.y;
-        }
+        const clear = Math.min(0.02, Math.max(0, toe.y - this.ground(toe.x, toe.z)));
+        const y = Math.max(target.y, this.ground(target.x, target.z) + clear - tip.y);
+        target.y = y;
+        target.lerp(toe.clone().sub(tip), roll);
       }
       const contact = contacts[i];
       contact.state = boot.duration ? 'timed' : 'plant';
@@ -250,6 +251,8 @@ export class StrideRecovery {
       contact.A.copy(boot.from);
       contact.B.copy(boot.target);
       ankle.getWorldPosition(contact.pos);
+      boot.shown.copy(contact.pos);
+      ankle.getWorldQuaternion(boot.shownTurn);
       contact.stance = boot.planted;
       contact.t = boot.duration ? boot.time / boot.duration : 0;
       contact.dur = boot.duration || dt;
