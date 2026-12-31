@@ -112,8 +112,8 @@ function stings(moth: Enemy | undefined, ring: Ring, damage: number): { cancel()
 foeFx({
   lunaEyes(id, x, z, aim) {
     const moth = enemyById(id);
-    // (a trunk or a pillar between them hides her eyes from him)
-    const takes = (pos: XZ, facing: number) => meetsEyes(pos, facing, x, z, aim) && lineClear(x, z, pos.x, pos.z, 0.05);
+    // (a trunk or a pillar between them hides her eyes from him, a stump or a mushroom doesn't)
+    const takes = (pos: XZ, facing: number) => meetsEyes(pos, facing, x, z, aim) && lineClear(x, z, pos.x, pos.z, 0.05, EYES.over);
     const stare = stareComes(x, z, EYES.warn, takes), drawn = lunaGaze(moth, x, z, aim, takes);
     until(moth, () => {
       forgetStare(stare);
@@ -125,7 +125,7 @@ foeFx({
     const from = new Vec3(x, 0, z), foe = enemyById(id) ?? null;
     for (const hero of heroesJudgedHere()) {
       if (!hero.active || !meetsEyes(hero.pos, hero.facing, x, z, aim)) continue;
-      if (!lineClear(x, z, hero.pos.x, hero.pos.z, 0.05)) continue;
+      if (!lineClear(x, z, hero.pos.x, hero.pos.z, 0.05, EYES.over)) continue;
       // (a raised shield covers his eyes as it covers the rest of him)
       if (hurtPlayer(hero, damage, 'vitality', from, { foe, attack: 'slam' }) > 0) hero.stunAfterGrace(EYES.daze);
     }

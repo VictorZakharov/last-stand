@@ -5,9 +5,11 @@ import type { FoeFile } from '../enemies';
 declare module '../enemies' { interface EnemyIds { lunaveil: true } }
 
 /** Wing Eyes: the painted eyes on her wings open for `warn` s, then flash. Whoever before her (`front` rad either side
- *  of her way) and within `reach` m has her within `half` rad of the way he looks is hurt and dazed. */
+ *  of her way) and within `reach` m has her within `half` rad of the way he looks is hurt and dazed. Nothing lower
+ *  than `over` m hides her eyes. */
 export const EYES = {
-  warn: 1.5, every: 2.1, stares: 1, more: 1, reach: 17, front: 1.45, half: 1.15, hurt: 0.8, daze: 1.1, weak: 2, colour: 0xffc46a,
+  warn: 1.5, every: 2.1, stares: 1, more: 1, reach: 17, front: 1.45, half: 1.15, over: 1.3,
+  hurt: 0.8, daze: 1.1, weak: 2, colour: 0xffc46a,
 };
 /** Flame Dance: she comes to a circle `radius` m round the hero (`come`), flies it (`fly`) shedding a band of dust
  *  `thick` of the radius wide with a gap `gap` rad either side of where she began, then fans it shut (`close`) down to
