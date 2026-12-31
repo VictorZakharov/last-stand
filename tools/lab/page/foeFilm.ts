@@ -7,7 +7,7 @@ import { Vec3 } from './sceneApi.ts';
 import type { Clip, Lab, Pictured, Tile } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
-import { DUST, MOONFALL } from '../../../src/data/foes/lunaveil';
+import { MOONFALL } from '../../../src/data/foes/lunaveil';
 import { G } from '../../../src/state';
 import { lineClear } from '../../../src/world/navigation';
 import { BOSS_FRAMES, FRAMES } from './foeFrames';
@@ -149,17 +149,16 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
             // The free camera idles the hero after every frame. Give the stick back to him.
             hero.idle = false;
             life = hero.life;
-            // Stands under her first gusts, so one is seen to strike; steps out of everything after.
-            return { aim: foe.pos, stick: moonfall.stick() ?? (overhead ? wings.stick() : null) ?? [0, 0] };
+            // Meets her eyes at her first stare, so it's seen to strike.
+            return { aim: foe.pos, stick: moonfall.stick() ?? wings.stick() ?? [0, 0] };
           }
           return {};
         }, () => {
           // The lab restores health before the next frame, so sample here.
           if (!showCycle) return;
           moonfall.look();
-          const hit = Math.max(0, life - hero.life);
-          lost += hit;
-          wings.look(hit);
+          lost += Math.max(0, life - hero.life);
+          wings.look();
         });
         clearOverFilm();
         vulnerable ||= foe.weak > 0;
@@ -184,8 +183,8 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     if (struck) await filmed(MOST.strike, () => !strikes(foe));
     if (showCycle && struck) {
       if (!vulnerable) faults.push('missed first heart opening');
-      if (!lost) faults.push('her first gusts passed over a hero who stood in them');
-      // Cross half life between casts. Pull up to see her lanes and the ground round him.
+      if (!lost) faults.push('her first stare passed over a hero who met it');
+      // Cross half life between casts. Pull up to see the ground round him.
       foe.takeDamage(foe.maxLife * 0.56, { from: hero.pos, type: 'physical' });
       overhead = true;
       view.look.copy(hero.pos).addScaledVector(way, 1.85);
@@ -193,13 +192,16 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
       view.pos.copy(view.look).addScaledVector(way, -10);
       view.pos.y += 13;
       holdSideView(view, rake, lamp);
-      const counts = [['swoop', 4], ['dust', 1 + DUST.pulses], ['moonfall', 2], ['gust', 6], ['moonfall', 2]] as const;
-      let caught = false;
-      for (const [name, events] of counts) {
-        // Dodge the first dive. Stand under the second, brought forward in her order.
-        if (caught && name === 'moonfall') foe.brain.lunaMove = 3;
-        moonfall.dodging = !caught;
-        wings.begin();
+      // Each got clear of, then each stood in, with the cocoon left to burst the first time and torn open the second.
+      const casts = [
+        ['cocoon', 2, true], ['ring', 0, true], ['moonfall', 2, true], ['eyes', 4, true],
+        ['cocoon', 2, false], ['ring', 0, false], ['moonfall', 2, false],
+      ] as const;
+      for (const [index, [name, events, dodging]] of casts.entries()) {
+        // (her second cocoon asked for: she spins one a fight)
+        if (index && name === 'cocoon') foe.brain.lunaSpin = 1;
+        moonfall.dodging = dodging;
+        wings.begin(dodging);
         const began = await filmed(150, () => strikes(foe));
         const move = foe.action;
         if (!began || !move) {
@@ -210,19 +212,17 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
         if (move.name !== name || move.events.length !== events) {
           faults.push(`expected ${name} with ${events} beats, got ${move.name} with ${move.events.length}`);
         }
-        if (name === 'gust') vulnerable = false;
         lost = 0;
         const start = hero.pos.clone();
-        const finished = await filmed(name === 'moonfall' ? MOONFALL_MOST : 300, () => !strikes(foe));
+        const finished = await filmed(MOONFALL_MOST, () => !strikes(foe));
         const travelled = start.distanceTo(hero.pos);
         sequence.push(`${travelled.toFixed(1)} m, ${Math.round(lost)} life lost`);
-        if (name === 'moonfall') {
-          faults.push(...moonfall.faults(lost));
-          caught = true;
-        } else faults.push(...wings.faults(name, lost));
-        if (!finished || move.events.some(event => !event.done)) faults.push(`${name} did not finish`);
+        if (name === 'moonfall') faults.push(...moonfall.faults(lost));
+        else faults.push(...wings.faults(name, lost));
+        const cutShort = name === 'cocoon' && !dodging;
+        if (!finished || !cutShort && move.events.some(event => !event.done)) faults.push(`${name} did not finish`);
       }
-      if (foe.bossPhase !== 1 || sequence[0] !== 'gust') faults.push('missed opening gusts or second phase');
+      if (foe.bossPhase !== 1 || sequence[0] !== 'eyes') faults.push('missed opening stare or second phase');
     }
     // (its attack's own way with it: the Stag comes at him in a charge)
     const walked = foe.pos.distanceTo(from);
@@ -238,7 +238,7 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     const came = walked >= WALKED || stays;
     const missing = [!came && 'never came', !struck && 'never struck', !died && 'never died'].filter(Boolean);
     const problems = missing.length ? [`${id}'s film: ${missing.join(', ')}`] : [];
-    if (id === 'lunaveil' && !vulnerable) problems.push('Lunaveil never exposed her heart after her gusts');
+    if (id === 'lunaveil' && !vulnerable) problems.push('Lunaveil never exposed her heart after her stare');
     const moves = sequence.length ? ' · ' + sequence.join(' → ') : '';
     return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line: line + moves,
       problems: [...problems, ...faults] };

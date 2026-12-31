@@ -28,7 +28,7 @@ const HIND = {
   root: [0.17, 0.1, 0.36], middle: [0.46, 0.28, 0.7], pale: [0.83, 0.62, 0.9], margin: [0.13, 0.2, 0.4],
 } as const;
 /** each wing's moon: where it lies, its radius (m), and the metres a whole u and a whole v are there */
-const EYES = {
+export const EYES = {
   fore: { u: 0.6, v: 0.43, radius: 0.4, along: 2.45, across: 1.75 },
   hind: { u: 0.6, v: 0.42, radius: 0.31, along: 1.9, across: 1.9 },
 } as const;

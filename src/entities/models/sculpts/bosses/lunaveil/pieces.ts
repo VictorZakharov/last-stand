@@ -1,13 +1,14 @@
 // Lunaveil, the Thornwood's queen of moths: a pale furred mantle, a banded abdomen, a small ivory mask between great
 // faceted eyes, a crescent for a crown. Everything here is made in the boss sculpt workers.
-import { Color, floats, Vec3, type Geometry, type Node, type Vec3Tuple } from '../../../../../engine/api/index.ts';
+import { Color, floats, Quat, Vec3, type Geometry, type Node, type Vec3Tuple } from '../../../../../engine/api/index.ts';
 import * as shapes from '../../../../../engine/api/shapes/index.ts';
 import { together } from '../../../form/forged';
 import { tinted, type Pieces } from '../../../form/pieces';
+import { EYES } from '../../../../../core/moonWing';
 import { taperTube } from '../../../shapes';
 import { Fur } from './fur';
 import { HOVER, mothRig, type MothRig } from './rig';
-import { forewing, hindwing } from './wings';
+import { eyeOn, forewing, hindwing } from './wings';
 
 const ink = 0x171128, night = 0x1d1c48, marine = 0x125a66, dusk = 0x4b3676;
 const gold = 0xe0a24a, pale = 0xffe0a6, ivory = 0xf6ecd6, pearl = 0xe3dcf2, lilac = 0x9c86c8;
@@ -227,8 +228,53 @@ const cage = (): Geometry => together([0, 1, 2, 3].flatMap((i): Geometry[] => {
   ];
 }));
 
+/** The eye that lights in the painted one on a wing: two rings and a pupil, lying on the wing and a little proud of it. */
+function litEye(side: 'fore' | 'hind'): Geometry {
+  const { out } = eyeOn(side), r = EYES[side].radius;
+  const parts = [
+    shapes.torus(r * 0.86, r * 0.085, 6, 34), shapes.torus(r * 0.52, r * 0.06, 6, 26),
+    shapes.sphere(1, 14, 8).scale(r * 0.24, r * 0.24, r * 0.1),
+  ].map(g => (g.index ? g.toNonIndexed() : g));
+  return together(parts).applyQuaternion(new Quat().setFromUnitVectors(new Vec3(0, 0, 1), out))
+    .translate(out.x * 0.045, out.y * 0.045, out.z * 0.045);
+}
+
+/** Her cocoon, its middle at her own: a husk of silk wound over and over, its loose ends standing off it. */
+const HUSK = { wide: 0.92, high: 1.5, middle: -0.1 };
+function husk(): Geometry {
+  const shell = shapes.sphere(1, 30, 22), p = shell.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);
+    // (narrowed towards its foot, and ridged where one winding lies over the last)
+    const wide = (1 - 0.2 * Math.max(0, -y)) * (1 + 0.025 * Math.sin(y * 26 + a * 2) + 0.02 * Math.sin(y * 17 - a * 3));
+    p.setXYZ(i, x * HUSK.wide * wide, y * HUSK.high + HUSK.middle, z * HUSK.wide * wide);
+  }
+  shell.computeVertexNormals();
+  const parts = [dye(shell.index ? shell.toNonIndexed() : shell, pearl)];
+  for (let i = 0; i < 9; i++) {
+    const tilt = 0.5 * Math.sin(i * 2.4), from = i * 1.7, base = -0.75 + 1.5 * i / 8;
+    const line = Array.from({ length: 15 }, (_, k): Vec3Tuple => {
+      const a = from + k / 14 * pi * 2.3, y = Math.max(-0.95, Math.min(0.95, base + tilt * Math.sin(a)));
+      const r = Math.sqrt(1 - y * y) * (1 - 0.2 * Math.max(0, -y)) * HUSK.wide * 1.02;
+      return [Math.cos(a) * r, y * HUSK.high + HUSK.middle, Math.sin(a) * r];
+    });
+    parts.push(dye(taperTube(line.map(at => new Vec3(...at)), () => 0.028, 42, 5), i % 3 ? ivory : lilac));
+  }
+  return together(parts);
+}
+
+/** ...and the floss round it. */
+function floss(): Geometry {
+  const fur = new Fur();
+  fur.coat(420, new Vec3(0, HUSK.middle, 0), new Vec3(HUSK.wide * 0.97, HUSK.high * 0.98, HUSK.wide * 0.97), (at, out, i) => ({
+    way: out.clone().add(new Vec3(-out.z * 1.6, 0.3 - share(i), out.x * 1.6)), long: 0.2 + 0.2 * share(i, 4), wide: 0.02,
+    droop: 0.2, root: pearl, tip: ivory,
+  }));
+  return fur.geometry();
+}
+
 export function sculpt(rig: MothRig = mothRig()): Pieces {
-  const { body, head, tail, tailEnd, heart, sides: [l, r] } = rig;
+  const { body, head, tail, tailEnd, heart, cocoon, sides: [l, r] } = rig;
   const piece = (on: Node, make: () => Geometry, mat = 'shell', twin?: Node) => ({ on, make, in: mat, twin });
   const shoulder = (joint: Node): Vec3 => joint.position.clone().add(new Vec3(0, HOVER, 0));
   const first = new Vec3(), second = tailEnd.position.clone();
@@ -266,5 +312,9 @@ export function sculpt(rig: MothRig = mothRig()): Pieces {
       ...[0, 1, 2, 3].map(i => shapes.octahedron(0.045, 0).scale(0.7, 1.7, 0.7)
         .translate(0.21 * Math.cos(i * pi / 2 + 0.6), 0.09 * (i % 2 ? 1 : -1), 0.21 * Math.sin(i * pi / 2 + 0.6))),
     ]), 'ember'),
+    foreEye: piece(l.foreEye, () => litEye('fore'), 'ember', r.foreEye),
+    hindEye: piece(l.hindEye, () => litEye('hind'), 'ember', r.hindEye),
+    husk: piece(cocoon, husk),
+    floss: piece(cocoon, floss, 'down'),
   };
 }

@@ -2,7 +2,7 @@
 // reads it, so a frozen moth's shadow waits and a broken-off flight takes its shadow with it. Nothing here hurts.
 import { additive } from '../core/effectGlow';
 import { addShake } from '../core/renderer';
-import { DUST, MOONFALL } from '../data/foes/lunaveil';
+import { MOONFALL, RING } from '../data/foes/lunaveil';
 import { Mesh, Vec3 } from '../engine/api/index.ts';
 import { addEffect, crackDecal, groundFlash, lightPillar, shockwave } from '../fx/effects';
 import { flashFree } from '../fx/lights';
@@ -159,7 +159,7 @@ export function lunaRelease(moth: Enemy): void {
         particles.glow.spawn({
           x: x + Math.cos(a) * r, y: groundHeight(x, z) + 0.3 + Math.random(), z: z + Math.sin(a) * r,
           vx: Math.cos(turn) * 1.3, vy: 2.2 + 2 * Math.random(), vz: Math.sin(turn) * 1.3, life: 2 + Math.random(),
-          color: col([PEARL, TEAL, DUST.colour][due % 3 | 0] ?? PEARL, 1.7), colorEnd: col(VIOLET, 0.4),
+          color: col([PEARL, TEAL, RING.colour][due % 3 | 0] ?? PEARL, 1.7), colorEnd: col(VIOLET, 0.4),
           size: 0.2, sizeEnd: 0.03, gravity: -0.5, drag: 0.6,
         });
       }

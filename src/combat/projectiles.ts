@@ -1,5 +1,6 @@
 // Generic projectile system used by player skills and enemies.
 import { forgetDanger } from './dangers';
+import { forgetStare } from './stares';
 import {
   AdditiveBlending, Color, ColorRepresentation, LookMaterial, Material, Mesh, UnlitMaterial, Vec3,
 } from '../engine/api/index.ts';
@@ -598,6 +599,7 @@ export function updateProjectiles(dt: number): void {
 
 export function clearProjectiles(): void {
   forgetDanger();
+  forgetStare();
   for (const p of G.projectiles) if (p.alive) p.kill();
   G.projectiles.length = 0;
   for (const bucket of meshPool.values()) {

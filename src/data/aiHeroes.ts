@@ -72,6 +72,9 @@ export const AI_LEVEL_ORDER: AiLevelId[] = ['easy', 'medium', 'hard', 'expert'];
 
 /** What every level shares. */
 export const AI_HERO = {
+  /** a stare that takes whoever looks at it (combat/stares.ts): he turns his back this long before it (s), and forgets
+   *  to by this share of how far his aim strays */
+  stare: { turns: 0.5, forgets: 0.3 },
   /** the most AI heroes a Versus run brings, with the human heroes (`VERSUS.heroes`) */
   most: 4,
   /** the level a room opens with */

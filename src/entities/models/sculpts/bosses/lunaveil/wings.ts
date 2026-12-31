@@ -2,8 +2,12 @@
 // one, as their map is painted (core/moonWing.ts). Cupped, ribbed over the veins, frayed at the fringe, and skinned to
 // the wing's two joints, so it bends as it beats. In the root's space with every joint at rest.
 import { floats, Geometry, Vec3 } from '../../../../../engine/api/index.ts';
-import { VEINS, WING_MAP } from '../../../../../core/moonWing';
-import { BENDS } from './rig';
+import { EYES, VEINS, WING_MAP } from '../../../../../core/moonWing';
+
+/** where each wing bends, and the streamer's two joints, from the wing's shoulder (the left's) */
+export const BENDS = {
+  fore: [1.32, 0.3, 0.12], hind: [0.72, -0.62, -0.5], trail: [0.74, -1.1, -1.0], end: [0.98, -1.62, -1.5],
+} as const;
 
 const pi = Math.PI;
 const ease = (from: number, to: number, x: number): number => {
@@ -49,6 +53,15 @@ function pointOf(side: Side, u: number, v: number, out: Vec3): Vec3 {
     - 0.3 * u ** 3 + 0.022 * ridge * ease(0.05, 0.3, u) - 0.07 * u ** 5 * (0.5 - ridge);
   return out.set(far * Math.cos(angle), y * Math.cos(laid) - cupped * Math.sin(laid),
     y * Math.sin(laid) + cupped * Math.cos(laid));
+}
+
+/** Where the painted eye of a wing lies from its shoulder, and the way that part of the wing faces (the left's). */
+export function eyeOn(side: Side): { at: Vec3; out: Vec3 } {
+  const { u, v } = EYES[side], step = 0.02;
+  const at = pointOf(side, u, v, new Vec3());
+  const along = pointOf(side, u + step, v, new Vec3()).sub(at), down = pointOf(side, u, v + step, new Vec3()).sub(at);
+  const out = down.cross(along).normalize();
+  return { at, out: out.z < 0 ? out.negate() : out };
 }
 
 /** Sheets of a grid each, their points put by `put`, all on one map and one skin. */

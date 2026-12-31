@@ -269,22 +269,28 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
   normal leaned to the coat's. Tufts 5 cm across read as feathers, 3.5 cm as fur. She is lowest half way through the
   downstroke and rises out of it: a body bobbing on its own clock hung from nothing. A pose is eased towards, never
   set, so an attack broken off doesn't snap.
-- **Lunaveil's fight** (`entities/bosses/lunaveil.ts`): every attack of the wave 35 moth is something her wings or her
-  flight are seen to do (from Victor, of her first set of echoes, blades, stars and butterflies: "you would not expect
-  those from a butterfly", "like you gave random abilities to a boss"; the climb and dive was the one that made sense):
-  a gust beaten down a marked fan, a swoop along a marked lane, dust shaken off her wings, the dive. The gusts' and
-  swoops' numbers are `lunaWind.ts`, one clock for the fight, the model, the effects and `lunaWind.test.mjs`; the dust's
-  are `lunaPowder.ts`. A gust or a swoop meets each body once as it crosses it (`cross`), each game judging its own
-  hero, so a late frame skips no one. The host moves her down a lane by the swoop's clock; the lane stops short of props
-  and the wall (`clearWay`), and boxed in she sheds dust instead. The poison's ticks belong to the action. The headless
-  fight plays it all without drawing. `lab bosswave --biome forest --wave 35` checks the cold entrance. Moonfall's clock
-  is `lunaSky.ts`, read by the fight, the model, the effects and `lunaSky.test.mjs` alike. Her height is the model's
-  body over its root: `obj.position.y` is eased to the ground every frame. Whether she can be reached is read off her
-  action each frame on every game (`frame` in her hooks), never switched on and off by messages, so no broken-off flight
-  leaves her untouchable. The host moves her only while she is out of reach, and her shadow is her place on the floor.
-  `lab foelook --foes lunaveil --shots film --front` checks both heart openings, a gust that strikes a hero who stands
-  in it, then gusts and swoops stepped out of and the dust left after a tick (`wingWatch.ts`), one dive walked out of
-  and one that lands (`moonfallWatch.ts`).
+- **Lunaveil's fight** (`entities/bosses/lunaveil.ts`): every attack of the wave 35 moth is something only a moth does.
+  Her first set (echoes, blades, stars, butterflies) went for Victor's "you would not expect those from a butterfly",
+  "like you gave random abilities to a boss"; her second (a gust in a fan, a swoop down a lane, a poison cloud) for
+  Kenneth's "her abilites are too similar to the stag": check a new attack against the other bosses' too. Each has a
+  clock of plain numbers that the fight, the model, the effects and a `tools/lab/test/luna*.test.mjs` read:
+  - **Wing Eyes** (`lunaEyes.ts`): the painted eyes on her wings open and flash, and daze whoever is looking at her.
+    Each game judges its own hero by where he faces (`meetsEyes`) with no trunk between (`lineClear`). `lunaGaze`'s
+    threads show who would be taken now. AI heroes turn away through `combat/stares.ts`.
+  - **Flame Dance** (`lunaRing.ts`): a ring of dust shed round where the hero stood, one gap in it, fanned shut. One
+    message starts it and every game runs it on its own clock. What's drawn is one band whose draw range grows as she
+    flies and whose scale shrinks as it shuts, its gap turned to by the mesh's own turn.
+  - **Cocoon** (`lunaCocoon.ts`): at half Health, once, begun in her own turn (`brain.lunaSpin`), never inside the blow
+    that brought her there, nor while she is in the sky. Hits come off `brain.lunaShell`. The lit eyes and the cocoon
+    are pieces of her model kept at `NO_SIZE`, never 0, so nothing is made in the fight.
+  - **Moonfall** (`lunaSky.ts`): her height is the model's body over its root, as `obj.position.y` is eased to the ground
+    every frame. Whether she can be reached is read off her action each frame on every game (`frame` in her hooks),
+    never switched on and off by messages, so no broken-off flight leaves her untouchable. The host moves her only
+    while she is out of reach, and her shadow is her place on the floor.
+  What a cast has going on a game (its danger, its dust, what's drawn) ends with her fall, her daze or her cocoon
+  (`until`, `breakOff`). The headless fight plays it all without drawing. `lab bosswave --biome forest --wave 35`
+  checks the cold entrance. `lab foelook --foes lunaveil --shots film --front` checks each attack got clear of and
+  stood in, and the cocoon left to burst and torn open (`wingWatch.ts`, `moonfallWatch.ts`).
 
 ## What it costs to load
 

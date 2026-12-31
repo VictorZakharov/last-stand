@@ -14,6 +14,7 @@ import { powerReady } from '../combat/powerStrike';
 import { holdFor, isArea, rangeOf, rollOf, useOf } from './heroUses';
 import { controlFor } from './possessed';
 import { widestSwing, type Body } from '../combat/blowReach';
+import { stareDue, type Stare } from '../combat/stares';
 import { shotWorth, type Shot } from '../combat/shotReach';
 import { COOP } from '../data/balance';
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
@@ -63,6 +64,10 @@ export class HeroBrain {
    *  healed (`AI_HERO.retreat`) */
   private low = false;
 
+  /** the last stare he saw coming, and whether he minds it */
+  private stare: Stare | null = null;
+  private mindsIt = false;
+
   constructor(readonly hero: Player, readonly level: AiLevel, private readonly rand: () => number) {
     this.aim = new HeroAim(level, rand);
     this.sight = new HeroSight(hero);
@@ -81,6 +86,7 @@ export class HeroBrain {
       p.raising = -1;
       return;
     }
+    if (this.turnsAway()) return;
     for (const [key, until] of this.held) {
       // (a key waiting in the hero's queue for him to be free, or an arrow still on its way from the quiver: its hold
       // runs from its draw's start, as a player's does, or the shot was loosed short. Read by whether the cast under
@@ -109,6 +115,23 @@ export class HeroBrain {
     }
     this.feet.walk(this.foe, this.melee());
     this.strike();
+  }
+
+  /** His back turned to a stare about to take whoever looks at it: what he had in hand let go, and he walks off. */
+  private turnsAway(): boolean {
+    const { pos } = this.hero;
+    const stare = stareDue(pos, AI_HERO.stare.turns);
+    if (!stare) return false;
+    if (stare !== this.stare) {
+      this.stare = stare;
+      this.mindsIt = this.rand() >= this.level.miss * AI_HERO.stare.forgets;
+    }
+    if (!this.mindsIt) return false;
+    this.letAll();
+    const dx = pos.x - stare.x, dz = pos.z - stare.z, far = Math.hypot(dx, dz) || 1;
+    this.keys.aimAt({ x: pos.x + dx / far * 6, z: pos.z + dz / far * 6 }, null);
+    this.keys.walk(dx / far, dz / far);
+    return true;
   }
 
   /** Whether the drawn shot on `key`, due now, is held on for a prop in its way: he steps clear of it, or his foe does,

@@ -1,8 +1,9 @@
-// What Lunaveil's flight is drawn with: her shadow, the crests of her wind and the ribbons in her wake. Each strip runs
-// from a bright edge to a dim one in a single additive draw.
+// What Lunaveil's fight is drawn with: her shadow, the threads of light and silk, and the ring of dust she sheds. Each
+// strip runs from a bright edge to a dim one in a single additive draw.
 import { floats, Geometry } from '../engine/api/index.ts';
-import { GUST, SWOOP } from '../data/foes/lunaveil.ts';
+import { RING } from '../data/foes/lunaveil.ts';
 import { TAU } from '../util.ts';
+import { ROUND } from './lunaRing.ts';
 
 type Point = [number, number, number];
 type Strip = (t: number) => [Point, Point];
@@ -24,9 +25,9 @@ function round(points: readonly (readonly [number, number])[], t: number): [numb
   return [along(0), along(1)];
 }
 
-/** `moth`: her shadow, 1 m from its middle to a wing's tip. `gale`: a crest of wind, an arc 1 m out over her fan and 1 m
- *  high, laid back as a breaking wave. `wake`: two ribbons off her wing tips along a lane 1 m long. */
-export function lunaSilk(form: 'moth' | 'gale' | 'wake'): Geometry {
+/** `moth`: her shadow, 1 m from its middle to a wing's tip. `thread`: a thread 1 m long down +z, 1 m wide at its
+ *  root and narrowing, two strips crossed so it's seen from any side. */
+export function lunaSilk(form: 'moth' | 'thread'): Geometry {
   const points: number[] = [], colors: number[] = [], indices: number[] = [];
   function strip(steps: number, lip: Point, shade: Point, path: Strip, glow = (_t: number) => 1): void {
     for (let i = 0; i <= steps; i++) {
@@ -38,25 +39,13 @@ export function lunaSilk(form: 'moth' | 'gale' | 'wake'): Geometry {
     }
   }
 
-  if (form === 'gale') {
-    // torn into streaks that thin towards both ends, as wind carrying dust is seen
-    const crest: Point = [0.3, 0.5, 0.52], foot: Point = [0, 0.01, 0.015], out = GUST.half * 0.94;
-    for (const [at, high, back] of [[0.03, 0.42, 0], [0.3, 0.5, 0.05], [0.62, 0.38, 0.1]]) {
-      strip(36, crest, foot, t => {
-        const a = (2 * t - 1) * out, r = 1 - back - 0.02 * Math.sin(9 * t + 20 * at);
-        const lift = high * Math.sin(Math.PI * t) ** 0.7;
-        return [[Math.sin(a) * r, at + lift, Math.cos(a) * r], [Math.sin(a) * (r - 0.09), at, Math.cos(a) * (r - 0.09)]];
-      }, t => Math.sin(Math.PI * t) * (0.5 + 0.5 * Math.sin(t * 31 + 40 * at)) ** 1.5);
-    }
-  } else if (form === 'wake') {
-    const pale: Point = [0.85, 1.05, 1.35], dusk: Point = [0.06, 0.08, 0.2];
-    for (const sign of [-1, 1]) {
-      for (const [across, high, wide] of [[SWOOP.wide * 1.25, 1.75, 0.2], [SWOOP.wide * 0.72, 1.1, 0.12]]) {
-        strip(28, pale, dusk, t => {
-          const x = sign * (across + 0.14 * Math.sin(t * 11 + across)), y = high + 0.22 * Math.sin(t * 8 + sign);
-          return [[x, y, t], [x - sign * wide * Math.sin(Math.PI * t), y - 0.05, t]];
-        }, t => t * Math.min(1, (1 - t) * 6));
-      }
+  if (form === 'thread') {
+    const core: Point = [1, 0.95, 0.85], edge: Point = [0.05, 0.04, 0.03];
+    for (const upright of [0, 1]) for (const side of [-1, 1]) {
+      strip(16, core, edge, t => {
+        const wide = side * (0.5 - 0.3 * t);
+        return [[0, 0, t], [upright ? 0 : wide, upright ? wide : 0, t]];
+      });
     }
   } else {
     const rim: Point = [0.9, 2.3, 2.5], inner: Point = [0.1, 0.34, 0.5], heart: Point = [0.03, 0.08, 0.16];
@@ -93,14 +82,21 @@ export function lunaSilk(form: 'moth' | 'gale' | 'wake'): Geometry {
   return geo;
 }
 
-/** The dust's reach on the floor, 1 m round: a thin bright lip at its edge, dim inside so the hero in it is seen. */
-export function dustPatch(): Geometry {
-  const xyz = [0, 0, 0], rgb = [0.09, 0.12, 0.02], faces: number[] = [];
-  for (let i = 0; i <= 56; i++) {
-    const x = Math.sin(i * TAU / 56), z = Math.cos(i * TAU / 56), k = xyz.length / 3;
-    xyz.push(0.84 * x, 0, 0.84 * z, 0.95 * x, 0, 0.95 * z, x, 0, z);
-    rgb.push(0.07, 0.1, 0.015, 0.75, 1.05, 0.16, 0, 0, 0);
-    if (i) faces.push(0, k - 3, k, k - 3, k - 2, k, k, k - 2, k + 1, k - 2, k - 1, k + 1, k + 1, k - 1, k + 2);
+/** the steps the ring of dust is laid in, and the indices to each: shown to the first n steps, that much of it is shed */
+export const BAND = { steps: 96, each: 18 } as const;
+
+/** The ring of dust on the floor, its outer edge 1 m from its middle, the middle of its gap down +z and shed from one
+ *  side of that round to the other: a thin bright lip where it reaches to, dim inside so a hero in it is seen. */
+export function dustBand(): Geometry {
+  const xyz: number[] = [], rgb: number[] = [], faces: number[] = [];
+  const across = [[1 - RING.thick, 0.05], [1 - RING.thick * 0.55, 0.3], [0.965, 1], [1, 0.12]] as const;
+  for (let i = 0; i <= BAND.steps; i++) {
+    const a = RING.gap + ROUND * i / BAND.steps, k = xyz.length / 3;
+    for (const [out, lit] of across) {
+      xyz.push(Math.sin(a) * out, 0, Math.cos(a) * out);
+      rgb.push(0.75 * lit, 1.05 * lit, 0.16 * lit);
+    }
+    if (i) for (let j = 0; j < 3; j++) faces.push(k - 4 + j, k - 3 + j, k + j, k + j, k - 3 + j, k + 1 + j);
   }
   const geometry = new Geometry();
   geometry.setAttribute('position', floats(xyz, 3));

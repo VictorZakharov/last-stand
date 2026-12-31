@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GUST, SWOOP } from '../../../src/data/foes/lunaveil.ts';
-import { dustPatch, lunaSilk } from '../../../src/entities/lunaSilk.ts';
+import { RING } from '../../../src/data/foes/lunaveil.ts';
+import { BAND, dustBand, lunaSilk } from '../../../src/entities/lunaSilk.ts';
 
 /** Every point of a geometry, checked to be a number. */
 function pointsOf(geometry) {
@@ -14,24 +14,22 @@ function pointsOf(geometry) {
   });
 }
 
-test('her dust\'s mark lies flat and ends exactly where it poisons', () => {
-  const points = pointsOf(dustPatch());
+test('the ring of dust lies flat, as wide as it stings, its gap down +z', () => {
+  const points = pointsOf(dustBand());
+  const outs = points.map(([x, , z]) => Math.hypot(x, z));
   assert.ok(points.every(([, y]) => y === 0));
-  assert.ok(Math.abs(Math.max(...points.map(([x, , z]) => Math.hypot(x, z))) - 1) < 1e-6);
+  assert.ok(Math.abs(Math.max(...outs) - 1) < 1e-6);
+  assert.ok(Math.abs(Math.min(...outs) - (1 - RING.thick)) < 1e-6);
+  assert.ok(points.every(([x, , z]) => Math.abs(Math.atan2(x, z)) >= RING.gap - 1e-6));
 });
 
-test('a crest of her wind keeps inside the fan it sweeps', () => {
-  for (const [x, y, z] of pointsOf(lunaSilk('gale'))) {
-    assert.ok(Math.abs(Math.atan2(x, z)) <= GUST.half);
-    assert.ok(Math.hypot(x, z) <= 1.03 && y >= 0);
-  }
+test('it can be shown a step at a time, up to the whole of it', () => {
+  assert.equal(dustBand().getIndex().count, BAND.steps * BAND.each);
 });
 
-test('her wake runs the whole lane, off both wings alike', () => {
-  const points = pointsOf(lunaSilk('wake'));
+test('a thread runs from its root to its end, no wider than its mesh is asked to be', () => {
+  const points = pointsOf(lunaSilk('thread'));
   const along = points.map(([, , z]) => z);
   assert.deepEqual([Math.min(...along), Math.max(...along)], [0, 1]);
-  const [left, right] = [-1, 1].map((side) => points.filter(([x]) => x * side > 0).length);
-  assert.equal(left, right);
-  assert.ok(points.every(([x]) => Math.abs(x) < SWOOP.wide * 1.5));
+  assert.ok(points.every(([x, y]) => Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5));
 });

@@ -8,7 +8,7 @@ import { BELL_WARDEN } from '../../data/foes/bellwarden';
 import { CANTOR } from '../../data/foes/cantor';
 import { ROOTMOTHER } from '../../data/foes/rootmother';
 import { STAG } from '../../data/foes/stag';
-import { DUST, GUST, MOONFALL, SWOOP } from '../../data/foes/lunaveil';
+import { COCOON, EYES, MOONFALL, RING } from '../../data/foes/lunaveil';
 import { WAVES } from '../../data/waves';
 import { DAMAGE_COLORS, partyScale, COOP } from '../../data/balance';
 import { AI_NOTES, FOE_NOTES, type FoeNote } from '../../data/guide';
@@ -185,9 +185,9 @@ function attacks(foe: Foe): string[] {
   if (d.ai === 'lunaveil') {
     const bonus = Math.round(100 * (d.bossKit!.weak!.taken - 1));
     const of = (share: number): string => whole(damage(d, foe.from) * share);
-    out.push(`<b>Wing Gust:</b> her wings rear up over a marked fan, and ${secs(GUST.warn)} later the wind rolls ${metres(GUST.reach)} down it: ${of(GUST.hurt)} damage, and it throws you back. ${num(GUST.beats)} gusts, ${num(GUST.beats + GUST.more)} below half Health, each aimed afresh. She takes ${bonus}% more damage for ${secs(GUST.weak)} after the last.`);
-    out.push(`<b>Swoop:</b> a lane ${metres(SWOOP.wide * 2)} wide is marked through where you stand, and ${secs(SWOOP.warn)} later she flies it for ${of(SWOOP.hurt)} damage. Below half Health she turns and comes back.`);
-    out.push(`<b>Poison Dust:</b> she shakes dust off her wings onto where you stood, ${metres(DUST.radius)} round (${metres(DUST.radius + DUST.wider)} below half Health). It poisons anyone inside ${num(DUST.pulses)} times, ${secs(DUST.every)} apart, for ${of(DUST.hurt)} damage each.`);
+    out.push(`<b>Wing Eyes:</b> the eyes on her wings open for ${secs(EYES.warn)}, then flash. Look at her as they do, within ${metres(EYES.reach)}, and you take ${of(EYES.hurt)} damage and are dazed for ${secs(EYES.daze)}. Turn your back, stand behind a tree or raise a shield and she can't catch your eye. A thread of light joins you to her while she can. She stares twice below half Health, and takes ${bonus}% more damage for ${secs(EYES.weak)} after the last.`);
+    out.push(`<b>Flame Dance:</b> she circles the spot you stood on, ${metres(RING.radius)} out, shedding a ring of dust with one gap in it, then fans it shut over ${secs(RING.close)}. The dust stings for ${of(RING.hurt)} damage each time it touches you, and ${of(RING.clench)} as it closes on its middle. Below half Health the gap wanders round the ring.`);
+    out.push(`<b>Cocoon:</b> once, at half Health, she winds herself in silk for ${secs(COCOON.sealed)}. Deal ${Math.round(COCOON.shell * 100)}% of her Health before then and she falls out, taking ${bonus}% more damage for ${secs(COCOON.torn)}. Otherwise she bursts out for ${of(COCOON.hurt)} damage within ${metres(COCOON.radius)} and throws you back.`);
     out.push(`<b>Moonfall:</b> she climbs where nothing reaches her and her shadow hunts a hero. Once it locks she strikes within ${metres(MOONFALL.radius)} after ${secs(MOONFALL.lock)} for ${of(MOONFALL.hurt)} damage. She then lies stunned for ${secs(MOONFALL.stuck)}, taking ${bonus}% more.`);
   }
   if (d.boss && d.ai === 'boss') {
