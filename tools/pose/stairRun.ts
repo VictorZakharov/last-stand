@@ -14,7 +14,8 @@ const run = (TERRACE.stairFoot - TERRACE.front) / count;
 const rise = STEP_RISE;
 const top = count / 2, edge = top + 3, bottom = edge + count;
 const level = 0.98;
-const stride = 14 / HZ;
+const stride = 15 / HZ;
+const quick = 12.5 / HZ;
 const right = new Vec3(1, 0, 0);
 const ease = (x: number) => smooth(clamp(x, 0, 1));
 
@@ -72,9 +73,10 @@ export function stairFloor() {
 }
 
 export function stairTime(seconds: number) {
-  const s = seconds / stride - 2;
+  const downAt = stride * (edge + 2);
+  const s = seconds < downAt ? seconds / stride - 2 : edge + (seconds - downAt) / quick;
   const body = path(s - 0.34);
-  const speed = (path(s - 0.33).z - path(s - 0.35).z) / (0.02 * stride);
+  const speed = (path(s - 0.33).z - path(s - 0.35).z) / (0.02 * (seconds < downAt ? stride : quick));
   return { s, ...body, speed, phase: (s + 24.58) * Math.PI };
 }
 
@@ -85,18 +87,18 @@ function sole(s: number, side: number, shape: FootShape, scale: number) {
   const n = 2 * Math.floor((s - side) / 2) + side;
   const a = mark(n), b = mark(n + 2), age = s - n;
   const up = b.y > a.y, down = b.y < a.y;
-  const support = up ? 0.81 : down ? 0.68 : 0.72;
+  const support = up ? 0.74 : down ? 0.7 : 0.69;
   const t = clamp((age - support) / (2 - support), 0, 1);
-  const progress = ease(t + (down ? 0.055 : -0.08) * Math.sin(Math.PI * t));
+  const progress = ease(t + (down ? 0.02 : -0.07) * Math.sin(Math.PI * t));
   const travel = b.z - a.z;
-  const peak = up ? 0.98 : down ? 0.67 : 1.08;
+  const peak = up ? 0.91 : down ? 0.56 : 1.08;
   const toeIn = (k: number) => k > edge && k <= bottom ? 0.23 : 0.1;
   const release = peak * ease((age - 0.28) / (support + 0.21 - 0.28));
   const pitch = toeIn(n) * (1 - ease(age / 0.3)) + release * (1 - ease((t - 0.2) / 0.61))
     + toeIn(n + 2) * ease((t - 0.77) / 0.23);
   const arc = Math.sin(Math.PI * t);
-  const high = lerp(a.y, b.y, ease(t + (up ? 0.18 : down ? -0.21 : 0) * arc));
-  const point = new Vec3(side ? -0.11 : 0.11, high + (up ? 0.165 : down ? 0.068 : 0.088) * arc ** 2,
+  const high = lerp(a.y, b.y, ease(t + (up ? 0.2 : down ? -0.19 : 0) * arc));
+  const point = new Vec3(side ? -0.11 : 0.11, high + (up ? 0.116 : down ? 0.066 : 0.088) * arc ** 2,
     a.z + travel * progress + 0.105);
   const rotation = new Quat().setFromAxisAngle(right, pitch);
   const pivot = new Vec3(0, -shape.sole, shape.toe).multiplyScalar(scale);
@@ -116,13 +118,13 @@ export function runFlight(j: Joints, soles: FootShape[], clock: ReturnType<typeo
   j.root.position.set(0, y, z);
   const hips = j.hips.getWorldPosition(new Vec3());
   const neck = j.neck.getWorldPosition(new Vec3()).sub(hips);
-  const pitch = (13 + 10 * climb - 7 * descend) * Math.PI / 180;
+  const pitch = (13 + 9 * climb - 4 * descend) * Math.PI / 180;
   const correction = pitch - Math.atan2(neck.z, neck.y);
   j.spine.rotation.x += correction * 0.79;
   j.chest.rotation.x += correction * 0.49;
   j.neck.rotation.x -= correction * 0.86;
-  j.head.rotation.x -= correction * 0.21;
-  const h = y + reach * (0.925 - 0.05 * descend) + 0.025 - 0.033 * press;
+  j.head.rotation.x += 0.16 * descend - correction * 0.21;
+  const h = y + reach * (1.005 + 0.027 * descend) + 0.02 - 0.026 * press;
   j.body.position.y += (h - hips.y) / scale;
   j.body.position.z += (z - hips.z) / scale;
   j.body.position.x += (0.024 * Math.cos((s - 0.25) * Math.PI) - hips.x) / scale;
