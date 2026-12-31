@@ -15,26 +15,33 @@ const paths: [string, string[]][] = [
   ['fx/particles', ['burst', 'col', 'debris', 'smokePuff']],
 ];
 const quiet = new Map(paths.map(([file, calls]) => [resolve(import.meta.dirname, '../../src', file), calls]));
+const api = resolve(import.meta.dirname, '../../src/engine/api/index');
+// An unused scratch value for a preview can otherwise keep its whole class.
+// Only constructors that read their arguments and initialise their own fields.
+const maths = new Set(['Box3', 'Euler', 'Frustum', 'Mat3', 'Mat4', 'Plane', 'Quat', 'Ray', 'Raycaster', 'Sphere',
+  'Vec2', 'Vec3', 'Vec4']);
 
 /** Mark only imports of the listed modules. A local function can have the same name. */
 export function quietCalls(code: string, id: string): string {
-  if (!/\/(audio|effects|lights|marks|particles)(\.ts)?['"]/.test(code)) return code;
+  if (!/\/(audio|effects|lights|marks|particles|engine\/api\/index)(\.ts)?['"]/.test(code)) return code;
   const parsed = parseSync('module.js', code);
   if (parsed.errors.length) throw new Error(parsed.errors[0].message);
-  const calls = new Set<string>();
+  const calls = new Set<string>(), constructors = new Set<string>();
   for (const node of parsed.program.body) {
     if (node.type !== 'ImportDeclaration' || !node.source.value.startsWith('.')) continue;
-    const selectors = quiet.get(resolve(dirname(id), node.source.value.replace(/\.ts$/, '')));
-    if (!selectors) continue;
+    const path = resolve(dirname(id), node.source.value.replace(/\.ts$/, ''));
+    const selectors = quiet.get(path);
+    if (!selectors && path !== api) continue;
     for (const item of node.specifiers) {
       if (item.type !== 'ImportSpecifier' || item.imported.type !== 'Identifier') continue;
-      for (const path of selectors) {
-        const [name, ...rest] = path.split('.');
+      if (path === api && maths.has(item.imported.name)) constructors.add(item.local.name);
+      for (const selector of selectors ?? []) {
+        const [name, ...rest] = selector.split('.');
         if (name === item.imported.name) calls.add([item.local.name, ...rest].join('.'));
       }
     }
   }
-  if (!calls.size) return code;
+  if (!calls.size && !constructors.size) return code;
   // Names resolves locals, leaving imports unbound.
   const locals = new Set<number>();
   for (const binding of new Names(parsed.program as unknown as Node).bindings) {
@@ -42,6 +49,9 @@ export function quietCalls(code: string, id: string): string {
   }
   const at: number[] = [];
   new Visitor({
+    NewExpression({ callee, start }) {
+      if (callee.type === 'Identifier' && constructors.has(callee.name) && !locals.has(callee.start)) at.push(start);
+    },
     CallExpression({ callee, start }) {
       if (start !== callee.start || locals.has(callee.start)) return;
       const path = code.slice(callee.start, callee.end);

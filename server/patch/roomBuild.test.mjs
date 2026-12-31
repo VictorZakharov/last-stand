@@ -6,15 +6,35 @@ import { inflateRawSync } from 'node:zlib';
 import { runnerImport } from 'vite';
 import fight from '../fight/whole.config.ts';
 import { minifySync } from 'rolldown/utils';
+import { liftClosures } from './closures.ts';
 import { packTables } from './packTables.ts';
 import { shareKeys } from './keys.ts';
 import { roomClass, roomSkills } from './roles.ts';
 import { quietCalls } from './quiet.ts';
 
+test('a recovery root needs an identity, a direct call alone needs none', () => {
+  const { code } = liftClosures(`var simulation = (function(exports) {
+    // src/entities/actor.ts
+    function Body() {}
+    function hit() {}
+    function step() { hit(); }
+    const run = () => step();
+    function later() { run(); }
+    const timers = [later, new Body()];
+    return exports;
+  })({});`);
+  const roots = code.slice(code.lastIndexOf('bindFight('));
+  assert.match(roots, /\[Body, later\],\s*\[timers\]/);
+  assert.doesNotMatch(roots, /\b(?:hit|step|run)\b/);
+});
+
 test('discarded looks preserve rolls, observed values, unrelated calls and shadows', () => {
   const id = resolve(import.meta.dirname, '../../src/entities/foe.ts');
   const code = quietCalls(`
     import { sfx } from '../core/audio';
+    import { Vec3 as Point } from '../engine/api/index.ts';
+    const scratch = new Point(roll());
+    export function shadowPoint(Point) { new Point(); }
     import { burst as dust, smokePuff } from '../fx/particles.ts';
     import { flash } from '../fx/lights';
     import { lightning, shockwave, soundRing } from '../fx/effects';
@@ -35,6 +55,8 @@ test('discarded looks preserve rolls, observed values, unrelated calls and shado
   assert.deepEqual(result.errors, []);
   const calls = result.code;
   assert.match(calls, /firstRoll\(\).*secondRoll\(\)/s);
+  assert.ok(calls.includes('roll()'));
+  assert.equal(calls.split('new Point').length, 2);
   assert.doesNotMatch(calls, /dust\(point|smokePuff\(point|shockwave\(point/);
   for (const call of ['lightning(point)', 'soundRing(point,', 'burst()', 'flash({', 'dust()', 'sfx.slam()']) {
     assert.ok(calls.includes(call), call);

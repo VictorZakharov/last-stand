@@ -107,15 +107,17 @@ function swapped(code: string, id: string, file: string, ...names: string[]): st
   return out + code.slice(at);
 }
 
-export async function courtShapes(plugins: Plugin[] = [], define: Record<string, string> = {}) {
+export async function measureCourt(plugins: Plugin[] = [], define: Record<string, string> = {}) {
   const { module } = await runnerImport<typeof import('./measureCourt.ts')>(resolve(import.meta.dirname, 'measureCourt.ts'), {
     root: fight.root, logLevel: 'error', plugins: [...fight.plugins!, ...plugins], resolve: fight.resolve,
     define: { ...fight.define, ...define },
   });
-  return module.shapes;
+  return module;
 }
 
-export function omitPresentation(combat = true): Plugin {
+/** Use the same surface adapters in the room and its geometry comparison.
+ * Model measurement runs in serve mode and needs real materials. */
+export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
   return {
     name: 'patch-presentation',
     enforce: 'pre',
@@ -123,11 +125,17 @@ export function omitPresentation(combat = true): Plugin {
       // Every build that imports court.ts needs its triangles, including lab aifights.
       // The measuring runner is a serve-mode import and gets its own reference data.
       if (env.command !== 'build' || config.define?.__COURT__) return;
-      const shapes = await courtShapes();
+      const { shapes } = await measureCourt();
       return { define: { __COURT__: JSON.stringify(shapes()) } };
     },
     transform(code, id) {
       const source = id.replaceAll('\\', '/');
+      if (this.environment.mode === 'build' || checkSurfaces) {
+        if (/\/src\/engine\/api\/(?:material\/index|scene\/(?:camera|lights))\.ts$/.test(source)) {
+          return 'export * from ' + JSON.stringify(resolve(import.meta.dirname, 'surfaces.ts'));
+        }
+        if (source.endsWith('/src/ui/floaters.ts')) return swapped(code, id, 'display.ts', 'floatText', 'clearFloaters', 'anchorLabel', 'removeLabel');
+      }
       const swap = swaps.get(source);
       if (swap) return `export * from ${JSON.stringify(swap)};`;
       if (source.endsWith('/@dgreenheck/ez-tree/src/lib/presets/index.js')) return arenaPresets(code);
