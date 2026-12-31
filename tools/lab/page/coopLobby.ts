@@ -200,7 +200,12 @@ export function watchTags(): void {
     tagsSeen.untagged++;
     if (player.local) tagsSeen.ownUntagged++;
     const why = !tag ? 'no tag' : !tag.shown ? 'its tag hidden' : 'its tag with no slot in the atlas';
-    tagsSeen.first ||= `${player.local ? 'our own' : `slot ${player.slot}'s`} in the ${G.mode}: ${why}`;
+    if (!tagsSeen.first) {
+      const who = player.local ? 'our own' : `slot ${player.slot}'s`;
+      const parts = tag?.composed?.quads.map(q => `${q.w}x${q.h} ${q.source.refused ? 'refused' : 'ready'}`);
+      const where = `${tagsSeen.runFrames} run frames, ${tagsSeen.lobbyFrames} lobby frames`;
+      tagsSeen.first = `${who} in the ${G.mode} after ${where}: ${why} ${parts?.join(', ') ?? ''}`;
+    }
   }
 }
 
