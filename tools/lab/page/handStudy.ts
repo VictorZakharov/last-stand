@@ -6,12 +6,16 @@ import { smin } from '../../../src/entities/models/sdf';
 import { type Hand } from '../../../src/entities/models/hands';
 import { clamp, smooth, mulberry } from '../../../src/util';
 import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
+import { finishPalm, palmRelief } from './palmStudy';
 
-/** Refine the existing Mage surface without replacing its pores, tendons, UVs or weights.
+export const studies = ['refined', 'thumb', 'anatomy', 'knuckles', 'full', 'taper', 'palm'] as const;
+
+/** Refine the existing Mage surface while keeping the rig and tendon detail.
  * Work in the rest frames so the thumb and nail move together through the curl. */
-export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy' | 'knuckles' | 'full' | 'taper') {
+export function refinedHand(hand: Hand, version: typeof studies[number]) {
   const thumbStudy = version !== 'refined';
-  const full = version === 'full' || version === 'taper';
+  const taper = version === 'taper' || version === 'palm';
+  const full = version === 'full' || taper;
   const joints = version === 'knuckles' || full;
   const anatomy = version === 'anatomy' || joints;
   const skin = hand.bareSkin!;
@@ -70,7 +74,7 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
           p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
         }
         if (digit === 4) {
-          if (full) thumbThickness(p, len[1], len[2], version === 'taper');
+          if (full) thumbThickness(p, len[1], len[2], taper);
           if (anatomy) thumbContour(p, len[1], len[2]);
           if (thumbStudy) thumbProfile(p, len[1], len[2], hand.s, nail);
           p.y -= 0.005 * ramp(t, 0.002, len[1]);
@@ -83,7 +87,7 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
         const { local, world, len } = frames[4];
         p.applyMatrix4(local);
         thumbKnuckles(p, len[1] + 0.005, hand.s, full);
-        if (version === 'taper') {
+        if (taper) {
           // Broaden the fleshy base across both palm and thumb weights.
           // Keep the dorsal knuckle low and blend into the shaft before the hinge.
           const root = soft((p.y + 0.005) / 0.022) * ramp(Math.hypot(p.x, p.z), 0.032, 0.018);
@@ -95,6 +99,7 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
       position.setXYZ(i, p.x, p.y, p.z);
     }
     if (!nail) roundWeb(g, hand.s, thumbStudy);
+    if (!nail && version === 'palm') palmRelief(g);
     const rest = normal.clone();
     g.computeVertexNormals();
     // Keep the original forearm seam normals and the sculpted veins.
@@ -103,6 +108,7 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
       p.fromBufferAttribute(rest, i).lerp(new Vec3().fromBufferAttribute(g.attributes.normal, i), blend).normalize();
       g.attributes.normal.setXYZ(i, p.x, p.y, p.z);
     }
+    if (!nail && version === 'palm') finishPalm(g, mesh.material as LitMaterial);
   }
 }
 
