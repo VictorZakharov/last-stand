@@ -44,11 +44,15 @@ class Peak {
   amount = 0;
   at = 0;
   read(n: number, i: number) {
-    if (n > this.amount) { this.amount = n; this.at = i; }
+    if (n > this.amount) {
+      this.amount = n;
+      this.at = i;
+    }
   }
   text() { return `${fmt(this.amount)}@${this.at}`; }
 }
 
+/** Drive real input through a complete burst, including the last held run and return to idle. */
 export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
   await lab.showOn({ width: 960, height: 540, ratio: 1 });
   await lab.setup({ view: 'third', tune: take.tune, gear: 'twoHanded', weapon: 'Greataxe', wear: [] });
@@ -77,10 +81,11 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const feet = boots.map(() => ({ was: [] as Vec3[], down: false, slip: 0 }));
       const period = on + gap;
       const end = period * count + (pattern.hold ?? 0);
-      let previous = '';
+      let previous = '', caughtSlide = false;
       for (let i = -run - 25; i < end + 85; i++) {
-        const key = i < -run ? '' : i < 0 ? first : i >= end ? '' : i >= period * count ? first : i % period < gap ? '' :
-          other && (Math.floor(i / period) + (run ? 1 : 0)) % 2 ? other : first;
+        const alternate = (Math.floor(i / period) + (run ? 1 : 0)) % 2;
+        const pulse = i % period < gap ? '' : other && alternate ? other : first;
+        const key = i < -run || i >= end ? '' : i < 0 || i >= period * count ? first : pulse;
         const input = { keys: key ? [key] : [], m0: false, aim: hero.pos.clone().addScaledVector(forward, 8) };
         const before = hero.pos.clone();
         await lab.step(1, () => input);
@@ -113,16 +118,20 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
         const trace: string[] = [];
         for (const [side, ankle] of [j.ankleL, j.ankleR].entries()) {
           const foot = feet[side], at = placed(boots[side], ankle);
-          const down = Math.min(...at.map(height)) <= 0.008;
+          const sole = Math.min(...at.map(height));
+          const down = sole <= 0.008;
+          if (down && foot.down && !caughtSlide) {
+            const shifted = at.map(p => p.clone().add(new Vec3(0.06, 0, 0)));
+            caughtSlide = leastMoved(shifted, at, height) > 0.03;
+          }
           const footfall = ik.contacts[side];
           const knee = side ? j.kneeR : j.kneeL;
           trace.push(`${footfall.state[0]}${Math.round(footfall.t * 10)} `
-            + `${Math.round(knee.rotation.x * 180 / Math.PI)}° ${fmt(Math.min(...at.map(height)) * 100)}`);
+            + `${Math.round(knee.rotation.x * 180 / Math.PI)}° ${fmt(sole * 100)}`);
           if (take.trace && gear === 'twoHanded' && i >= 0 && !side) {
             const support = ik.contacts[side];
             const point = ankle.getWorldPosition(new Vec3());
             const distance = foot.was.length ? leastMoved(at, foot.was, height) : 0;
-            const sole = Math.min(...at.map(height));
             const cm = (n: number) => fmt(n * 100);
             lines.push(`${i} ${key || '-'} ${fmt(speed)} ${support.state} ${fmt(support.t)} `
               + `heel ${cm(point.y)} sole ${cm(sole)} err ${cm(point.distanceTo(support.pos))} `
@@ -146,10 +155,13 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const top = Object.fromEntries(upper.map(key => [key, turns[key]]));
       const pop = snapsIn(lower, 18)[0], joint = jerksIn(top)[0];
       if (pop) lines.push(...course.slice(Math.max(0, pop.frame - 2), pop.frame + 3));
-      lines.push(`${title} ${fmt(travel)}m: neck jerk ${recoil.text()} cm, rise ${bounce.text()} cm, back ${back.text()}°, `
+      lines.push(`${title} ${fmt(travel)}m: neck jerk ${recoil.text()} cm, rise ${bounce.text()} cm, `
+        + `back ${back.text()}°, `
         + `air ${up.text()}, slip ${slide.text()} cm, leg ${where(pop)}, upper ${where(joint)}`);
       const check = (fault: boolean, why: string) => { if (fault) problems.push(`${title}: ${why}`); };
       check(changes !== count || travel < 0.15 || speed > 0.1, 'missed input, motion or idle');
+      check(!caughtSlide, 'missed a planted 6 cm slide');
+      check(back.amount > 0, 'backward trunk pitch');
       check(recoil.amount > 4, 'body jerk');
       check(up.amount > 12, 'both feet up');
       check(slide.amount > 3, 'boot slide');

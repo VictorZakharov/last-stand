@@ -155,7 +155,7 @@ export class StrideRecovery {
       ankle.getWorldQuaternion(boot.nativeTurn);
     }
     const speed = velocity.length();
-    const out = pressed ? ease(this.quiet, 0.34, 0.61) : ease(this.still, 0, 0.6);
+    const out = pressed ? ease(this.quiet, 0.25, 0.54) : ease(this.still, 0, 0.6);
     const follow = 1 - Math.exp(-dt * 14);
     const load = ease(this.age, 0, 0.16) * (1 - out);
     const raw = j.body.position.clone();
@@ -247,11 +247,12 @@ export class StrideRecovery {
     for (const [i, boot] of boots.entries()) {
       const { side, at, rotation } = boot;
       const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
+      const native = [thigh, knee, ankle].map(node => node.quaternion.clone());
       const pole = this.way.clone().addScaledVector(this.across, boot.sign * 0.08);
       pole.lerp(boot.knee, 1 - ease(this.age, 0, 0.17)).applyQuaternion(inverse);
       pole.lerp(new Vec3(0, -1, 0).applyQuaternion(thigh.quaternion), out);
-      if (pressed && this.quiet > 0.24 && (boot.handoff || boot.duration || this.quiet > 0.45)) {
-        boot.handoff = Math.min(1, boot.handoff + dt / 0.14);
+      if (pressed && this.quiet > 0.255 && (boot.handoff || boot.duration || this.quiet > 0.43)) {
+        boot.handoff = Math.min(1, boot.handoff + dt / 0.165);
       }
       const weight = this.still ? ease(out, 0.9, 1) : smooth(boot.handoff);
       const target = at.clone().lerp(boot.native, weight);
@@ -264,9 +265,10 @@ export class StrideRecovery {
       const toe = pivot.clone().applyQuaternion(angle).add(target);
       const roll = boot.duration ? 1 - ease(boot.time / boot.duration, 0, 0.32) : 1;
       const local = new Vec3();
+      const lifted = boot.handoff ? weight < 1 || legs.feet[i].state !== 'plant' : !!boot.duration;
       for (let pass = 0; pass < 4; pass++) {
         j.hips.worldToLocal(local.copy(target));
-        if (boot.duration && !boot.handoff) {
+        if (lifted) {
           // Only the support leg sets the height of the hips. In flight the heel folds
           // under him instead, with the knee carrying its bend across liftoff.
           const a = j.P.thighL, b = j.P.shinL;
@@ -277,7 +279,7 @@ export class StrideRecovery {
           leg.setLength(distance).add(thigh.position);
         }
         reachArm(thigh, knee, j.P.thighL, j.P.shinL, local, pole, -1);
-        if (boot.duration && !boot.handoff) {
+        if (lifted) {
           // A reversing body can pass over its lifted foot. Swing it around the
           // hip instead of wrenching the thigh across the pelvis.
           const down = new Vec3(0, -1, 0).applyQuaternion(thigh.quaternion);
@@ -297,6 +299,12 @@ export class StrideRecovery {
         const y = Math.max(target.y, this.ground(target.x, target.z) + clear - tip.y);
         target.y = y;
         target.lerp(toe.clone().sub(tip), roll);
+      }
+      if (boot.handoff === 1) {
+        const blend = ease(out, 0.6, 1);
+        thigh.quaternion.slerp(native[0], blend);
+        knee.quaternion.slerp(native[1], blend);
+        ankle.quaternion.slerp(native[2], blend);
       }
       const contact = contacts[i];
       boot.bend = knee.rotation.x;
