@@ -130,7 +130,7 @@ import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
-import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, previewFocused, queueHallBehind, slowRowStood,
+import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, previewHallLooks, queueHallBehind, slowRowStood,
   takeSpareHero, retireAfterHall, retireHallAfterDraw, spawnDummies, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
@@ -568,10 +568,8 @@ async function boot() {
   let showVillage!: () => void;
   const shown = new Promise<void>(resolve => { showVillage = resolve; });
   warmAfterReveal(shown, loadingLeft);
-  if (firstVisit) {
-    // (the other looks of the hero in focus only once the loading screen has left: their worker is the row's till then)
-    void loadingLeft.then(previewFocused);
-  } else void loadingLeft.then(landscapeOnly);   // (a phone held upright is asked to turn as the village shows)
+  void loadingLeft.then(previewHallLooks);
+  if (!firstVisit) void loadingLeft.then(landscapeOnly);   // (a phone held upright is asked to turn as the village shows)
   await loadingStep('Setting the square');
   // (the chest's opening is no longer rehearsed here: its panels are the engine's now, and its first opening on a
   // first visit is as smooth without it, its worst frame 14 ms against 21 (`npm run stalls -- --scenario walks

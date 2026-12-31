@@ -1110,6 +1110,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     const madeSleeve = yield* sets.sleeveSteps(s, { ...SLEEVE, bulge: 0, at: 0.24, cap: lod(10, 6), tube: lod(18, 9), shape: armShape });
     yield;
     { const at = sets.restOf(s); S.skinChain(deepen(madeSleeve, at.x, at.y, at.z), cloth, sh, [...sets.chainOf(s), el]); }
+    // At full flexion the blended tube folds inwards. Keep the elbow's volume under the fold,
+    // inside the straight sleeve and clear of the bracer.
+    S.add(shapes.sphere(0.058, lod(18, 12), lod(12, 8)), cloth, el);
     yield;
     // (the straps lying on the arm as it's shaped there: round rings stood off it where it's hollow)
     for (const h of [0.13, 0.21]) S.add(strap(Array.from({ length: 16 }, (_, k) => { const phi = (k / 16) * Math.PI * 2, r = sleeveR(h, phi) + 0.001; return V(s * Math.cos(phi) * r, -h, Math.sin(phi) * r); }), 0.024, 0.006, true), leather, sh);

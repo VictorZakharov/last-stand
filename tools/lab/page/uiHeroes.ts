@@ -13,7 +13,7 @@
 // screen (the screen still up on its heroes). The canary lays Back over the heroes' names and pushes a card's
 // traits down, which must be found.
 import { G } from '../../../src/state';
-import { hallReady } from '../../../src/game/hall';
+import { hallFocus, hallReady, hallSlots } from '../../../src/game/hall';
 import { CLASSES } from '../../../src/data/classes';
 import { col, particles } from '../../../src/fx/particles';
 import * as menus from '../../../src/ui/menus';
@@ -702,11 +702,44 @@ async function wheeled(lab: Lab, screen: HTMLElement, canary: boolean): Promise<
   if (!canary) for (let i = 0; i < 8; i++) await lab.wheel(at, -100);
   await lab.step(60);
   const closer = start - G.camera.position.z;
+  const problems: string[] = [];
+  if (!canary && !document.body.classList.contains('touch')) {
+    const before = hallFocus(), count = hallSlots().length;
+    const menus: MouseEvent[] = [];
+    const record = (e: MouseEvent) => { if (e.isTrusted) menus.push(e); };
+    window.addEventListener('contextmenu', record, true);
+    try {
+      await lab.mouseDown(at, 'right');
+      await lab.mouseTo({ x: at.x + 80, y: at.y });
+      await lab.step(4);
+      await lab.mouseUp({ x: at.x + 80, y: at.y }, 'right');
+    } finally {
+      window.removeEventListener('contextmenu', record, true);
+    }
+    if (!menus.length || menus.some(e => !e.defaultPrevented)) problems.push('heroes: RMB menu not suppressed');
+    const swipe = async (dx: number, frames: number, hold = 0) => {
+      await lab.mouseDown(at);
+      await lab.step(frames);
+      const end = { x: at.x + dx, y: at.y };
+      await lab.mouseTo(end);
+      if (hold) await lab.step(hold);
+      await lab.mouseUp(end);
+      await lab.step(2);
+    };
+    await swipe(96, 15);
+    await swipe(-96, 2, 10);
+    if (hallFocus() !== before) problems.push('heroes: a slow or held pan switched heroes');
+    await swipe(-96, 2);
+    if (hallFocus() !== (before + 1) % count) problems.push('heroes: left flick missed');
+    await swipe(96, 2);
+    if (hallFocus() !== before) problems.push('heroes: right flick missed');
+  }
   for (let i = 0; i < 8; i++) await lab.wheel(at, 100);
   await lab.step(60);
   const back = Math.abs(start - G.camera.position.z);
   const line = `wheel moved ${closer.toFixed(2)} m, returned within ${back.toFixed(2)} m`;
-  return { lines: [line], problems: closer > 1 && back < 0.25 ? [] : [`heroes: wheel missed: ${line}`] };
+  if (!(closer > 1 && back < 0.25)) problems.push(`heroes: wheel missed: ${line}`);
+  return { lines: [line], problems };
 }
 
 /** The canary's plants not found among `problems` (each named by what it plants): none when all were caught. */

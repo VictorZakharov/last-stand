@@ -6,7 +6,11 @@
 import { Color, Frustum, LitMaterial, Mat4, Material, Maths, Mesh, Node, Sphere, Vec3, WebGPUCoordinateSystem } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
+import { isTwoHanded } from '../loot/items';
+import { warriorShow, warriorShowTime } from './hallWarrior';
 import { crowdFar } from '../entities/models/crowd';
+import { headOn } from '../entities/models/head';
+import { grownOn } from '../entities/models/person/heroHead';
 import { detailAt } from '../entities/models/farDetail';
 import { Player } from '../entities/player';
 import { buildOffstage, standOffstage } from '../entities/heroBuild';
@@ -51,6 +55,10 @@ const SHOT = { back: 6.4, high: 2.3, at: 1.35, middle: 0.8, fov: 30, drift: 0.07
 /** The shot rolled all the way in (`zoomHall`): the camera `back` m in front of the middle of his face, `up` m over it, in
  *  `steps` turns of the wheel, and how fast it follows one (`stageCamera`'s glide). */
 const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
+/** Ease round the Mage's staff on the way in. Its wide cradle is well in front of his eyes. */
+const STAFF_ANGLE = Math.PI / 10;
+/** Keep the upright blade just beside the face when he returns to guard. */
+const STRIKE_ANGLE = Math.PI / 9;
 /** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
  *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
 const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
@@ -884,7 +892,9 @@ export function dropHeroesBuilt(): void {
 function keepHero(id: string, profile: Profile, player: Player): NonNullable<ReturnType<typeof kept.get>> {
   const hero = { player, gear: gearOf(profile), profile, slot: saveSlot(), level: qualityLevel() };
   player.quiet = true;
+  player.spellLight = 0.055;
   kept.set(id, hero);
+  if (id === 'ranger' && !PIPELINES.booting) previewPlayer(player);
   performance.mark('hero built ' + id);
   return hero;
 }
@@ -919,7 +929,7 @@ function heroIn(id: string, profile: Profile, attach = true): Player {
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** the latest look asked for of each class's hall hero whose head is on its way (`restyleHallHero`) */
-const restyling = new Map<string, string>();
+const restyling = new Map<string, Promise<void>>();
 /** Whether class `id`'s new look is on its way (the Look page says so meanwhile). */
 export const hallHeroRestyling = (id: string): boolean => restyling.has(id);
 
@@ -931,11 +941,14 @@ export const hallHeroRestyling = (id: string): boolean => restyling.has(id);
 export async function restyleHallHero(id: string): Promise<void> {
   const h = heroes.find((x) => x.id === id);
   if (!h) return;
-  const look = profileLook(h.profile), { preset } = look;
-  if (h.player.heroLook.preset !== preset) restyling.set(id, preset);
+  const look = profileLook(h.profile);
+  const changed = h.player.heroLook.preset !== look.preset;
   for (const player of [h.player, spares.get(id)?.player]) player?.wearLook(look);
-  await h.player.headReady();
-  if (restyling.get(id) === preset) restyling.delete(id);
+  if (!changed) return;
+  const swap = grownOn(h.player.model)?.swapped ?? Promise.resolve();
+  restyling.set(id, swap);
+  await swap;
+  if (restyling.get(id) === swap) restyling.delete(id);
 }
 
 /** A hall hero's glowing weapon head kept under the bloom and given a halo of its own (`HEAD`, `HALO`): its colour,
@@ -1130,9 +1143,25 @@ export function closeHall(): void {
 }
 
 /** The other looks of the hero in focus grown before one is picked. */
-export function previewFocused(): void {
+function previewFocused(): void {
   const target = slots[focus]?.hero;
-  if (target) previewLooks(target.id, target.player.heroLook.preset);
+  if (target) previewPlayer(target.player);
+}
+
+function previewPlayer(player: Player): void {
+  const { model, heroLook } = player;
+  previewLooks(player.cls.id, heroLook.preset, model.joints && headOn(model.joints.head)?.told);
+}
+
+/** Start the first visible detail after reveal. The Ranger's heads include his actual
+ *  sewn outfit, so wait for his display if it isn't built yet (keepHero). */
+export function previewHallLooks(): void {
+  const first = slots[focus]?.id ?? G.player.cls.id;
+  for (const id of [first, ...CLASS_IDS.filter(id => id !== first)]) {
+    const player = kept.get(id)?.player ?? (id === G.player.cls.id ? G.player : undefined);
+    if (player) previewPlayer(player);
+    else if (id !== 'ranger') previewLooks(id, profileLook(profileOf(id)).preset);
+  }
 }
 
 /** Hero `i` in focus, the one left standing at rest: the camera comes to him (`cut`: at once; a drag let go glides onto
@@ -1141,10 +1170,13 @@ export function focusHall(i: number, cut = false): void {
   const n = slots.length;
   const left = slots[focus]?.hero;
   focus = ((i % n) + n) % n;
+  panX = panY = orbit = turnStart = 0;
+  returningAt = null;
+  lightPlinth(focus);
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
   clearTimeout(previewTimer);
-  // (behind the loading screen left to main, for once it's gone: `previewFocused`)
+  // After boot this also covers a change of save slot or outfit.
   if (target && !PIPELINES.booting) previewTimer = setTimeout(previewFocused, 150);
   if (left && left !== target && (left.cast || Math.abs(left.spin) > TURNING)) {
     if (left.cast?.endAt !== undefined) left.player.replay({ t: 'che' });
@@ -1185,7 +1217,14 @@ const nearest = (along: number): number => Math.max(0, Math.min(slots.length - 1
  *  it, `stageCamera`). */
 function shotAlong(along: number, t: number, glide?: number): Shot {
   const at = hallSpot(along).setY(hallPlinth(nearest(along)).y);
-  const yaw = reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift;
+  const slot = slots[nearest(along)];
+  const weapon = slot?.profile.equipped.weapon;
+  const strike = slot?.id === 'warrior' && isTwoHanded(weapon, CLASSES.warrior);
+  const angle = strike ? STRIKE_ANGLE : slot?.id === 'mage' && weapon ? STAFF_ANGLE : 0;
+  const neutral = angle * rolled / NEAR.steps;
+  const drift = reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift;
+  // At full zoom even the four-degree idle drift can bring his guard back across an eye.
+  const yaw = neutral + hallOrbit() + drift * (strike ? 1 - rolled / NEAR.steps : 1);
   const back = SHOT.back * further;
   const lift = upright ? SHOT.upright : 0;
   const pos = new Vec3(at.x + Math.sin(yaw) * back, at.y + SHOT.high + lift, at.z + Math.cos(yaw) * back);
@@ -1197,8 +1236,62 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
     const share = (1 - left) / (1 - NEAR.back / back), far = back * left;
     look.lerp(face, share);
     pos.set(look.x + Math.sin(yaw) * far, Maths.lerp(pos.y, face.y + NEAR.up, share), look.z + Math.cos(yaw) * far);
+    // Move the eye and its target together along the screen's horizontal axis.
+    for (const point of [pos, look]) {
+      point.x += Math.cos(yaw) * panX;
+      point.z -= Math.sin(yaw) * panX;
+    }
   }
-  return { pos, look, fov: SHOT.fov, glide: glide ?? (G.time < rolledTill ? NEAR.glide : undefined) };
+  // Height belongs to the framing, independent of the temporary orbit and available at full width.
+  pos.y += panY;
+  look.y += panY;
+  // The side cut dips his head faster than the idle camera can follow at close range.
+  const follow = rolled && slot?.id === 'warrior' && weapon && slot.hero?.cast;
+  const rate = G.time < inspectingTill ? 22 : follow ? 18 : G.time < rolledTill ? NEAR.glide : undefined;
+  return { pos, look, fov: SHOT.fov, glide: glide ?? rate };
+}
+
+let panX = 0, panY = 0, orbit = 0, inspectingTill = 0;
+export const hallZoomed = (): boolean => rolled > 0;
+
+/** A drag in CSS pixels. At the closest distance the boots are almost two view heights below the face. */
+export function panHall(dx: number, dy: number): void {
+  const back = SHOT.back * further;
+  const depth = back * (NEAR.back / back) ** (rolled / NEAR.steps);
+  const scale = 2 * depth * Math.tan(SHOT.fov * Math.PI / 360) / innerHeight;
+  const side = Math.min(0.95, innerWidth * scale * 0.35);
+  if (rolled && dx) panX = Maths.clamp(panX - dx * scale, -side, side);
+  panY = Maths.clamp(panY + dy * scale, rolled ? -1.7 : -0.8, 0.32);
+  inspectingTill = G.time + 0.35;
+}
+
+// Ease the angle itself so the camera follows an arc at the chosen distance.
+// The quintic has zero speed and acceleration at both ends, even at full turn.
+const RETURN_SECONDS = 0.84;
+let returningAt: number | null = null;
+let turnStart = 0;
+function hallOrbit(): number {
+  if (returningAt === null) return orbit;
+  const t = Maths.clamp((G.time - returningAt) / RETURN_SECONDS, 0, 1);
+  return orbit * (1 - t * t * t * (10 - 15 * t + 6 * t * t));
+}
+
+/** Catch a return in flight at its current angle. */
+export function holdHallTurn(): void {
+  turnStart = orbit = hallOrbit();
+  returningAt = null;
+}
+
+/** A quarter of the window either way gives the full three-quarter view. */
+export function turnHall(dx: number): void {
+  orbit = Maths.clamp(turnStart - dx * Math.PI / innerWidth, -Math.PI / 4, Math.PI / 4);
+  inspectingTill = G.time + 0.35;
+}
+
+export function releaseHallTurn(): void {
+  if (reduced()) orbit = 0;
+  returningAt = G.time;
+  inspectingTill = G.time + (reduced() ? 0.35 : RETURN_SECONDS + 0.25);
 }
 
 /** how far the camera is rolled in on the hero in focus (turns of the wheel), and the game time it's followed fast till */
@@ -1211,6 +1304,10 @@ const ROLLED_FOR = 0.8;
 export function zoomHall(turns: number): void {
   const now = Maths.clamp(rolled + turns, 0, NEAR.steps);
   if (now === rolled) return;
+  if (now < rolled) {
+    panX *= now / rolled;
+    panY *= now / rolled;
+  }
   rolled = now;
   rolledTill = G.time + ROLLED_FOR;
 }
@@ -1380,15 +1477,24 @@ export function updateHall(dt: number): void {
     } else {
       const step = Math.min(dt + (hallOwed.get(h) ?? 0), 1 / 15);
       hallOwed.set(h, 0);
-      h.player.update(step);
+      const action = h.id === 'warrior' && h.cast ? warriorShow(h.player.gear, t - h.shown) : null;
+      h.player.update(step, true, action);
     }
     haloRound(h.player, dt);
   }
-  const at = hallPlinth(nearest(hallAlong()));
+  lightPlinth(nearest(hallAlong()));
+  stageCamera(dragged === null ? shotAlong(focus, t) : shotAlong(dragged, t, DRAG.glide));
+}
+
+/** A pooled flash can still have its last position and brightness until updateLights.
+ *  Set both before the first draw of a newly focused hero. */
+function lightPlinth(i: number): void {
+  const at = hallPlinth(i);
   const [key, rim] = lights;
+  key.light.intensity = key.peak;
+  rim.light.intensity = rim.peak;
   key.light.position.set(at.x + KEY.side, at.y + KEY.up, at.z + KEY.ahead);
   rim.light.position.set(at.x + RIM.side, at.y + RIM.up, at.z - RIM.behind);
-  stageCamera(dragged === null ? shotAlong(focus, t) : shotAlong(dragged, t, DRAG.glide));
 }
 
 const _gemAt = new Vec3();
@@ -1426,6 +1532,10 @@ function showOff(h: HallHero, t: number): void {
   stillSince.delete(h.player);
   h.due = Infinity;
   h.shown = t;
+  if (h.id === 'warrior') {
+    h.cast = { target: h.player.pos, fireAt: 0, doneAt: t + warriorShowTime(h.player.gear), drawn: false };
+    return;
+  }
   const { skill, at, hold = 0 } = CLASSES[h.id].hall.showcase;
   const known = h.player.known.get(skill);
   if (!known) return;

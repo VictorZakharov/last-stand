@@ -16,8 +16,8 @@ export const profileLook = (profile: Profile): HeroLook => lookOf(CLASSES[profil
 export const lookHead = (classId: string, look: HeroLook): HeroWho => lookDef(CLASSES[classId].model, look.preset)!.face;
 
 /** The other looks of the hero of class `id`, who's seen in look `shown`, grown before one is picked. */
-export function previewLooks(id: string, shown: string): void {
-  heroesAhead(looksOf(CLASSES[id].model).filter((def) => def.id !== shown).map((def) => def.face));
+export function previewLooks(id: string, shown: string, told?: string): void {
+  heroesAhead(looksOf(CLASSES[id].model).filter((def) => def.id !== shown).map((def) => def.face), told);
 }
 
 /** Each class's look in save slot `slot` made the head its builds take where they're given none (the warm-ups', the

@@ -14,6 +14,7 @@ import { skullOf, underHelm } from './underWorn';
 import { modelOf, type HeroModel, type HeroWho } from './who';
 import type { Expression } from './worn';
 import { pointScale } from '../../../core/renderer';
+import { perfClock } from '../../../core/perfClock';
 
 /** how large each one's head is beside the ranger's (from chin to crown 13% of the man's height, as people are: the
  *  warrior's body stands 1.99 m and the mage's 1.81), how far back of the eyes and up it's set (m), and how his throat goes
@@ -76,6 +77,8 @@ function shadowOf(side: Side): LitMaterial {
 }
 
 export class HeroLookDrawn {
+  /** First visible detail only. Finer replacements don't hold up the Look page. */
+  stage = 1;
   readonly root = Object.assign(new Node(), { name: 'hero grown head' });
   /** what casts his shadow, in the first fineness he comes in, the coarsest: at arm's length the finest is 880k triangles,
    *  and the sun's shadow and each lamp's would draw them all again */
@@ -189,7 +192,9 @@ export class HeroLookDrawn {
     const [real, grown] = await Promise.all([import('./realHead'), grownFace(this.who, fineness, this.told)]);
     if (this.gone) return;
     if (!grown) throw new Error('not grown');
+    this.stage = 2;
     const drawn = await this.drawn(real, grown);
+    this.stage = 3;
     this.dress(drawn);
     await real.handedOver(drawn.all, grown, this.root);
     if (this.gone) {
@@ -267,8 +272,13 @@ export class HeroLookDrawn {
     for (const { every, parts } of grown.fewer ?? []) for (const part of parts) heads.push([part, fewer.get(`${grown.fineness} ${every}` as Shown)!]);
     // (cast by the fewest)
     const casting = [...fewer.values()].pop() ?? hair;
+    let slice = perfClock.now();
     for (const [part, on] of heads) {
-      await real.nextTask();
+      // Batch cheap pieces instead of paying the nested timer delay for each eye and hair strip.
+      if (perfClock.now() - slice >= 2) {
+        await real.nextTask();
+        slice = perfClock.now();
+      }
       // (his left eye is the harness's first, as it is his place's)
       const material = real.materialOf(part, grown, this.face, eyes[part.kind === real.KIND.eye ? eye++ : 0]);
       if (part.kind === real.KIND.skin) {
@@ -287,7 +297,10 @@ export class HeroLookDrawn {
       const scalp = part.kind === real.KIND.hair && !hairs.get(on);
       hairs.set(on, 1);
       for (const shape of part.meshes) {
-        if (scalp && !hairCut(shape)) await real.nextTask();
+        if (scalp && !hairCut(shape) && perfClock.now() - slice >= 2) {
+          await real.nextTask();
+          slice = perfClock.now();
+        }
         const mesh = Object.assign(new Mesh(real.geometryOf(shape), material), { name: `${this.who} grown ${part.what}` });
         on.add(mesh);
         if (part.kind !== real.KIND.hair) continue;

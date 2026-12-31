@@ -83,6 +83,9 @@ Ten dressed rangers in the village drew 7.0M triangles a frame, and posing nine 
 
 ## The heroes' grown heads
 
+- `heroHead.ts` exposes the actual pending swap to the Look panel. The boot timeout cannot mark a new
+  selection loaded. The first draw of an attached replacement uses its distance to the live camera.
+
 - Every look of every class has one (`HERO_WHO` in `who.ts`, a face id each; `heroLook.ts` draws one look, `heroHead.ts`
   follows whichever he wears), and it's the only head he has: `models/head.ts` is its place on the rig alone.
 - **He's never shown headless.** The game waits for the lobby hero's before its first frame and for the hall's before it

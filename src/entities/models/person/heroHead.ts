@@ -69,6 +69,9 @@ export class HeroHead {
 
   /** Whose head he's seen with, none before the first has come, and what his face does now. */
   get who(): HeroWho | undefined { return this.shown?.who; }
+  get stage(): number { return this.coming?.stage ?? 0; }
+  /** Keep the picker pending until the swap, even past the loading screen's timeout. */
+  get swapped(): Promise<void> { this.follow(); return this.on; }
   get expression(): Readonly<Expression> { return this.face; }
 
   /** His hair, brows and beard in `rgb` (`HairColour.rgb`), or his own. */
@@ -151,7 +154,11 @@ export class HeroHead {
       this.place.undressed = true;
       next.body.puts();
     }
-    this.dress(Infinity);
+    // A live swap can be drawn before the next pose. Choose its hair density from the
+    // current camera already, rather than flashing every strand for that first frame.
+    this.dress(this.model.root.parent?.parent
+      ? Math.max(0.3, this.model.joints!.head.getWorldPosition(this.at).distanceTo(G.camera.position))
+      : Infinity);
   }
 
   /** The head he's seen in as what he wears on it leaves it, `away` metres off. */

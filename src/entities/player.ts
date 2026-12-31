@@ -706,6 +706,8 @@ export class Player {
   /** a hero whose held spells make no sound (the hall of heroes' showcases: Void Lance's hum played on the opening
    *  screen, unasked); his own player's and a partner's sound as they're held */
   quiet = false;
+  /** Reflected light from the lance, scaled down for the hall's close-up. */
+  spellLight = 1;
   /** whether a hero built now goes to sit (`sits`): the lab holds it off for every hero it meets (a village check
    *  that never set up stood the boot's hero idle, and he walked off to the campfire's logs) */
   static sitsAtFirst = true;
@@ -2208,14 +2210,14 @@ export class Player {
   }
 
   // --- update -----------------------------------------------------------------------
-  update(dt: number, draw = true): void {
+  update(dt: number, draw = true, showcase: ActionState | null = null): void {
     const t = G.time;
     // In a Patch room only bots are Players. Guests are HeroCopy, with no playback here.
     if (ROOM_HERO) {
       if (!this.bot || this.local) throw new Error('Only driven AI heroes can step in a Patch room');
     } else if (!this.driven) {
       this.follow(dt);
-      if (this.alive) this.updateRemote(dt, t, draw);
+      if (this.alive) this.updateRemote(dt, t, draw, showcase);
       else this.updateDeath(dt);
       return;
     }
@@ -2400,7 +2402,7 @@ export class Player {
    * A co-op partner: it glides to where its game last put it (carried on along its velocity for
    * the time since, to make up for the lag), and its casts and channels play out as reported.
    */
-  private updateRemote(dt: number, t: number, draw = true): void {
+  private updateRemote(dt: number, t: number, draw: boolean, showcase: ActionState | null): void {
     const r = this.remote;
     if (this.casting) {
       const c = this.casting;
@@ -2426,8 +2428,8 @@ export class Player {
     // Foot planting and the root must sample the same relief for the whole pose.
     const speed = Math.hypot(r.vx, r.vz);
     const pose = draw || !!this.casting?.skill.def.combo;
-    if (upperFloor()) onStorey(!!r.upper, () => this.animateBody(dt, t, speed, pose));
-    else this.animateBody(dt, t, speed, pose);
+    if (upperFloor()) onStorey(!!r.upper, () => this.animateBody(dt, t, speed, pose, showcase));
+    else this.animateBody(dt, t, speed, pose, showcase);
     const cast = this.casting;
     if (cast && !cast.skill.impl.channel && this.obj.visible) cast.skill.impl.followThrough?.(this);
   }
@@ -2482,7 +2484,7 @@ export class Player {
     if (this.handLight) this.handLight.intensity = this.handLit * (1 - smooth(this.chessQuiet));
   }
 
-  private animateBody(dt: number, t: number, speed: number, draw = true): void {
+  private animateBody(dt: number, t: number, speed: number, draw = true, showcase: ActionState | null = null): void {
     // (fewer triangles of him from afar: from above, across the hall; `heroAsOne` syncs in `engine/bridge.ts` after `viewArms`)
     if (!ROOM_HERO && draw) {
       // (through his own eyes it's his arms that are seen, not his feet 1.7 m below: judged by those, his arms were
@@ -2528,7 +2530,7 @@ export class Player {
       const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change));
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     }
-    let action: ActionState | null = null;
+    let action: ActionState | null = showcase;
     const d = this.dash, dashed: ActionState | null = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
     if (d?.grips?.alive) dashed!.grips = gripOn(d.grips, this.eyes, this);
     // (a cutscene walking him walks him: game/chamberWake.ts; one posing him (`scenePose`) holds him without a

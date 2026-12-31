@@ -359,14 +359,11 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
       const original = hero.player.heroLook.preset;
       const choices = looksOf(CLASSES[id].model)
         .map(def => def.id)
-        .filter(p => p !== original);
+        .filter(p => p !== original)
+        .sort((a, b) => Number(b === 'elder') - Number(a === 'elder'));
       if (hero.id !== id || !choices.length) throw new Error(`no looks for ${id}`);
-      // A short look at the choices before clicking. Report it separately.
-      const opened = clock.realNow();
-      while (clock.realNow() - opened < 1000) {
-        await clock.realFrame();
-        await lab.step(1);
-      }
+      // The first click can arrive as soon as the controls have been laid out.
+      await lab.step(5);
       // All presets have been warmed by the repeat round. Exchange one during
       // an actual cast, without advancing game time between the two poses.
       let checkedCast = false;
@@ -394,7 +391,7 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
                 ].join(',')
               )
               .join('/');
-          const cast = hero.cast,
+          const due = hero.due, cast = hero.cast,
             held = pose();
           const merged = hero.player.heroAsOne.merged;
           const status = document.querySelector<HTMLElement>('#heroes .hl-status')!;
@@ -417,7 +414,7 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
             }
           };
           button.click();
-          if (!status.textContent?.includes('Loading') || button.getAttribute('aria-busy') !== 'true')
+          if (!status.textContent?.includes('Loading 1/3') || button.getAttribute('aria-busy') !== 'true')
             problems.push(id + ': no loading feedback for ' + preset);
           check();
           if (casting) {
@@ -437,7 +434,8 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
           if (shift > 0.5) problems.push(`${id} ${preset}: Look controls moved ${shift} px or were replaced`);
           if (!status.textContent?.includes('Loaded') || button.getAttribute('aria-busy') !== 'false')
             problems.push(id + ': no completion feedback for ' + preset);
-          if (hero.player !== before || hero.player.model.joints!.head !== head || hero.due !== Infinity)
+          if (hero.player !== before || hero.player.model.joints!.head !== head ||
+              (hero.due !== due && hero.due !== Infinity))
             problems.push(id + ': a skin change replaced the rig or restarted the showcase');
           if (
             grownOn(hero.player.model)?.who !== lookHead(id, { preset, hair: null }) ||
@@ -448,8 +446,11 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
           await lab.step(1);
           if (!merged || !hero.player.heroAsOne.merged)
             problems.push(id + ': changed the gear rendering path during ' + preset);
+          const elapsed = clock.realNow() - start;
+          if (round === 'first' && elapsed >= 500)
+            problems.push(`${id} ${preset} took ${Math.round(elapsed)} ms on first pick`);
           lines.push(
-            `${id} ${round} ${preset}: ${Math.round(clock.realNow() - start)} ms, ${frames} frames, ` +
+            `${id} ${round} ${preset}: ${Math.round(elapsed)} ms, ${frames} frames, ` +
             `${shift.toFixed(2)} px shift`
           );
         }

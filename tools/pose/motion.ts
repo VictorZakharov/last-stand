@@ -96,6 +96,10 @@ export interface Motion {
   strikes?: [number, 'right' | 'left' | 'overhead' | 'low', number, number?][];
   /** the warrior's tapped chain: when its first tap comes, and how many follow in rhythm */
   taps?: [number, number];
+  /** A single punch, starting at this second and lasting this many seconds. */
+  punch?: [number, number];
+  /** Show the hero's face for checking sight lines in a strike. */
+  face?: boolean;
   /** when Twin Fangs is cast (s) */
   fangs?: number[];
   /** when Steel Tempest is held, from and to (s), and how fast he turns (rad/s) */
