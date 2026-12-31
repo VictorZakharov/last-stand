@@ -1,0 +1,216 @@
+// A separate right hand for the studio. Dimensions in mm, positive x toward
+// the thumb and positive z toward the nails, before the rig bends the fingers.
+import { Attribute, Box3, Geometry, LitMaterial, Mat4, Vec3 } from './sceneApi.ts';
+import { surfaceNets } from '../../../src/entities/models/surfaceNets';
+import { smin } from '../../../src/entities/models/sdf';
+import { type Hand } from '../../../src/entities/models/hands';
+import { clamp, smooth, mulberry } from '../../../src/util';
+import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
+
+const sq = (x: number) => x * x;
+const soft = (x: number) => Math.exp(-x * x);
+const ramp = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));
+
+// A low arch over the metacarpals, hollow in the palm between the two pads.
+function palm(x: number, y: number, z: number) {
+  const t = -y;
+  const flare = ramp(t, 3, 78);
+  const half = 28 + flare * 17;
+  const depth = 17.6 - 3.6 * flare;
+  const u = (x + 3 * Math.sin(t / 31)) / half;
+  const bow = 4.2 * flare * (1 - 1.9 * u * u);
+  const v = (z - bow) / depth;
+  const end = Math.max(0, t - 89 + sq((x - 6) / 14) - 0.07 * x) / 21;
+  const heel = Math.max(0, 4 - t) / 13;
+  const oval = (Math.pow(sq(u * u) + sq(v * v) + sq(end * end) + sq(heel * heel), 0.25) - 1) * depth;
+  const mound = (Math.sqrt(sq((x - 22 - 0.31 * (t - 39)) / 20) + sq((t - 39) / 35)
+    + sq((z + 11) / 16)) - 1) * 16;
+  const outer = (Math.sqrt(sq((x + 24) / 16) + sq((t - 46) / 40) + sq((z + 8) / 14)) - 1) * 14;
+  const web = (Math.sqrt(sq((x - 42) / 17) + sq((t - 65) / 20) + sq((z + 8) / 8)) - 1) * 8;
+  return smin(smin(smin(oval, mound, 10), outer, 9), web, 7);
+}
+
+function digit(frame: Mat4, lengths: number[], width: number, thumb: boolean) {
+  const e = frame.elements;
+  const [a, b, c] = lengths.map(n => n * 1000);
+  const end = a + b + c;
+  const tip = width * 0.81;
+  const world = frame.clone().invert();
+  const local = (x: number, y: number, z: number) => new Vec3(x, y, z).applyMatrix4(frame);
+  const size = (t: number) => width * (1 - 0.21 * ramp(t, 1, end - 6)
+    + 0.047 * soft((t - a) / 6) + 0.035 * soft((t - a - b) / 5)
+    + 0.04 * soft((t - end + 8) / 6) + (thumb ? 0.42 * soft((t - 16) / 22) : 0));
+  function field(x: number, y: number, z: number) {
+    const t = -(e[1] * x + e[5] * y + e[9] * z + e[13]);
+    if (t < -25 || t > end + 18) return 30;
+    const u = e[0] * x + e[4] * y + e[8] * z + e[12];
+    const v = e[2] * x + e[6] * y + e[10] * z + e[14];
+    const r = size(t);
+    const side = v > 0 ? 0.84 - 0.13 * ramp(t, end - c, end - 6) : 0.94 + 0.09 * soft((t - end + 9) / 8);
+    const cap = Math.max(0, t - end + tip, -t);
+    return Math.sqrt(sq(u) + sq(v / side) + sq(cap * r / tip)) - r;
+  }
+  return { field, local, world, a, b, c, end, width, tip, size };
+}
+type Finger = ReturnType<typeof digit>;
+
+// Follow the arc of a short nail with a curved cuticle and a narrow pale edge.
+function plates(fingers: Finger[]) {
+  const pos: number[] = [], col: number[] = [], index: number[] = [], joints: number[] = [];
+  const weights: number[] = [];
+  for (const [i, f] of fingers.entries()) {
+    const first = pos.length / 3;
+    for (let row = 0; row <= 14; row++) for (let slot = 0; slot <= 16; slot++) {
+      const u = slot / 8 - 1, v = row / 14;
+      const x = u * f.width * 0.56 * (0.86 + 0.14 * Math.sin(v * Math.PI));
+      const t = f.end - (i === 4 ? 17 : 14) + v * (i === 4 ? 14 : 11.5) + sq(u) * (2 - 3.2 * v);
+      const r = f.size(t), cap = Math.max(0, t - f.end + f.tip);
+      const z = Math.sqrt(Math.max(0, sq(r) - sq(x) - sq(cap * r / f.tip)))
+        * (0.84 - 0.13 * ramp(t, f.end - f.c, f.end - 6));
+      const border = Math.min(1 - Math.abs(u), v * 2, (1 - v) * 3);
+      const at = new Vec3(x, -t, z + 0.43 - 0.95 * soft(border / 0.125)).applyMatrix4(f.world);
+      pos.push(at.x / 1000, at.y / 1000, at.z / 1000);
+      const moon = soft((v - 0.17) / 0.09) * (1 - u * u), edge = ramp(v, 0.87, 0.97);
+      const fold = 1 - 0.34 * soft(border / 0.16);
+      col.push(fold, fold * (0.78 + 0.18 * moon + 0.3 * edge), fold * (0.76 + 0.16 * moon + 0.29 * edge));
+      joints.push(3 * i + 3, 0, 0, 0);
+      weights.push(1, 0, 0, 0);
+      const k = first + row * 17 + slot;
+      if (row && slot) index.push(k - 18, k - 1, k, k - 18, k, k - 17);
+    }
+  }
+  const g = new Geometry();
+  for (const [name, values, width] of [
+    ['position', pos, 3], ['color', col, 3], ['skinIndex', joints, 4], ['skinWeight', weights, 4],
+  ] as const) g.setAttribute(name, new Attribute(Float32Array.from(values), width));
+  g.setAttribute('uv', new Attribute(new Float32Array(pos.length / 3 * 2), 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// The two faces of the bind pose occupy separate halves of a texture. Paint
+// along the actual joint lines so the wrinkles bend with the skinned surface.
+function maps(fingers: Finger[]) {
+  const albedo = canvasOf(1024), normal = canvasOf(1024), rough = canvasOf(1024);
+  const color = ctx2d(albedo), relief = ctx2d(normal), gloss = ctx2d(rough);
+  for (const [g, base] of [[color, '#fffaf5'], [relief, '#8080ff'], [gloss, '#dedede']] as const) {
+    g.fillStyle = base;
+    g.fillRect(0, 0, 1024, 1024);
+    g.scale(2.5, 4.5);
+    g.translate(79, 15);
+  }
+  const random = mulberry(4127);
+  function fold(p: number[], amount: number) {
+    for (const [g, ink, shift] of [[color, '#9c4c34', 0], [relief, '#8056f8', -0.22],
+      [relief, '#80acf8', 0.22], [gloss, '#ffffff', 0]] as const) {
+      g.globalAlpha = amount;
+      g.strokeStyle = ink;
+      g.lineWidth = 0.42;
+      g.beginPath();
+      g.moveTo(p[0], p[1] + shift);
+      g.bezierCurveTo(p[2], p[3] + shift, p[4], p[5] + shift, p[6], p[7] + shift);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
+  for (const line of [
+    [-41, 81, -16, 86, -9, 76, 16, 76], [42, 78, 18, 76, 0, 68, -26, 56],
+    [38, 76, 6, 66, 0, 37, 10, 12], [-15, 85, -13, 68, -3, 50, -6, 26],
+    [-23, 9, -11, 13, 6, 8, 25, 10],
+  ]) {
+    const p = line.map((v, i) => i % 2 ? v : v + 204.8);
+    fold(p, 0.39);
+    fold(p.map(v => v + random() * 1.4), 0.18);
+  }
+  for (const f of fingers) for (const t of [f.a, f.a + f.b]) {
+    const at = new Vec3(0, -t, 0).applyMatrix4(f.world);
+    for (const chart of [0, 204.8]) for (let j = -2; j <= 2; j++) {
+      const x = chart + at.x, y = -at.y + j * 1.16, w = (0.44 + random() * 0.34) * f.width;
+      fold([x - w, y, x - 2, y + random() * 2, x + 3, y - 1, x + w, y + random() - 0.5],
+        (chart ? 0.47 : 0.33) * (1 - Math.abs(j) * 0.33));
+    }
+  }
+  for (const g of [color, gloss, relief]) g.resetTransform();
+  for (let i = 0; i < 74000; i++) {
+    const x = random() * 1024, y = random() * 1024;
+    color.fillStyle = '#99493115';
+    color.fillRect(x, y, 0.9, 1.2);
+    relief.fillStyle = i % 2 ? '#918ff9' : '#6f71f9';
+    relief.fillRect(x, y, 1, 1);
+  }
+  return pbrMaterialMaps({ albedo, normal, rough }, 1, 0.35);
+}
+
+/** Fit one new bare surface and its nail beds to the studio Mage's existing right-hand skeleton. */
+export function handStudy(hand: Hand) {
+  const mesh = hand.bareSkin!;
+  const fingers = [...hand.f, hand.thumb].map((d, i) => {
+    const frame = new Mat4().multiplyMatrices(mesh.skeleton.boneInverses[1 + 3 * i], mesh.bindMatrix);
+    for (let k = 12; k <= 14; k++) frame.elements[k] *= 1000;
+    return digit(frame, d.len, [10.8, 11.1, 10.1, 8.65, 12.6][i], i === 4);
+  });
+  const field = (x: number, y: number, z: number) => {
+    let d = palm(x, y, z);
+    for (let i = 0; i < 5; i++) {
+      const blend = i === 4 ? 10 : 2 + 9 * ramp(-y, 121, 92);
+      d = smin(d, fingers[i].field(x, y, z), blend);
+    }
+    return d;
+  };
+  const box = new Box3(new Vec3(-86, -218, -64), new Vec3(105, 17, 36));
+  const { positions, normals, index } = surfaceNets(field, box, 1.65);
+  const count = positions.length / 3;
+  const joints = new Float32Array(count * 4), weights = new Float32Array(count * 4);
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = positions.subarray(3 * i, 3 * i + 3);
+    const base = palm(x, y, z);
+    const candidates = fingers.map((f, k) => ({ f, k, distance: f.field(x, y, z) })).sort((a, b) =>
+      a.distance - b.distance);
+    const { f, k, distance } = candidates[0];
+    const t = -f.local(x, y, z).y;
+    const root = ramp(base - distance, -9, 8) * ramp(t, -11, 12);
+    const mid = ramp(t, f.a - 9, f.a + 9), last = ramp(t, f.a + f.b - 7, f.a + f.b + 7);
+    const bone = 1 + k * 3;
+    joints.set([0, bone, bone + 1, bone + 2], i * 4);
+    weights.set([1 - root, root * (1 - mid), root * (mid - last), root * last], i * 4);
+    const flush = root * (soft((t - f.a) / 7) + soft((t - f.a - f.b) / 6) + 0.55 * last);
+    const pad = ramp(normals[i * 3 + 2], 0.1, -0.7);
+    const vein = soft((x - 6 - 0.16 * y - 3 * Math.sin(y / 13)) / 2.4)
+      * soft((y + 45) / 32) * (1 - pad);
+    const light = 1 + 0.065 * pad + 0.022 * Math.cos(x * 0.63 + z) * Math.sin(y * 0.52);
+    colors.set([light * (1 + 0.05 * flush - 0.14 * vein), light * (1 - 0.12 * flush),
+      light * (1 - 0.1 * flush + 0.025 * vein)], i * 3);
+  }
+  const g = new Geometry();
+  const uv = new Float32Array(4 * count);
+  const faces = index.slice();
+  for (let i = 0; i < count; i++) {
+    const u = (positions[3 * i] + 79) * 2.5 / 1024, v = 1 - (15 - positions[3 * i + 1]) * 4.5 / 1024;
+    uv.set([u, v], 2 * i);
+    uv.set([u + 0.5, v], 2 * (count + i));
+  }
+  for (let i = 0; i < index.length; i += 3) {
+    const nz = (j: number) => normals[3 * index[i + j] + 2];
+    if (nz(0) + nz(1) + nz(2) < 0) for (let k = 0; k < 3; k++) faces[i + k] += count;
+  }
+  for (let i = 0; i < positions.length; i++) positions[i] /= 1000;
+  for (const [name, arr, size] of [['position', positions, 3], ['normal', normals, 3], ['color', colors, 3],
+    ['skinIndex', joints, 4], ['skinWeight', weights, 4]] as const) {
+    const both = new Float32Array(arr.length * 2);
+    both.set(arr);
+    both.set(arr, arr.length);
+    g.setAttribute(name, new Attribute(both, size));
+  }
+  g.setIndex(faces);
+  g.setAttribute('uv', new Attribute(uv, 2));
+  mesh.geometry = g;
+  const skin = mesh.material as LitMaterial;
+  Object.assign(skin, maps(fingers));
+  skin.roughness = 0.7;
+  hand.nails.geometry = plates(fingers);
+  const nail = hand.nails.material as LitMaterial;
+  nail.color.copy(skin.color).multiplyScalar(1.14);
+  nail.roughness = 0.45;
+}
