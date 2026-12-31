@@ -53,7 +53,10 @@ function sole({ s, mark, run, dir, z }: Stride, origin: Vec3, side: number, shap
   const pitch = (a.toeIn ? 0.23 : 0.1) * (1 - ease(age / 0.3)) + release * (1 - ease((t - 0.2) / (down ? 0.76 : 0.61)))
     + (b.toeIn ? 0.23 : 0.1) * ease((t - 0.77) / 0.23);
   const arc = Math.sin(Math.PI * t);
-  const high = lerp(a.y, b.y, ease(t + (up ? 0.22 : down ? -0.23 : 0) * arc));
+  // Gain each riser with the travel of the toe. Lifting almost the entire
+  // height of four risers at mid-swing folded the shin against the thigh.
+  const high = up ? lerp(a.y, b.y, progress) + (b.y - a.y) * 0.26 * ease(t / 0.17) * ease((1 - t) / 0.2)
+    : lerp(a.y, b.y, ease(t - 0.23 * arc));
   // The way down has a riser at the heel. Put the heel just past it,
   // allowing the toe to project beyond the lip. Roll over the lip itself.
   const lip = lerp(+a.lip, +b.lip, progress);
@@ -61,7 +64,7 @@ function sole({ s, mark, run, dir, z }: Stride, origin: Vec3, side: number, shap
   const pivot = new Vec3(0, -shape.sole * scale, lerp(shape.toe * scale, ball, lip));
   const ahead = a.z + travel * progress + lerp(Math.min(0.105, run * 0.32), run / 2, lip);
   const point = new Vec3(origin.x + dir * (side ? -0.11 : 0.11),
-    high + (up ? 0.116 : down ? 0.066 : 0.088) * arc ** 2, origin.z + dir * (ahead - z));
+    high + (up ? 0.035 : down ? 0.066 : 0.088) * arc ** 2, origin.z + dir * (ahead - z));
   const rotation = new Quat().setFromAxisAngle(right, pitch);
   if (dir < 0) rotation.premultiply(new Quat(0, 1, 0, 0));
   const target = point.clone().sub(pivot.clone().applyQuaternion(rotation));

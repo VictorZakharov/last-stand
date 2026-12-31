@@ -86,6 +86,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     for (; f < 420 && settled < 30; f++) {
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
       const input = { keys: settled ? [] : ['w'] };
+      const z = G.player.pos.z;
       await lab.step(1, () => input);
       if (options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
       j.root.updateWorldMatrix(true, true);
@@ -101,7 +102,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       const pass = j.root.userData.stairPass;
       if (pass?.weight === 1) {
         running++;
-        stride += Math.abs(G.player.vel.z);
+        stride += Math.abs(G.player.pos.z - z) * 60;
       }
       const phase = ik.contacts.map(foot => foot.state[0] + Math.round(foot.t * 10)).join('/');
       steps.push(`${f} ${phase} ${Math.round(angleL * 180 / Math.PI)}/${Math.round(angleR * 180 / Math.PI)}`);
@@ -121,8 +122,9 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
           clearance = Math.min(clearance, off);
           if (-off > depth) {
             depth = -off;
-            const foot = (j.root.userData.legs as LegIK).contacts[side === 'L' ? 0 : 1];
-            worst = side + f + ' ' + foot.state + ' ' + foot.t.toFixed(2) + ' w' + (pass?.weight ?? 0).toFixed(2);
+            const treadAt = (p.z - foot) * Math.sign(top - bottom) / tread;
+            worst = side + f + ' step ' + treadAt.toFixed(2) + ' phase ' + (pass?.s ?? 0).toFixed(2)
+              + ' w' + (pass?.weight ?? 0).toFixed(2);
           }
         }
         if (options.canary && f === 25 && side === 'L') a.copy(hip);
