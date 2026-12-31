@@ -27,7 +27,9 @@ away with a 403 till the relay was deployed again), holds 4 peers a room unless 
     dropped. With no `FIGHT_TOKEN` there are no links: the old relay still finishes, but a joiner misses its rooms.
   - Agent rooms (`agents.mjs`) are not carried over: they end with the old relay, as before.
   - A room still open after the hour ends as every room did before: its games reconnect to the new relay.
-  - Tests: `test/siblings.test.mjs` (its SIGTERM test runs on Linux alone); two games and a run, `lab fightservice`.
+  - `test/siblings.test.mjs` starts the child on port zero and reads the bound port from its first log line.
+    A guessed port could leave the test waiting for a WebSocket greeting even after all health checks failed.
+    Every platform checks the host arrives. Linux also checks SIGTERM. For two games and a run use `lab fightservice`.
     The new relay can be healthy while the old one is still hashing the host's password. In the locked-room test,
     only a `wait` denial during setup calls for a fresh socket. The wrong password must still get a `password` denial.
 - **The fight service's peers** (`fights.mjs`, the dedicated server: `server/fight/AGENTS.md`): with `FIGHT_TOKEN`
