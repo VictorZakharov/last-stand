@@ -8,6 +8,7 @@ import { clamp, smooth, mulberry } from '../../../src/util';
 import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 import { finishPalm, palmRelief } from './palmStudy';
 
+/** Successive refinements rendered alongside the original hand and the separate sculpt. */
 export const studies = ['refined', 'thumb', 'anatomy', 'knuckles', 'full', 'taper', 'palm'] as const;
 
 /** Refine the existing Mage surface while keeping the rig and tendon detail.
