@@ -6,6 +6,7 @@
 import { Color, Frustum, LitMaterial, Mat4, Material, Maths, Mesh, Node, Sphere, Vec3, WebGPUCoordinateSystem } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
+import { isTwoHanded } from '../loot/items';
 import { crowdFar } from '../entities/models/crowd';
 import { headOn } from '../entities/models/head';
 import { grownOn } from '../entities/models/person/heroHead';
@@ -55,6 +56,8 @@ const SHOT = { back: 6.4, high: 2.3, at: 1.35, middle: 0.8, fov: 30, drift: 0.07
 const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
 /** Ease round the Mage's staff on the way in. Its wide cradle is well in front of his eyes. */
 const STAFF_ANGLE = Math.PI / 10;
+/** Look between the Warrior's raised bracers throughout a two-handed showcase. */
+const STRIKE_ANGLE = -Math.PI / 12;
 /** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
  *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
 const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
@@ -1214,8 +1217,10 @@ const nearest = (along: number): number => Math.max(0, Math.min(slots.length - 1
 function shotAlong(along: number, t: number, glide?: number): Shot {
   const at = hallSpot(along).setY(hallPlinth(nearest(along)).y);
   const slot = slots[nearest(along)];
-  const staff = slot?.id === 'mage' && slot.profile.equipped.weapon;
-  const neutral = staff ? STAFF_ANGLE * rolled / NEAR.steps : 0;
+  const weapon = slot?.profile.equipped.weapon;
+  const angle = slot?.id === 'mage' && weapon ? STAFF_ANGLE
+    : slot?.id === 'warrior' && isTwoHanded(weapon, CLASSES.warrior) ? STRIKE_ANGLE : 0;
+  const neutral = angle * rolled / NEAR.steps;
   const drift = reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift;
   const yaw = neutral + hallOrbit() + drift;
   const back = SHOT.back * further;
