@@ -88,8 +88,28 @@ export class CarryThrough {
           }
         }
       }
-      leg.bend = knee.rotation.x;
       if (foot.state !== 'plant') node.quaternion.copy(previous.rotateTowards(node.quaternion, 17 * dt));
+      // A bank puts the outer corner of the toe below its centre. Check it
+      // after limiting ankle speed, before the leg swings past the support.
+      if (foot.state === 'swing' && foot.t < 0.25 && Math.abs(this.legs.leansAside) > 0.04) {
+        const { sole, toe, heel } = this.legs.measureFeet()[i];
+        const thigh = i ? this.j.thighR : this.j.thighL;
+        const half = 0.17 * (toe + heel);
+        const target = 0.016 * this.scale * (1 - ease(foot.t, 0.12, 0.25));
+        for (let pass = 0; pass < 2; pass++) {
+          node.updateWorldMatrix(true, false);
+          let lift = 0;
+          for (const x of [-half, half]) {
+            const p = this.toe.set(x, -sole, toe).applyMatrix4(node.matrixWorld);
+            lift = Math.max(lift, this.ground(p.x, p.z) + target - p.y);
+          }
+          if (lift < 0.001) break;
+          const behind = thigh.position.z - this.j.hips.worldToLocal(this.toe).z;
+          if (behind < 0.12) break;
+          thigh.quaternion.premultiply(this.step.setFromAxisAngle(right, Math.min(0.09, lift / (behind * this.scale))));
+        }
+      }
+      leg.bend = knee.rotation.x;
       previous.copy(node.quaternion);
     }
   }
