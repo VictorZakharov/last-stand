@@ -16,7 +16,7 @@ import { bedPlace, progress, RISE } from '../world/cottageBed';
 import { crossing, farmDoors, moveDoors, type Crossing } from '../world/neighbourDoors';
 import { isCoop } from '../net/role';
 import { BEDS, GARDEN, GATE, SHED } from '../data/garden';
-import { farmBody, prepareWorker, type FarmBody } from '../entities/models/farmWorker';
+import type { FarmBody } from '../entities/models/farmWorker';
 import { atHeroDetail, heroDetail } from '../entities/models/detail';
 import { G } from '../state';
 import { villageClock } from '../net/villageLink';
@@ -40,13 +40,16 @@ export function queueWorkers(): void {
   if (asked) return;
   asked = true;
   const detail = heroDetail();
-  for (const id of WORKERS) {
-    void prepareWorker(id, detail).then(() => buildLater(id, atHeroDetail(farmBody(id), detail), (body) => {
-      onTheMove(body.root);
-      body.root.visible = false;
-      workers.set(id, body);
-    }));
-  }
+  // The sculptor is shared with the castle. Keep it out of the startup bundle.
+  void import('../entities/models/farmWorker').then(({ farmBody, prepareWorker }) => {
+    for (const id of WORKERS) {
+      void prepareWorker(id, detail).then(() => buildLater(id, atHeroDetail(farmBody(id), detail), (body) => {
+        onTheMove(body.root);
+        body.root.visible = false;
+        workers.set(id, body);
+      }));
+    }
+  });
 }
 
 interface Stop { at: Spot; chore: Chore; seconds: number; face: number }

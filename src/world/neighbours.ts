@@ -8,7 +8,7 @@ import { G } from '../state';
 import { day, householdClock, householdStudy, type Errand, type Task } from './neighbourDay';
 import { onTheMove } from './behindWalls';
 import { moveDoors } from './neighbourDoors';
-import { makeNeighbour, type Neighbour } from './neighbourModel';
+import type { Neighbour } from './neighbourModel';
 import { flowerpot, type Flowerpot } from './neighbourPlants';
 import { moveNeighbour } from './neighbourMotion';
 import { listening } from './housemate';
@@ -59,7 +59,7 @@ export function neighbourhood(pause: () => Promise<void>) {
   let bumped: { body: Neighbour; until: number } | undefined;
   function request(id: Resident) {
     if (loading) return loading;
-    loading = makeNeighbour(id, pause).then(body => {
+    loading = import('./neighbourModel').then(({ makeNeighbour }) => makeNeighbour(id, pause)).then(body => {
       // The village caches bounds at first sight, including the stowed tools at
       // the origin. A later walk must not leave the page or pail behind a wall.
       onTheMove(body.j.root);
