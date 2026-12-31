@@ -39,29 +39,45 @@ export function sun(r: number, inner: number, count: number, bend = 0): Geometry
   return geo;
 }
 
-/** Sparse tapered guard hairs over a solid undercoat. One cutout mesh,
- * sharing the cached strand map. Keep the base attached to the shoulders. */
+/** Overlapping layers of guard hairs combed out from the neckline, in one cutout mesh. */
 export function* guardHairs(kit: MaterialKit, s: Sculpt, chest: Node) {
-  const rng = mulberry(661), n = lod(230, 72);
-  const fur = kit.std({ map: strandMap(), color: 0xb8a592, side: DoubleSide,
-    alphaTest: 0.41, alphaToCoverage: true, vertexColors: true, roughness: 0.94 });
+  const rng = mulberry(661), n = lod(432, 120), segs = lod(6, 4);
+  const fur = kit.std({ map: strandMap(), color: 0xb8a28c, side: DoubleSide,
+    alphaTest: 0.32, alphaToCoverage: true, vertexColors: true, roughness: 1 });
   s.glow(fur);
-  const centre = new Vec3(0, 0.19, -0.025);
   for (let i = 0; i < n; i++) {
     if (i > 0 && i % 16 === 0) yield;
     const a = (i + rng()) * TAU / n;
-    const side = Math.sin(a), z = Math.cos(a);
-    const p = new Vec3();
-    onTunic(a, 0.29 - 0.036 * rng(), 0.004, p);
-    const reach = 0.047 + rng() * 0.052;
-    const sweep = Math.sign(side) * (0.02 + 0.032 * rng());
-    const tip = p.clone().add(new Vec3(side * reach + sweep, -0.014 - rng() * 0.051, z * reach));
-    const mid = p.clone().lerp(tip, 0.54);
-    mid.y += 0.032 + rng() * 0.032;
-    const tone = 0.56 + rng() * 0.68;
-    const width = (0.024 + 0.017 * rng()) * Math.sqrt(230 / n);
-    s.add(furCard([p, mid, tip], t => width * (0.38 + Math.sin(t * Math.PI) * 0.69 - 0.32 * t), centre, 4, rng() - 0.5,
-      t => tone * (0.35 + 0.8 * t)), fur, chest);
+    const side = Math.sin(a), front = Math.cos(a), layer = (i % 4 + rng()) / 4;
+    const root = onTunic(a, 0.299 - 0.039 * layer ** 1.5, 0.004);
+    // Shorter, darker locks underneath. Ease the parting through the centre of
+    // the chest so the two sides overlap there and sweep over the shoulder plates.
+    const sweep = 0.03 * Math.sin(2 * a) + 0.012 * Math.sin(9 * a) + 0.04 * (rng() - 0.5);
+    const reach = 0.079 + 0.046 * rng() - 0.026 * layer + 0.03 * side * side;
+    const drop = 0.038 + 0.048 * rng() - 0.012 * side * side;
+    const fall = new Vec3(side * reach + front * sweep, -drop, front * reach - side * sweep);
+    // Keep the crests together even when neighbouring locks end at different heights.
+    const lift = 0.023 + 0.43 * drop + 0.009 * rng() - 0.006 * side * side;
+    const tone = (0.8 + rng() * 0.56) * (1 - 0.34 * layer);
+    const width = (0.013 + 0.013 * rng() + 0.014 * layer) * Math.sqrt(432 / n);
+    s.add(furCard(root, fall, lift, width, 1.4 * (rng() - 0.5), tone, segs), fur, chest);
+  }
+  return fur;
+}
+
+/** The fringe below each pauldron follows the same joint as its solid tufts and metal rim. */
+export function* shoulderFur(fur: Material, plates: Sculpt, shoulder: Node, side: number) {
+  const rng = mulberry(430 + side), n = lod(60, 20), segs = lod(4, 3);
+  plates.glow(fur);
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && i % 16 === 0) yield;
+    const a = ((i + rng()) / n - 0.5) * 3;
+    const x = side * Math.cos(a), z = Math.sin(a);
+    const root = new Vec3(0.02 * side + 0.136 * x, -0.041, 0.12 * z);
+    const reach = 0.018 + 0.023 * rng();
+    const fall = new Vec3(x * reach + side * 0.012, -0.07 - rng() * 0.043, z * reach);
+    const width = (0.017 + rng() * 0.012) * Math.sqrt(60 / n);
+    plates.add(furCard(root, fall, 0.012, width, rng() - 0.5, 0.57 + 0.5 * rng(), segs), fur, shoulder);
   }
 }
 

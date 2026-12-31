@@ -51,7 +51,7 @@ import { HiltOffLeg, hiltOf } from './hiltOffLeg';
 import type { CutBody } from '../../combat/cleaveProfile';
 import { syncCrowdUnder } from './crowdSync';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
-import { backcloth, fittings, guardHairs, sun } from './warriorDress';
+import { backcloth, fittings, guardHairs, shoulderFur, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
 import { headFor, headPlace, toGroup, handSkin, wearHead, HEAD_MM } from './head';
 import type { HeroWho } from './person/who';
@@ -1044,16 +1044,17 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     let a = 0;
     for (let tries = 0; tries < 12; tries++) {
       a = rng() * Math.PI * 2;
-      onTunic(a, lerp(0.288, 0.243, rng()), 0.004, o.p);
+      // Keep the solid roots inside the guard hairs, including at the back of the neck.
+      onTunic(a, lerp(0.288, 0.257, rng()), 0.004, o.p);
       if (Math.max(sets.share(o.p, 1), sets.share(o.p, -1)) < 0.08) break;
       // (the last try nearer the neck, where none of it moves)
       if (tries === 10) { onTunic(a, 0.286, 0.004, o.p); break; }
     }
     const sa = Math.sin(a), ca = Math.cos(a);
     o.d.set(sa, 0.5 + rng() * 0.5, ca);
-  }, 0.044, 0.017);
+  }, 0.04, 0.013);
   S.add(collar, furM, j.chest);
-  yield* guardHairs(kit, S, j.chest);
+  const guardFur = yield* guardHairs(kit, S, j.chest);
   yield;
   // a high collar of the gambeson inside the fur, round the neck as the tunic's neckline is (centred on the chest, his
   // neck came out through it behind), and the neck; drawn in at its top's sides to the neck's own section, which is narrower
@@ -1092,6 +1093,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     A.add(yield* furTuftsSteps(rng, 44, (i, o) => {
       const a = (rng() - 0.5) * 3; o.p.set(s * (0.1 + Math.cos(a) * 0.04), -0.06, Math.sin(a) * 0.1); o.d.set(s * 0.6, -0.8, Math.sin(a) * 0.5);
     }, 0.045, 0.009), furM, sh);
+    yield* shoulderFur(guardFur, A, sh, s);
     yield;
   }
 

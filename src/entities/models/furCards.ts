@@ -1,7 +1,7 @@
 // Cards of combed strands, as a pelt's fur hangs in (the warrior's mantle, warriorDress.ts): a ribbon a lock, and the
 // picture of the strands on it.
 import {
-  CatmullRom3, ClampToEdgeWrapping, DataTexture, floats, Geometry, LinearFilter, LinearMipmapLinearFilter,
+  ClampToEdgeWrapping, DataTexture, floats, Geometry, LinearFilter, LinearMipmapLinearFilter,
   RGBAFormat, SRGBColorSpace, Vec3,
 } from '../../engine/api/index.ts';
 import { newCanvas } from '../../core/canvasMaker';
@@ -60,16 +60,18 @@ export function strandMap(): DataTexture {
   // desktop's first visit, as long as that process is busy on a slower device, #838)
   const c = readCtx2d(cv), rng = mulberry(29);
   c.clearRect(0, 0, W, H);
-  for (let k = 0; k < 90; k++) {
-    // strands thin out towards the card's sides, some end early (a ragged tip)
-    const e = rng() * 2 - 1, x0 = W / 2 + Math.sign(e) * Math.abs(e) ** 1.4 * W * 0.48;
-    const len = H * (0.45 + rng() * 0.55), wave = (rng() - 0.5) * 12, wide = 0.9 + rng() * 1.8;
-    const light = Math.round(255 * Math.min(1, 0.35 + rng() * 0.65));
+  for (let k = 0; k < 58; k++) {
+    // A dense core with some longer, paler hairs fanning away from it.
+    const e = rng() * 2 - 1, x0 = W / 2 + Math.sign(e) * Math.abs(e) ** 1.6 * W * 0.41;
+    const len = H * (0.48 + rng() * 0.52 - 0.12 * Math.abs(e));
+    const wave = (rng() - 0.5) * 22, drift = (rng() - 0.5) * 32;
+    const light = Math.round(72 + rng() * 133 + 50 * len / H);
     c.strokeStyle = `rgb(${light},${light},${light})`;
-    c.lineWidth = wide;
+    c.lineWidth = 1 + rng() * 1.4;
     c.beginPath();
     for (let y = 0; y <= len; y += 8) {
-      const x = x0 + Math.sin(y / H * 5 + k) * wave * (y / H);
+      const t = y / H;
+      const x = x0 + (drift * t + Math.sin(t * 6 + k) * wave) * t;
       if (y === 0) c.moveTo(x, y); else c.lineTo(x, y);
     }
     c.stroke();
@@ -84,20 +86,24 @@ export function strandMap(): DataTexture {
   return strands;
 }
 
-/** A card: a ribbon `width(t)` wide along a curve through `pts`, lying flat (its face turned out from `centre`), its
- *  strands running along it. */
-export function furCard(pts: Vec3[], width: (t: number) => number, centre: Vec3, segs: number, twist = 0, shade: (t: number) => number = () => 1): Geometry {
-  const curve = new CatmullRom3(pts), pos: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [];
-  const p = new Vec3(), T = new Vec3(), O = new Vec3(), X = new Vec3();
+/** A lock lifting out of the pelt and falling under its own weight. Keep its width across
+ *  the fall throughout. Turning it away from the chest at each point flipped it at the crest. */
+export function furCard(root: Vec3, fall: Vec3, lift: number, width: number, twist: number, tone: number, segs: number): Geometry {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [];
+  const p = new Vec3(), tangent = new Vec3(), across = new Vec3(-fall.z, 0, fall.x).normalize(), X = new Vec3();
   for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    curve.getPointAt(t, p); curve.getTangentAt(t, T);
-    O.subVectors(p, centre).normalize();
-    X.crossVectors(T, O).normalize().applyAxisAngle(T, twist * t);
-    const w = width(t) / 2;
+    // Spend more of the segments on the curve at the root.
+    const f = i / segs, t = f * (0.72 + 0.28 * f), bend = t * (1 - t);
+    p.copy(root).addScaledVector(fall, t + 0.42 * bend);
+    p.y += 4 * lift * bend;
+    tangent.copy(fall).multiplyScalar(1 + 0.42 * (1 - 2 * t));
+    tangent.y += 4 * lift * (1 - 2 * t);
+    X.copy(across).applyAxisAngle(tangent.normalize(), twist * t);
+    const w = width * (0.72 + 1.1 * bend - 0.24 * t * t) / 2;
     pos.push(p.x - X.x * w, p.y - X.y * w, p.z - X.z * w, p.x + X.x * w, p.y + X.y * w, p.z + X.z * w);
-    uv.push(0, 1 - t, 1, 1 - t);
-    const c = shade(t); col.push(c, c, c, c, c, c);
+    const u = twist < 0 ? 1 : 0;
+    uv.push(u, 1 - t, 1 - u, 1 - t);
+    const c = tone * (0.23 + 0.91 * t); col.push(c, c, c, c, c, c);
     if (i < segs) { const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
   }
   const g = new Geometry();
