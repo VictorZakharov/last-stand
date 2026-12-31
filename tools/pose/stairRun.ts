@@ -40,6 +40,7 @@ function path(s: number) {
 
 const upStart = run / 2;
 const downStart = mark(edge).z + run / 2;
+/** Height of the tread under a heel or toe, for its contact shadow. */
 export function stairHeight(z: number) {
   const climbed = clamp(Math.floor((z - upStart) / run) + 1, 0, count);
   const descended = clamp(Math.floor((z - downStart) / run) + 1, 0, count);
@@ -69,9 +70,16 @@ export function stairFloor() {
     if (z >= upStart && z <= firstTop) block(y + 0.001, z, 0.022, 0.003, 3);
     if (ends[i] >= downStart && ends[i] <= lastStep) block(y + 0.001, ends[i] - 0.022, 0.022, 0.003, 3);
   }
-  return { mesh, dispose() { cube.dispose(); faces.forEach(m => m.dispose()); } };
+  return {
+    mesh,
+    dispose() {
+      cube.dispose();
+      faces.forEach(m => m.dispose());
+    },
+  };
 }
 
+/** Use a shorter interval for consecutive steps down than for the double steps up. */
 export function stairTime(seconds: number) {
   const downAt = stride * (edge + 2);
   const s = seconds < downAt ? seconds / stride - 2 : edge + (seconds - downAt) / quick;
