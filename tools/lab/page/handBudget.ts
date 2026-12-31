@@ -92,7 +92,7 @@ function piece(mesh: SkinnedMesh, side?: 'L' | 'R') {
 }
 
 export async function handBudget(root: Node, hand: Hand, dressed: boolean, side: 'L' | 'R', label: string,
-  capture: () => Tile[], lines: string[], problems: string[], canary: boolean) {
+  reference: Tile[], capture: () => Tile[], lines: string[], problems: string[], canary: boolean) {
   await simplify.ready;
   const pieces: ReturnType<typeof piece>[] = [];
   if (dressed) {
@@ -120,9 +120,12 @@ export async function handBudget(root: Node, hand: Hand, dressed: boolean, side:
       });
       const actual = pieces.reduce((sum, p, i) => sum + (p.mesh.geometry === p.original ? p.count : reduced[i].triangles), 0);
       lines.push(label + ' triangles ' + full + ' -> ' + actual + ' (target ' + target + ')');
-      if (!actual || actual >= full) problems.push(label + ' ' + unchanged.name);
+      const tiles = capture();
+      if (!actual || actual >= full || tiles.every((tile, i) => tile.png === reference[i].png)) {
+        problems.push(label + ' ' + unchanged.name);
+      }
       if (!canary && actual > target + 1) problems.push(label + ' above target ' + target);
-      pictures.push({ label: label + '-' + target, tiles: capture(), notes: [] });
+      pictures.push({ label: label + '-' + target, tiles, notes: [] });
     } finally {
       pieces.forEach(({ mesh, original }, i) => {
         mesh.geometry = original;
