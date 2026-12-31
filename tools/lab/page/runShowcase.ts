@@ -232,7 +232,8 @@ async function releases(lab: Lab, take: RunTake): Promise<Report> {
       // The motion is measured at 60 Hz, the film at 30 fps.
       if (!take.measure && (tick - start) % 2 === 0) moments.push(capture(lab, moments.length, controls, true, 0.87));
     }
-    lines.push(`${name} ${side ? 'side' : 'third'}: ${speed.toFixed(1)} to ${final.toFixed(1)} m/s, least lean ${least.toFixed(1)} deg, peak recoil ${(100 * retreat).toFixed(1)} cm/tick`, braking.course());
+    lines.push(`${name} ${side ? 'side' : 'third'}: ${speed.toFixed(1)} to ${final.toFixed(1)} m/s, `
+      + `least lean ${least.toFixed(1)} deg, peak recoil ${(100 * retreat).toFixed(1)} cm/tick`, braking.course());
     if (speed < 3 || final > 0.15) problems.push(`${name}: did not run to a stop`);
     if (least < -2 || retreat > 0.055) problems.push(`${name}: backward lurch during release`);
     problems.push(...arms.popped().map(line => `${name}: ${line}`));

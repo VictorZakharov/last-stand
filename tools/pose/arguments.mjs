@@ -79,7 +79,8 @@ export function readArguments(words) {
   // (a room's views are its own eyes, every one of them where none is named: roomEyes in the lab)
   if (folk.shield && asked.walker?.task !== 'warrior') throw new Error('pose: --shield needs --walker warrior');
   if (asked.frames && !asked.film) throw new Error('pose: --frames needs --film');
-  if (asked.fps !== undefined && (![30, 60].includes(asked.fps) || !(asked.join || (asked.walker?.task === 'warrior' && asked.film)))) {
+  const runner = asked.walker?.task === 'warrior' && asked.film;
+  if (asked.fps !== undefined && (![30, 60].includes(asked.fps) || !(asked.join || runner))) {
     throw new Error('pose: --fps 30 or 60 with --walker warrior --film or --join');
   }
   if (!asked.room) asked.views ??= ['front', 'left'];

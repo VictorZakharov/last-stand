@@ -56,7 +56,9 @@ test('a Warrior film and its separate join accept the same simulation rate', () 
 });
 
 test('a Warrior can film all shield takes for joining on another machine', () => {
-  const asked = readArguments(['--walker', 'warrior', '--weapon', 'Mace', '--shield', '--film', '--frames', '--fps', '60']);
+  const asked = readArguments([
+    '--walker', 'warrior', '--weapon', 'Mace', '--shield', '--film', '--frames', '--fps', '60',
+  ]);
   assert.equal(asked.walker.shield, true);
   assert.equal(asked.walker.weapon, 'Mace');
   assert.equal(asked.frames, true);

@@ -65,7 +65,8 @@ export async function runWarrior(asked: WalkerAsked): Promise<WalkerPlayed> {
   }
 }
 
-async function take({ from, weapon = 'Sword', shield = false, after, seconds, views, moments, film }: WalkerAsked): Promise<WalkerPlayed> {
+async function take(asked: WalkerAsked): Promise<WalkerPlayed> {
+  const { from, weapon = 'Sword', shield = false, after, seconds, views, moments, film } = asked;
   const weapons = warrior.bases?.weapon ?? [];
   const bare = weapon === 'bare';
   if (!bare && !weapons.includes(weapon)) throw new Error(`choose a weapon with --weapon bare, ${weapons.join(', ')}`);
@@ -114,7 +115,7 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
     await head.ready;
     if (!head.who) throw new Error('the Warrior’s head did not load');
     head.atRest = true;
-    if (!Number.isInteger(after) || after < 0 || after > HZ) throw new Error('choose 0 to 60 extra lead-in frames with --after');
+    if (!Number.isInteger(after) || after < 0 || after > HZ) throw new Error('choose 0 to 60 frames with --after');
     for (let frame = -LEAD - after; frame <= Math.round(seconds * HZ); frame++) {
       const step = frame < 0 ? lead : steps[frame];
       if (study && frame > 0 && !step.goal.lengthSq() && steps[frame - 1].goal.lengthSq()) {
@@ -129,7 +130,8 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
       joints.root.userData.headed = step.goal;
       legs.intend(step.braking ? halt : step.goal, step.facesWay, WEIGHTY, true);
       hero.animate({
-        t: (frame + LEAD + after) / HZ, dt: 1 / HZ, phase, move: step.speed / SPEED, moveDir: 1, lean: step.aside / SPEED,
+        t: (frame + LEAD + after) / HZ, dt: 1 / HZ, phase, move: step.speed / SPEED,
+        moveDir: 1, lean: step.aside / SPEED,
         action: null, dead: -1, hit: 0, swordDraw: 0,
       });
       hero.finishPose?.();
@@ -152,7 +154,9 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
       if (next === frames.length) break;
     }
     if (quick && lean.length) checkStop(lean, slide, read);
-    if (lean.length) read.push(`after release (${lean.length} frames), forward lean from ${Math.min(...lean).toFixed(1)}° to ${Math.max(...lean).toFixed(1)}°, planted drift up to ${(100 * slide).toFixed(1)} cm`);
+    if (lean.length) read.push(`after release (${lean.length} frames), forward lean from `
+      + `${Math.min(...lean).toFixed(1)}° to ${Math.max(...lean).toFixed(1)}°, `
+      + `planted drift up to ${(100 * slide).toFixed(1)} cm`);
     return { pictures, steps: [], read };
   } finally {
     scene.remove(root);

@@ -38,8 +38,8 @@ was waiting for commands. What went wrong, so it isn't done again:
 
 ## Notes
 
-- `quickStop.ts` uses the first braking contact from the running gait, then steps to progressively closer
-  marks on the straight course. Measure the low end of the sole through toe-off. A flat ankle path let the
+- `quickStop.ts` flags rearward lean and planted slip from the actual Warrior model.
+  Measure the low end of the sole through toe-off. A flat ankle path let the
   toe drag for seven frames. Read the final trunk angle after the whole-body lean from the legs.
   At the first landing keep the knee's original bend and the trailing ankle's velocity. Using a pitched
   foot as the knee pole turned the thigh 15° in one tick. Filter the torso separately from the planted feet.
@@ -54,9 +54,8 @@ was waiting for commands. What went wrong, so it isn't done again:
   Moving the wrist after the belt has placed the Sword pulled the blade out of its case once a stride.
   Turn the free wrist target and elbow pole with the root before the world-space solve. A straight run
   along +z hides a missing turn, so look at a cut to either side and the first step after a reversal too.
-- `stopBalance.ts` weighs the arms and the carried weapon at release in the runner's axes, before the
-  braking pose changes either. Compare the Greataxe on the shoulder with bare hands. The original stop
-  leaned back 21.5° with either in this course. A Sword alone misses both, as it uses its own scabbard pose.
+- `stopBalance.ts` measures how far his neck travels back relative to the camera target. A forward chest alone
+  still went back 37 cm on release with the mace and shield. Check the drift of both ends of each sole too.
 
 - **A close-up begins some way in front of the eye** (`cleared` in `scholar.ts`'s `CLOSE_ON`), so his table isn't in
   the way, and what reaches farther toward the eye than that is cut open: his coat over his knees, 0.67 m ahead of his

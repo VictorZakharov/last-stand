@@ -13,7 +13,7 @@ export default {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     tune: SETUP_OPTIONS.tune,
-    stops: { kind: 'switch', help: 'film Warrior releases with a shield, bare, paired, one-handed and two-handed weapons at 30 fps' },
+    stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
     measure: { kind: 'switch', help: 'with --stops, measure each frame without recording a movie' },
     side: { kind: 'switch', help: 'seen from his side as he sets off, where his lean shows' },
     weapon: {
@@ -25,7 +25,8 @@ export default {
   },
   each(side, options) {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
-    const take = { weapon: options.weapon ?? 'none', side: options.side, tune, stops: options.stops, measure: options.measure };
+    const { weapon = 'none', side: profile, stops, measure } = options;
+    const take = { weapon, side: profile, tune, stops, measure };
     return side.command('runfilm', take, { ms: 86000, at: 'filming the run' });
   },
   textOf: asText,
