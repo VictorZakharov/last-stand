@@ -418,7 +418,7 @@ export class Smoother {
 
 /** Events stamped with their sender's clock, handed out in order once their time comes. */
 export class Playout<T> {
-  private items: { t: number; item: T }[] = [];
+  protected items: { t: number; item: T }[] = [];
 
   push(t: number, item: T): void {
     this.items.push({ t, item });
@@ -433,5 +433,14 @@ export class Playout<T> {
 
   clear(): void {
     this.items = [];
+  }
+}
+
+/** Only a partner's visual replay needs lookahead. World and server queues only consume due events. */
+export class PartnerPlayout<T> extends Playout<T> {
+  /** Never skip a hit, cancellation or other intervening event. */
+  upcoming(t: number, ahead: number): Readonly<{ t: number; item: T }> | undefined {
+    const next = this.items[0];
+    return next && next.t > t && next.t <= t + ahead ? next : undefined;
   }
 }

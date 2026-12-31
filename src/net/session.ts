@@ -37,8 +37,8 @@ import { clearPendingRoom, joinInRoom } from '../game/rooms';
 import { aloneIn, atTable, followedInto, inOwnHouse, sharesHome, showCarriedGear, visiting } from '../game/home';
 import { homePeerLeft } from './homeVisits';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
-import { COMBAT_HZ, Playout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
-import { HeroMotion, Steering, type Intent } from './heroMotion';
+import { COMBAT_HZ, PartnerPlayout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
+import { HeroMotion, Steering, visualLead, type Intent } from './heroMotion';
 import { WEIGHTY } from '../entities/movement';
 import { portraitOf, receivePortrait } from './portraits';
 import { cleanTag, sameTag, saveTag, tagProblem } from './nameTag';
@@ -164,7 +164,7 @@ interface Peer {
   readyShare: number;
   /** its run in numbers and its round trips to the server, as it reports them (the scoreboard) */
   numbers: RunNumbers; rtt: number | null; pings: number[];
-  clock: Timeline; track: Track<StateMsg>; smooth: Smoother; actions: Playout<PlayerAction>;
+  clock: Timeline; track: Track<StateMsg>; smooth: Smoother; actions: PartnerPlayout<PlayerAction>;
   motion?: HeroMotion;
   /** whether its reports have placed its hero yet: made, he stands on the party's spawn by the fountain until his
    *  timeline reaches his first report, and showed there a moment (from play, "heroes on the fountain briefly") */
@@ -430,7 +430,7 @@ function returned(id: string, key: string): void {
     peer.track = new Track();
     peer.smooth = new Smoother();
     peer.motion = undefined;
-    peer.actions = new Playout();
+    peer.actions = new PartnerPlayout();
   }
   syncAway();
   syncReadying();
@@ -1618,12 +1618,13 @@ export function playSession(dt: number): void {
     const p = peer.player;
     if (!alongside(peer.id) || !p || !peer.clock.started) continue;
     const at = peer.shownAt = peer.clock.advance(stepNow());
+    const native = !patchBuild && G.mode === 'run' && !G.run?.duel;
     if (peer.id === simulator() && !fight.server) playWorld(at, dt);
     if (peer.track.at(at, _pose)) {
       const state = peer.track.dataAt(at)!;
       playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), state);
-      p.remote.display = !patchBuild && G.mode === 'run' && !G.run?.duel && state.hz === COMBAT_HZ && state.mv
-        ? (peer.motion ??= new HeroMotion()).sample(peer.track, at, _shown)
+      p.remote.display = native && state.hz === COMBAT_HZ && state.mv
+        ? (peer.motion ??= new HeroMotion()).sample(peer.track, at, _shown, peer.clock.behind)
         : peer.motion?.reset();
       p.remote.chair = peer.track.between(at, chairShare);
       // (where his reports have him at last: shown from here, never on the spawn he was made on)
@@ -1633,6 +1634,9 @@ export function playSession(dt: number): void {
       }
     }
     for (const a of peer.actions.due(at)) if (!p.away) p.replay(a);
+    const ahead = native && peer.placed && !p.away ? visualLead(peer.clock.behind) : 0;
+    const next = ahead ? peer.actions.upcoming(at, ahead) : undefined;
+    p.remote.windup = next ? p.openingPose(next.item, dt * (1 - (next.t - at) / ahead)) : undefined;
   }
   // (the server's fight, on its own timeline: it is no player)
   if (fight.server && fightServer.clock.started) playWorld(fightServer.clock.advance(stepNow()), dt);
@@ -1670,7 +1674,7 @@ function playState(p: Player, pose: Pose, m: StateMsg): void {
 function addPeer(id: string, slot: number, look: Look, tag: string, colour: HeroColourId | null): void {
   const spacing = 1000 / COOP.sendRate;
   const peer: Peer = {
-    id, slot, tag, colour, player: null, look, inRun: !!occupied(id), room: 0, readying: false, readyShare: 0, clock: new Timeline(spacing), track: new Track(), smooth: new Smoother(), actions: new Playout(),
+    id, slot, tag, colour, player: null, look, inRun: !!occupied(id), room: 0, readying: false, readyShare: 0, clock: new Timeline(spacing), track: new Track(), smooth: new Smoother(), actions: new PartnerPlayout(),
     numbers: freshNumbers(), rtt: null, pings: [], placed: false, shownAt: NaN,
   };
   session.peers.set(id, peer);
@@ -2041,12 +2045,29 @@ function sendState(state: StateMsg): void {
   else if (hears.length) send('pl', state, hears.map((partner) => partner.id));
 }
 
-/** Every frame: report the local player (and the fight, on the host) at the send rate. */
-export function updateSession(dt: number, raising: number): void {
+function reportActions(): void {
+  if (!actions.length) return;
+  send('ev', { t: Math.round(stepNow() * 10) / 10, a: actions } satisfies ActionsMsg);
+  actions = [];
+}
+
+function fastHero(): boolean {
+  return !patchBuild && G.mode === 'run' && G.player.out !== 'watching' && G.player.out !== 'banked';
+}
+
+/** Dispatch from the local movement step. Leave duel scoring and spectator reports until after combat. */
+export function reportLocalHero(dt: number): boolean {
+  if (!link || !fastHero() || G.run?.duel) return false;
+  reportActions();
+  reportPlayer(dt, true, false);
+  return true;
+}
+
+/** Late hits, stuns, deaths and world events must still travel in this same simulation step. */
+export function updateSession(dt: number, reported: boolean): void {
   if (!link) return;
   updateTrade();
-  const t = Math.round(stepNow() * 10) / 10;
-  if (actions.length) { send('ev', { t, a: actions } satisfies ActionsMsg); actions = []; }
+  reportActions();
   const hits = takeHits();
   if (hits && simulator()) send('dmg', hits, simulator());
   numbersT -= dt;
@@ -2059,10 +2080,15 @@ export function updateSession(dt: number, raising: number): void {
     send('st', { n: [...run, n.kills, n.downs, n.revives, Math.round(G.time - n.since)], p: Math.round(serverPings().rtt ?? -1) } satisfies NumbersMsg);
   }
   const due = reports.due(dt);
-  // Keep the village, unseen heroes, player-led world snapshots and Patch on their existing budgets.
-  const fast = !patchBuild && G.mode === 'run' && G.player.out !== 'watching' && G.player.out !== 'banked';
+  if (!reported) reportPlayer(dt, fastHero(), due);
+  // A duel has no foes to report, only its props' wear and events.
+  if (fightHost() && G.mode === 'run') sendWorld((m) => send('w', m), due && !G.run?.duel);
+}
+
+function reportPlayer(dt: number, fast: boolean, due: boolean): void {
   const goal = fast && !G.run?.duel ? G.player.walkingGoal : null;
   if (fast ? combatReports.due(dt) || steering.changed(goal) : due) {
+    const t = Math.round(stepNow() * 10) / 10, raising = G.player.raising;
     const p = G.player, s = p.stats, sat = p.sitting.pose;
     const r2 = (v: number) => Math.round(v * 100) / 100;
     const [vx, vz] = reportedVelocity(p);
@@ -2091,7 +2117,4 @@ export function updateSession(dt: number, raising: number): void {
     } satisfies StateMsg;
     sendState(state);
   }
-  // the fight's events go out every frame, its snapshot at the send rate
-  // (a duel has no foes to report: its props' wear alone goes out, with the fight's events)
-  if (fightHost() && G.mode === 'run') sendWorld((m) => send('w', m), due && !G.run?.duel);
 }

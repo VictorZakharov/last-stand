@@ -9,7 +9,7 @@ import { freshNumbers } from '../../../../src/game/stats';
 import { fourMatch, inviteFour, moveFour, startFour } from '../../../../src/net/fourChess';
 import { hearerOf } from '../../../../src/net/messages';
 import { session } from '../../../../src/net/session';
-import { Playout, Smoother, Timeline, Track } from '../../../../src/net/timeline';
+import { PartnerPlayout, Smoother, Timeline, Track } from '../../../../src/net/timeline';
 import { G } from '../../../../src/state';
 import { chessOpen } from '../../../../src/ui/screens/chess/chess';
 import {
@@ -52,7 +52,7 @@ function sitPartner(side: number, hero: string) {
     id, slot: side, tag: player.cls.name, player, look: null, colour: null, inRun: false,
     room: ROOM_IDS.indexOf('tavern') + 1, readying: false, readyShare: 0, placed: true, shownAt: NaN,
     clock: new Timeline(1000 / COOP.sendRate), track: new Track(), smooth: new Smoother(),
-    actions: new Playout(), numbers: freshNumbers(), rtt: null, pings: [],
+    actions: new PartnerPlayout(), numbers: freshNumbers(), rtt: null, pings: [],
   });
   inviteFour(id);
   hearerOf('fourChess')!({ action: 'join', id: fourMatch()!.id, seat: side }, id, player);

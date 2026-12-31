@@ -169,7 +169,7 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
     const combat = module.combatTrace();
     assert.deepEqual(module.slamTrace(), {
       hooks: 0, rings: room ? 0 : 3, before: [1, 2, 1, 'ground'], after: [2, 'ground'],
-      remaining: room ? 0 : 1, last: ['ground'], end: 0, replaced: true,
+      remaining: room ? 0 : 1, last: ['ground'], end: 0, replaced: true, discovered: true,
     });
     const { skulls, hits, rolls, scheduled, live, landed } = await module.throwTrace();
     assert.deepEqual(landed, room ? [] : [true, false]);

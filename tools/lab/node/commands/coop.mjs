@@ -27,7 +27,8 @@ export default {
       kind: 'list',
       usage: 'a,b',
       choices: [
-        'walk', 'response', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike',
+        'walk', 'response', 'pressure', 'reactions', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host',
+        'blink', 'staffs', 'rush', 'strike',
           'throws', 'wave', 'ping',
         'down-touch',
         'chess', 'chess-chair', 'chess-drag',
@@ -64,7 +65,8 @@ export default {
         'versus', 'ai-heroes',
       ],
       help:
-        'response (opt in, key to remote draw), or the usual scenarios: walk, foes, shoot, evade (ranger or mage), ' +
+        'response (key to remote draw), pressure (send timing with 72 foes), reactions (ranger and mage), ' +
+        'or the usual scenarios: walk, foes, shoot, evade (ranger or mage), ' +
         "betas alone: a beta feature (the castle) goes by the host's choice for the whole party, which nobody " +
         'in it can change (its canary the guest deaf to it); ' +
         'castle alone: take the party into Highwarden and back, checking the folk on arrival and partners in ' +
@@ -170,7 +172,7 @@ export default {
     film: {
       kind: 'switch',
       help: 'chess alone: record both sides of a game through checkmate at 15 fps; chess-chair alone: both ' +
-        'screens at 30',
+        'screens at 30, reactions films each partner at 30',
     },
     party: {
       kind: 'number',
@@ -197,9 +199,9 @@ export default {
   each(side, options) {
     const { scenarios, ping, jitter, party } = options;
     const canary = Boolean(options.canary);
-    const films = scenarios?.length === 1 && ['chess', 'chess-chair'].includes(scenarios[0]);
+    const films = scenarios?.length === 1 && ['chess', 'chess-chair', 'reactions'].includes(scenarios[0]);
     if (options.film && (!films || canary || (party ?? 2) !== 2)) {
-      throw new Error('coop --film needs --scenarios chess or chess-chair with exactly two players and no canary');
+      throw new Error('coop --film needs chess, chess-chair or reactions alone with two players and no canary');
     }
     const pictures = Boolean(options.pictures);
     const film = Boolean(options.film);

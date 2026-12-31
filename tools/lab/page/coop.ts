@@ -6,6 +6,7 @@
 // and how roughly a hero or a foe follows where its own game has it, whether an arrow that struck a foe on the guest's
 // screen counted on the host, and whether a blow the guest dodged on its screen hurt it.
 import { Mesh, Node, Vec3 } from './sceneApi.ts';
+import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
 import { BRANCHES } from '../../../src/entities/rootmother';
 import { input } from '../../../src/core/input';
@@ -441,6 +442,8 @@ export interface FoeSample {
 
 /** What one game shows in one frame of a scenario. */
 export interface Sample {
+  /** Real elapsed milliseconds in the game update, independent of the simulated link. */
+  dispatch?: { input: number; player: number };
   /** Sample rendered roots independently of the positions used by combat. */
   roots?: { self: XZ; partner: XZ | null };
   /** In response only, input applied this frame and the partner's root after the frame was drawn. */
@@ -938,7 +941,33 @@ function responseInput(frame: number): Frame {
   return f >= 0 && f % 49 < 12 ? { keys: [Math.floor(f / 49) % 2 ? 'a' : 'd'] } : {};
 }
 
+/** Three separate attacks, followed by a sidestep and Veilstep. */
+function reactionInput(frame: number): Frame {
+  const aim = G.player.pos.clone();
+  aim.z -= 6;
+  if (frame < 300) return { aim, m0: frame >= 30 && (frame - 30) % 90 < 14 };
+  if (G.player.cls.id === 'mage') return { aim, keys: frame < 306 ? ['4'] : [] };
+  return { aim, keys: frame < 316 ? ['a'] : [] };
+}
+
 const SCENARIOS: Record<string, Scenario> = {
+  pressure: {
+    about: 'two moving players send their reports under attack from 72 foes',
+    frames: 240,
+    host: [10, 19], guest: [14, 21],
+    foes: Array.from({ length: 72 }, (_, i) => ({
+      type: 'thornling', at: [6 + i % 12, 8 + Math.floor(i / 12)],
+    })),
+    hostInput: frame => ({ keys: roundAt(frame, 12) }),
+    guestInput: frame => ({ keys: roundAt(frame + 36, 12) }),
+  },
+  reactions: {
+    about: 'each partner attacks three times, then sidesteps or blinks',
+    frames: 390,
+    host: [10, 19], guest: [14, 21],
+    foes: [],
+    hostInput: reactionInput, guestInput: reactionInput,
+  },
   response: {
     about: 'twenty starts per hero from the key press to the first remote draw with movement',
     frames: 30 + 20 * 49,
@@ -1414,6 +1443,7 @@ class LabChannel {
   }
 
   postMessage(data: unknown): void {
+    if (play.scenario === 'pressure' && (data as Packet)?.ch === 'pl') sentAt = window.__labClock.realNow();
     if (wire.dropLooks && (data as Packet | null)?.ch === 'look') return;
     if (lostChoice(data)) return;
     const packet = structuredClone(data) as { to?: string; data?: { expedition?: string } } | null;
@@ -1868,6 +1898,16 @@ function clearLeftovers(): void {
   clearEffects();
 }
 
+let playerAt = NaN, sentAt = NaN, inputAt = NaN;
+let endTiming: (() => void) | undefined;
+let filmingResponses = false;
+const responsesFilm: string[] = [];
+
+/** Take the visible partner's recorded bow, spell or dodge at 30 frames per second. */
+export function coopResponsesFilm(): string[] {
+  return responsesFilm.splice(0);
+}
+
 /** Sets scenario `name` up on this page: its hero on its spot, the foes spawned on the host, nothing recorded yet. */
 export async function coopScenario(lab: Lab, { name, canary }: { name: string; canary?: boolean }): Promise<void> {
   const scenario = SCENARIOS[name];
@@ -1895,6 +1935,16 @@ export async function coopScenario(lab: Lab, { name, canary }: { name: string; c
   const touchRaiser = scenario.touchRaiser === play.role && play.extra === null;
   await touchReviveSetUp(lab, { raiser: touchRaiser, canary: Boolean(canary) });
   play.scenario = name;
+  endTiming?.();
+  endTiming = undefined;
+  if (name === 'pressure') {
+    const hero = G.player, update = hero.update;
+    hero.update = (...args) => {
+      update.apply(hero, args);
+      playerAt = window.__labClock.realNow();
+    };
+    endTiming = () => { hero.update = update; };
+  }
   play.frame = 0;
   play.samples = [];
   play.struck.take();
@@ -1962,7 +2012,11 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     const input = play.role === 'host' ? scenario.hostInput(at) : scenario.guestInput(at);
     pressed = !!input.keys?.length;
     // Scripted key presses bypass the browser event that clears the player's idle flag.
-    if (pressed) noteInput();
+    if (pressed || (play.scenario === 'reactions' && input.m0)) noteInput();
+    if (play.scenario === 'pressure') {
+      inputAt = window.__labClock.realNow();
+      playerAt = sentAt = NaN;
+    }
     return input;
   };
   const record = (frame: number): void => {
@@ -1975,17 +2029,25 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     watchLoadFrame(frame);
     if (!scenario) return;
     const sample = sampleNow();
-    if (lab.drawing && (play.scenario === 'response' || play.scenario === 'walk')) {
-      const other = G.players.find(p => !p.local)?.obj;
-      const pos = other?.position;
-      const own = G.player.obj.position;
-      sample.roots = { self: [own.x, own.z], partner: other?.visible && pos ? [pos.x, pos.z] : null };
+    if (play.scenario === 'pressure' && Number.isFinite(sentAt - playerAt)) {
+      sample.dispatch = { input: sentAt - inputAt, player: sentAt - playerAt };
+    }
+    if (lab.drawing && ['response', 'walk', 'reactions'].includes(play.scenario)) {
+      const partner = G.players.find(p => !p.local)!;
+      const pos = partner.obj.position;
+      sample.roots = { self: [G.player.obj.position.x, G.player.obj.position.z],
+        partner: partner.obj.visible ? [pos.x, pos.z] : null };
+      const i = play.frame + frame - SETTLE_FRAMES;
+      if (filmingResponses && i >= 0 && i % 2 === 0 && (i < 118 || i >= 278)) {
+        const at = new Vec3(pos.x, pos.y + 1, pos.z);
+        responsesFilm.push(filmFrame(lab, { at, from: new Vec3(1, 0.4, -1), distance: 4.6, fov: 36 }));
+      }
     }
     if (play.scenario === 'response') sample.response = { pressed, root: sample.roots?.partner ?? null };
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;
-  if (coopChairWatched()) await stepPosed(lab, turn.frames, inputOf, record);
+  if (coopChairWatched() || filmingResponses) await stepPosed(lab, turn.frames, inputOf, record);
   else await lab.step(turn.frames, inputOf, record);
   play.frame += turn.frames;
   play.turnFrame = 0;
@@ -2006,12 +2068,15 @@ export function coopScenarioFrames(_lab: Lab, { name }: { name: string }): { fra
 }
 
 /** Draws the game's frames as it does (on: for a picture) or skips the drawing (off). */
-export function coopDrawing(lab: Lab, { on }: { on: boolean }): void {
+export function coopDrawing(lab: Lab, { on, film }: { on: boolean; film?: boolean }): void {
   lab.drawing = on;
+  filmingResponses = on && !!film;
 }
 
 /** What this game recorded of the scenario. */
 export function coopSamples(): Sample[] {
+  endTiming?.();
+  endTiming = undefined;
   return play.samples;
 }
 

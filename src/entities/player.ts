@@ -57,7 +57,7 @@ import { recorder } from '../perf/recorder';
 import { SCHOOLS } from '../data/schools';
 import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
-import type { CleaveMove, Finish } from '../combat/cleaveMotion';
+import { cleaveBeat, type CleaveMove, type Finish } from '../combat/cleaveMotion';
 import { powerReady } from '../combat/powerStrike';
 import { bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, type Strike } from '../combat/heldStrikes';
 import { groundHeight } from '../world/arena';
@@ -305,6 +305,8 @@ export interface HitResult { taken: number; blocked: number; broke: boolean; abs
 
 /** A remote player as its owner's reports have it at the moment shown (position, velocity, facing, aim: net/timeline). */
 export interface RemoteState {
+  /** Only the beginning of a confirmed action, until replay takes over. */
+  windup?: ActionState;
   /** Presentation only. No target, hit, movement or skill reads this point. */
   display?: { x: number; z: number };
   upper?: boolean;
@@ -1077,6 +1079,7 @@ export class Player {
   place(pos: Vec3, facing: number): void {
     this.pos.set(pos.x, 0, pos.z);
     this.remote.display = undefined;
+    if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
     // (standing: a hero placed while walking glided on from the spot, a third of a metre)
     this.vel.set(0, 0, 0);
     this.facing = facing;
@@ -1138,6 +1141,7 @@ export class Player {
     this.sitting.clear();
     this.remote.x = this.spawn.x; this.remote.z = this.spawn.z;
     this.remote.display = undefined;
+    if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
     this.vel.set(0, 0, 0);
     this.model.kit.u.uDissolve.value = 0;
     this.show(!this.away);
@@ -2407,6 +2411,40 @@ export class Player {
     }
   }
 
+  /** Show at most the first frame of an announced wind-up. Never call a skill, change aim,
+   *  move the body or advance the replay timer. Some skill pose hooks mutate the real cast. */
+  openingPose(a: PlayerAction, elapsed: number): ActionState | undefined {
+    if (this.driven || !this.active || !this.obj.visible || this.staggered || this.casting || this.channel ||
+        this.dash || this.inScene || this.remote.sit.w || elapsed <= 0) return;
+    if (a.t !== 'cast' && a.t !== 'chs' && a.t !== 'fire') return;
+    const skill = this.skillOf(a.s);
+    if (!skill) return;
+    const { impl, def } = skill, t = Math.min(elapsed, 1 / 60);
+    if (a.t === 'fire') {
+      if (impl.dashes) return { name: impl.anim ?? (a.s === 'blink' ? 'cast' : 'charge'), t: t / 0.5 };
+      return;
+    }
+    if (a.t === 'chs') {
+      const open = def.opening ?? 0;
+      return { name: impl.anim || 'channel', t: t / 0.2, time: t, open: open > 0 ? Math.min(1, t / open) : 1, hands: a.h };
+    }
+    if (!(a.dur > 0) || a.run || a.motion?.strike || def.ale) return;
+    const fire = def.combo?.cuts[a.form ?? 0]?.fireAt ?? def.fireAt ?? 0.55;
+    const action: ActionState = { name: impl.anim || 'cast', t: Math.min(t / a.dur, fire / 2), form: a.form, turn: a.turn };
+    if (a.motion) {
+      action.hand = a.motion.side;
+      action.cleave = cleaveBeat(a.motion, t, a.dur * fire, a.dur, 0, 0);
+    }
+    if (impl.anim === 'bow') {
+      const nock = a.n ?? 0;
+      const draw = a.h ? a.dur : (a.dur - nock) * fire;
+      if (nock) action.fetch = Math.min(1, t / nock);
+      action.draw = Math.min(1, Math.max(0, t - nock) / Math.max(0.001, draw));
+      action.t = 0.55 * action.draw;
+    }
+    return action;
+  }
+
   /**
    * A co-op partner: it glides to where its game last put it (carried on along its velocity for
    * the time since, to make up for the lag), and its casts and channels play out as reported.
@@ -2579,6 +2617,8 @@ export class Player {
     if (dashed && action && action !== dashed && !this.staggered) action.under = dashed;
     // Both the local hero and co-op partners reach here, after input and before visibility culling.
     if (!action) action = tickFistGuard(this);
+    // Guard can deflect a projectile. A preview must never suppress that combat step.
+    if (!import.meta.env?.FIGHT_SERVER && !action && !this.driven) action = this.remote.windup ?? null;
     if (!ROOM_HERO) this.quietAtBoard(dt);
     // (a hero not shown isn't posed: the lobby's hidden under the hall of heroes, a partner away in a run or banked;
     // each was posed all the same, his cloth draped, 1.2 to 1.6 ms a frame a hero: `lab coop`'s heroes' update)
