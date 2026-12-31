@@ -3559,14 +3559,14 @@ export class LegIK {
   private soleGap(i: number): number {
     const shape = this.shape![i], ankle = this.legs[i].ankle;
     const half = (shape.heel + shape.toe) * SOLE_HALF;
-    const intervals = this.j.root.userData.onStairs ? 4 : 1;
+    const tread = this.j.root.userData.stairSurface;
+    const intervals = tread ? 16 : this.j.root.userData.onStairs ? 4 : 1;
     ankle.updateWorldMatrix(true, false);
     let gap = Infinity;
     for (let c = 0; c <= intervals; c++) {
       const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
       for (let side = -1; side <= 1; side += 2) {
         const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
-        const tread = this.j.root.userData.stairSurface;
         gap = Math.min(gap, p.y - (tread ? tread(p.z) : groundHeight(p.x, p.z)));
       }
     }
@@ -3582,7 +3582,7 @@ export class LegIK {
     const a = j.P.thighL, b = j.P.shinL;
     const stairs = j.root.userData.onStairs;
     const foot = this.feet[i];
-    if (stairs && foot.state === 'swing') {
+    if (stairs && !j.root.userData.stairPass && foot.state === 'swing') {
       margin += 0.026 * smooth(foot.t / 0.2) * smooth((1 - foot.t) / 0.15);
     }
     for (let pass = 0; pass < (stairs ? 5 : 3); pass++) {

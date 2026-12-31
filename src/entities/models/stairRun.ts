@@ -13,6 +13,7 @@ interface Mark { z: number; y: number; lip: boolean; toeIn: boolean }
 interface Stride {
   s: number; z: number; y: number; climb: number; descend: number; dir: number; run: number;
   mark: (n: number) => Mark;
+  riseAt?: (along: number) => number;
 }
 
 export type StairPass = NonNullable<ReturnType<typeof onFlight>>;
@@ -30,7 +31,8 @@ export function takeStairs(j: Joints, soles: FootShape[], pass: StairPass) {
   const body = blend ? j.body.position.clone() : undefined;
   const joints = blend ? [j.spine, j.chest, j.neck, j.head, j.thighL, j.thighR, j.kneeL, j.kneeR, j.ankleL, j.ankleR] : [];
   const before = joints.map(node => node.quaternion.clone());
-  runFlight(j, soles, { s, z, y, dir, mark, run: f.run, climb: down ? 0 : 1, descend: down ? 1 : 0 });
+  const riseAt = (along: number) => f.low + clamp(along / f.run, 0, f.count) * f.rise;
+  runFlight(j, soles, { s, z, y, dir, mark, run: f.run, climb: down ? 0 : 1, descend: down ? 1 : 0, riseAt });
   if (body) {
     j.body.position.lerp(body, 1 - weight);
     joints.forEach((node, i) => node.quaternion.slerp(before[i], 1 - weight));
@@ -40,7 +42,7 @@ export function takeStairs(j: Joints, soles: FootShape[], pass: StairPass) {
 /** Lift the heel around a stationary toe, then carry that toe over the lip.
  * The heel comes under him early going up. Going down, reach over the edge
  * before unfolding the knee, and accept weight on the front of the sole. */
-function sole({ s, mark, run, dir, z }: Stride, origin: Vec3, side: number, shape: FootShape, scale: number) {
+function sole({ s, mark, run, dir, z, riseAt }: Stride, origin: Vec3, side: number, shape: FootShape, scale: number) {
   const n = 2 * Math.floor((s - side) / 2) + side;
   const a = mark(n), b = mark(n + 2), age = s - n;
   const up = b.y > a.y, down = b.y < a.y;
@@ -55,12 +57,13 @@ function sole({ s, mark, run, dir, z }: Stride, origin: Vec3, side: number, shap
   const arc = Math.sin(Math.PI * t);
   // Gain each riser with the travel of the toe. Lifting almost the entire
   // height of four risers at mid-swing folded the shin against the thigh.
-  const high = up ? lerp(a.y, b.y, progress) + (b.y - a.y) * 0.26 * ease(t / 0.17) * ease((1 - t) / 0.2)
+  const lead = progress + 0.26 * ease(t / 0.17) * ease((1 - t) / 0.2);
+  const high = up ? (riseAt ? riseAt(a.z + travel * lead) : lerp(a.y, b.y, lead))
     : lerp(a.y, b.y, ease(t - 0.23 * arc));
   // The way down has a riser at the heel. Put the heel just past it,
   // allowing the toe to project beyond the lip. Roll over the lip itself.
   const lip = lerp(+a.lip, +b.lip, progress);
-  const ball = run - 0.045 - shape.heel * scale;
+  const ball = run - 0.072 - shape.heel * scale;
   const pivot = new Vec3(0, -shape.sole * scale, lerp(shape.toe * scale, ball, lip));
   const ahead = a.z + travel * progress + lerp(Math.min(0.105, run * 0.32), run / 2, lip);
   const point = new Vec3(origin.x + dir * (side ? -0.11 : 0.11),
