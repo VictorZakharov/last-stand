@@ -129,12 +129,9 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   a motion of the pose studio's (`docs/agents/sitting.md`, before changing how it moves; `lab sitmotions` reads it).
 - `sitOffLegs.ts`: what stands on the ground by a hero as he sits held out of his legs, as thick as he's dressed
   (`legsReach` on his root). A dressed ranger's bowstring went through his boot on a log (`lab sit --class ranger --seats log`).
-- `stairFlight.ts` reads the visible steps of the hall, Sunken Stair and loft. The floor used to move the player
-  interpolates across edges and is a ramp in the ruins. Outside combat the Warrior runs two treads up per push
-  and a tread down per landing. `models/stairRun.ts` places the boot by distance along the flight, rolls over
-  the lip and keeps the heel clear of the step behind. At a stop or turn, let the ordinary feet take over.
-  Easing the knee alone sank a boot 12 cm into the next step on reversal. Keep the toe behind the riser until
-  the leg can clear it. Check both ways and two reversals with `lab runfilm --class warrior --stairs`.
+- `stairFlight.ts` and `models/stairRun.ts` use actual treads on the hall, ruins and loft stairs. Collision
+  smooths them. Take two up, one down. On reversal keep the toe behind the riser until it clears.
+  Check with `lab runfilm --class warrior --stairs`.
 - `swarmCoreBridge.ts` assigns dense field ids from navigation's save keys. Resolve the field after choosing a target and checking engagement range. Send a new field before taking the step's views, as growing Wasm memory detaches them. Send each target's current position even if the field's directions are unchanged. `lab crossing` checks two targets and two size classes in the same step.
 - `swarmCoreBridge.ts`: the kept swarm spaces a crowd by a share of each pair's overlap a pass (`swarmSpace.share`,
   0.3) and lets go half a foe's speed into the way it was pushed (`damp`, 0.5); a packed foe walking keeps its walk
