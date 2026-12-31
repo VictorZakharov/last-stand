@@ -1,6 +1,6 @@
 // The free hand of each hero at rest in selection, including the Ranger's string hand.
 import { Vec3 } from '../../../../src/engine/api/index.ts';
-import { focusHall, hallSlots } from '../../../../src/game/hall';
+import { focusHall, hallSlots, zoomHall } from '../../../../src/game/hall';
 import { makeItem } from '../../../../src/loot/items';
 import { G } from '../../../../src/state';
 import { handAtRest } from '../hands';
@@ -22,6 +22,7 @@ const STATE: Steps = {
     for (const [i, { hero, profile, id }] of hallSlots().entries()) {
       if (!hero) throw new Error('Missing hero ' + id);
       focusHall(i, true);
+      zoomHall(5);
       hero.due = Infinity;
       const { player } = hero;
       const gear = { ...profile.equipped };
@@ -43,7 +44,8 @@ const STATE: Steps = {
       const nail = new Vec3(0, 0, 1)
         .applyQuaternion(tip.quaternion).applyQuaternion(knuckle.quaternion).applyQuaternion(base.quaternion);
       if (-hand.s * nail.x <= 0) problems.push(id + ' ' + twisted.name);
-      for (const side of (id === 'ranger' ? ['R', 'L'] : ['L', 'R']) as ('L' | 'R')[]) {
+      const sides = id === 'ranger' ? ['R', 'L'] as const : ['L', 'R'] as const;
+      for (const side of sides) {
         const shown = player.model.hands![side];
         if (shown !== hand && id === 'warrior') {
           hero.due = G.time;
@@ -53,16 +55,19 @@ const STATE: Steps = {
         const at = shown.vis.localToWorld(new Vec3(0, -0.09, shown.holds?.z ?? 0));
         // Centre the hand instead of leaving room for the hall's side panel.
         const view = G.camera.view;
-        G.camera.view = null;
         try {
-          const distance = 0.63;
-          player.farDetail.update(distance);
-          const tiles = lab.capture(['front', side === 'L' ? 'left' : 'right'], { at, distance, facing: hero.facing });
+          const distance = 0.69;
+          const views = ['front', side === 'L' ? 'left' : 'right'] as const;
+          const tiles = views.flatMap(angle => {
+            // The renderer restores the hall's offset after each capture.
+            G.camera.view = null;
+            const turn = id === 'ranger' && shown.holds && angle === 'front' ? 0.72 : 0;
+            return lab.capture([angle], { at, distance, facing: hero.facing + turn });
+          });
           closeUps.push({ label: id + (shown === hand ? '-free' : '-grip'), tiles, notes: [] });
         } finally {
           G.camera.view = view;
           G.camera.updateProjectionMatrix();
-          player.farDetail.update(G.camera.position.distanceTo(player.obj.position));
         }
       }
       hands.push(await handAtRest(lab, hand, id));
