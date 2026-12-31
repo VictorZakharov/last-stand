@@ -46,7 +46,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
       settleCamera(hero.pos);
       await lab.step(30);
       let ankle = Infinity, knee = Infinity, hip = Infinity, crossed = 0, slide = 0, air = 0, most = 0;
-      let start = 0, end = 0, turn = 0, at = '';
+      let start = 0, end = 0, turn = 0, at = '', sliding = '';
       const previous = feet.map(() => ({ points: [] as Vec3[], slip: 0, down: false }));
       const label = weapon + ' ' + key + run;
       for (let t = -run; t < 114; t++) {
@@ -73,7 +73,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         const gap = spots[0] - spots[1];
         const phases = ik.contacts.map(f => f.state[0] + Math.round(10 * f.t)).join('/');
         const sample = `${t} ${phases} L ${cm(spots[0])} R ${cm(spots[1])} knees ${cm(knees)}`;
-        if (take.trace && run === 76 && gear === 'twoHanded' && t < 36) lines.push(sample);
+        if (take.trace && run === 76 && gear === 'twoHanded' && key === 'd' && t < 36) lines.push(sample);
         if (gap < ankle) at = sample;
         ankle = Math.min(ankle, gap);
         hip = Math.min(hip, spots[0], -spots[1]);
@@ -82,8 +82,14 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         let down = false;
         for (const [i, foot] of [j.ankleL, j.ankleR].entries()) {
           const points = placed(feet[i], foot), was = previous[i];
-          const contact = Math.min(...points.map(height)) < 0.008;
-          was.slip = contact && was.down ? was.slip + leastMoved(points, was.points, height) : 0;
+          const sole = Math.min(...points.map(height));
+          const contact = sole < 0.008;
+          const moved = contact && was.down ? leastMoved(points, was.points, height) : 0;
+          was.slip = contact && was.down ? was.slip + moved : 0;
+          const support = ik.contacts[i];
+          const note = `${i ? 'R' : 'L'}${t} ${support.state} ${support.t.toFixed(2)} sole ${cm(sole)} +${cm(moved)}`;
+          if (take.trace && gear === 'twoHanded' && moved > 0.007) lines.push(label + ' ' + note);
+          if (was.slip > slide) sliding = note;
           was.points = points;
           was.down = contact;
           slide = Math.max(slide, was.slip);
@@ -93,7 +99,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         most = Math.max(most, air);
       }
       lines.push(`${label} gap ${cm(ankle)} knees ${cm(knee)} inward ${cm(-hip)} crossed ${crossed} `
-        + `slip ${cm(slide)} air ${most} worst ${at}`);
+        + `slip ${cm(slide)} ${sliding} air ${most} worst ${at}`);
       if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(`${label} missed turn ${turn} ${start} ${end}`);
       if (ankle < -0.02 || knee < 0) problems.push(label + ' crossed');
       if (slide > 0.03 || most > 12) problems.push(label + ' lost support');
