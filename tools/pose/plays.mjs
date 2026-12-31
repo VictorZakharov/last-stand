@@ -163,7 +163,8 @@ export function joinFrames(name, rate = FILM_RATE) {
   const card = /^hero-(mage|warrior|ranger)$/.test(name);
   const filter = card ? 'scale=640:448:flags=lanczos,hqdn3d=1.5:1.5:3:3' : beside + 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
   execFileSync('ffmpeg', [
-    '-y', '-loglevel', 'error', ...inputs, ...audio, '-filter_complex', filter, '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+    '-y', '-loglevel', 'error', ...inputs, ...audio, '-filter_complex', filter,
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
     '-threads', card ? '3' : '2', ...(card ? ['-preset', 'slow'] : []), '-crf', card ? '24' : '20',
     '-movflags', '+faststart', file,
   ]);
