@@ -38,6 +38,9 @@ export function describeResponse(host, guest, frameMs) {
   const problem = a.length !== PRESSES || b.length !== PRESSES || !times[0] ? 'missing a drawn response' : null;
   // The same movement on the copy used for combat. Moving the render clock must never advance hits.
   const sim = s => s.partner;
+  const own = s => s.roots?.self;
+  const local = responses(host, host, frameMs, own).concat(responses(guest, guest, frameMs, own));
+  local.sort((x, y) => x - y);
   const positions = responses(host, guest, frameMs, sim)
     .concat(responses(guest, host, frameMs, sim)).sort((x, y) => x - y);
   const median = Math.round(positions[Math.ceil(positions.length / 2) - 1]);
@@ -47,7 +50,57 @@ export function describeResponse(host, guest, frameMs) {
   }, 0);
   return {
     line: line + `\n  combat position: ${positions.length} starts, ${median} ms median, ` +
-      `max visual offset ${Math.round(split * 100)} cm`,
+      `max visual offset ${Math.round(split * 100)} cm\n` +
+      `  input to local draw: ${local.length} starts, ${Math.round(local[Math.ceil(local.length / 2) - 1])} ms median`,
     problem: problem ?? (positions.length !== 2 * PRESSES ? 'missing a combat position' : null),
+  };
+}
+
+/** Time the actual game work ahead of handing a movement report to the transport. */
+export function pressure(role, samples) {
+  const sent = samples.flatMap(s => s.dispatch ? [s.dispatch] : []);
+  const foes = Math.max(...samples.map(s => s.foes.length));
+  const stats = key => {
+    const times = sent.map(s => s[key]).sort((a, b) => a - b);
+    return [0.5, 0.95].map(q => times[Math.ceil(q * times.length) - 1]?.toFixed(2)).join(' / ');
+  };
+  return {
+    line: `${role}: ${sent.length} reports with ${foes} foes, input to send ${stats('input')} ms, ` +
+      `player update to send ${stats('player')} ms (median / p95, wall clock)`,
+    problem: foes < 72 || sent.length < 200 || sent.some(s => s.player < 0 || s.input < s.player)
+      ? 'missing enemies, player update or movement reports' : null,
+  };
+}
+
+/** First pose, real replay and fire are separate events. Never count a spell that didn't fire. */
+export function reactions(role, own, other, frameMs) {
+  const problems = [];
+  const rows = [];
+  for (const at of [30, 120, 210]) {
+    const local = own.slice(at, at + 90).map(s => s.acts.self);
+    const remote = other.slice(at, at + 90).map(s => s.roots?.partner && s.acts.partner);
+    const skill = local.find(a => a.landed.length)?.landed[0];
+    const pose = local.find(a => a.shown)?.shown;
+    const first = remote.findIndex(a => a?.shown && a.shown === pose);
+    const replay = remote.findIndex(a => a?.casting === skill);
+    const fired = remote.findIndex(a => a?.landed.includes(skill));
+    const hits = remote.flatMap(a => a?.landed ?? []);
+    if (!pose || !skill || first < 0 || replay < 0 || fired < replay || hits.length !== 1) {
+      problems.push(`${role} at ${at}: ${skill}/${pose}, pose ${first}, replay ${replay}, fires ${hits}`);
+    }
+    rows.push([first, replay, fired].map(i => Math.round((i + 1) * frameMs)));
+  }
+  const medians = [0, 1, 2].map(i => rows.map(r => r[i]).sort((a, b) => a - b)[1]);
+  const blink = own.some(s => s.acts.self.landed.includes('blink'));
+  const origin = other[299]?.roots?.partner;
+  const dodge = other.slice(300).findIndex(s => {
+    const p = s.roots?.partner;
+    return origin && p && Math.hypot(p[0] - origin[0], p[1] - origin[1]) >= 0.04;
+  });
+  if (dodge < 0) problems.push(`${role} never moved to dodge`);
+  return {
+    line: `${role}: input to partner pose / replay / fire ${medians.join(' / ')} ms (median of three), ` +
+      `${blink ? 'blink' : 'sidestep'} to remote movement ${Math.round((dodge + 1) * frameMs)} ms`,
+    problems,
   };
 }

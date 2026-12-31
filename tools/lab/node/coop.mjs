@@ -18,6 +18,7 @@ import { betasTogether } from './coopBetas.mjs';
 import { castleTogether } from './coopCastle.mjs';
 import { partnerInHouse } from './coopHouses.mjs';
 import { partnerDrawsChair } from './coopChair.mjs';
+import { filmWritten } from './sceneFilm.mjs';
 import { chessTogether } from './coopChess.mjs';
 import { partnerInBattle, partnerOutlined } from './coopOutline.mjs';
 import { choirTogether } from './coopChoir.mjs';
@@ -999,7 +1000,8 @@ export async function runCoop(side, options) {
   const most = roomLoad ? ROOM_MOST : PARTY_MOST;
   if (party < 2 || party > most) throw labError(`coop: --party is 2 to ${most}${roomLoad ? '' : ' (8 with load)'}`);
   const partners = [];
-  const guestClass = options.film ? (side.heroClass === 'mage' ? 'ranger' : 'mage') : side.heroClass;
+  const mixed = options.film || scenarios?.includes('reactions');
+  const guestClass = mixed ? (side.heroClass === 'mage' ? 'ranger' : 'mage') : side.heroClass;
   /** each partner's boot, s (said as the run's first line: 7 of them were most of a room's run) */
   const bootSeconds = [];
   for (let index = 1; index < party; index++) {
@@ -1354,7 +1356,8 @@ export async function runCoop(side, options) {
       problems.push(...await joinsToWatch(pair, callPage, lines, watch));
       return { text: lines.join('\n'), problems };
     }
-    for (const name of scenarios ?? Object.keys(about).filter(key => key !== 'response')) {
+    const extra = ['response', 'reactions', 'pressure'];
+    for (const name of scenarios ?? Object.keys(about).filter(key => !extra.includes(key))) {
       if (!about[name]) throw labError(`coop: no scenario ${name} (there are ${Object.keys(about).join(', ')})`);
       const unplayable = await callPage(guest, 'coopUnplayable', { name });
       if (unplayable && scenarios) throw labError(`coop: ${name}: ${unplayable} (--class picks a hero that has)`);
@@ -1368,11 +1371,22 @@ export async function runCoop(side, options) {
       const { frames, pictures: at } = await callPage(side.page, 'coopScenarioFrames', { name });
       // (the games' own hitches read on a link of no jitter: node/coopHitches.mjs)
       pair.steady(name === 'hitches');
-      if (name === 'response' || (name === 'walk' && scenarios?.includes('response'))) {
-        const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing', { on })));
+      if (extra.includes(name) || (name === 'walk' && scenarios?.includes('response'))) {
+        const film = name === 'reactions' && options.film;
+        const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing', { on, film })));
         await draw(true);
         try { await pair.run(settle + frames, name); }
         finally { await draw(false); }
+        if (film) {
+          const moments = [];
+          for (const [page, label] of [[side.page, guestClass], [guest, side.heroClass]]) {
+            const captures = await callPage(page, 'coopResponsesFilm');
+            const tiles = captures.map(frame => ({ png: `data:image/jpeg;base64,${frame}` }));
+            moments.push({ label, tiles });
+          }
+          const filePrefix = side.name === 'this tree' ? '' : 'main-';
+          lines.push(filmWritten([[{ filePrefix }, { moments }]], PICTURES, 30));
+        }
       } else if (pictures && at.length) {
         const files = await pair.runPicturing(settle + frames, name, at.map((frame) => settle + frame));
         lines.push(`${name}: pictured ${files.length} screens in ${PICTURES}`);
