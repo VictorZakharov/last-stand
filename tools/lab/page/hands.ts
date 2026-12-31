@@ -495,6 +495,27 @@ const pct = (value: number) => (value * 100).toFixed(2);
 /** A copy's geometry freed, but what every hand of its side shares (`userData.shared`). */
 const freed = (wrist: Node) => disposeGeometries(wrist);
 
+/** Keep the class's actual finger pose, with the coat and the thigh out of the way. */
+export async function handAtRest(lab: Lab, source: Hand, label: string): Promise<Pictured> {
+  const wrist = new Node();
+  try {
+    const hand = handsCode.handLike(source, wrist);
+    handsCode.bare(hand, true);
+    const digits = [...source.f, source.thumb];
+    [...hand.f, hand.thumb].forEach((digit, i) => digit.j.forEach((joint, j) => {
+      joint.position.copy(digits[i].j[j].position);
+      joint.quaternion.copy(digits[i].j[j].quaternion);
+    }));
+    wrist.updateMatrixWorld(true);
+    const views = VIEWS.filter(v => ['back', 'palm', 'thumb', 'quarter'].includes(v.name));
+    const { tiles, least } = await pictureOf(lab, hand, wrist, views, 'lit');
+    if (!least) throw new Error(label + ' hand missing from studio');
+    return { label, tiles, notes: [] };
+  } finally {
+    freed(wrist);
+  }
+}
+
 /** A kept sculpt's side by its key (`1`, `-1 heavy`...): left or right, and its build where it has one. */
 function sideName(key: number | string): string {
   const [side, build] = String(key).split(' ');
