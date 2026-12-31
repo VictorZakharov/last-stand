@@ -1,0 +1,1 @@
+Power Strike now stops Brutes, Hulks and Sentinels mid-attack.
