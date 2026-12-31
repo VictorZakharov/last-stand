@@ -178,6 +178,7 @@ const SKIN_RELIEF = 0.25;
 /** `material` (a hand's own copy of its skin) in the bare skin's wrinkles and pores (core/pbr.ts `skin`, made once,
  *  shared by every hand), read across it as the glove's grain is: smooth and even, the fingers read as plastic (#425) */
 function wrinkled(material: LitMaterial, repeat: number | [number, number] = 1): void {
+  material.roughness = 0.81;
   const maps = pbrMaterialMaps(skinMaps(), repeat, SKIN_RELIEF);
   material.map = maps.map;
   material.normalMap = maps.normalMap;
@@ -389,7 +390,12 @@ export function buildHand(hand: Node, s: number, glove: Material, skin: Material
   // (the skin shaded by the colours its sculpt gave it, `shadeSkin`: each mesh's own copy of the material, which other
   // skin without them shares)
   for (const m of [h.skin, h.bareSkin]) if (m) (m.material as LitMaterial).vertexColors = true;
-  for (const m of [h.skin, h.bareSkin]) if (m) wrinkled(m.material as LitMaterial);
+  for (const m of [h.skin, h.bareSkin]) if (m) {
+    const material = m.material as LitMaterial;
+    // The fighter's wider hand shows the repeat of the transverse folds at the glove's scale.
+    if (build.fist) triplanar(material, GRAIN_TILE * 0.45);
+    wrinkled(material);
+  }
   h.nails = skinnedOn(vis, shape.nails, skin, skeleton, false);
   const nail = h.nails.material as LitMaterial;
   // (a fighter's bare fists are seen close through his own eyes, each a quarter of the view: tinted as the others'
@@ -425,7 +431,7 @@ function shutOf(h: Hand, bones: Bone[], bareSkin: Material, skin: Material): voi
   const fist = skinnedOn(h.vis, shape.skin, bareSkin, skeleton, true);
   const material = fist.material as LitMaterial;
   material.vertexColors = true;
-  wrinkled(material);
+  wrinkled(triplanar(material, GRAIN_TILE * 0.45));
   const nails = skinnedOn(h.vis, shape.nails, skin, skeleton, false);
   const nail = nails.material as LitMaterial;
   nail.color.copy(material.color).lerp(NAIL_TINT, 0.45);
@@ -493,16 +499,41 @@ export function handCapsules(h: HandJoints): [JointPoint, JointPoint, number][] 
   return [edge(ix), edge(lt), ...[ix, md, lt, h.thumb].flatMap((d) => [[end(d.j[0]), end(d.j[1]), d.r], [end(d.j[1]), tip(d), d.r]] as [JointPoint, JointPoint, number][])];
 }
 
-/**
- * Pose an open or gesturing hand: `curl` bends every finger into the palm (0 flat, ~1.4 a fist),
- * `spread` fans them, `point` straightens the index and middle fingers (the other two stay curled),
- * `twitch` a tremor. Also lets go of anything held.
- */
 /** how far the open hand's thumb is turned about its own length from the fingers' way (rad): a thumb lies about a
  *  quarter turn round from the fingers, its pad towards the palm and the index finger, its nail up and out from
  *  the hand. Unturned, its nail faced the fingers and it bent away from the palm (from play, of the nail: "should
  *  be positioned differently", #425) */
 export const THUMB_ROLL = -1.3;
+
+/** A hanging thumb lies beside the index with its pad turned in. Bend mainly at
+ * the knuckle, leaving the tip almost straight. Fade out as the hand takes hold. */
+export function relaxHand(h: HandJoints, share = 1, dressed = false): void {
+  if (share <= 0) return;
+  const { s } = h, [base, knuckle, tip] = h.thumb.j;
+  // Slightly more flexion toward the little finger, with the tips converging.
+  // A partial bowstring hook left the little finger tucked up under the others.
+  h.f.forEach(({ j }, i) => {
+    const curl = 0.30 + i * 0.035;
+    j[0].rotation.x += (0.04 + i * 0.04 - j[0].rotation.x) * share;
+    j[0].rotation.z += (-s * (i - 1.5) * 0.008 - j[0].rotation.z) * share;
+    j[1].rotation.x += (curl - j[1].rotation.x) * share;
+    j[2].rotation.x += (curl * 0.65 - j[2].rotation.x) * share;
+  });
+  _q.copy(base.quaternion);
+  // The dressed hand turns its thumb back toward the palm in thumbRests.
+  // Give it more opposition here, leaving the turn on held objects alone.
+  base.rotation.set(dressed ? 0.82 : 0.7, s * 0.16, -s * (h.build.fist ? 0.4 : 0.54));
+  base.rotateY(s * THUMB_ROLL);
+  if (share < 1) base.quaternion.slerp(_q, 1 - share);
+  knuckle.rotation.x += (0.4 - knuckle.rotation.x) * share;
+  tip.rotation.x += (0.06 - tip.rotation.x) * share;
+}
+
+/**
+ * Pose an open or gesturing hand: `curl` bends every finger into the palm (0 flat, ~1.4 a fist),
+ * `spread` fans them, `point` straightens the index and middle fingers (the other two stay curled),
+ * `twitch` a tremor. Also lets go of anything held.
+ */
 export function poseHand(h: HandJoints, curl: number, spread: number, point = 0, t = 0, twitch = 0): void {
   h.holds = null;
   shut(h, false);

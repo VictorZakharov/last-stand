@@ -26,7 +26,7 @@ import { RARITIES } from '../../data/items';
 import { finishOf, mantleLeather, needlework, stitches, bodyUV, tailUV } from './trailcoat';
 import { sprig, trailGear } from './rangerDress';
 import { buildTrousers } from './trousers';
-import { bare, buildHand, closeHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
+import { bare, buildHand, closeHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, relaxHand, SLANT, type Hand } from './hands';
 import { footShape, LegIK, shoe } from './ik';
 import { rangerOutfit } from './rangerOutfit';
 import { BOW_RUN, RANGER_LEGS, RUN_FIST, RUN_FORM } from './runForm';
@@ -152,8 +152,6 @@ const STOW_PUMP = 0.05;
  *  in line behind the arrow at its height, the elbow needs 57 degrees (rolled up to 34, every elbow in line left the
  *  forearm's turn 6 to 10 degrees past its end) */
 const HOOK_TILT = -1, HOOK_ROLL = 0.4;
-/** how much of the hook the draw hand lets go of as it hangs at rest */
-const HAND_HANGS = 0.85;
 /** the roll's room fades from all of it to none between these shares of the hand's way onto the string: all or nothing
  *  at half way, the hand's turn and the elbow with it jumped as the hand left the string for the quiver (the elbow
  *  14 cm in a frame, `lab hall`) */
@@ -310,7 +308,7 @@ function frame(z: Vec3, cant: number, out: Quat, up = UP): Quat {
 
 /** the draw hand's fingers: index, middle and ring hooked round the string at their last joints, the little finger and the
  *  thumb tucked under (`k` 1), or relaxed open (0); `pinch` closes the thumb on the index, holding an arrow by its nock */
-function hook(h: Hand, k: number, pinch: number, thumb = k): void {
+function hook(h: Hand, k: number, pinch: number): void {
   h.vis.position.set(0, 0, 0); h.vis.quaternion.identity();
   const s = h.s;
   h.f.forEach((f, i) => {
@@ -319,9 +317,9 @@ function hook(h: Hand, k: number, pinch: number, thumb = k): void {
     f.j[1].rotation.set(lerp(0.35, lerp(1.3, 1.4, tuck), k) + p * 0.3, 0, 0);
     f.j[2].rotation.set(lerp(0.25, lerp(0.6, 0.9, tuck), k), 0, 0);
   });
-  h.thumb.j[0].rotation.set(lerp(0.35, 0.7, thumb) + pinch * 0.2, s * lerp(0.35, 0.75, Math.max(thumb, pinch)), -s * lerp(0.6, 0.25, thumb));
-  h.thumb.j[1].rotation.set(lerp(0.2, 0.45, thumb), 0, 0);
-  h.thumb.j[2].rotation.set(lerp(0.2, 0.4, thumb), 0, 0);
+  h.thumb.j[0].rotation.set(lerp(0.35, 0.7, k) + pinch * 0.2, s * lerp(0.35, 0.75, Math.max(k, pinch)), -s * lerp(0.6, 0.25, k));
+  h.thumb.j[1].rotation.set(lerp(0.2, 0.45, k), 0, 0);
+  h.thumb.j[2].rotation.set(lerp(0.2, 0.4, k), 0, 0);
 }
 
 /** a point on a Catmull-Rom curve through `pts` reached at the times `ts` (0..1, rising), at `t` */
@@ -1359,7 +1357,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     j.elbowR.rotation.x -= 0.21 * resting;
     // (and at a run its palm turned in, as a runner's: it faced back, and down as the arm came forward; through his own
     // eyes, its fingers open there, it stays as it was)
-    j.handR.rotation.y -= 1.1 * Math.max(resting, fp ? 0 : runs);
+    j.handR.rotation.y -= Math.max(1.48 * resting, fp ? 0 : 1.1 * runs);
     j.shoulderL.rotation.z -= 0.068 * resting;
     j.elbowL.rotation.x -= 0.085 * resting;
     hook(handR, 0, 0);
@@ -1702,15 +1700,11 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       // (the gestures' and the draught's arm brought within its ranges, the hand where they put it)
       if (!fp) { updateJoints(root); fitArm(j, false, undefined, body); }
     }
-    // (at rest its fingers hang open: hooked as round a string, the little one lay curled up in the palm. Its thumb stays
-    // off the palm as it was: let go with them, it lay in the glove's leather)
-    const hooked = hk * (1 - HAND_HANGS * resting), rests = (k: number): number => k + (1 - k) * 0.11 * resting;
-    hook(handR, rests(hooked), pinch, rests(hk));
-    // (and it hangs nearly straight)
-    for (const n of [1, 2]) handR.thumb.j[n].rotation.x *= 1 - 0.35 * resting;
+    // Let the fingers hang open, then roll the thumb out of its string hook only while the hand is free.
+    hook(handR, hk, pinch);
+    relaxHand(handR, resting * (1 - onW) * (1 - pinch), undressed);
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
-    handR.thumb.j[0].rotation.z += handR.s * 0.32 * resting * (1 - hk);
     finishPose(st, drinkOut, drinking);
   }
 

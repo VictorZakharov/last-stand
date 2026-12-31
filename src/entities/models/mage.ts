@@ -19,7 +19,7 @@ import type { SkirtBody } from './armor';
 import { EYE, headFor, headPlace, toGroup, handSkin, wearHead } from './head';
 import type { HeroWho } from './person/who';
 import { mageHand, prepareHandMaps, wristRelief, wristSkin } from './mageHand';
-import { buildHand, closeHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
+import { buildHand, closeHand, poseHand, relaxHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
@@ -1389,6 +1389,11 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
     handGlow.copy(HAND_GLOW.color).multiplyScalar(fp ? (gloved ? HAND_GLOW.eyes : 0.045) * breath : heldGlow.palm * 1.28);
     // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
     handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
+    // Keep a faint rim on idle bare skin. The fill hid the folds and left a seam at the wrist.
+    if (!fp && !gloved) {
+      handBody.multiplyScalar(charged);
+      handGlow.multiplyScalar(0.12 + 0.88 * charged);
+    }
     // Only leather gets the warm fill. On bare skin it stopped in a hard
     // line at the wrist. Let the portal light both surfaces together.
     if (fp && gloved && st.action?.name === 'channel') {
@@ -1478,8 +1483,12 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
     // (and curled further at a run, as a runner's: open and straight, it went before him like a blade)
     const breathing = Math.sin(t * 1.3) * 0.06;
     poseHand(handL, 0.45 + breathing, 0.12);
+    relaxHand(handL, 0.8);
     if (!fp) closeHand(handL, RUN_FIST.bends, RUN_FIST.thumb, jogs);
-    if (!armed) poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
+    if (!armed) {
+      poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
+      relaxHand(handR, 0.8);
+    }
     lightHands(st);
     const raw = st.action;
     feet = null;
