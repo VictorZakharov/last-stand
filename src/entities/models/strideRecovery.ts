@@ -24,7 +24,8 @@ export class CarryThrough {
   private readonly still = new Quat();
   private readonly toe = new Vec3();
   private readonly scale: number;
-  constructor(j: Joints, private readonly legs: LegIK) {
+  constructor(private readonly j: Joints, private readonly legs: LegIK,
+    private readonly ground: (x: number, z: number) => number) {
     this.scale = j.root.getWorldScale(new Vec3()).y;
     this.ankles = [j.ankleL, j.ankleR].map(node => ({ node, previous: node.quaternion.clone() }));
     this.chain = [j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, j.neck, j.head, j.chest, j.spine]
@@ -52,10 +53,21 @@ export class CarryThrough {
         // Unroll the toes as the leg leaves its support, before limiting ankle speed.
         const { sole, toe } = this.legs.measureFeet()[i];
         const tip = node.localToWorld(this.toe.set(0, -sole, toe));
-        const lift = (foot.A.y - tip.y) / this.scale + 0.012 * (1 - ease(foot.t, 0, 0.2));
+        const floor = this.ground(tip.x, tip.z);
+        const clear = floor + 0.012 * this.scale * (1 - ease(foot.t, 0, 0.2));
+        const lift = (clear - tip.y) / this.scale;
         if (lift > 0) {
           node.quaternion.multiply(this.step.setFromAxisAngle(right, -Math.min(0.15, lift / toe)));
-          clampAnkle(node.quaternion, i === 0, false);
+          if (clampAnkle(node.quaternion, i === 0, tip.y <= floor)) {
+            // A boot at the ankle limit has to follow the thigh off the ground.
+            node.localToWorld(tip.set(0, -sole, toe));
+            const rise = (clear - tip.y) / this.scale;
+            const thigh = i ? this.j.thighR : this.j.thighL;
+            const behind = thigh.position.z - this.j.hips.worldToLocal(tip).z;
+            if (rise > 0 && behind > 0.12) {
+              thigh.quaternion.premultiply(this.step.setFromAxisAngle(right, Math.min(0.06, rise / behind)));
+            }
+          }
         }
       }
       if (foot.state !== 'plant') node.quaternion.copy(previous.rotateTowards(node.quaternion, 17 * dt));
