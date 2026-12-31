@@ -48,7 +48,7 @@ function sole({ s, mark, run, dir, z, riseAt }: Stride, origin: Vec3, side: numb
   const up = b.y > a.y, down = b.y < a.y;
   const support = up ? 0.74 : down ? 0.7 : 0.69;
   const t = clamp((age - support) / (2 - support), 0, 1);
-  const progress = ease(t + (down ? 0.078 : -0.1) * Math.sin(Math.PI * t));
+  const progress = ease(t + (down ? 0.18 : -0.1) * Math.sin(Math.PI * t));
   const travel = b.z - a.z;
   const peak = up ? 0.91 : down ? 0.7 : 1.08;
   const release = peak * ease((age - 0.28) / (support + 0.21 - 0.28));
@@ -59,7 +59,7 @@ function sole({ s, mark, run, dir, z, riseAt }: Stride, origin: Vec3, side: numb
   // height of four risers at mid-swing folded the shin against the thigh.
   const lead = progress + 0.26 * ease(t / 0.17) * ease((1 - t) / 0.2);
   const high = up ? (riseAt ? riseAt(a.z + travel * lead) : lerp(a.y, b.y, lead))
-    : lerp(a.y, b.y, ease(t - 0.23 * arc));
+    : lerp(a.y, b.y, ease(t - (a.toeIn ? 0.20 : 0.32) * arc));
   // The way down has a riser at the heel. Put the heel just past it,
   // allowing the toe to project beyond the lip. Roll over the lip itself.
   const lip = lerp(+a.lip, +b.lip, progress);

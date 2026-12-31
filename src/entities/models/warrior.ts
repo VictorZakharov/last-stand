@@ -5438,11 +5438,11 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       if (stairs) {
         if (!flight || flight.weight < 1) legs.stairSupport();
         if (flight) takeStairs(j, legs.measureFeet(), flight);
-        legEase.update(j, dt, false, down, true);
         if (j.root.userData.stairSurface) {
           legs.clearSole(0, 0);
           legs.clearSole(1, 0);
         }
+        legEase.update(j, dt, false, down, true);
       }
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
