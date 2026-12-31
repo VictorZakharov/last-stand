@@ -62,6 +62,9 @@ class Carriage {
   private ahead = 0;
   private back = Infinity;
   private aside = 0;
+  private bankSpeed = 0;
+  private slowBank = 0;
+  private slowAhead = 0;
   private readonly was = new Vec3();
   private facing: number;
 
@@ -85,7 +88,15 @@ class Carriage {
     this.leans.push(ahead);
     this.ahead = Math.max(this.ahead, ahead);
     this.back = Math.min(this.back, ahead);
-    if (Math.abs(aside) > Math.abs(this.aside)) this.aside = aside;
+    const speed = this.speeds.at(-1)!;
+    if (Math.abs(aside) > Math.abs(this.aside)) {
+      this.aside = aside;
+      this.bankSpeed = speed;
+    }
+    if (speed < 3) {
+      this.slowBank = Math.max(this.slowBank, Math.abs(aside));
+      this.slowAhead = Math.max(this.slowAhead, ahead);
+    }
   }
 
   line(name: string): string {
@@ -94,7 +105,8 @@ class Carriage {
     return `${name}: ${this.speeds[0].toFixed(1)} to ${last.toFixed(1)} m/s, there in ${settled} frames; `
       + `turning up to ${Math.max(...this.turns).toFixed(0)} deg/s; the trunk leant up to `
       + `${this.ahead.toFixed(0)} deg ahead (${this.back.toFixed(0)} at the least), ${this.aside.toFixed(0)} to his `
-      + `left`;
+      + `left at ${this.bankSpeed.toFixed(1)} m/s. Below 3 m/s: ${this.slowBank.toFixed(1)} sideways, `
+      + `${this.slowAhead.toFixed(1)} forward`;
   }
 
   /** His speed (m/s) and his trunk's lean ahead (degrees), every few frames. */
