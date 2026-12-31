@@ -2,6 +2,7 @@
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { focusHall, hallSlots } from '../../../../src/game/hall';
 import { makeItem } from '../../../../src/loot/items';
+import { G } from '../../../../src/state';
 import { handAtRest } from '../hands';
 import type { Pictured } from '../lab';
 import { closeHeroes, openHeroes } from '../uiHeroes';
@@ -42,11 +43,27 @@ const STATE: Steps = {
       const nail = new Vec3(0, 0, 1)
         .applyQuaternion(tip.quaternion).applyQuaternion(knuckle.quaternion).applyQuaternion(base.quaternion);
       if (-hand.s * nail.x <= 0) problems.push(id + ' ' + twisted.name);
-      for (const side of ['L', 'R'] as const) {
+      for (const side of (id === 'ranger' ? ['R', 'L'] : ['L', 'R']) as ('L' | 'R')[]) {
         const shown = player.model.hands![side];
-        const at = shown.f[1].j[0].getWorldPosition(new Vec3());
-        const tiles = lab.capture(['front', side === 'L' ? 'left' : 'right'], { at, distance: 0.56, facing: hero.facing });
-        closeUps.push({ label: id + (shown === hand ? '-free' : '-grip'), tiles, notes: [] });
+        if (shown !== hand && id === 'warrior') {
+          hero.due = G.time;
+          await lab.step(38);
+        }
+        if (shown !== hand && !shown.holds) problems.push(id + ' did not take the grip');
+        const at = shown.vis.localToWorld(new Vec3(0, -0.09, shown.holds?.z ?? 0));
+        // Centre the hand instead of leaving room for the hall's side panel.
+        const view = G.camera.view;
+        G.camera.view = null;
+        try {
+          const distance = 0.63;
+          player.farDetail.update(distance);
+          const tiles = lab.capture(['front', side === 'L' ? 'left' : 'right'], { at, distance, facing: hero.facing });
+          closeUps.push({ label: id + (shown === hand ? '-free' : '-grip'), tiles, notes: [] });
+        } finally {
+          G.camera.view = view;
+          G.camera.updateProjectionMatrix();
+          player.farDetail.update(G.camera.position.distanceTo(player.obj.position));
+        }
       }
       hands.push(await handAtRest(lab, hand, id));
     }
