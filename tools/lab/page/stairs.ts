@@ -11,7 +11,8 @@ import { TERRACE } from '../../../src/data/village';
 import { LOFT } from '../../../src/data/houses/home';
 import { enterRoom } from '../../../src/game/rooms';
 import { openRuinsForPage } from '../../../src/game/trialsQuest';
-import { setAloft } from '../../../src/world/ground';
+import { groundHeight, setAloft } from '../../../src/world/ground';
+import { bootOf, placed } from './bootSlip';
 import { measureBody, ROM } from '../../../src/entities/models/anatomy';
 
 /** Movement setup for checking foot contact on stairs. */
@@ -29,6 +30,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
   await viewAs(lab, 'third');
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const j = lab.joints;
+  const boots = [j.ankleL, j.ankleR].map(foot => bootOf(foot, j.root));
   const walk = async (name: string, x: number, top: number, bottom: number, height: number, down: boolean) => {
     const from = down ? top : bottom, to = down ? bottom : top;
     const dir = Math.sign(to - from), facing = dir < 0 ? Math.PI : 0;
@@ -40,23 +42,41 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     const label = name + (down ? '-down' : '-up');
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
+    let depth = 0, air = 0, flight = 0, bump = 0, velocity = 0, previous = 0;
+    let worst = '';
     for (; f < 240 && settled < 30; f++) {
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
       await lab.step(1, () => ({ keys: settled ? [] : ['w'] }));
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
+      const pelvis = j.hips.getWorldPosition(new Vec3()).y;
+      if (f > 1) bump = Math.max(bump, Math.abs(pelvis - previous - velocity));
+      velocity = pelvis - previous;
+      previous = pelvis;
+      let clearance = Infinity;
       extension = Math.min(extension, angles['hipL.flexion'], angles['hipR.flexion']);
       for (const side of ['L', 'R'] as const) {
         const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
         const k = j[`knee${side}`].getWorldPosition(new Vec3());
         const a = j[`ankle${side}`].getWorldPosition(new Vec3());
+        const sole = placed(boots[side === 'L' ? 0 : 1], j[`ankle${side}`]);
+        for (const p of sole) {
+          const off = p.y - groundHeight(p.x, p.z);
+          clearance = Math.min(clearance, off);
+          if (-off > depth) {
+            depth = -off;
+            worst = side + f;
+          }
+        }
         if (options.canary && f === 25 && side === 'L') a.copy(hip);
         knee = Math.max(knee, k.y - hip.y);
         ankle = Math.max(ankle, a.y - hip.y);
         if ((a.z - hip.z) * dir < -0.1) rear = Math.max(rear, a.y - hip.y);
         closest = Math.min(closest, hip.distanceTo(a));
       }
-      if (options.pictures && name === 'sunken' && [24, 36, 48, 60].includes(f)) {
+      air = clearance > 0.02 ? air + 1 : 0;
+      flight = Math.max(flight, air);
+      if (options.pictures && !down && [18, 27, 36, 45, 54].includes(f)) {
         // The stair walls hide the legs from the side. Hide the masonry only for this picture.
         const village = G.arena.shownGroup();
         const shown = village.visible;
@@ -67,6 +87,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       }
     }
     const rise = (G.player.obj.position.y - start) * (down ? -1 : 1);
+    lines.push(`${label} sole below tread ${(depth * 100).toFixed(1)} cm at ${worst}, `
+      + `both boots up ${flight} frames, peak hip change ${(bump * 100).toFixed(1)} cm/frame²`);
     lines.push(`${label}: ${f} frames, ${rise.toFixed(2)} m, least distance below hip (m): knee ${(-knee).toFixed(2)}, `
       + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
     if (!(Math.abs(rise - height) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
@@ -82,8 +104,10 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       STAIR.steps * STAIR.rise, down);
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down);
   }
+  // Let him finish braking before the door records where he asked to enter.
+  await stand(lab, [TERRACE.x, TERRACE.front - 1], Math.PI);
   enterRoom('home');
-  await lab.until(() => G.arena.room === 'home', 600, 'Homestead never opened');
+  await lab.until(() => G.arena.room === 'home', 3000, 'Homestead never opened');
   for (const down of [false, true]) {
     await walk('loft', (LOFT.stair.x0 + LOFT.stair.x1) / 2, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down);
   }
