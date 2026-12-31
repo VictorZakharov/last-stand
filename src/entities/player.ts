@@ -2578,7 +2578,6 @@ export class Player {
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     }
     let action: ActionState | null = showcase;
-    if (!import.meta.env?.FIGHT_SERVER && !this.driven && !action) action = this.remote.windup ?? null;
     const d = this.dash, dashed: ActionState | null = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
     if (d?.grips?.alive) dashed!.grips = gripOn(d.grips, this.eyes, this);
     // (a cutscene walking him walks him: game/chamberWake.ts; one posing him (`scenePose`) holds him without a
@@ -2618,6 +2617,8 @@ export class Player {
     if (dashed && action && action !== dashed && !this.staggered) action.under = dashed;
     // Both the local hero and co-op partners reach here, after input and before visibility culling.
     if (!action) action = tickFistGuard(this);
+    // Guard can deflect a projectile. A preview must never suppress that combat step.
+    if (!import.meta.env?.FIGHT_SERVER && !action && !this.driven) action = this.remote.windup ?? null;
     if (!ROOM_HERO) this.quietAtBoard(dt);
     // (a hero not shown isn't posed: the lobby's hidden under the hall of heroes, a partner away in a run or banked;
     // each was posed all the same, his cloth draped, 1.2 to 1.6 ms a frame a hero: `lab coop`'s heroes' update)
