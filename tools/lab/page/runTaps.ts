@@ -26,6 +26,8 @@ interface Pattern {
 const patterns: Pattern[] = [
   { name: 'run then tap', first: 'w', run: 78, on: 10, gap: 10, count: 5 },
   { name: 'tap from rest', first: 'd', run: 0, on: 7, gap: 8, count: 7 },
+  { name: 'short taps', first: 'w', run: 0, on: 5, gap: 7, count: 10 },
+  { name: 'long taps', first: 'd', run: 0, on: 18, gap: 12, count: 4 },
   { name: 'alternating', first: 'd', other: 'a', run: 0, on: 12, gap: 6, count: 6 },
   { name: 'reversing', first: 'w', other: 's', run: 0, on: 15, gap: 0, count: 7 },
   { name: 'run then reverse', first: 'd', other: 'a', run: 76, on: 15, gap: 15, count: 4 },
@@ -78,6 +80,8 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const course: string[] = [];
       let last = new Vec3(), delta = new Vec3(), air = 0, speed = 0, travel = 0, changes = 0;
       const up = new Peak(), slide = new Peak(), recoil = new Peak(), bounce = new Peak(), back = new Peak();
+      const behind = new Peak();
+      let standing = 0, low = 0, samples = 0, bend = 0;
       const feet = boots.map(() => ({ was: [] as Vec3[], down: false, slip: 0 }));
       const period = on + gap;
       const end = period * count + (pattern.hold ?? 0);
@@ -89,6 +93,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
         const input = { keys: key ? [key] : [], m0: false, aim: hero.pos.clone().addScaledVector(forward, 8) };
         const before = hero.pos.clone();
         await lab.step(1, () => input);
+        if (i === -run - 1) standing = j.hips.getWorldPosition(new Vec3()).y - hero.pos.y;
         if (i < -2) continue;
         speed = hero.pos.distanceTo(before) * 60;
         if (i >= 0 && i < end) {
@@ -105,6 +110,13 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
         const facing = waysOf(hero.facing).forward;
         if (i >= 0) {
           back.read(-Math.atan2(trunk.dot(facing), trunk.y) * 180 / Math.PI, i);
+          // A spine bent forward can mask a whole body tipping back from the ankles.
+          if (!other) behind.read(-relative.dot(facing) * 100, i);
+          if (!other && i >= 24 && i < period * count && speed < 2) {
+            low += (standing - hips.y + hero.pos.y) * 100;
+            bend += Math.min(j.kneeL.rotation.x, j.kneeR.rotation.x) * 180 / Math.PI;
+            samples++;
+          }
           recoil.read(motion.clone().sub(delta).length() * 100, i);
           bounce.read(Math.abs(motion.y) * 100, i);
         }
@@ -156,12 +168,16 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const pop = snapsIn(lower, 18)[0], joint = jerksIn(top)[0];
       if (pop) lines.push(...course.slice(Math.max(0, pop.frame - 2), pop.frame + 3));
       lines.push(`${title} ${fmt(travel)}m: neck jerk ${recoil.text()} cm, rise ${bounce.text()} cm, `
-        + `back ${back.text()}°, `
+        + `back ${back.text()}°, behind ${behind.text()} cm, `
+        + (samples ? `lower ${fmt(low / samples)} cm, knee ${fmt(bend / samples)}°, ` : '')
         + `air ${up.text()}, slip ${slide.text()} cm, leg ${where(pop)}, upper ${where(joint)}`);
       const check = (fault: boolean, why: string) => { if (fault) problems.push(`${title}: ${why}`); };
       check(changes !== count || travel < 0.15 || speed > 0.1, 'missed input, motion or idle');
       check(!caughtSlide, 'missed a planted 6 cm slide');
       check(back.amount > 0, 'backward trunk pitch');
+      check(behind.amount > 0, 'neck behind the root');
+      check(!other && !run && on < 10 && samples < 20, 'missed walking taps');
+      check(samples >= 20 && (low / samples > 3 || bend / samples > 36), 'held a crouch between steps');
       check(recoil.amount > 4, 'body jerk');
       check(up.amount > 12, 'both feet up');
       check(slide.amount > 3, 'boot slide');
