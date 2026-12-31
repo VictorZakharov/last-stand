@@ -185,9 +185,11 @@ function posts(): Foot[] {
   return feet;
 }
 
-/** Every footprint read: the village's obstacles and the posts. */
+/** The meadow records fixed obstacles and posts. A delivery adds moving collision circles too:
+ *  the smith's boot is allowed to step on grass. His spare crates and the crib are fixed and
+ *  also get their own rays in broughtLater, even if the crew arrives after this snapshot. */
 function footprints(): Foot[] {
-  const obstacles = G.arena.village!.obstacles.map((o) => ({
+  const obstacles = G.arena.village!.obstacles.filter((o) => !o.moves).map((o) => ({
     x: o.x, z: o.z, r: o.r, what: `an obstacle ${o.r.toFixed(2)} m round`,
   }));
   return [...obstacles, ...posts()];
