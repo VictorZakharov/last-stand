@@ -99,6 +99,17 @@ class Carriage {
     }
   }
 
+  /** Check the slow part of an actual reversal. The old full-speed bank
+   * reached 20 degrees at 2.1 m/s, with 9 back and then 37 forward. */
+  checkPivot(problems: string[]): void {
+    if (Math.min(...this.speeds) > 1 || Math.max(...this.turns) < 90 || this.speeds.at(-1)! < 4) {
+      problems.push('missed the running reversal');
+    }
+    if (this.back < 0 || this.slowBank > 12 || this.slowAhead > 30) {
+      problems.push('excessive lean in the pivot');
+    }
+  }
+
   line(name: string): string {
     const last = this.speeds.at(-1) ?? 0;
     const settled = this.speeds.findIndex((speed) => Math.abs(speed - last) < 0.3) + 1;
@@ -183,6 +194,7 @@ export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
       moments.push(capture(lab, moments.length, controls, true, 0.9));
     }
     lines.push(carriage.line(part.name), carriage.course());
+    if (take.weapon !== 'Sword' && part.name === 'back the other way') carriage.checkPivot(problems);
     if (part.name === 'off and running' && carriage.line(part.name).includes('to 0.0 m/s')) {
       problems.push('he never ran: the keys reached nothing');
     }
