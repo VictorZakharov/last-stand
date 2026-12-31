@@ -1,6 +1,6 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--cpus n] [--core n] [--period ms] [--pool n] [--semi MiB] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile] [--allocations] [--stalls] [--deadlines]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--trials n] [--isolate] [--cpus n] [--core n] [--period ms] [--pool n] [--semi MiB] [--tier n] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile] [--allocations] [--stalls] [--deadlines]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
 server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
@@ -57,6 +57,18 @@ The quota count comes from Linux cgroup v2 when available. The peak resident mem
 checkpoint decoding and recovery. The recovery replay runs at simulation speed in a second process. The lab
 simulates SDK calls in memory. No browser clients, network transit or platform persistence are included.
 
+Use `--trials 3` to repeat all requested arenas three times in order. Each room gets a new container,
+including its cold start. A missed deadline with `--deadlines` fails the command even if the later
+rooms all meet their deadlines. The summary counts clean rooms, total misses, misses also over budget
+on CPU, the worst tick and quota throttles. When a quota counter is unavailable, its total is unknown.
+
+With `--isolate` and either `--active` or `--full`, a Node worker builds and encodes the simulated players'
+reports. It has a separate JavaScript heap and shares the server's CPU and memory limits. Every batch
+uses the latest foe and hero reports. The room waits for the batch and dispatches it in seat order.
+Both modes also print the elapsed time from starting a tick through generating, delivering and checking
+its packets. This includes waiting for the worker and excludes pacing sleep. It lets you see when the
+clients or the lab itself overrun the budget. The server deadline still counts handler time alone.
+
 ### Zero late ticks
 
 ```sh
@@ -85,8 +97,19 @@ anywhere within the same quota. `--period 10` gives the container 10 ms of CPU e
 This changes how often the quota refills and can throttle concurrent work more often.
 `--pool 1` limits the V8 background pool to a single worker in both the live and recovery
 processes. `--semi 8` sets V8’s maximum semi-space size to 8 MiB within the same 512 MiB limit.
-This can change collection frequency and peak memory. Leave these diagnostics out for the standard
-`--cpus 1` comparison.
+This can change collection frequency and peak memory. `--tier 2` caps the installed Node 24 image's V8
+compiler at Maglev in both the live room and recovery. The accepted limits are 0 (interpreter),
+1 (baseline), 2 (Maglev) and 3 (TurboFan). This can reduce background compilation at the cost of
+higher steady CPU. Leave these diagnostics out for the standard `--cpus 1` comparison.
+
+A repeated test with short quota periods and a single V8 background worker can be run as follows.
+
+```sh
+npm run lab -- patch --docker --cpus 1 --full --unseen --recover --poses --deadlines --stalls --seconds 60 --trials 3 --period 10 --pool 1 --semi 8
+```
+
+Compare runs with the same settings. CPU affinity can prevent quota throttles yet leave the handler
+waiting behind other work on the same logical core. A clean run alone cannot establish repeatability.
 
 ### Comparing two builds on one CPU
 

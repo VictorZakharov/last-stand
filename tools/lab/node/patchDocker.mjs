@@ -7,12 +7,12 @@ import { REPO } from './paths.mjs';
 
 const FILES = [
   'server/patch/frames.ts', 'server/patch/pack.ts', 'src/net/unseenReports.ts',
-  'tools/lab/node/patchLoad.mjs', 'tools/lab/node/patchMeasure.mjs',
-  'tools/lab/node/patchResume.mjs', 'tools/lab/node/patchRoom.mjs',
+  'tools/lab/node/patchClients.mjs', 'tools/lab/node/patchLoad.mjs',
+  'tools/lab/node/patchMeasure.mjs', 'tools/lab/node/patchResume.mjs', 'tools/lab/node/patchRoom.mjs',
 ];
 
 /** Mount only the worker and its inputs. No image pull, host port, repository or credentials. */
-export function dockerArgs(server, limit, cpus = 1, { core, period, pool, semi } = {}) {
+export function dockerArgs(server, limit, cpus = 1, { core, period, pool, semi, tier } = {}) {
   // Docker's --cpus shorthand uses its default CPU bandwidth period. Supply both microsecond
   // limits explicitly for a shorter period, keeping the same aggregate CPU allowance.
   const quota = period === undefined ? [`--cpus=${cpus}`]
@@ -28,7 +28,8 @@ export function dockerArgs(server, limit, cpus = 1, { core, period, pool, semi }
     ...(options.length ? ['--env=NODE_OPTIONS=' + options.join(' ')] : []),
     '--label=last-stand.lab=patch', '--workdir=/trial',
     ...FILES.flatMap(file => mount(resolve(REPO, file), file)), ...mount(server, 'build'),
-    'node:24-alpine', 'timeout', '-s', 'KILL', String(limit), 'node', 'tools/lab/node/patchRoom.mjs', '-',
+    'node:24-alpine', 'timeout', '-s', 'KILL', String(limit), 'node',
+    ...(tier === undefined ? [] : ['--max-opt=' + tier]), 'tools/lab/node/patchRoom.mjs', '-',
   ];
 }
 

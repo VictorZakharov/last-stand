@@ -101,6 +101,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   the next checkpoint reuses that scratch space. Only the complete string goes into the durable save.
   New records in the same capture can share their ordered key list and signature after matching every
   key and the constructor. The mutable fields and references belong to each object separately.
+  Check cached names in own enumerable order, skipping inherited keys. Allocate a fresh key list only
+  for a new or changed shape. In a paired 20 s Thornwood run this cut capture allocations from
+  20,628 to 14,737 KiB. Deleting an own property can uncover the same value on the prototype.
   A cached row number is valid only when the current queue already holds that exact object at that
   index. Array rows are scratch too. Refresh every reference and truncate lists that shrank.
   The prior row count sizes the work arrays only. Visit just the current queue, including rows added by

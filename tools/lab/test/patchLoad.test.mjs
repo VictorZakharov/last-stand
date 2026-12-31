@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { startClients } from '../node/patchClients.mjs';
 import { PatchLoad, checkpointRows, poseCounts, TICK_RATE } from '../node/patchLoad.mjs';
 
 function room(t, party = { heroes: 1, mobs: 63 }) {
@@ -58,6 +59,33 @@ test('a 63-player address list falls back without taking the controls off the st
   assert.equal(fast.filter(p => p.ch === 'pl').length, 64);
   assert.equal(fast.filter(p => p.data.t === 'vsc').length, 1);
   assert.equal(slow.filter(p => p.to.length === 63).length, 64);
+});
+
+test('isolated clients send the same bytes and reliable packets in order as the inline clients', async t => {
+  const party = { heroes: 0, mobs: 64, ai: 4, full: true };
+  const load = room(t, party);
+  const clients = await startClients([{ ...party, biome: 'crypt', wave: 39, seed: 42 }]);
+  t.after(() => clients.close());
+  const [group] = load.groups;
+  group.worlds.push({ e: group.players.map((_, i) => [i + 1]) });
+  load.unseen = true;
+  const sent = [];
+  load.server.message = (_, player, packets) => sent.push([player.id, packets]);
+  load.server.stream = (_, player, bytes) => sent.push([player.id, bytes]);
+  const report = async worker => {
+    load.clients = worker;
+    await load.report(group);
+    return { packets: sent.splice(0), steered: group.steered };
+  };
+  for (const tick of [1, 2, 4, 31]) {
+    load.ticks.length = tick;
+    if (tick === 2) for (const [i, player] of group.players.entries()) group.held.set(player.id, i + 1);
+    if (tick === 4) group.targets.set(1, { x: 1, z: 4 });
+    if (tick === 31) group.held.delete(group.players[5].id);
+    const inline = await report();
+    assert.ok(inline.packets.length);
+    assert.deepEqual(await report(clients), inline);
+  }
 });
 
 test('all 64 mob players get a turn on the actual 20 Hz report ticks', async t => {

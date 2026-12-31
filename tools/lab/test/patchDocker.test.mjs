@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import patch from '../node/commands/patch.mjs';
+import patch, { trialReport } from '../node/commands/patch.mjs';
 import { dockerArgs } from '../node/patchDocker.mjs';
 import { allocated, costs, pauses, pressure, relativeCost, timing } from '../node/patchMeasure.mjs';
 
@@ -14,8 +14,8 @@ test('the Docker lab runs offline with a bounded quota and only read-only worker
   const targets = mounts.map(mount => mount.split('target=/trial/')[1].split(',')[0]);
   assert.deepEqual(targets, [
     'server/patch/frames.ts', 'server/patch/pack.ts', 'src/net/unseenReports.ts',
-    'tools/lab/node/patchLoad.mjs', 'tools/lab/node/patchMeasure.mjs',
-    'tools/lab/node/patchResume.mjs', 'tools/lab/node/patchRoom.mjs', 'build',
+    'tools/lab/node/patchClients.mjs', 'tools/lab/node/patchLoad.mjs',
+    'tools/lab/node/patchMeasure.mjs', 'tools/lab/node/patchResume.mjs', 'tools/lab/node/patchRoom.mjs', 'build',
   ]);
   assert.ok(args.includes('type=bind,source=/built server,target=/trial/build,readonly'));
   assert.ok(dockerArgs('/test', 90, 2).includes('--cpus=2'));
@@ -28,11 +28,20 @@ test('the Docker lab runs offline with a bounded quota and only read-only worker
   const memory = dockerArgs('/test', 90, 1, { pool: 1, semi: 8 });
   assert.ok(memory.includes('--env=NODE_OPTIONS=--v8-pool-size=1 --max-semi-space-size=8'));
   assert.ok(memory.includes('--memory=512m') && memory.includes('--cpus=1'));
+  const capped = dockerArgs('/test', 90, 1, { tier: 2 });
+  assert.deepEqual(capped.slice(-4), ['node', '--max-opt=2', 'tools/lab/node/patchRoom.mjs', '-']);
+  assert.ok(!args.some(a => a.startsWith('--max-opt=')));
   const pinned = dockerArgs('/test', 90, 1, { core: 0 });
   assert.ok(pinned.includes('--cpuset-cpus=0') && pinned.includes('--cpus=1'));
 });
 
 test('a Docker measurement cannot silently become a native, browser or profiling run', async () => {
+  await assert.rejects(patch.run({ tier: 2 }), /--tier/);
+  for (const tier of [-1, 1.5, 4]) await assert.rejects(patch.run({ docker: true, tier }), /--tier/);
+  await assert.rejects(patch.run({ trials: 1 }), /--trials/);
+  for (const trials of [0, 1.5]) await assert.rejects(patch.run({ docker: true, trials }), /--trials/);
+  await assert.rejects(patch.run({ isolate: true, active: true }), /--isolate/);
+  await assert.rejects(patch.run({ isolate: true, docker: true }), /--isolate/);
   await assert.rejects(patch.run({ semi: 8 }), /--semi/);
   for (const semi of [0, 1.5, 17]) await assert.rejects(patch.run({ docker: true, semi }), /--semi/);
   await assert.rejects(patch.run({ docker: true, pool: 0 }), /--pool/);
@@ -50,6 +59,16 @@ test('a Docker measurement cannot silently become a native, browser or profiling
   await assert.rejects(patch.run({ docker: true, cpus: 0 }), /positive CPU/);
   await assert.rejects(patch.run({ docker: true, profile: true }), /--profile/);
   await assert.rejects(patch.run({ docker: true, player: true }), /--player/);
+});
+
+test('a clean cold repeat keeps earlier misses and unknown throttle counts in the total', () => {
+  const bad = { ticks: 1800, late: 2, lateCpu: 1, most: 49, lateWindows: 3, throttles: 2 };
+  const good = { ticks: 1800, late: 0, lateCpu: 0, most: 14, lateWindows: 1, throttles: 1 };
+  const text = trialReport([bad, good]);
+  assert.match(text, /1 of 2 cold rooms/);
+  assert.match(text, /2 late ticks of 3600, 1 also late on CPU, peak 49.00 ms/);
+  assert.match(text, /4 over budget including clients and checks. Quota throttles in combat: 3/);
+  assert.match(trialReport([bad, { ...good, throttles: 'unknown' }]), /combat: unknown/);
 });
 
 test('checkpoint costs include allocations reclaimed during the call and the cold outlier', () => {

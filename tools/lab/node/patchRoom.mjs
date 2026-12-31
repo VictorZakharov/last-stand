@@ -10,7 +10,7 @@ import { PatchLoad, TICK_RATE, checkpointRows, poseCounts } from './patchLoad.mj
 import { costs, measuredRoom, pauses, pressure, timing } from './patchMeasure.mjs';
 
 const input = process.argv[2] === '-' ? readFileSync(0, 'utf8') : process.argv[2];
-const { heap, groups, seconds, active, recover, unseen, entry, poses, gear, stalls } = JSON.parse(input);
+const { heap, isolate, groups, seconds, active, recover, unseen, entry, poses, gear, stalls } = JSON.parse(input);
 const { server, saves, captures, encodes } = await measuredRoom(entry, gear !== undefined);
 /** the last seconds, over which a tick that writes the fight down is held to those that only step it */
 const STEADY = 5;
@@ -20,16 +20,22 @@ const docker = gear !== undefined;
 const aiSpecs = docker ? (_count, _wave, _level, seed) => gear[seed]
   : groups.some(group => group.ai) ? (await import('../../../server/patch/aiSpecs.ts')).aiSpecs : undefined;
 const load = new PatchLoad(server, groups, { active, unseen, aiSpecs });
+if (isolate) {
+  const { startClients } = await import('./patchClients.mjs');
+  load.clients = await startClients(groups);
+}
 const joins = load.join(), start = load.start();
 // The lab controls Date.now and performance.now. Pace against the real monotonic clock on Linux.
 const clock = () => Number(process.hrtime.bigint()) / 1e6;
 const period = 1000 / TICK_RATE;
 const began = clock();
 const read = file => readFileSync(file, 'utf8');
-let pause;
+let pause, windowMs;
 async function step(diagnose = false) {
   const before = diagnose && pressure(read);
+  const start = docker && clock();
   const ms = await load.tick();
+  if (docker) windowMs = clock() - start;
   if (before) pause = pauses(before, pressure(read));
   if (docker) {
     const wait = began + load.ticks.length * period - clock();
@@ -75,7 +81,7 @@ for (let i = 0, before = points(); i < seconds * TICK_RATE; i++) {
     const sample = phase === 'capture' ? captures.at(-1) : phase === 'encode' ? encodes.at(-1)
       : saves.length === priorSaves ? null : saves.at(-1);
     deadlines.push({
-      pause, wall: sample?.wall, collections: sample?.collections,
+      pause, windowMs, wall: sample?.wall, collections: sample?.collections,
       tick: i + 1, ms, inputWall, input, work, phase, save: sample?.ms ?? 0, wrote: current !== before,
     });
   }
@@ -126,6 +132,8 @@ if (docker) {
   result.paced = {
     save: costs(saves), cpu: costs(cpu), capture: costs(captures), encode: costs(encodes),
     ...timing(deadlines, period),
+    window: costs(deadlines.map(tick => ({ ms: tick.windowMs }))),
+    lateWindows: deadlines.filter(tick => tick.windowMs > period).length,
     writes, throttles: prior === null || after === null ? 'unknown' : after - prior,
     elapsed, rss: process.resourceUsage().maxRSS,
   };
@@ -157,6 +165,8 @@ if (recover) {
   for (const group of load.groups) group.worlds.length = group.aiWords.length = 0;
   const child = fileURLToPath(new URL('./patchResume.mjs', import.meta.url));
   const args = [child, JSON.stringify(groups), entry, docker ? 'docker' : 'local'];
+  // Use the same V8 optimization limit on the cold recovery process as in the live container.
+  if (docker) args.unshift(...process.execArgv);
   const resumed = JSON.parse(execFileSync(process.execPath, args, {
     input: memory, encoding: 'utf8', timeout: 30000,
   }));
@@ -173,4 +183,5 @@ if (recover) {
   if (docker && savedPoint) assert.ok(resumed.restore.count, 'measured cold restore');
   result.recovery = { bytes: Buffer.byteLength(memory), ...resumed, worlds: resumed.worlds.map((list) => list.length) };
 }
+await load.clients?.close();
 console.log(JSON.stringify(result));

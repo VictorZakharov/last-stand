@@ -237,6 +237,16 @@ function place(node: Node, part: number, to: unknown[]): void {
   else node.rotation.set(a, b, c, d ?? 'XYZ');
 }
 
+// Most captures see the same field names in the same order. Check that order without making
+// another keys array for each record. An inherited field cannot replace a deleted own field.
+function sameKeys(thing: Thing, keys: readonly string[]): boolean {
+  let at = 0;
+  for (const key in thing) {
+    if (Object.hasOwn(thing, key) && keys[at++] !== key) return false;
+  }
+  return at === keys.length;
+}
+
 function same(a: readonly unknown[], b: readonly unknown[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
@@ -381,9 +391,9 @@ class Freezer {
   }
 
   private writeFields(thing: Thing, type: number): Fields | Cell[] {
-    const keys = Object.keys(thing);
     let state = records.get(thing);
-    if (!state || type !== state.id || !same(keys, state.keys)) {
+    if (!state || type !== state.id || !sameKeys(thing, state.keys)) {
+      const keys = Object.keys(thing);
       // Tiny records (vectors, handles) consist mostly of links and doubles. They already fit
       // the short-list header, so an extra bitmap there would only make the save larger.
       const fields = keys.length < 12 ? new Array<Cell>(keys.length + 1) : new Fields(keys.length);
@@ -395,8 +405,8 @@ class Freezer {
         : { keys, id: type, signature: type + JSON.stringify(keys), fields };
       records.set(thing, state);
     }
+    const { keys, signature, fields } = state;
     this.recent[keys.length] = state;
-    const { signature, fields } = state;
     let shape = this.shapeOf.get(signature);
     if (shape === undefined) {
       this.shapeOf.set(signature, shape = this.out.shapes.length);
@@ -486,8 +496,7 @@ class Freezer {
     // needs the full shape, even when a value happened to stay the same.
     if (keys !== NO_KEYS) {
       const fields = thing as Record<string, unknown>;
-      const current = Object.keys(fields);
-      if (!same(current, keys)) return [current, ...this.cells(Object.values(fields))];
+      if (!sameKeys(fields, keys)) return [Object.keys(fields), ...this.cells(Object.values(fields))];
       let changed: Cell[] | null = null;
       for (let i = 0; i < keys.length; i++) {
         const value = fields[keys[i]];
