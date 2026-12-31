@@ -5,6 +5,7 @@ import { Attribute, Geometry, SkinnedMesh, type Node } from './sceneApi.ts';
 import { drawnSkin, type Hand } from '../../../src/entities/models/hands';
 import type { Tile } from './lab';
 
+/** A failed swap planted by the lab's canary. */
 export const unchanged = { name: 'hand unchanged', what: 'the full mesh was left in the reduced view' };
 
 // Keep a curved plate and its buried rim together. Independent collapses on
@@ -91,6 +92,7 @@ function piece(mesh: SkinnedMesh, side?: 'L' | 'R') {
   } };
 }
 
+/** Capture the same pose with two smaller meshes, restoring the original after each capture. */
 export async function handBudget(root: Node, hand: Hand, dressed: boolean, side: 'L' | 'R', label: string,
   reference: Tile[], capture: () => Tile[], lines: string[], problems: string[], canary: boolean) {
   await simplify.ready;
@@ -111,14 +113,16 @@ export async function handBudget(root: Node, hand: Hand, dressed: boolean, side:
   const pictures = [];
   for (const target of [3400, 882]) {
     const plate = dressed ? undefined : plates(target === 882);
-    const reduced = pieces.map(p => plate ? p.reduce(target - plate.length / 3, p.mesh === hand.nails ? plate : undefined)
+    const reduced = pieces.map(p => plate
+      ? p.reduce(target - plate.length / 3, p.mesh === hand.nails ? plate : undefined)
       : p.reduce(Math.round(target * p.count / full)));
     try {
       if (!canary) pieces.forEach(({ mesh }, i) => {
         mesh.geometry = reduced[i].geometry;
         mesh.redraw();
       });
-      const actual = pieces.reduce((sum, p, i) => sum + (p.mesh.geometry === p.original ? p.count : reduced[i].triangles), 0);
+      const actual = pieces.reduce((sum, p, i) =>
+        sum + (p.mesh.geometry === p.original ? p.count : reduced[i].triangles), 0);
       lines.push(label + ' triangles ' + full + ' -> ' + actual + ' (target ' + target + ')');
       const tiles = capture();
       if (!actual || actual >= full || tiles.every((tile, i) => tile.png === reference[i].png)) {

@@ -28,6 +28,7 @@ const STATE: Steps = {
 };
 export default STATE;
 
+/** Capture the free and armed hands in the hall, optionally comparing smaller meshes. */
 export async function showHands(lab: Lab, budget: boolean) {
   hands.length = closeUps.length = problems.length = detail.length = 0;
   await openHeroes(lab);
