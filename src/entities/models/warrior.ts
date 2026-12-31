@@ -2130,6 +2130,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   const shieldInView = new ShieldInView();
   const shieldArm = { root, neck: j.neck, chest: j.chest, shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, upper: j.P.upperL, fore: j.P.foreL };
   let flaskOut = 0, shieldHang = 0, drinkOn = 0;
+  function fitShield(dt: number): void {
+    strapShield(j.handL, j.elbowL, j.shoulderL, shield, armDressed, 1 - shieldHang);
+    offLeg.hold(j.shoulderL, shield, [j.thighL, j.kneeL, j.ankleL], 1 - shieldHang, dt);
+  }
   /** which way the shield hangs as it eases off: out beside his leg from a sit, else before his chest from a draught
    *  (from which is the more now, it turned from out to ahead as the sit ended, eased 5% on, and went 50 cm) */
   let hangOut = false;
@@ -6213,10 +6217,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     fadeLeftSwitch(st.sit && !fp && st.dead < 0 && two ? leftMode : -1, twoHeld, dt);
     // (the shield along the arm it is strapped to, whichever way the pose and his lean turned the two, then the whole arm
     // held out from a knee that comes up beside it: shieldStrap.ts; sat or drinking it hangs from it already)
-    if (shield.visible && !fp && st.dead < 0) {
-      strapShield(j.handL, j.elbowL, j.shoulderL, shield, armDressed, 1 - shieldHang);
-      offLeg.hold(j.shoulderL, shield, [j.thighL, j.kneeL, j.ankleL], 1 - shieldHang, dt);
-    }
+    if (shield.visible && !fp && st.dead < 0 && !stopLoad) fitShield(dt);
     // Bring the left hand down inside the knee. The usual off-hand reach lets it hang
     // outside until the grip is in range, then takes it through the thigh.
     if (pickKeyed && pickK < 0.6) {
@@ -6272,6 +6273,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
     swordRun.pump(j, legs, body, st.phase, dt);
     runStop.apply(dt);
+    // The last catch step changes both the knee and the elbow. Fit the shield to their final positions.
+    if (stopLoad && shield.visible) fitShield(dt);
     st.over?.legs?.();
     const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     // (the cloth round each armhole part of the way with its arm, as posed)

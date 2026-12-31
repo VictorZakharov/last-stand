@@ -15,7 +15,7 @@ import type { Armour, Frame, Lab, Pictured, ViewName } from './lab';
 import type { ViewMode } from '../../../src/core/renderer';
 import { showOverlays, showPanels } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
-import { breaches, measureBody, type BodyAngles } from '../../../src/entities/models/anatomy';
+import { breaches, drawnHand, measureBody, type BodyAngles } from '../../../src/entities/models/anatomy';
 import type { LegIK } from '../../../src/entities/models/ik';
 import type { Joints } from '../../../src/entities/models/rig';
 import type { HeldStyle } from '../../../src/types';
@@ -369,7 +369,8 @@ function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>, boo
     soles: [joints.ankleL, joints.ankleR].map((ankle, side) => solePoints(ankle, shapes[side])),
     boots: [joints.ankleL, joints.ankleR].map((ankle, side) => placed(boots[side], ankle)),
     turns,
-    angles: measureBody(joints),
+    // The grip turns the palm on the hand joint. Use the same wrist as the range and comfort checks.
+    angles: measureBody(joints, { L: drawnHand(joints.handL), R: drawnHand(joints.handR) }),
     head: attitudeOf(joints.head, facing),
     chest: attitudeOf(joints.chest, facing),
     pelvis: attitudeOf(joints.hips, facing),
@@ -905,11 +906,13 @@ function steepest(frames: StrideFrame[], joint: string): number {
 }
 
 /** Each fault planted in its own copy of `frames`: the lines, and those the measure missed. */
-function plantFaults(what: string, frames: StrideFrame[], plants = PLANTS): { lines: string[]; missed: string[] } {
+function plantFaults(what: string, frames: StrideFrame[], stopping = false): { lines: string[]; missed: string[] } {
   const lines: string[] = [];
   const missed: string[] = [];
-  const clean = judge(what, frames).faults;
-  for (const { name, says, of, plant } of plants) {
+  // A stop has no complete cycle. Judge its contacts through to idle just like the real take.
+  const check = (sample: StrideFrame[]) => stopping ? judgeChange(what, sample, false) : judge(what, sample);
+  const clean = check(frames).faults;
+  for (const { name, says, of, plant } of stopping ? [SLIDING] : PLANTS) {
     const copy = frames.map((frame) => ({
       ...frame,
       planted: [...frame.planted],
@@ -919,7 +922,7 @@ function plantFaults(what: string, frames: StrideFrame[], plants = PLANTS): { li
       head: { ...frame.head },
     }));
     plant(copy);
-    const found = judge(what, copy).faults
+    const found = check(copy).faults
       .filter((text) => text.includes(says) && text.includes(of) && !clean.includes(text));
     lines.push(`  canary, ${name}: ${found.length ? 'caught' : 'MISSED'}`);
     if (!found.length) missed.push(`${what}: the canary went unseen: ${name}`);
@@ -1081,7 +1084,7 @@ async function measureRun(
     if (options.frames) report.lines.push(...listed(frames));
     if (run.weaves) faults.push(...neverWeaved(what, frames, run.weaves.by));
     if (options.canary && run.name === 'stop') {
-      const canary = plantFaults(what, frames, [SLIDING]);
+      const canary = plantFaults(what, frames, true);
       report.lines.push(...canary.lines);
       report.problems.push(...canary.missed);
     }
