@@ -33,7 +33,7 @@ import { folkReady, isFolk } from './folkPortraits';
 import { disposeFurnitureModel } from '../../furniture/ui/furnitureView';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
-import { heroIn, isHeroArt, letGoBodies, prepareTabFace, type HeroArt } from './heroArt';
+import { heroIn, isHeroArt, letGoBodies, prepareStarterOutfit, type HeroArt } from './heroArt';
 
 export { handedOver, portraitPieces, portraitPlant, type Who } from './portraitBuild';
 
@@ -336,8 +336,9 @@ let wanted: Who[] = [];
  *  every way, asked for here alone: `askPictures` in turning.ts). */
 export function hurryPortraits(ids: Who[], heroes = false): void {
   if (heroes && !tabsShown) void readKept().then(() => {
+    // A ready tab no longer means the large illustration's starter outfit is ready.
     if (tabsShown) for (const cls of CLASS_IDS) {
-      if (!made.has(`hero:${cls}`) && !sitting.some((s) => s.id === `hero:${cls}`)) prepareTabFace(cls);
+      if (!lastShown.has(cls) || !made.has(`hero:${cls}`)) prepareStarterOutfit(cls);
     }
   });
   tabsShown = heroes;

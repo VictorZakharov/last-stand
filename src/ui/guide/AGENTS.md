@@ -101,9 +101,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   class cache. `lab guidewalk --faces --cold` checks for filled portraits in the first visible frame.
 - `portraits.ts`, `heroArt.ts` give any remaining small hero portraits the visible page's budget while Heroes is open.
   Each used to wait up to 60 frames to draw after its meshes were ready. The ranger's head and clothes come
-  together from the people worker. An outfit changes its cache key, so request the starter cut as soon as
-  Heroes needs his face and the stored pictures have been read. On a cold desktop, waiting until his turn to
-  ask added 2.77 s after his body was built. Keep `prepareTabFace` in sync with how `dressed` equips him.
+  together from the people worker. An outfit changes its cache key, so request the starter cut when Heroes
+  opens for his first weapon picture even if his tab already has a face. On a cold desktop, waiting until his
+  turn added 2.77 s after his body was built. Keep `prepareStarterOutfit` in sync with how `dressed` equips him.
 - `portraitBuild.ts`: one picture's model built, staged and handed to the engine, for `portraits.ts`, which says which
   and when. A hero's small one is his head and shoulders, framed on his head's joint (`headStaged`): cut from the whole
   figure by fixed shares, the mage's tab showed his chest.
