@@ -8,6 +8,7 @@ import { clampAnkle } from './anatomy';
 import { jointLoad, payloadOf } from './armLoad';
 import type { FootShape, LegIK } from './ik';
 import { reachArm, type Joints } from './rig';
+import { StrideRecovery } from './strideRecovery';
 
 const STOP = tunable('warriorStop', { on: 1, shieldKg: 2.6, follow: 0.34, lift: 0.125, interval: 12 });
 const UP = new Vec3(0, 1, 0), X = new Vec3(1, 0, 0);
@@ -373,8 +374,17 @@ export class WarriorStop {
   private readonly step = new Vec3();
   private running = false;
   private active?: Catch;
+  private recovery?: StrideRecovery;
+  private lastLoad?: StopLoad;
+  private readonly goal = new Vec3();
+  private yaw = 0;
+  private ready = false;
 
-  reset() { this.active = undefined; this.running = false; }
+  reset() {
+    this.active = this.recovery = this.lastLoad = undefined;
+    this.ready = this.running = false;
+    this.goal.set(0, 0, 0);
+  }
 
   /** Only a real release from locomotion. A direction reversal needs the ordinary turning brace. */
   begin(j: Joints, dt: number, legs: LegIK, free: boolean, weapon: string, off: string, grip: Node, gripL: Node,
@@ -384,22 +394,39 @@ export class WarriorStop {
       this.reset();
       return undefined;
     }
-    if (dt <= 0) return this.active?.style;
+    if (dt <= 0) return this.active?.style ?? this.lastLoad;
     const released = goal.x === 0 && goal.z === 0;
     j.root.getWorldPosition(this.here);
     this.facing.set(0, 0, 1).transformDirection(j.root.matrixWorld);
-    if (released && this.running) {
-      this.step.copy(this.here).sub(this.was);
-      const speed = this.step.dot(this.facing) / dt;
+    const yaw = Math.atan2(this.facing.x, this.facing.z);
+    const opposite = this.running && !released && this.goal.dot(goal) < 0;
+    const changed = this.running === released || opposite;
+    this.step.copy(this.here).sub(this.was).multiplyScalar(1 / dt);
+    const speed = this.step.dot(this.facing);
+    if (!this.ready || this.step.length() > 16) this.reset();
+    else if (!this.recovery && !released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)) {
+      this.recovery = new StrideRecovery(j, legs, ground, this.was, this.here, yaw, this.yaw);
+      this.lastLoad = this.active?.style ?? balance(j, weapon, off, grip, gripL, shield, cased, two);
+      this.active = undefined;
+    }
+    if (this.recovery) {
+      if (!this.recovery.advance(dt, this.step, changed, !released)) this.recovery = this.lastLoad = undefined;
+    } else if (released && this.running) {
       if (speed > 1.25 && speed < 16) {
         const style = balance(j, weapon, off, grip, gripL, shield, cased, two);
         this.active = new Catch(j, style, this.here.clone(), this.facing.clone(), speed, legs, ground);
       }
     } else if (this.active && !this.active.advance(dt, this.here, this.facing, released)) this.active = undefined;
     this.was.copy(this.here);
+    this.goal.copy(goal);
+    this.yaw = yaw;
+    this.ready = true;
     this.running = !released;
-    return this.active?.style;
+    return this.active?.style ?? this.lastLoad;
   }
 
-  apply(dt: number) { this.active?.apply(this.here, dt); }
+  apply(dt: number) {
+    this.active?.apply(this.here, dt);
+    this.recovery?.apply(this.here, this.yaw, dt, this.running);
+  }
 }
