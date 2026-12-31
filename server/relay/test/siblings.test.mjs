@@ -146,10 +146,20 @@ test('a locked room asks for its password by either relay', async (t) => {
   await host.t('hi');
   host.send({ t: 'lock', pw: 'swordfish' });
   const fresh = await beside();
-  const wrong = game(fresh, 'LOCK', 'wrong');
-  await wrong.t('locked');
-  wrong.send({ t: 'pass', pw: 'cod' });
-  assert.equal((await wrong.t('denied')).why, 'password');
+  // The new relay can be healthy while the old one is still setting the lock. A 'wait' closes that socket.
+  const until = performance.now() + 3000;
+  for (;;) {
+    const wrong = game(fresh, 'LOCK', 'wrong');
+    await wrong.t('locked');
+    wrong.send({ t: 'pass', pw: 'cod' });
+    const { why } = await wrong.t('denied');
+    if (why !== 'wait') {
+      assert.equal(why, 'password');
+      break;
+    }
+    assert.ok(performance.now() < until, 'the host never finished locking the room');
+    await wait(50);
+  }
   const right = game(fresh, 'LOCK', 'right');
   await right.t('locked');
   right.send({ t: 'pass', pw: 'swordfish' });
