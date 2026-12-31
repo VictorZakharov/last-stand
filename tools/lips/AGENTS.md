@@ -29,5 +29,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `lines.ts` walks the conversation choices and writes one recording request per actor and caption.
   Keep `cast.ts` aligned with new street actor registrations. `npm run lips -- script` reads the actual castle duty
   lists and merchant names. The tool's type check includes the game for its profile and actor types.
+- `record.mjs` deduplicates a role's uncovered replies into a local recording page. The recorder exports one
+  WAV per caption with a timing manifest for `street.mjs`. Keep sheets and captures outside the game. Test
+  the exported HTML with `node tools/lips/checkSheet.mjs path/to/guard.html` (fake input, no real microphone).
 - `street.mjs` looks for quiet cuts between timestamped lines and levels each reply separately. Keep private
   session manifests and originals outside the asset tree. Run `script` again to find uncovered lines.

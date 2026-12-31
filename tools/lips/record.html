@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:">
+<title>Highwarden · Recording book</title>
+<style>
+*{box-sizing:border-box}
+body{background:#11191f;color:#fff6df;margin:0;font:16px/1.5 system-ui}
+main{max-width:740px;margin:auto;padding:clamp(16px,4vw,40px)}
+header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+header{color:#edc47b;letter-spacing:.14em;font:small-caps 19px Georgia,serif;border-bottom:1px solid #795f3a;padding-block:20px}
+section{background:#202e38;border:1px solid #866a40;padding:clamp(16px,4vw,32px);margin-block:22px;border-radius:5px}
+blockquote{font:clamp(23px,4vw,33px)/1.36 Georgia,serif;margin:22px 0 30px;min-height:5.5em}
+button,select{min-height:44px;font:inherit;color:inherit;background:#17232a;border:1px solid #8f7c60;border-radius:4px;padding:9px 15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover,select:hover{border-color:#ffce83}
+#rec{background:#f0c781;color:#201907;font-weight:600}
+#rec.live{background:#b74036;color:white}
+audio{display:block;width:100%;margin-top:16px}
+audio[hidden]{display:none}
+p{color:#c8cec9}
+#status{color:#ffdfaa;min-height:1.6em}
+#progress{letter-spacing:0;font:15px system-ui}
+</style>
+<main>
+<header><span>Highwarden &nbsp;✦&nbsp; <span id="role"></span></span><span id="progress"></span></header>
+<p>Speak as a guard on watch. Keep a conversational pace and leave a short pause on either side of the line.</p>
+<section>
+<nav><button id="prev">Back</button><select aria-label="Script line" id="line"></select><button id="next">Next</button></nav>
+<blockquote id="words"></blockquote>
+<button id="rec">Record line</button>
+<audio controls hidden></audio>
+<div id="status" role="status"></div>
+</section>
+<footer><button id="save" disabled>Save recordings (.zip)</button><span>WAV &nbsp;·&nbsp; 24 kHz mono</span></footer>
+<p>Only Record requests microphone access. No uploads. Listen before moving on. Save before closing this page, even if you have only recorded a few lines. A good retake replaces the earlier take.</p>
+</main>
+<script>/* ZIP */</script>
+<script>
+const { role, lines } = /* SCRIPT */;
+const get = id => document.getElementById(id);
+const rec = get('rec'), select = get('line'), player = document.querySelector('audio');
+const notes = new Map();
+let stop, url, timer;
+get('role').textContent = role.toUpperCase();
+lines.forEach((_, i) => select.add(new Option('Line ' + (i+1), String(i))));
+
+function show() {
+  const i = select.selectedIndex;
+  get('words').textContent = lines[i];
+  get('progress').textContent = notes.size + ' / ' + lines.length + ' recorded';
+  get('prev').disabled = !i;
+  get('next').disabled = i === lines.length - 1;
+  get('save').disabled = !notes.size;
+  for (const opt of select.options) opt.text = 'Line ' + (opt.index+1) + (notes.has(opt.index) ? ' ✓' : '');
+  rec.textContent = notes.has(i) ? 'Retake' : 'Record line';
+  player.pause();
+  if (url) URL.revokeObjectURL(url);
+  player.hidden = !notes.has(i);
+  player.removeAttribute('src');
+  if (!player.hidden) player.src = url = URL.createObjectURL(new Blob([notes.get(i)], {type:'audio/wav'}));
+}
+function move(i) {
+  select.selectedIndex = i;
+  get('status').textContent = '';
+  show();
+}
+select.onchange = () => move(select.selectedIndex);
+get('prev').onclick = () => move(select.selectedIndex-1);
+get('next').onclick = () => move(select.selectedIndex+1);
+
+function wav(samples) {
+  const data = new Uint8Array(44 + 2*samples.length);
+  const view = new DataView(data.buffer);
+  const u32 = (offset, n) => view.setUint32(offset, n, true);
+  const u16 = (offset, n) => view.setUint16(offset, n, true);
+  data.set(new TextEncoder().encode('RIFF    WAVEfmt '));
+  u32(4, data.length - 8);
+  u32(16, 16);
+  u16(20, 1);
+  u16(22, 1);
+  u32(24, 24000);
+  u32(28, 48000);
+  u16(32, 2);
+  u16(34, 16);
+  data.set(new TextEncoder().encode('data'), 36);
+  u32(40, data.length - 44);
+  let voiced = 0;
+  for (let i = 0; i < samples.length; i++) {
+    if (Math.abs(samples[i]) > .008) voiced++;
+    view.setInt16(44 + 2*i, Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), true);
+  }
+  if (voiced < 1200) throw Error('The take was too quiet. Please check your microphone.');
+  return data;
+}
+
+rec.onclick = async () => {
+  if (stop) return stop();
+  const i = select.selectedIndex;
+  let input, ctx;
+  player.pause();
+  player.hidden = true;
+  for (const item of document.querySelectorAll('button,select')) item.disabled = true;
+  get('status').textContent = 'Connecting to microphone…';
+  try {
+    if (!navigator.mediaDevices || !window.MediaRecorder) throw Error('Open this local file in Chrome or Edge.');
+    ctx = new AudioContext({sampleRate:24000});
+    input = await navigator.mediaDevices.getUserMedia({audio:true});
+    const device = new MediaRecorder(input);
+    const chunks = [];
+    const ready = new Promise((resolve, reject) => {
+      device.ondataavailable = e => chunks.push(e.data);
+      device.onstop = resolve;
+      device.onerror = () => reject(Error('Microphone stopped unexpectedly.'));
+    });
+    device.start();
+    stop = () => {
+      rec.disabled = true;
+      if (device.state === 'recording') device.stop();
+    };
+    timer = setTimeout(stop, 15_000);
+    rec.disabled = false;
+    rec.className = 'live';
+    rec.textContent = 'Stop';
+    get('status').textContent = 'Recording · up to 15 seconds';
+    await ready;
+    input.getTracks().forEach(track => track.stop());
+    const audio = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+    if (audio.duration < lines[i].length * .017) throw Error('That take was too short for this line.');
+    notes.set(i, wav(audio.getChannelData(0)));
+    get('status').textContent = 'Listen back, then choose Next or Retake.';
+  } catch (err) {
+    get('status').textContent = err.message;
+  } finally {
+    clearTimeout(timer);
+    stop = null;
+    input?.getTracks().forEach(track => track.stop());
+    ctx?.close();
+    rec.disabled = false;
+    select.disabled = false;
+    rec.className = '';
+    show();
+  }
+};
+
+get('save').onclick = () => {
+  const files = {}, sessions = [];
+  for (const [i, data] of notes) {
+    const name = role + '-' + String(i+1).padStart(2, '0') + '.wav';
+    files[name] = data;
+    sessions.push({role, wav:name, rows:[{text:lines[i],start:0,end:(data.length-44)/48000}]});
+  }
+  files['sessions.json'] = fflate.strToU8(JSON.stringify(sessions,null,2));
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([fflate.zipSync(files,{level:0})], {type:'application/zip'}));
+  link.download = role + '-takes.zip';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+};
+show();
+</script>
+</html>
