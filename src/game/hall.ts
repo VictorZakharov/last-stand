@@ -464,6 +464,13 @@ function canReuseDisplay(p: Player): boolean {
   return shownInGear(id, profile) && p.heroLook.hair === profileLook(profile).hair;
 }
 
+/** A ready model to photograph in place. On a return the current class can have no plinth copy yet. */
+export function hallModel(id: string): Player['model'] | undefined {
+  const display = kept.get(id)?.player;
+  if (display && canReuseDisplay(display)) return display.model;
+  return G.player?.cls.id === id ? G.player.model : undefined;
+}
+
 /** The plinth is stationary. Unlike the selection screen, the village camera can pass right by the row. */
 function plinthInView(p: Player): boolean {
   const cam = G.camera;

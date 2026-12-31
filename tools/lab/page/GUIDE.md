@@ -16,7 +16,9 @@ What `lab guide` and `lab guidewalk` measure with, a bullet a module, alphabetic
 - `guideFaces.ts`: `npm run lab -- guidewalk --faces --class mage --cold` opens Heroes by G and leaves it
   untouched. Read the times of the body, head, mesh upload, draw and painted tab from G. The work in pieces
   excludes time between frames and in workers. `--canary=faceless` fails a tab's portrait and must find
-  the empty ring. A weapon click changes which portraits get priority, so measure those separately.
+  the empty ring. Check the standing hero in the same opening frame, then both layers' opacities until the
+  weapon pose replaces him. The canary also checks reduced motion. `--film` records that switch at 30 fps
+  on the lab clock. A weapon click changes which portraits get priority, so measure those separately.
 - `guideHeroTimes.ts`: `lab guidewalk --heroes`, every hero and way clicked with none of his pictures made, again, and on a
   later visit. Wait for the selected tab, its portrait and the visible page (`pageReady` in `guideShown.ts`).
   Bound the wait for the browser to save the portraits before the last round and name any missing picture.

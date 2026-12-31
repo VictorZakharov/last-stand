@@ -48,6 +48,7 @@ export interface GuideWalkOptions {
     | 'shifting' | 'faceless';
   /** the hero tabs on a first visit, without any clicks to change portrait priorities */
   faces?: boolean;
+  film?: boolean;
   /** its last checks alone, on a still page (`stillPage`) */
   still?: boolean;
   /** the heroes' words and the tips scrolled as the pictures are made, alone (`guideWheel.ts`) */
@@ -306,7 +307,15 @@ export async function guideWalk(lab: Lab, options: GuideWalkOptions): Promise<Re
   const pages: PageOpened[] = [];
   try {
     watchSentLooks();
-    if (options.faces || canary === 'faceless') return await guideFaces(lab, canary === 'faceless');
+    if (options.faces || options.film || canary === 'faceless') {
+      const reduced = lab.motionReduced;
+      try {
+        await lab.reduceMotion(canary === 'faceless');
+        return await guideFaces(lab, canary === 'faceless', options.film);
+      } finally {
+        await lab.reduceMotion(reduced);
+      }
+    }
     if (options.open) return await openedFirst(lab, options.open, canary);
     await openByG(lab);
     if (options.wheel || canary === 'unqueued') return await wheeled(lab, canary);

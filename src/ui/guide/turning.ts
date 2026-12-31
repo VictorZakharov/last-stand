@@ -16,9 +16,11 @@ import { engineCanvas } from '../../engine/index';
 import { input } from '../../core/input';
 import { atlasSide, shrinkAtlas } from '../overlay/atlas';
 import { artOf, heroCard, pickOf, setPick, withWay } from './heroes';
-import { heroArt } from './heroArt';
+import { heroArt, heroIn, isHeroArt } from './heroArt';
+import { askFigure } from './hallFigure';
+import { showStanding } from './guideHeroPaint';
 import { waysOf } from './heroWays';
-import { drawHeld, hurryPortrait, hurryPortraits, portrait, portraitMade, type Who } from './portraits';
+import { drawHeld, hurryPortrait, hurryPortraits, portrait, portraitMade, standIn, type Who } from './portraits';
 import { pageMade } from './guideSheet';
 import { SECTIONS, entries, listOf, pageKey, sameSpot, spotOf, type GuideSection, type Spot } from './entries';
 import { Leaves, leafChanged } from './leaves';
@@ -104,6 +106,11 @@ function fillPortraits(box: HTMLElement): void {
     const made = portraitMade(id);
     if (made) fill(made);
     else {
+      if (isHeroArt(id) && !standIn(id)) askFigure(heroIn(id)!, (picture) => {
+        if (!place.classList.contains('waiting') || standIn(id)) return;
+        showStanding(place, picture);
+        leafChanged(place);
+      });
       void portrait(id, true).then((picture) => {
         fill(picture);
         leafChanged(place);

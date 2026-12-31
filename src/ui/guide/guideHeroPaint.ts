@@ -46,10 +46,19 @@ export interface Stand {
   across: number; ring: number; top: number; bottom: number; side: number; shade: number; whole?: boolean;
 }
 
-/** The picture his scene shows: the one its page asks for, or himself as last shown till that's made (`standIn`); none
- *  before he has one. */
-export function heroShown(element: Element): Who | null {
+const figures = new WeakMap<Element, { key: number; picture: HTMLCanvasElement }>();
+let serial = 0;
+
+/** Only pages that actually show the Hall get two layers. Their opacities change without repainting the scene. */
+export function showStanding(place: HTMLElement, picture: HTMLCanvasElement): void {
+  figures.set(place, { key: ++serial, picture });
+  place.innerHTML = '<i class="gh-standing"></i><i class="gh-pose"></i>';
+}
+
+/** The scene holds the Hall picture through a failed draw, otherwise the requested pose or the last one shown. */
+export function heroShown(element: Element): Who | 'hall' | null {
   const who = (element as HTMLElement).dataset.foe as Who;
+  if (figures.has(element) && element.matches('.waiting, .none')) return 'hall';
   return element.classList.contains('waiting') ? standIn(who) : who;
 }
 
@@ -69,29 +78,38 @@ export function heroSpinner(element: Element, across: number, h: number): Painte
   } };
 }
 
-/** The scene, with him in it once his picture's made. */
-export const stage = (standOf: (w: number) => Stand) => (element: Element, w: number, h: number): Painted => {
-  const who = heroShown(element);
+/** A figure on the floor of the scene, at the same scale for either layer of the fade. */
+function paintFigure(c: CanvasRenderingContext2D, made: HTMLCanvasElement, w: number, h: number, stand: Stand,
+  who: Who | 'hall'): void {
+  const room = { w: w - stand.side * 2, h: h - stand.top - stand.bottom };
+  const grow = (!stand.whole && isHeroArt(who) && heldOf(who).grow) || 1;
+  const fit = Math.min(room.w / made.width, room.h / made.height) * grow;
+  const size = { w: made.width * fit, h: made.height * fit };
+  const middle = stand.across - size.w / 2;
+  const left = size.w > room.w ? middle : Math.min(w - stand.side - size.w, Math.max(stand.side, middle));
+  c.drawImage(made, left, h - stand.bottom - size.h, size.w, size.h);
+}
+
+/** Paint the ring behind each figure as part of the same picture. Scenes without a Hall preview
+ *  still use one atlas slot, and the two pictures of a fade are painted just once each. */
+export const stage = (standOf: (w: number) => Stand) => (element: Element, w: number, h: number): Painted | null => {
+  if (figures.has(element)) return null;
+  const place = element.parentElement!;
+  const hall = figures.get(place);
+  const who = !hall ? heroShown(element) : element.classList.contains('gh-standing') ? 'hall' : place.dataset.foe as Who;
+  const made = who === 'hall' ? hall?.picture : who && portraitMade(who);
+  if (hall && !made) return null;
   const colours = coloursOf(element);
   const stand = standOf(w);
   const share = shareOf(h, MOST.scene);
   return {
-    key: `guide stage ${who ?? 'waiting'} ${colours.accent} ${w}x${h} ${share.toFixed(3)}`,
+    key: `guide stage ${who ?? 'waiting'} ${hall?.key ?? ''} ${colours.accent} ${w}x${h} ${share.toFixed(3)}`,
     size: [Math.ceil(w * share), Math.ceil(h * share)],
     paint: (c) => {
       c.save();
       c.scale(share, share);
       paintStage(c, w, h, stand.across, stand.ring, colours);
-      const made = who && portraitMade(who);
-      if (made) {
-        const room = { w: w - stand.side * 2, h: h - stand.top - stand.bottom };
-        const fit = Math.min(room.w / made.width, room.h / made.height) * ((!stand.whole && isHeroArt(who) && heldOf(who).grow) || 1);
-        const size = { w: made.width * fit, h: made.height * fit };
-        // (against his scene's sides, never past them, but one grown past its width)
-        const middle = stand.across - size.w / 2;
-        const left = size.w > room.w ? middle : Math.min(w - stand.side - size.w, Math.max(stand.side, middle));
-        c.drawImage(made, left, h - stand.bottom - size.h, size.w, size.h);
-      }
+      if (made && who) paintFigure(c, made, w, h, stand, who);
       if (stand.shade) paintFoot(c, w, h, stand.shade);
       c.restore();
     },

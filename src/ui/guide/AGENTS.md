@@ -99,6 +99,12 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   empty on a cold return. Frame each head on its eyes and draw the ready heads together during Guide layout.
   Never move a live model or wait for clothes. Keep the resulting tabs in memory by face, outside the shared
   class cache. `lab guidewalk --faces --cold` checks for filled portraits in the first visible frame.
+- `hallFigure.ts` photographs the Hall's equipped hero, or the local player's rig when his plinth is empty.
+  Read the visible source pieces even when a batch hides them from the camera. Freeze joints relative to
+  the root and share the meshes' geometry and materials. Do not move, dress or dispose the live rig.
+  The picture lasts one opening and stays separate from weapon art. Only pages that used it get two
+  layers with the ring behind each figure. The kit fades them without painting every frame and skips motion
+  under reduced motion. See `lab guidewalk --film --cold`.
 - `portraits.ts`, `heroArt.ts` give any remaining small hero portraits the visible page's budget while Heroes is open.
   Each used to wait up to 60 frames to draw after its meshes were ready. The ranger's head and clothes come
   together from the people worker. An outfit changes its cache key, so request the starter cut when Heroes

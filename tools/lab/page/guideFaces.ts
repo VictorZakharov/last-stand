@@ -5,7 +5,7 @@ import { heroFaceNow } from '../../../src/entities/models/person/growing';
 import { drawnOpacity } from '../../../src/ui/kit/press';
 import { pageMade } from '../../../src/ui/guide/guideSheet';
 import { portraitMade, portraitPieces, portraitPlant, type Who } from '../../../src/ui/guide/portraits';
-import { boxOf, type Lab, type Report } from './lab';
+import { boxOf, type Lab, type Pictured, type Report } from './lab';
 import { inGuide } from './guideShown';
 import { FACES_MS } from './guideHeroTimes';
 
@@ -32,8 +32,57 @@ function visible(id: Who): boolean {
     && boxOf(place).width > 0 && pageMade(place);
 }
 
+/** Follow the two drawn layers, including their handoff. Record the transition at 30 fps on the lab clock. */
+async function handoff(lab: Lab, film: boolean, moments: Pictured[], problems: string[]): Promise<string> {
+  const place = inGuide('.gh-hero');
+  const standing = inGuide('.gh-standing');
+  const pose = inGuide('.gh-pose');
+  if (!place || !standing || !pose) {
+    problems.push('no standing hero in the opening frame');
+    return 'missing Hall hero';
+  }
+  const id = place.dataset.foe as Who;
+  const start = now();
+  let mixed = 0;
+  let ready = false;
+  const clock = window.__labClock;
+  const frame = clock.frame;
+  try {
+    if (film) {
+      clock.flow(false);
+      clock.frame = 1000 / 60;
+    }
+    for (let i = 0; i < 240 && now() - start < 8000; i++) {
+      const was = drawnOpacity(standing);
+      const art = drawnOpacity(pose);
+      if (Math.abs(was + art - 1) > .02) {
+        problems.push(`${id} opacity gap: Hall ${was}, pose ${art}`);
+        break;
+      }
+      if (art > 0 && art < 1) mixed++;
+      if (film && i % 2 === 0) {
+        moments.push(await lab.screenNow('fade' + String(i / 2).padStart(3, '0'), [], '.gh-hero'));
+      }
+      if ((!film || i % 2 === 0) && art === 1 && portraitMade(id) && pageMade(pose)
+        && !place.matches('.waiting, .none')) {
+        ready = true;
+        break;
+      }
+      await lab.step(1);
+      await clock.realFrame();
+    }
+  } finally {
+    clock.frame = frame;
+    if (film) clock.flow(true);
+  }
+  if (!ready) problems.push(`${id} never replaced the standing hero`);
+  if (!mixed && !lab.motionReduced) problems.push(`${id} did not fade in`);
+  if (mixed && lab.motionReduced) problems.push(`${id} animated with reduced motion`);
+  return `${id} after Hall hero, ${mixed} blended frames`;
+}
+
 /** Time each portrait until it reaches its tab, without forcing a readback or changing the guide's work. */
-export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
+export async function guideFaces(lab: Lab, faceless: boolean, film = false): Promise<Report> {
   const tabs: Visit[] = CLASS_IDS.map((cls) => ({
     id: `hero:${cls}`, prepared: !!heroFaceNow(headFor(CLASSES[cls].model)), work: 0,
   }));
@@ -61,7 +110,7 @@ export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
       const fresh = before ? portraitPieces.lastIndexOf(before) + 1 : 0;
       for (let i = fresh; i < portraitPieces.length; i++) {
         const piece = portraitPieces[i];
-        if (piece.what.startsWith('Hall faces')) {
+        if (piece.what.startsWith('Hall ')) {
           sheet.push(`${piece.what} at ${ms(piece.at - began)} in ${ms(piece.ms)}`);
         }
         const tab = tabs.find(({ id }) => piece.what.startsWith(`${id}:`));
@@ -75,7 +124,11 @@ export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
       }
       before = portraitPieces.at(-1);
       if (opened !== undefined) {
-        if (art === undefined && inGuide('.gh-hero:not(.waiting, .none)')) art = at;
+        const standing = inGuide('.gh-standing');
+        if (art === undefined && standing && drawnOpacity(standing) === 1 && pageMade(standing)) art = at;
+        if (faceless && standing && drawnOpacity(standing) > 0 && drawnOpacity(standing) < 1) {
+          throw new Error('lab: the standing hero faded with reduced motion');
+        }
         for (const tab of tabs) if (tab.shown === undefined && visible(tab.id)) tab.shown = at;
         if (tabs.every((tab) => tab.shown !== undefined || inGuide(`.gd-mini.none[data-foe="${tab.id}"]`))) break;
       }
@@ -122,6 +175,9 @@ export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
   if (caught) lines.push(`canary: caught a missing ${failed} tab`);
   else if (faceless) problems.push('the failed portrait was missed');
   if (opened === undefined) return { text: lines.join('\n'), problems };
-  const picture = await lab.screen('Hero tabs', ['The Guide after its three tab portraits settle.']);
-  return { text: lines.join('\n'), problems, moments: [picture] };
+  if (art !== opened) problems.push('Hall hero missed the first visible frame');
+  const moments = [await lab.screenNow('Hero tabs')];
+  lines.push(await handoff(lab, film, moments, problems));
+  moments.push(await lab.screenNow('Weapon pose'));
+  return { text: lines.join('\n'), problems, moments };
 }
