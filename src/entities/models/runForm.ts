@@ -97,7 +97,7 @@ export interface RunLegs {
   curveMost: number;
   curveSpeed: number;
   /** Also limit banking by the speed on the ground during a pivot (m/s for full lean). */
-  curveAt?: number;
+  curveAt: number;
   curveRate: number;
   /** the share of that lean he takes swerving from side to side, a turn kept to for `swervesFrom` or less (s); and how
    *  much longer he keeps to one that has all of it */
@@ -127,7 +127,7 @@ export interface RunLegs {
 export const RUN_LEGS: RunLegs = tunable('runLegs', {
   behind: 0.87, push: 1.25, loaded: 0.75, leaves: 0.38, point: 0.44, pointJogs: 0.25, pointed: 0.12, pointedJogs: 0.2,
   square: 0.6, joins: 0.28, clears: 0.015, sink: 0.035, sinkJogs: 0.061, walkTop: 2, runFrom: 2.6, setsOff: 0.125, setsOffOn: 0.11, setsOffAhead: 0.05, pushLean: 0.25,
-  curveMost: 0.3, curveSpeed: 6, curveRate: 12, swerves: 0.3, swervesFrom: 0.35, swervesOver: 0.45, plants: 0.1,
+  curveMost: 0.3, curveSpeed: 6, curveRate: 12, curveAt: 0, swerves: 0.3, swervesFrom: 0.35, swervesOver: 0.45, plants: 0.1,
   quickens: 0.5, trunkStays: 0.35, asideLeans: 0.35,
   backPace: 1.2, backLands: 0.4, backApart: 0, aimsLow: 0,
 });
