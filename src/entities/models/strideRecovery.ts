@@ -68,7 +68,10 @@ export class StrideRecovery {
       boot.yaw = Math.atan2(front.x, front.z);
       const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
       j[`knee${side}`].getWorldPosition(boot.knee).sub(hip).normalize().applyQuaternion(reverse);
-      if (boot.at.y > this.floor(boot) + 0.012) boot.lift(0.14);
+      if (boot.at.y > this.floor(boot) + 0.012) {
+        const ahead = boot.at.clone().sub(last).dot(new Vec3(Math.sin(previous), 0, Math.cos(previous)));
+        boot.lift(ahead > 0 ? 0.05 : 0.19);
+      }
       return boot;
     });
     this.turns = [j.body, j.hips, j.spine, j.chest, j.neck, j.head, j.shoulderL, j.elbowL, j.handL,
@@ -105,7 +108,7 @@ export class StrideRecovery {
     const follow = 1 - Math.exp(-dt * 14);
     const load = ease(this.age, 0, 0.16) * (1 - out);
     const raw = j.body.position.clone();
-    const wanted = new Vec3(raw.x * 0.4, -0.072 - Math.min(0.045, speed * 0.009), 0.018);
+    const wanted = new Vec3(raw.x * 0.28, -0.033 - Math.min(0.064, speed * 0.012), 0.005);
     this.position.lerp(raw.clone().lerp(wanted, load), follow);
     this.filtered.lerp(this.position, follow);
     j.body.position.copy(this.filtered).lerp(raw, out);
@@ -128,7 +131,7 @@ export class StrideRecovery {
     j.neck.rotation.x -= pitch * 0.77;
     j.head.rotation.x -= pitch * 0.2;
     this.step(here, yaw, dt, speed);
-    this.solve(dt);
+    this.solve(dt, out);
   }
 
   private step(here: Vec3, yaw: number, dt: number, speed: number) {
@@ -140,7 +143,7 @@ export class StrideRecovery {
       const { sign, shape, target } = boot;
       const remaining = boot.duration ? boot.duration - boot.time : duration;
       target.copy(here).addScaledVector(this.across, sign * 0.162 * scale);
-      target.addScaledVector(velocity, Math.min(0.24, remaining + 0.068));
+      target.addScaledVector(velocity, Math.min(0.24, remaining + 0.043));
       target.y = this.ground(target.x, target.z) + shape.sole * scale;
       boot.aim.setFromAxisAngle(up, yaw + sign * 0.11);
       if (this.still > 0) {
@@ -154,16 +157,17 @@ export class StrideRecovery {
       if (desire > need) { need = desire; next = boot; }
     }
     const swing = boots.find(boot => boot.duration);
-    if (next && (!swing || swing.duration - swing.time <= 0.066 * running)) next.lift(duration);
+    if (next && (!swing || swing.duration - swing.time <= 0.076 * running)) next.lift(duration);
     for (const boot of boots) {
       if (!boot.duration) continue;
-      boot.time = Math.min(boot.duration, boot.time + dt);
+      boot.time += dt;
+      if (boot.duration - boot.time < dt * 0.5) boot.time = boot.duration;
       const t = boot.time / boot.duration;
       const k = smooth(t);
       boot.at.copy(boot.from).lerp(boot.target, k);
       boot.rotation.copy(boot.lifted).slerp(boot.aim, k);
-      const high = Math.min(0.06 + 0.1 * running, 0.03 + boot.from.distanceTo(boot.target) * 0.2);
-      boot.at.y = Math.max(boot.at.y, this.floor(boot)) + high * Math.sin(Math.PI * t) ** 1.45;
+      const high = Math.min(0.085 + 0.05 * running, 0.049 + boot.from.distanceTo(boot.target) * 0.24);
+      boot.at.y = Math.max(boot.at.y, this.floor(boot)) + high * Math.sin(Math.PI * t) ** 1.3 * ease(boot.duration, 0.05, 0.15);
       if (t === 1) {
         boot.duration = 0;
         boot.yaw = yaw + boot.sign * 0.11;
@@ -171,9 +175,9 @@ export class StrideRecovery {
     }
   }
 
-  private solve(dt: number) {
+  private solve(dt: number, out: number) {
     const { j, legs, scale, boots } = this;
-    const reach = (j.P.thighL + j.P.shinL) * scale * 0.993;
+    const reach = (j.P.thighL + j.P.shinL) * scale * lerp(0.993, 1, out);
     const contacts = legs.poseFeet();
     for (const boot of boots) {
       const d = j[`thigh${boot.side}`].getWorldPosition(new Vec3()).sub(boot.at);
@@ -186,16 +190,27 @@ export class StrideRecovery {
       const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
       const pole = this.way.clone().addScaledVector(this.across, boot.sign * 0.08);
       pole.lerp(boot.knee, 1 - ease(this.age, 0, 0.17)).applyQuaternion(inverse);
-      reachArm(thigh, knee, j.P.thighL, j.P.shinL, j.hips.worldToLocal(at.clone()), pole, -1);
-      ankle.quaternion.copy(knee.getWorldQuaternion(new Quat()).invert().multiply(rotation));
-      clampAnkle(ankle.quaternion, side === 'L', !boot.duration);
+      pole.lerp(new Vec3(0, -1, 0).applyQuaternion(thigh.quaternion), out);
+      const weight = this.still ? ease(out, 0.9, 1) : out;
+      const target = at.clone().lerp(boot.native, weight);
+      const angle = rotation.clone().slerp(boot.nativeTurn, weight);
+      const pivot = new Vec3(0, -boot.shape.sole, boot.shape.toe).multiplyScalar(scale);
+      const toe = pivot.clone().applyQuaternion(angle).add(target);
+      for (let pass = 0; pass < 4; pass++) {
+        reachArm(thigh, knee, j.P.thighL, j.P.shinL, j.hips.worldToLocal(target.clone()), pole, -1);
+        ankle.quaternion.copy(knee.getWorldQuaternion(new Quat()).invert().multiply(angle));
+        if (!clampAnkle(ankle.quaternion, side === 'L', true)) break;
+        // Keep the toe on its original path when the shin goes past the ankle's range.
+        ankle.getWorldQuaternion(angle);
+        target.copy(toe).sub(pivot.clone().applyQuaternion(angle));
+      }
       const contact = contacts[i];
       contact.state = boot.duration ? 'timed' : 'plant';
       contact.P.set(at.x, this.ground(at.x, at.z), at.z);
       contact.yaw = boot.yaw;
       contact.A.copy(boot.from);
       contact.B.copy(boot.target);
-      contact.pos.copy(at);
+      ankle.getWorldPosition(contact.pos);
       contact.stance = boot.planted;
       contact.t = boot.duration ? boot.time / boot.duration : 0;
       contact.dur = boot.duration || dt;
