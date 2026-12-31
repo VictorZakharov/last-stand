@@ -42,9 +42,10 @@ export const PACKAGES = [
 /** how far a wasm may grow past its size in `PACKAGES`, as a share of it: room for some ten builds' ordinary work (the
  *  WebGPU one grew 16% over the 25 builds of 2026-12-11 to 23, unseen), past which the growth is looked at (#1162) */
 export const GROWTH_ALLOWED = 0.05;
-// The shared browser Wasm loads synchronously from the generated binding, once per JS realm.
-const BROWSER = { dir: PKG, name: 'bulwark_host', size: { raw: 377_600, gzip: 141_538 } };
-const SIMULATION = { dir: PKG, name: 'bulwark_simulation', size: { raw: 80_447, gzip: 36_091 } };
+// Pose execution shares the browser compiler. Both devices use it, while the
+// server embeds only navigation. Together these modules lost 26,112 raw bytes.
+const BROWSER = { dir: PKG, name: 'bulwark_host', size: { raw: 398_384, gzip: 150_254 } };
+const SIMULATION = { dir: PKG, name: 'bulwark_simulation', size: { raw: 33_144, gzip: 15_459 } };
 const FULL_ID = /^[0-9a-f]{40}$/;
 
 /** What's wrong with a stamp's text (empty when it names a commit by its full id). */

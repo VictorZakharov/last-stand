@@ -59,7 +59,13 @@ export function simulation(): Plugin {
       const binding = readFileSync(id, 'utf8').split('// Generated simulation bindings.')[1];
       const binary = /^const binary = '([A-Za-z0-9+/=]+)';\nconst bytes = [^\n]+;/m.exec(binding);
       if (!binary) throw Error('Missing generated room Wasm');
-      const data = deflateRawSync(Buffer.from(binary[1], 'base64'), { level: 9 }).toString('base64');
+      const bytes = Buffer.from(binary[1], 'base64');
+      // Tree shaking a JS wrapper cannot remove code already linked into its Wasm.
+      const functions = WebAssembly.Module.exports(new WebAssembly.Module(bytes));
+      if (functions.some(entry => entry.name.includes('scriptpose'))) {
+        throw Error('Pose execution belongs in the browser Wasm, outside the fight');
+      }
+      const data = deflateRawSync(bytes, { level: 9 }).toString('base64');
       return `import { inflateSync } from 'fflate/browser';\n` + binding.replace(binary[0],
         `const bytes = inflateSync(Uint8Array.from(atob('${data}'), c => c.charCodeAt(0)));`);
     },

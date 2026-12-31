@@ -21,7 +21,10 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   `npm run lab -- fight --biome crypt --wave 15 --rooms 1 --seconds 100`.
 - `gameBodies.ts` measures contacts, reach and stumps in the build only. The worker must not import the
   enemy pose interpreter or compiler, or embed the pose programs. Both servers use the generated
-  simulation bindings for navigation. Exercise the Stag and Twins with `lab fight --wave 15` in both arenas.
+  simulation bindings for navigation. Check their Wasm exports too. Removing JavaScript calls alone once
+  left the entire pose interpreter in both workers. Keep just one read of the measured table at module scope
+  (`measuredBody` in `src/headless/contacts.ts`). Each Vite substitution used to repeat all the points.
+  Exercise the Stag and Twins with `lab fight --wave 15` in both arenas.
 - `whole.config.ts`: the server's build but for its cut bodies (`vite.config.ts` adds them). Its plugin resolves every import of `src/<path>` to
   `src/headless/swap/<path>` where one stands. Only fight builds define `import.meta.env.FIGHT_SERVER`.
   Guard the whole cosmetic block, including argument preparation. Every chunk is checked for the throwing
