@@ -7,10 +7,20 @@ import { measureText, roundsText, summaryText } from '../report.mjs';
 test('loading progress accumulates across frames and still detects a pause and reversal', () => {
   const frames = Array.from({ length: 101 }, (_, i) => ({ at: i * 7, bar: i * 0.0003 }));
   assert.equal(barOf(frames).still, 14);
+  assert.equal(barOf(frames).stationary, 7);
   frames.push({ at: 2700, bar: 0.03 }, { at: 2707, bar: 0.02 });
   const { still, back } = barOf(frames);
   assert.equal(still, 2007);
+  assert.equal(barOf(frames).stationary, 2000);
   assert.ok(Math.abs(back - 0.01) < 1e-6);
+});
+
+test('a fill measured before first paint is not yet visible', () => {
+  const frames = [{ at: 10, bar: 0.025 }, { at: 1200, bar: 0.025 }, { at: 1220, bar: 0.03 }];
+  assert.equal(barOf(frames, 1200, 2000).still, 20);
+  assert.equal(barOf(frames, 1200, 2000).stationary, 0);
+  assert.equal(barOf(frames, null, 2000).stationary, 1190);
+  assert.equal(barOf(frames, null, 2000).still, 1210);
 });
 
 test('the bar crosses halfway between first paint and reveal, excluding navigation time', () => {

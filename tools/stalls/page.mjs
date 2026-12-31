@@ -169,7 +169,8 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
   document.addEventListener('transitioncancel', watchGlide);
   // The loading bar's share as drawn on the page's own frames.
   const barShare = () => {
-    const fill = document.querySelector('#loading:not(.blowing) .ld-fill');
+    // The full bar's light disappears when the crystal sparks. That flash is timed separately.
+    const fill = document.querySelector('#loading:not(.charged, .blowing) .ld-fill');
     if (!fill) return null;
     // The light translates from -100% of its own travel to zero. Its scale
     // stays at one throughout, even while the bar is empty.

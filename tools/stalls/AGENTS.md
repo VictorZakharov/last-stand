@@ -77,7 +77,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md); each direct
 - **Measure what the player did, the way they did it, at their pace** (`--item-ms`: the owner hovers "pretty quickly", 100 ms an item; 250 was gentler): moving between items isn't gliding over them. #269's first preview read 143 frames a second in every glide and 72 in the sweep, which the owner saw (34 in their overlay). A scenario for each way a complaint describes, before calling it fixed.
 - **A boot lists the loading screen's frames and its bar** (`loadingFramesOf` in `analyze.mjs`, `barShare` in
   `page.mjs`): from the first step to the reveal, the frames over 6.94 ms, the longest and those held 50 ms or more,
-  how long the bar stood still, whether it went back and when it crossed halfway from first paint to reveal.
+  how long the visible bar stood still, whether it went back and when it crossed halfway from first paint to reveal.
+  Measure the fill from first contentful paint to the crystal spark. The staff's light disappears at the spark.
   Read the horizontal translation of `.ld-fill` against its width. The scale in the first matrix entry is always one.
   Check `loading bar transitions interrupted` too. A replacement can start behind the compositor during a long
   task, invisible in page samples. Count one fill's transform cancellations against its starts. On the production

@@ -3,7 +3,7 @@
 import { AHEAD } from '../engine/pipelinesAside';
 import { TIPS } from '../data/tips';
 import { dropWind, prepareBlow, prepareWind, logoWindOff, REVEAL_AT, type LogoBlow } from './logoWind';
-import { loadingFraction, type LoadingStep } from './loadingPace';
+import { loadingFraction, loadingTarget, TRAVEL_MS, type LoadingStep } from './loadingPace';
 import { hasWebGpu } from '../core/rendererChoice';
 import { recorder } from '../perf/recorder';
 import { sfx } from '../core/audio';
@@ -23,7 +23,7 @@ export const loadingSteps: { at: number; label: string }[] = [];
 
 // All six transforms travel together on the compositor. A new transition during a long task can start
 // behind the last frame the compositor already showed. Let each short glide finish before the next.
-const TRAVEL_MS = 250, FINISH_MS = 350;
+const FINISH_MS = 350;
 let returning = false, visibleAt = 0;
 let waitingForHero: (() => boolean) | undefined;
 let update = 0, nextEstimate = 0;
@@ -45,7 +45,7 @@ function paceBar(now: number): void {
     nextEstimate = now + TRAVEL_MS;
     const share = loadingFraction(active, returning,
       nextEstimate - visibleAt, nextEstimate - began, completed, plainExit() ? 0 : REVEAL_AT * 1000, waitingForHero?.());
-    advance(share, TRAVEL_MS);
+    advance(loadingTarget(target, share), TRAVEL_MS);
   }
   update = requestAnimationFrame(paceBar);
 }
@@ -56,6 +56,9 @@ AHEAD.progress = share => {
 };
 
 export function startLoading(saved: boolean): Promise<void> {
+  const root = el();
+  root.dataset.started = '';
+  target = Number(root.style.getPropertyValue('--p')) || target;
   returning = saved;
   visibleAt = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
   update = requestAnimationFrame(paceBar);
@@ -134,13 +137,18 @@ export function loadingDone(onReveal: () => void): void {
   // (`loaded`: the turn notice's styles read it, never `body:has(> #loading)`: ui/shownMark.ts)
   const leave = (): void => { l.remove(); document.body.classList.add('loaded'); resolveLeft(); };
   const tick = (now: number): void => {
-    // Spend the rest of the same 350 ms on the final stretch, including any glide still in flight.
     const due = now - start >= MAX_WAIT_MS - sparkMs;
-    if (target < 1 && (due || !gliding())) advance(1, Math.max(0, FINISH_MS - (now - start)));
     smooth = now - last < SMOOTH_MS ? smooth + 1 : 0;
     last = now;
     // Settle before the spark. A slow frame during the flash mustn't restart the wait.
     const settled = smooth >= SMOOTH_FRAMES && blow !== undefined;
+    if (target < 1 && (due || !gliding())) {
+      // Reserve the last stretch for a ready scene. Keep moving while slow frames
+      // or the logo delay the handoff, without extending the existing deadline.
+      if (due) advance(1, 0);
+      else if (settled) advance(1, Math.max(100, FINISH_MS - (now - start)));
+      else advance(loadingTarget(target, 1), Math.min(TRAVEL_MS, FINISH_MS / 2));
+    }
     if (!chargedAt && now - start >= FINISH_MS && (due || (settled && target === 1 && !gliding()))) {
       l.classList.add('charged');
       chargedAt = now;

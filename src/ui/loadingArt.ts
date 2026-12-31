@@ -4,7 +4,22 @@ type LoadingWindow = Window & { ldSmoke?: (root: HTMLElement) => Promise<void> }
 
 export function installLoadingArt(): void {
   (window as LoadingWindow).ldSmoke = paintLoading;
-  const art = paintLoading(document.getElementById('loading')!);
+  const root = document.getElementById('loading')!;
+  const art = paintLoading(root);
+  // Start on the inline screen while the game module downloads. Hand its current
+  // destination to startLoading without cancelling a compositor transition.
+  const fill = root.querySelector<HTMLElement>('.ld-fill')!;
+  // Establish the empty position before either the artwork or the module loads.
+  // Otherwise the first update can become the initial style, with no transition.
+  let progress = Number(getComputedStyle(fill).getPropertyValue('--p'));
+  const downloading = (): void => {
+    if (root.hasAttribute('data-started') || root.classList.contains('failed')) return;
+    progress += (0.35 - progress) * 0.22;
+    root.style.setProperty('--travel', '1400ms linear');
+    root.style.setProperty('--p', String(progress));
+    fill.addEventListener('transitionend', downloading, { once: true });
+  };
+  downloading();
   // During a cross-document Play zoom the new page may be ready before the art decodes.
   // Leave direct visits alone and never hold navigation on a stalled image.
   window.addEventListener('pagereveal', event => {
