@@ -5,7 +5,7 @@ import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, lerp, smooth } from '../../util';
 import { clampAnkle } from './anatomy';
 import type { FootShape, LegIK } from './ik';
-import { reachArm, type Joints } from './rig';
+import { reachArm, rollOntoToe, type Joints } from './rig';
 
 const up = new Vec3(0, 1, 0);
 const right = new Vec3(1, 0, 0);
@@ -370,6 +370,19 @@ export class StrideRecovery {
         thigh.quaternion.slerp(native[0], blend);
         knee.quaternion.slerp(native[1], blend);
         ankle.quaternion.slerp(native[2], blend);
+        // On the first running stance the new stride can straighten the
+        // loaded knee before toe-off. Take the excess reach out at the heel,
+        // turning around the planted toe instead of pulling the sole back.
+        const least = boot.bend - 16 * dt;
+        if (legs.feet[i].state === 'plant' && knee.rotation.x < least) {
+          const a = j.P.thighL, b = j.P.shinL;
+          const length = (bend: number) => Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(bend));
+          const rise = length(knee.rotation.x) - length(least);
+          const front = new Vec3(0, 0, 1).applyQuaternion(ankle.getWorldQuaternion(angle));
+          const pitch = Math.asin(clamp(-front.y, -1, 1));
+          rollOntoToe(j, side, pitch + Math.min(0.18, rise / boot.shape.toe), boot.shape);
+          clampAnkle(ankle.quaternion, side === 'L', true);
+        }
       }
       const contact = contacts[i];
       boot.bend = knee.rotation.x;
