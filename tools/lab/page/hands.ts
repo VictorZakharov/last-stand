@@ -120,7 +120,11 @@ type Pose = (hand: Hand, wrist: Node) => void;
 const POSES: Record<string, Pose> = {
   flat: (hand) => poseHand(hand, 0, 0),
   open: (hand) => poseHand(hand, 0.3, 0.45),
-  relaxed: (hand) => poseHand(hand, 0.75, 0.12),
+  relaxed: (hand) => {
+    // A/B can load a game from before the dedicated hanging hand.
+    poseHand(hand, 0.75, 0.12);
+    handsCode.relaxHand?.(hand);
+  },
   // (the mage's free hand held into Void Lance's portal, half way into its kick)
   strained: (hand) => strainHand(hand, 0.75, 0.65),
   fist: (hand) => poseHand(hand, 1.45, 0),

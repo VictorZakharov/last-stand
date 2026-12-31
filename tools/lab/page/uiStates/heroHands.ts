@@ -12,6 +12,7 @@ const hands: Pictured[] = [];
 const closeUps: Pictured[] = [];
 const problems: string[] = [];
 const twisted = { name: 'thumbnail turned in', what: 'the Ranger’s thumbnail faces into his hand' };
+const hooked = { name: 'finger still hooked', what: 'the little finger stayed curled up at rest' };
 const STATE: Steps = {
   order: 66,
   whenNamed: true,
@@ -44,6 +45,13 @@ const STATE: Steps = {
       const nail = new Vec3(0, 0, 1)
         .applyQuaternion(tip.quaternion).applyQuaternion(knuckle.quaternion).applyQuaternion(base.quaternion);
       if (-hand.s * nail.x <= 0) problems.push(id + ' ' + twisted.name);
+      if (asked.canary && id === 'ranger') hand.f[3].j[1].rotation.x = 1.4;
+      for (const finger of hand.f) {
+        // A hanging fingertip still points down along the palm, even on the little finger.
+        const down = new Vec3(0, -1, 0);
+        for (let j = finger.j.length - 1; j >= 0; j--) down.applyQuaternion(finger.j[j].quaternion);
+        if (down.y >= 0) problems.push(id + ' ' + hooked.name);
+      }
       hands.push(await handAtRest(lab, hand, id));
       const sides = id === 'ranger' ? ['R', 'L'] as const : ['L', 'R'] as const;
       for (const side of sides) {
@@ -76,6 +84,6 @@ const STATE: Steps = {
   close: closeHeroes,
   check: () => ({ lines: hands.map(h => h.label), problems }),
   pictures: async () => [...hands, ...closeUps],
-  canary: caught(twisted),
+  canary: caught(twisted, hooked),
 };
 export default STATE;
