@@ -42,6 +42,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   posed from nothing. Any such function in a body is now a `problem` that refuses the save.
   A direct call alone needs no entry in the identity table. Constructors still do, even when
   their only use is `new`. A holder already has an identity from the arena walk.
+  Skip a binding with no uses after the last method that read it was removed. Registering it would
+  bring back its entire dependency tree. Leave its initializer in place for any effects at startup.
 - `combatMeasure.ts` checks effects with and without their views in `roomBuild.test.mjs`. Decoration alone must schedule
   no work and take no rolls on the server. Compare combat callback steps and shatter coordinates from
   the same seed. Keep `COMBAT_VIEW` local to each source module. An imported flag left both beam
@@ -77,6 +79,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   The Thornwood wall supplies the seven inputs for Quickhull. Store the face indices into those
   procedural points in the exact winding and order the page uses. A shared first point fails the build.
   Compare both walls and the walk and prop queries before and after breaking every third prop.
+  The leaf cards themselves have no collision. Check the eight draws per card, the core and the
+  expanded canopy together. Moving even one draw changes the trees that follow.
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
@@ -135,6 +139,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass. Keys of
   object literals are left: 7 KB, for objects slower to make. A method can name its own receiver once,
   inside the body alone. Leave constructors, default arguments and nested receivers alone.
+  The order matters. Share keys first, then fold the whole factory with Terser, then let Oxc
+  shorten the names. Keep getter reads. Using Terser as Vite's minifier instead grew the room.
 - `legs.ts` and `skulls.ts` stand in for the feet's planting and the Twins' belt skulls. The fight reads neither.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
   creates one, `{ code }` joins. Use the returned code, wait for the server hello and handle a live change
@@ -182,6 +188,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
   choosing presets, include it too. Keep terrain geometry and combat rolls. The size test counts
   all the emitted JS together against a decimal MB ([server limits](https://docs.patch.gg/llms.txt)).
+  The quality and bow preset modules only calculate tables. Remove their side-effect exemptions
+  if either starts registering anything. Check a new colour in the room with the numeric paths.
+  CSS parsing is page-only and calling it in the room throws.
 - `quiet.ts` marks unused calls to the room's stand-ins and specific visual effects for tree shaking. Check both
   the arguments and the implementation before adding one. Guard an entire particle emitter with
   `!import.meta.env?.FIGHT_SERVER` so even its arguments disappear. Keep calls that roll for gameplay, carry callbacks or
@@ -214,6 +223,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `roles.ts` folds reads of the flags guaranteed by a room. Only AI heroes have `Player` instances.
   Each foe owns its combat body. Keep both runtime guards. An aim preview can go, but a pose may update the swing itself. Iron Bellow's shield trail
   rolls once per shield and six times per successful emission, including the last tick.
+  A room reads axes from the brain. The page combines keyboard directions and the touch stick
+  in `heroKeys.ts`. Check opposing keys, analog fallback and held skill keys in `roomBuild.test.mjs`.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
   data belongs in room.memory: `fights`, a save by its fight server's id, there while that fight runs.
   Direct steering uses the live group's seat index. Always check for rolled-back or absent room memory
@@ -242,6 +253,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `../fight/stumps.ts` uses girths and heights measured from the game's eight real sculpts by the Vite config.
   Their own fixed seeds make the sizes independent of the run. Rays and top grids can still ask for the
   original positions. The first such read costs a sculpt, so profile it if a new foe starts making those reads.
+- `surfaces.ts` keeps side, transparency, blending and alpha test for the wall queries. Give each
+  effect its own uniforms for the callbacks that still advance them across a save. The cast origins
+  and physical contacts still use the real scene transforms.
 - `unnamed.ts` drops the class methods whose name stands nowhere else in the file (145 of the engine's, 11 KB): a
   bundler keeps every method of a class it keeps. A method called by a name put together from pieces would be lost, so
   write such a name whole somewhere.

@@ -147,6 +147,11 @@ export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
     transform(code, id) {
       const source = id.replaceAll('\\', '/');
       if (this.environment.mode === 'build' || checkSurfaces) {
+        // Derived preset tables have no registration side effects. If the last
+        // consumer was a removed pose, drop the table construction too.
+        if (source.endsWith('/src/data/quality.ts') || source.endsWith('/src/entities/models/bowStyles.ts')) {
+          return { code, moduleSideEffects: false };
+        }
         if (source.endsWith('/src/world/foliage.ts')) return swapped(code, id, 'arenaLooks.ts', 'leafClusterTexture', 'leafTexture');
         if (source.endsWith('/src/engine/api/math/color.ts')) return numericColors(code, id);
         if (source.endsWith('/src/engine/api/geometry/hull.ts')) {

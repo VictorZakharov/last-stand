@@ -6,6 +6,7 @@
 // The names are given out after, by the minifier's own mangler over the whole file, so the most read get the shortest:
 // put in after the locals had taken those, each cost three letters.
 import { minifySync, parseSync, Visitor } from 'rolldown/utils';
+import { minify_sync } from 'terser';
 import { children, type Node } from './scopes.ts';
 
 type Edit = { at: number; end: number; as: (name: string) => string };
@@ -94,8 +95,13 @@ export function shareKeys(code: string): string {
     out += code.slice(from, at) + as(name);
     from = end;
   }
-  // (compressed again, it would write each name back as what it stands for)
-  const named = minifySync('fight.js', out + code.slice(from), { module: true, compress: false, mangle: { toplevel: true } });
+  // Fold after the room factory and its shared keys are in place. Keep
+  // property reads (game getters can have effects). Oxc then gives the
+  // shortest names to the most used bindings across the whole module.
+  const folded = minify_sync(out + code.slice(from), {
+    module: true, ecma: 2022, compress: { pure_getters: false }, mangle: false,
+  });
+  const named = minifySync('fight.js', folded.code!, { module: true, compress: false, mangle: { toplevel: true } });
   if (named.errors.length) throw new Error(named.errors[0].message);
   return named.code.length < code.length ? named.code : code;
 }
