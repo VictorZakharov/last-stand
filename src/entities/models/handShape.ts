@@ -286,16 +286,16 @@ export function handVeins(skin: Geometry, toward: number, fingers: Pick<DigitSha
       const back = clamp((n.z - 0.3) / 0.7, 0, 1);
       let flush = 0;
       for (const head of heads) {
-        const dx = (x - head.x) / 10, dy = (y - head.y) / 14;
+        const dx = (x - head.x) / 8, dy = (y - head.y) / 12;
         const bump = Math.exp(-dx * dx - dy * dy) * back;
-        n.x += toward * 0.42 * dx * bump;
-        n.y -= 0.3 * dy * bump;
+        n.x += toward * 0.16 * dx * bump;
+        n.y -= 0.11 * dy * bump;
         flush += bump;
       }
       n.normalize();
       normal.setXYZ(i, n.x, n.y, n.z);
-      color.setXYZ(i, color.getX(i) * (1 + 0.08 * flush), color.getY(i) * (1 - 0.22 * flush),
-        color.getZ(i) * (1 - 0.18 * flush));
+      color.setXYZ(i, color.getX(i) * (1 + 0.025 * flush), color.getY(i) * (1 - 0.085 * flush),
+        color.getZ(i) * (1 - 0.07 * flush));
     }
     if (y >= 93 || Math.abs(x) >= 31) continue;
     // A fork coming off the thumb side and a shorter branch on the little finger side.
@@ -396,8 +396,8 @@ const SHUT_SHAPE = tunable('shutShape', {
 
 /** Keep the knuckle ridge long and low on a relaxed hand. The closed fist gets
  *  its own relief in fistBones.ts. Scaling every dimension by 1.5 made four domes. */
-const PLAIN_KNUCKLE = { rise: 0.9, across: 0.68, along: 0.96, height: 0.36, blend: 0.005 };
-const FIST_KNUCKLE = { rise: 1.1, across: 0.84, along: 1.4, height: 0.49, blend: 0.007 };
+const PLAIN_KNUCKLE = { rise: 0.82, across: 0.62, along: 0.94, height: 0.31, blend: 0.005 };
+const FIST_KNUCKLE = { rise: 0.94, across: 0.71, along: 1.26, height: 0.4, blend: 0.006 };
 
 /** A fist's knuckle's head, standing proud on the back as the skin pulls taut over the bone's end (the hand's frame). */
 function knuckleHead(finger: DigitShape, i: number, build: HandBuild): Shape {
@@ -552,7 +552,7 @@ function knuckle(width: number, length: number, scale: number): Shape {
 
 /** a finger's segments' half-widths at each one's two ends, shares of its width: the open hand's, and a hand sculpted
  *  closed's, its fingers pressed broader against each other */
-const OPEN_RADII = [1, 0.95, 0.95, 0.86, 0.86, 0.76];
+const OPEN_RADII = [1, 0.895, 0.895, 0.825, 0.825, 0.76];
 const PRESSED_RADII = [1.07, 1.11, 1.11, 1.04, 1.04, 0.78];
 
 /** A digit's parts, each in its joint's frame: two halves for each segment, narrower at its middle than at its ends,
@@ -854,7 +854,7 @@ const TIP_WARM: [number, number, number] = [1.04, 0.9, 0.87];
  *  joint and up its side (shares of the digit's width), and its colour, a little darker and redder (multiplying the
  *  skin's: much darker, the joints read as bruised, part of "a hand of 90 year old") */
 const KNUCKLE_SKIN = { along: 0.75, side: 0.35 };
-const KNUCKLE_TINT: [number, number, number] = [0.96, 0.76, 0.73];
+const KNUCKLE_TINT: [number, number, number] = [0.97, 0.87, 0.84];
 
 /** How much of the wrinkled skin over a finger joint's back the point is in (0 to 1): over each finger's two outer
  *  joints and the thumb's, the knuckles the glove leaves bare. Skin even all along the fingers read as plastic (#425:

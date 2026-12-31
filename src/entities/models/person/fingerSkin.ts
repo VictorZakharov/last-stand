@@ -14,14 +14,14 @@ export function shadeFingers({ parts, names, rest }: GrownBody): void {
         if (!section || !weights[k]) continue;
         const x = positions[p] - rest[3 * joint], y = positions[p + 1] - rest[3 * joint + 1];
         const z = positions[p + 2] - rest[3 * joint + 2];
-        const radius = section === '1' ? 0.025 : 0.017;
+        const radius = section === '1' ? 0.021 : 0.014;
         const near = Math.max(0, 1 - (x * x + y * y + z * z) / (radius * radius));
         const influence = weights[k] * near;
         flush += influence;
         // Soften the sharp planes at a bent joint. Only round the outward
         // side of the joint, leaving the folds between the fingers intact.
         if (x * normals[p] + y * normals[p + 1] + z * normals[p + 2] > 0) {
-          const slope = 1.4 * influence / radius;
+          const slope = 0.55 * influence / radius;
           nx += x * slope;
           ny += y * slope;
           nz += z * slope;
@@ -38,9 +38,9 @@ export function shadeFingers({ parts, names, rest }: GrownBody): void {
         normals[p + 1] = ny / length;
         normals[p + 2] = nz / length;
       }
-      colors[i] *= 1 + 0.09 * flush + 0.06 * pad;
-      colors[i + 1] *= 1 - 0.23 * flush - 0.08 * pad;
-      colors[i + 2] *= 1 - 0.19 * flush - 0.11 * pad;
+      colors[i] *= 1 + 0.04 * flush + 0.04 * pad;
+      colors[i + 1] *= 1 - 0.045 * flush + 0.035 * pad;
+      colors[i + 2] *= 1 - 0.05 * flush + 0.02 * pad;
     }
   }
 }

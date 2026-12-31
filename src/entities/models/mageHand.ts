@@ -182,8 +182,8 @@ function sculpt(h: Hand) {
     const dip = Math.exp(-(((along - len[1]) / (0.51 * width)) ** 2));
     const pad = Math.exp(-(((along - len[1] - len[2] * 0.61) / (0.45 * len[2])) ** 2));
     const waist = Math.exp(-(((along - len[1] * 0.5) / (0.34 * len[1])) ** 2));
-    v.x *= 1 + 0.034 * pip + 0.018 * dip - 0.032 * waist - 0.036 * pad;
-    if (v.z > 0) v.z += (0.00135 * pip + 0.00081 * dip) * clamp(v.z / width * 2, 0, 1);
+    v.x *= 1 - 0.018 * waist - 0.036 * pad;
+    if (v.z > 0) v.z += (0.00055 * pip + 0.00035 * dip) * clamp(v.z / width * 2, 0, 1);
     else v.z *= 1 + 0.11 * pad - 0.08 * pip - 0.07 * dip;
     v.applyMatrix4(back);
     pos.setXYZ(i, v.x, v.y, v.z);
