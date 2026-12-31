@@ -156,6 +156,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   too, so read as the boot left them it measured nothing.
 - `haze.ts`: the weapons are the named ones a blow is measured by and whatever else a hand holds (`isHeld`: the staff, the bow): by name alone the mage's and the ranger's runs said "no weapons in the frame" with the staff filling a third of it.
 - `heroHeads.ts`: waits for his grown head.
+- `heroLooks.ts` checks the Ranger's brims after the outfit settles in the village and the close view has his finest head. Otherwise the shoulder and beard can change detail during the still frames. Keep the near plane just ahead of the head's framing box. At 1 cm even the bareheaded Ranger's coat seams flickered.
 - `heroPick.ts` tests plain pools by descriptor. Printed names include a prefix and constants. For the first frame
   after Enter use `heropick --startup --profile`, then `profileread --within drawFirstVillage`. Check texture
   labels alongside Chrome thread time from `--threads`. The old sky bake wrote 149,184 bytes to `openings` with zero new scene textures.
