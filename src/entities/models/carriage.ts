@@ -104,6 +104,9 @@ export class Carriage {
   private vz = 0;
   private pushX = 0;
   private pushZ = 0;
+  /** Acceleration along the chest's forward and left axes (m/s²), read once from the body's travel. */
+  ahead = 0;
+  across = 0;
   private speed = 0;
   private begun = false;
   /** how hard he has been braking (0 to 1): his arms fly out for balance, and he sits low till he's round or stopped */
@@ -155,6 +158,7 @@ export class Carriage {
     if (!this.begun || Math.hypot(dx, dz) > PLACED) {
       this.begun = true;
       this.vx = this.vz = this.pushX = this.pushZ = 0;
+      this.ahead = this.across = 0;
       this.pitch.still();
       this.braced.still();
       this.bracedRight.still();
@@ -171,6 +175,8 @@ export class Carriage {
     this.vz = vz;
     const s = way.x, c = way.z;
     const ahead = this.pushX * s + this.pushZ * c;
+    this.ahead = ahead;
+    this.across = this.pushX * c - this.pushZ * s;
     // (in steps no longer than a 60th: a slow frame's one step threw the spring past where it was going)
     this.speed = Math.hypot(vx, vz);
     const back = MOST_BACK * Math.min(1, this.speed / BRAKES_AT);

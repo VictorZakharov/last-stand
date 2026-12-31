@@ -38,6 +38,16 @@ was waiting for commands. What went wrong, so it isn't done again:
 
 ## Notes
 
+- `runCourse.ts` steers with the game's `stepVelocity` and `WEIGHTY`. Keep the facing and reversal rules in step
+  with `Player`. Give the legs a stop while braking against the run but keep the turn goal for the upper body.
+  `runView.ts` shows the path he actually took, which rounds off even a square change of input.
+- `runner.ts` stages the Warrior with his Sword sheathed. Wait for `heroHead` before filming.
+  The belt positions the Sword by moving its grip relative to his free wrist after the skirt pass. In
+  `swordRun.ts`, move the arm before that pass and only pose the visible hand afterwards.
+  Moving the wrist after the belt has placed the Sword pulled the blade out of its case once a stride.
+  Turn the free wrist target and elbow pole with the root before the world-space solve. A straight run
+  along +z hides a missing turn, so look at a cut to either side and the first step after a reversal too.
+
 - **A close-up begins some way in front of the eye** (`cleared` in `scholar.ts`'s `CLOSE_ON`), so his table isn't in
   the way, and what reaches farther toward the eye than that is cut open: his coat over his knees, 0.67 m ahead of his
   hips as he rises, was, and his boot behind it read as a hole in the cloth. Straight, blocky edges are the sign. Look

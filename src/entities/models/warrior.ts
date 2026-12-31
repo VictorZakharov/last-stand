@@ -18,6 +18,7 @@ import { ovalTube, wristBent, wristOf } from './wrist';
 import { fineRungs } from './fineRungs';
 import { FurSway } from './furSway';
 import { Carriage, SENT_RUNNING } from './carriage';
+import { SwordRun } from './swordRun';
 import { LegIK, IK } from './ik';
 import { RUN_FORM, WARRIOR_LEGS } from './runForm';
 import { fitArm, forgetArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
@@ -1544,6 +1545,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   const overBoot = new OverBoot({ root: j.root, body: j.body, hips: [j.thighL, j.thighR], leg: j.P.thighL + j.P.shinL });
   legs.runner = WARRIOR_LEGS;
   const carriage = new Carriage();
+  const swordRun = new SwordRun();
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   yield;
@@ -5710,6 +5712,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       j.neck.rotation.y -= 0.29 * reach;
       j.chest.updateWorldMatrix(true, true);
     }
+    const runningFree = lone && freeR && !fp && !st.over && !st.puts && !st.flinch && !st.guard;
+    swordRun.carry(j, legs, carriage, dt, move, st.phase, runningFree ? 1 - smooth(draw / 0.28) : 0);
     caseHeld = a ? Math.max(0, caseHeld - dt * CASE_LET_GO) : carriage.clasps;
     carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined, caseHeld);
     if (!fp) {
@@ -6259,6 +6263,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       clearPoint(j.shoulderL, offHeld!, floor);
     }
     // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
+    swordRun.pump(j, legs, body, st.phase, dt);
     st.over?.legs?.();
     const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     // (the cloth round each armhole part of the way with its arm, as posed)
@@ -6359,6 +6364,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       poseHand(handR, lerp(0.5 + Math.sin(t * 1.3) * 0.05, FIST.curl, closing), lerp(0.1, FIST.spread, fistedR));
       relaxHand(handR, 0.8 * (1 - closing));
       if (freeR && !fp) palmIn(handR, -1, hanging);
+      swordRun.relax(j, handR.vis.quaternion);
       // The palm turns after the arm fit while he lowers himself into the chair.
       if (st.sit && bare && !fp && !st.over) wristInGrip(false, handR.vis.quaternion);
     }
@@ -6522,6 +6528,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
     reset: () => { atEase = 1; legs.reset(); overBoot.reset(); legEase.reset(); fade.reset(); offLeg.reset(); hiltsOff.R.reset(); hiltsOff.L.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+      swordRun.reset();
       pairEnd = null; wasPair = false; pairLast = undefined; pairGone = 1;
       carry.release(); carry.pose(undefined);
       rollR.reset(); rollL.reset(); mountAll();

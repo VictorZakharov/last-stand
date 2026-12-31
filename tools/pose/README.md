@@ -71,6 +71,19 @@ npm run pose -- --walker smith --from carry --seconds 12 --views corner --film  
 npm run pose -- --walker smith --seconds 7 --views left --film --tries "workWalk.on=0|1"    # the bare gait beside his
 ```
 
+For the Warrior with one Sword sheathed, compare the current motion and the study on the same steering input.
+The camera travels with him and keeps its compass direction. On bends the floor dots are half a metre apart
+along the route. The film shows his actual speed and a plan of his path with an arrow for his facing.
+Use `--from run` for a straight line or one of the following for steering.
+
+```bash
+node tools/pose/pose.mjs --walker warrior --from cuts --views track --seconds 3.6 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from curve --views meet --seconds 4.8 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from swerve --views top --seconds 3.2 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from reverse --views cross --seconds 3.9 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from run --views right --at 0,0.1,0.2,0.3 --tries "swordRun.load=2|4"
+```
+
 Trying one pose after another, keep the studio up: its page and his room stay built, and a try takes one to three seconds.
 Values the code names with `tunable` are set live, so nothing is loaded again; a save of the code loads the page again by
 itself, 10 to 30 s.
