@@ -12,7 +12,7 @@ import { stashNew, wearNew } from './gear';
 import type { DevHooks } from './index';
 
 /** the preview whose Rangers are all given them */
-const PREVIEW = 'pr-0.ls.wellscoped.dev';
+const PREVIEW = 'pr-1992.ls.wellscoped.dev';
 const SPARE = ['Ember Bow', 'Hunting Bow'];
 /** how often the hero in play is looked at (ms) */
 const EVERY = 400;

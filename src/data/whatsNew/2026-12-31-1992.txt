@@ -1,0 +1,1 @@
+Full-draw arrows stop or drop small enemies. Hit a leg and they limp.
