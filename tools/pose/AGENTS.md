@@ -54,6 +54,9 @@ was waiting for commands. What went wrong, so it isn't done again:
   Moving the wrist after the belt has placed the Sword pulled the blade out of its case once a stride.
   Turn the free wrist target and elbow pole with the root before the world-space solve. A straight run
   along +z hides a missing turn, so look at a cut to either side and the first step after a reversal too.
+- `stairRun.ts` stages the ten Hall risers in each direction with level approaches and a landing.
+  Use `--walker warrior --from stairs --seconds 5.4 --views left,track,right,front --film`.
+  Each mark is a support point. Frame the camera along the rise, keeping the runner's own bounce visible.
 - `stopBalance.ts` measures how far his neck travels back relative to the camera target. A forward chest alone
   still went back 37 cm on release with the mace and shield. Check the drift of both ends of each sole too.
 

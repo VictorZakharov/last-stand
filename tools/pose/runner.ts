@@ -11,6 +11,7 @@ import { buildWarrior } from '../../src/entities/models/warrior';
 import { HZ, runCourse, SPEED } from './runCourse';
 import { swordRunOn } from '../../src/entities/models/swordRun';
 import { courseCaption, runFloor } from './runView';
+import { runFlight, stairFloor, stairHeight, stairTime } from './stairRun';
 import { readStop } from './stopBalance';
 import { checkStop } from './quickStop';
 import type { Lab } from '../lab/page/lab';
@@ -22,7 +23,7 @@ const FRAME = { half: 0.90, low: -0.04, high: 2.08 };
 const LEAD = 2 * HZ;
 
 /** A shadow at the heel and ball of each boot. The gap under a raised heel is hard to see on stripes alone. */
-function shadows(scene: World, joints: Joints) {
+function shadows(scene: World, joints: Joints, height = (_z: number) => 0) {
   const map = radialDecal('rgba(255,255,255,1)', 'rgba(255,255,255,0)', false);
   const tile = plane(1, 1).rotateX(-Math.PI / 2);
   const contacts = [joints.ankleL, joints.ankleR].flatMap((ankle) => {
@@ -34,9 +35,10 @@ function shadows(scene: World, joints: Joints) {
       const spot = new Vec3();
       const update = () => {
         ankle.localToWorld(spot.set(0, -sole, along));
-        const gap = Math.max(0, spot.y);
+        const level = height(spot.z);
+        const gap = Math.max(0, spot.y - level);
         shade.opacity = 0.48 / (1 + gap * 18);
-        patch.position.set(spot.x, 0.005, spot.z);
+        patch.position.set(spot.x, level + 0.005, spot.z);
         patch.scale.set(0.24 + gap, 1, 0.3 + gap);
         patch.updateMatrixWorld(true);
       };
@@ -79,19 +81,25 @@ async function take(asked: WalkerAsked): Promise<WalkerPlayed> {
     throw new Error('choose picture times within the run');
   }
   frames.sort((a, b) => a - b);
-  const { name, steps } = runCourse(from, seconds);
+  const stairs = from === 'stairs';
+  const { name, steps } = runCourse(stairs ? 'run' : from, seconds);
+  if (stairs) steps.forEach((step, i) => {
+    const at = stairTime(i / HZ);
+    step.position.set(0, at.y, at.z);
+    step.speed = at.speed;
+  });
   // His hand reaches farthest on the first long step after he turns back.
   const study = from === 'stop';
   const bounds = study ? { ...FRAME, half: twoHanded ? 1.04 : 0.84, high: 2.28 } :
     from === 'reverse' || from === 'stop' ? { ...FRAME, half: 1.13 } : FRAME;
   const quick = study && !!window.__tuned!('warriorStop.on')[0];
   const held = shield ? `${weapon} + shield` : bare ? 'Bare hands' : weapon;
-  const caption = courseCaption(`${held} · ${name}`, steps, study ? quick : swordRunOn(),
-    study ? (quick ? 'Forward catch' : 'Previous stop') : undefined);
+  const caption = courseCaption(`${held} · ${stairs ? 'Hall steps' : name}`, steps, study ? quick : swordRunOn(),
+    stairs ? 'Stair run' : study ? (quick ? 'Forward catch' : 'Previous stop') : undefined);
   const scene = studio(true);
   const hero = buildWarrior();
   hero.setGear!({ weapon: bare ? null : weapon, offWeapon: null, twoHanded, shield,
-    chest: !study, hands: !study, helm: false, rarity: {} });
+    chest: !study && !stairs, hands: !study && !stairs, helm: false, rarity: {} });
   const { root } = hero;
   const head = heroHead(hero)!;
   const joints = hero.joints!;
@@ -100,10 +108,11 @@ async function take(asked: WalkerAsked): Promise<WalkerPlayed> {
   const lead = { ...steps[0], position: new Vec3() };
   const length = legLength(hero);
   const rate = (speed: number) => speed * gaitRate(speed, length, legs.runner);
-  const floor = runFloor(steps);
+  const floor = stairs ? stairFloor() : runFloor(steps);
   scene.background = new Color(0x717d8e);
   scene.add(root, floor.mesh);
-  const shade = shadows(scene, joints);
+  const shade = shadows(scene, joints, stairs ? stairHeight : undefined);
+  const soles = stairs ? legs.measureFeet() : [];
   const pictures: WalkerPlayed['pictures'] = Object.fromEntries(views.map((view) => [view, []]));
   let phase = 0;
   let next = 0;
@@ -122,18 +131,27 @@ async function take(asked: WalkerAsked): Promise<WalkerPlayed> {
         const guard = shield ? hero.carried![2] : undefined;
         if (shield && !guard?.visible) throw new Error('shield was not equipped');
       }
+      const flight = stairs && stairTime(frame / HZ);
       if (frame < 0) lead.position.z = frame / HZ * SPEED;
       root.position.copy(step.position);
       root.rotation.y = step.yaw;
-      phase = legs.setOff(phase);
-      phase += Math.max(rate(step.speed), rate(step.goal.length())) * legs.cadence / HZ;
+      if (flight) {
+        // Run the arm and load pass on level ground, then solve the actual contacts.
+        root.position.set(0, 0, frame * 4.2 / HZ);
+        phase = flight.phase;
+        step.goal.z = 4.2;
+      } else {
+        phase = legs.setOff(phase);
+        phase += Math.max(rate(step.speed), rate(step.goal.length())) * legs.cadence / HZ;
+      }
       joints.root.userData.headed = step.goal;
       legs.intend(step.braking ? halt : step.goal, step.facesWay, WEIGHTY, true);
       hero.animate({
-        t: (frame + LEAD + after) / HZ, dt: 1 / HZ, phase, move: step.speed / SPEED,
+        t: (frame + LEAD + after) / HZ, dt: 1 / HZ, phase, move: (stairs ? 4.2 : step.speed) / SPEED,
         moveDir: 1, lean: step.aside / SPEED,
         action: null, dead: -1, hit: 0, swordDraw: 0,
       });
+      if (flight) runFlight(joints, soles, flight);
       hero.finishPose?.();
       if (study && !step.goal.lengthSq()) {
         const spine = joints.neck.getWorldPosition(new Vec3()).sub(joints.hips.getWorldPosition(new Vec3()));
@@ -146,7 +164,13 @@ async function take(asked: WalkerAsked): Promise<WalkerPlayed> {
       const first = next;
       while (frame === frames[next]) next++;
       for (const view of views) {
-        const camera = cameraOf(view, root, bounds);
+        const framing = flight ? { half: 0.94, low: flight.y - 0.22, high: flight.y + 2.2 } : bounds;
+        const camera = cameraOf(view, root, framing);
+        if (flight && (view === 'front' || view === 'track')) {
+          camera.position.y = flight.y + 1.0 + Math.abs(camera.position.z - flight.z) * 0.68;
+          camera.lookAt(new Vec3(0, flight.y + 0.94, flight.z));
+          camera.updateMatrixWorld(true);
+        }
         const image = await studioPicture({ drawing: false } as Lab, scene, camera, 0.8);
         const picture = jpegOf(image, film ? caption(frame) : undefined);
         for (let i = first; i < next; i++) pictures[view].push(picture);
