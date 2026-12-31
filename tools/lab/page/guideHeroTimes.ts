@@ -14,6 +14,7 @@ import * as store from '../../../src/ui/guide/portraitStore';
 import { closeGuide } from '../../../src/ui/guide/index';
 import { heroLooks, type HeroLooks } from './guideHeroLooks';
 import { allInGuide, inGuide, pageReady } from './guideShown';
+import { PartsSaid } from './progressSaid';
 
 /** the longest a hero may take to show from his tab's click, and a way of his from its own (ms, the browser's clock) */
 const HERO_MS = 1000;
@@ -174,6 +175,8 @@ function largeHeld(first: Shown[]): HeroTimes['held'] {
 
 /** The heroes' page opened as on a first visit and clicked round, again, and as on a later visit. */
 export async function heroTimes(by: HeroTimesBy): Promise<HeroTimes> {
+  const progress = new PartsSaid();
+  progress.begin('Heroes on a first visit');
   await reopened(by);
   const began = realNow();
   let facesMs = Infinity;
@@ -186,11 +189,15 @@ export async function heroTimes(by: HeroTimesBy): Promise<HeroTimes> {
   const first = await round(watched);
   await until(watched, () => facesMs < Infinity);
   const pieces = piecesSaid();
+  progress.begin('Heroes from memory');
   const again = await round(watched);
   const held = largeHeld(first);
   if (by.rebuilt) return { first, again, later: [], facesMs, pieces, piecesLater: '', held, looks: null, clicked: [] };
+  progress.begin('Comparing each weapon with a separately built hero');
   const looks = await heroLooks(first.filter((one) => one.way).map((one) => one.name), (done) => until(by, done));
+  progress.begin('Switching weapons before the next pose is ready');
   const clicked = await justClicked(by);
+  progress.begin('Heroes from browser storage');
   const later = await laterVisit(by, waysIn(first));
   return { first, again, later, facesMs, pieces, piecesLater: piecesSaid(), held, looks, clicked };
 }
