@@ -16,7 +16,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 - **The builds hold no shader comments, indentation or blank lines** (#1162): Bulwark leaves them out of every build. A line number in a device's shader error counts the lines of the text the page was handed, which `npm run lab -- naga` keeps.
 - Preserve case when collecting identifiers for `BULWARK_FOR` (`Sort-Object -CaseSensitive -Unique` in PowerShell).
   Folding `Globals` and `globals` into one name dropped the latter from both devices. Compare the declarations before copying.
-- For #1970 the additional export was `set_temporal_selective`. Run `scripts/build-host.sh` with
+- For #1970 the additional export was `set_temporal_selective`. Run Bulwark's host build with
   `RUSTC_BOOTSTRAP=1 RUSTFLAGS=-Zlocation-detail=none` on the fresh WebGPU binding to keep the room
   simulation within its size budget under Rust 1.97.1. Both device builds still use their SIMD flags.
 - Each wasm is a binary the root's rule on binary assets allows as the engine's build.
