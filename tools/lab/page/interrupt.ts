@@ -66,7 +66,8 @@ async function roster(lab: Lab, problems: string[]): Promise<string> {
     foe.net = null;
     foe.action = null;
   }
-  return `${trials.length} windups across ${kinds.length} enemies: ${kinds.join(', ')}\nControls: released throw, elite, guard`;
+  return `${trials.length} windups across ${kinds.length} enemies: ${kinds.join(', ')}`
+    + '\nControls: released throw, elite, guard';
 }
 
 /** Count the damage that actually reaches the Warrior, independently of the warning and pose. */
@@ -106,7 +107,8 @@ export async function checkInterrupts(lab: Lab, canary: boolean): Promise<Report
     await lab.until(() => brute.life < LIFE, 45, 'Maul missed', () => ({ aim: hold().aim }));
     const motion = lab.player.casting?.motion;
     if (!brute.alive || !motion?.peak || !['right', 'left'].includes(motion.strike ?? '') || attack.events[0].done) {
-      throw Error(`lab: missed side Power Strike during windup (${motion?.strike}, peak ${motion?.peak}, slam ${attack.t})`);
+      throw Error(`lab: missed side Power Strike during windup`
+        + ` (${motion?.strike}, peak ${motion?.peak}, slam ${attack.t})`);
     }
     if (brute.action || marked(brute)) problems.push('second slam or its warning remained after contact');
     const contact = attack.t;
