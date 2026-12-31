@@ -15,6 +15,7 @@ export default {
     tune: SETUP_OPTIONS.tune,
     stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
     taps: { kind: 'switch', help: 'interrupt stops and alternate directions at 2 to 4 presses a second' },
+    trace: { kind: 'switch', help: 'with --taps, trace the Greataxe footfalls' },
     measure: { kind: 'switch', help: 'with --stops or --taps, measure each frame without recording a movie' },
     side: { kind: 'switch', help: 'seen from his side as he sets off, where his lean shows' },
     weapon: {
@@ -27,7 +28,7 @@ export default {
   each(side, options) {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     const { weapon = 'none', side: profile, stops, measure, taps } = options;
-    const take = { weapon, side: profile, tune, stops, measure, taps };
+    const take = { weapon, side: profile, tune, stops, measure, taps, trace: options.trace };
     return side.command('runfilm', take, { ms: stops && !measure ? 125000 : 86000, at: 'filming the run' });
   },
   textOf: asText,

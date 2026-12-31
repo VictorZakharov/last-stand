@@ -94,7 +94,12 @@ export class StrideRecovery {
 
   apply(here: Vec3, facing: number, dt: number, pressed: boolean) {
     if (!dt) return;
-    const { j, velocity, scale } = this;
+    const { j, velocity } = this;
+    for (const boot of this.boots) {
+      const ankle = j[`ankle${boot.side}`];
+      ankle.getWorldPosition(boot.native);
+      ankle.getWorldQuaternion(boot.nativeTurn);
+    }
     const speed = velocity.length();
     const out = pressed ? ease(this.quiet, 0.34, 0.61) : ease(this.still, 0, 0.6);
     const follow = 1 - Math.exp(-dt * 14);
@@ -127,15 +132,12 @@ export class StrideRecovery {
   }
 
   private step(here: Vec3, yaw: number, dt: number, speed: number) {
-    const { boots, j, scale, velocity } = this;
+    const { boots, scale, velocity } = this;
     const running = ease(speed, 1.6, 5.5);
     const duration = lerp(0.205, 0.173, running);
     let next: Boot | undefined, need = 0;
     for (const boot of boots) {
-      const { sign, side, shape, target } = boot;
-      const ankle = j[`ankle${side}`];
-      ankle.getWorldPosition(boot.native);
-      ankle.getWorldQuaternion(boot.nativeTurn);
+      const { sign, shape, target } = boot;
       const remaining = boot.duration ? boot.duration - boot.time : duration;
       target.copy(here).addScaledVector(this.across, sign * 0.162 * scale);
       target.addScaledVector(velocity, Math.min(0.24, remaining + 0.068));

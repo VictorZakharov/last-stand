@@ -30,6 +30,7 @@ const FROM_THE_SIDE: Record<string, string> = { w: 'd', d: 's', a: 'w' };
 /** A take of him running. */
 export interface RunTake {
   taps?: boolean;
+  trace?: boolean;
   stops?: boolean;
   measure?: boolean;
   weapon: 'Sword' | 'none';

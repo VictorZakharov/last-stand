@@ -3,6 +3,7 @@
 // underlying gait is already idle, or remain on the ground while an old plan fades out.
 import { cameraYaw, settleCamera, turnBy } from '../../../src/core/renderer';
 import { groundHeight } from '../../../src/world/ground';
+import type { LegIK } from '../../../src/entities/models/ik';
 import { bootOf, leastMoved, placed } from './bootSlip';
 import { CleaveInputs } from './cleaveInputs';
 import { capture } from './cleaveShowcase';
@@ -57,6 +58,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
     lab.wield({ gear, weapon, wear: [] });
     if (hero.gear.weapon !== (weapon ?? null) || hero.gear.shield !== (gear === 'shield')) throw Error('wrong gear');
     const j = hero.model.joints!;
+    const ik = j.root.userData.legs as LegIK;
     const boots = [j.ankleL, j.ankleR].map(ankle => bootOf(ankle, j.root));
     for (const pattern of patterns) {
       const { first, other, run, on, gap, count } = pattern;
@@ -85,7 +87,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
           if (key && previous !== key) changes++;
         }
         previous = key;
-        j.root.updateWorldMatrix(true, true);
+        j.root.updateMatrixWorld(true);
         const neck = j.neck.getWorldPosition(new Vec3());
         const hips = j.hips.getWorldPosition(new Vec3());
         const trunk = neck.clone().sub(hips);
@@ -107,6 +109,16 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
         for (const [side, ankle] of [j.ankleL, j.ankleR].entries()) {
           const foot = feet[side], at = placed(boots[side], ankle);
           const down = Math.min(...at.map(height)) <= 0.008;
+          if (take.trace && gear === 'twoHanded' && i >= 0 && !side) {
+            const support = ik.contacts[side];
+            const point = ankle.getWorldPosition(new Vec3());
+            const distance = foot.was.length ? leastMoved(at, foot.was, height) : 0;
+            const sole = Math.min(...at.map(height));
+            const cm = (n: number) => fmt(n * 100);
+            lines.push(`${i} ${key || '-'} ${fmt(speed)} ${support.state} ${fmt(support.t)} `
+              + `heel ${cm(point.y)} sole ${cm(sole)} err ${cm(point.distanceTo(support.pos))} `
+              + `slip ${cm(distance)} hip ${cm(hips.y)}`);
+          }
           planted ||= down;
           foot.slip = down && foot.down ? foot.slip + leastMoved(at, foot.was, height) : 0;
           slide.read(foot.slip * 100, i);
