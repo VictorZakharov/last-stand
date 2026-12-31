@@ -165,7 +165,10 @@ export class Striker {
     if (!held) this.cast = null;
     const tapped = this.chain?.at(t - this.motion.taps![0]);
     const fangs = this.fangsAt(t) ?? this.spinAt(t) ?? this.rampageAt(t);
-    const action = fangs?.action ?? held ?? tapped?.action ?? this.blocking(t);
+    const [start, duration] = this.motion.punch ?? [0, 0];
+    const action: ActionState | null = t >= start && t < start + duration
+      ? { name: 'punch', hand: -1, t: (t - start) / duration }
+      : fangs?.action ?? held ?? tapped?.action ?? this.blocking(t);
     const up = this.cast?.strike === 'overhead' ? LOOKS_UP : 0;
     this.pitch += Math.max(-LOOK_SPEED * STEP, Math.min(LOOK_SPEED * STEP, up - this.pitch));
     this.animate(action);

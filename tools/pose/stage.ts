@@ -5,6 +5,7 @@ import { Box3, LitMaterial, Mesh, Vec3, World } from '../../src/engine/api/index
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import { frameRect, initRenderer } from '../../src/core/renderer';
 import { preloadHands } from '../../src/entities/models/hands';
+import { heroHead } from '../../src/entities/models/person/heroHead';
 import { particles } from '../../src/fx/particles';
 import { G } from '../../src/state';
 import { setRelief } from '../../src/world/ground';
@@ -30,6 +31,7 @@ import { checkMotion, type Motion } from './motion';
 /** the sides a motion is looked at from (he faces +z, his left +x) */
 const VIEWS: Record<string, [number, number, number]> = {
   front: [0.25, 0.18, 1],
+  straight: [0, 0, 1],
   left: [1, 0.15, 0.25],
   right: [-1, 0.15, 0.25],
   back: [-0.35, 0.2, -1],
@@ -166,12 +168,18 @@ async function strike(motion: Motion, { views, moments, film, fx }: Asked): Prom
     if (!seen.length) continue;
     const from = performance.now();
     const striker = new Striker(motion, eyes, frameRect().width / frameRect().height);
+    const head = motion.face && !eyes ? heroHead(striker.model) : null;
+    if (motion.face && !eyes) {
+      await head?.swapped;
+      if (!head?.who) throw new Error('No face for the strike preview');
+    }
     build += performance.now() - from;
     const scene = studio(true);
     const foes = motion.foes ?? [[0, FOE_AT]];
     scene.add(striker.model.root, ...(fx ? [] : foes.map(foe)), ...setting(motion));
     const effects = fx ? new StrikeEffects(striker, scene, foes) : null;
-    const cameras = seen.map((view) => (eyes ? striker.camera : cameraOn(FOUGHT, VIEWS[view], [0, 1, 0], LENS, SHAPE)));
+    const bounds = foes.length ? FOUGHT : FRAMED;
+    const cameras = seen.map((view) => (eyes ? striker.camera : cameraOn(bounds, VIEWS[view], [0, 1, 0], LENS, SHAPE)));
     const left = [...(moments ?? [])].sort((a, b) => a - b);
     let step = 0;
     const every = film ? Math.round(STEPS / film) : 1;
@@ -194,6 +202,7 @@ async function strike(motion: Motion, { views, moments, film, fx }: Asked): Prom
     blows.push(...striker.blows);
     effects?.end();
     scene.remove(striker.model.root);
+    head?.dispose();
     striker.model.dispose();
   }
   const play = performance.now() - began - build;
@@ -204,7 +213,7 @@ async function strike(motion: Motion, { views, moments, film, fx }: Asked): Prom
 async function play(motion: Motion, { views, moments, film, fx, where: asksWhere }: Asked): Promise<Played> {
   await booted;
   checkMotion(motion);
-  if (motion.strikes || motion.taps || motion.fangs || motion.spin || motion.rampage || motion.block)
+  if (motion.strikes || motion.taps || motion.punch || motion.fangs || motion.spin || motion.rampage || motion.block)
     return strike(motion, { views, moments, film, fx });
   const marks = [performance.now()];
   const actor = new Actor(motion);
