@@ -314,14 +314,26 @@ class Closures {
   roots(): Record<'lets' | 'values' | 'holders', [string, string][]> {
     const lets: [string, string][] = [], values: [string, string][] = [], holders: [string, string][] = [];
     for (const [name, binding] of this.names.top) {
+      // Dropping the last method that used a class or a table can leave its
+      // declaration behind. Never pin it by adding its first read here.
+      // An initializer with effects still runs in place.
+      if (!binding.uses.length) continue;
       const module = this.moduleOf(binding.at.start);
       if (LEFT_OUT[module]?.includes(name.replace(/\$\d+$/, ''))) continue;
       if (binding.uses.some((use) => use.written && use.within)) {
         if (STATE.test(module) && !SCRATCH.test(name)) lets.push([name, module]);
         continue;
       }
+      // A helper only used as f(...) can never be a value in the saved graph. Listing it
+      // here also pins everything it imports even after the last call has been folded away.
+      // Keep constructors (the prototype of a new object names them) and callbacks.
+      const init = binding.by.init;
+      if ((binding.kind === 'function' || FUNCTIONS.has(init?.type))
+        && binding.uses.every(use => use.called && !use.constructed)) continue;
+      // nameArena already numbers every holder. Keeping two roots for the same object
+      // costs bytes in each room and visits it twice during setup.
       if (this.holds(binding) && STATE.test(module)) holders.push([name, module]);
-      if (binding.kind === 'function' || binding.kind === 'class' || !/Literal$/.test(binding.by.init?.type ?? '')) {
+      else if (binding.kind === 'function' || binding.kind === 'class' || !/Literal$/.test(init?.type ?? '')) {
         values.push([name, module]);
       }
     }

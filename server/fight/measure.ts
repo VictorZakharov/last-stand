@@ -52,7 +52,6 @@ function contacts(id: string, model: Model): Contacts {
   }
   if (data.throwHand) { sample('bomb', 0.6); points.throwHand = point(data.throwHand as Node); }
   if (data.stone) { sample('hurl'); points.stone = point(data.stone as Node); }
-  if (id === 'rootmother') points.branches = (data.thrown as Node[]).length;
   if (id === 'stag') {
     points.stakes = (data.stakes as Node[]).length;
     const attacks = ENEMIES.stag.bossKit!.attacks!;

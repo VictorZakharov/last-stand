@@ -79,6 +79,22 @@ function arenaPresets(code: string): string {
   return result;
 }
 
+/** The room uses numbers and linear components. Keep those conversions intact
+ * and flag a new dependency on CSS instead of silently choosing a colour. */
+function numericColors(code: string, id: string): string {
+  for (const node of parseSync(id, code).program.body) {
+    if (node.type !== 'ExportNamedDeclaration') continue;
+    const cls = node.declaration;
+    if (cls?.type !== 'ClassDeclaration' || cls.id?.name !== 'Color') continue;
+    for (const method of cls.body.body) {
+      if (method.type !== 'MethodDefinition' || method.key.type !== 'Identifier' || method.key.name !== 'setStyle') continue;
+      const body = method.value.body!;
+      return code.slice(0, body.start) + '{throw Error("CSS in fight")}' + code.slice(body.end);
+    }
+  }
+  throw Error('Missing Color.setStyle');
+}
+
 /** The bosses' files imported with the rest, still handed over as a load that has settled. */
 function bossesAtHand(code: string): string {
   const glob = "import.meta.glob('./bosses/*.ts')", load = 'CHUNKS[chunk]()';
@@ -107,15 +123,17 @@ function swapped(code: string, id: string, file: string, ...names: string[]): st
   return out + code.slice(at);
 }
 
-export async function courtShapes(plugins: Plugin[] = [], define: Record<string, string> = {}) {
+export async function measureCourt(plugins: Plugin[] = [], define: Record<string, string> = {}) {
   const { module } = await runnerImport<typeof import('./measureCourt.ts')>(resolve(import.meta.dirname, 'measureCourt.ts'), {
     root: fight.root, logLevel: 'error', plugins: [...fight.plugins!, ...plugins], resolve: fight.resolve,
     define: { ...fight.define, ...define },
   });
-  return module.shapes;
+  return module;
 }
 
-export function omitPresentation(combat = true): Plugin {
+/** Use the same surface adapters in the room and its geometry comparison.
+ * Model measurement runs in serve mode and needs real materials. */
+export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
   return {
     name: 'patch-presentation',
     enforce: 'pre',
@@ -123,11 +141,27 @@ export function omitPresentation(combat = true): Plugin {
       // Every build that imports court.ts needs its triangles, including lab aifights.
       // The measuring runner is a serve-mode import and gets its own reference data.
       if (env.command !== 'build' || config.define?.__COURT__) return;
-      const shapes = await courtShapes();
+      const { shapes } = await measureCourt();
       return { define: { __COURT__: JSON.stringify(shapes()) } };
     },
     transform(code, id) {
       const source = id.replaceAll('\\', '/');
+      if (this.environment.mode === 'build' || checkSurfaces) {
+        // Derived preset tables have no registration side effects. If the last
+        // consumer was a removed pose, drop the table construction too.
+        if (source.endsWith('/src/data/quality.ts') || source.endsWith('/src/entities/models/bowStyles.ts')) {
+          return { code, moduleSideEffects: false };
+        }
+        if (source.endsWith('/src/world/foliage.ts')) return swapped(code, id, 'arenaLooks.ts', 'leafClusterTexture', 'leafTexture');
+        if (source.endsWith('/src/engine/api/math/color.ts')) return numericColors(code, id);
+        if (source.endsWith('/src/engine/api/geometry/hull.ts')) {
+          return 'export { convexHull } from ' + JSON.stringify(resolve(import.meta.dirname, 'court.ts'));
+        }
+        if (/\/src\/engine\/api\/(?:material\/index|scene\/(?:camera|lights))\.ts$/.test(source)) {
+          return 'export * from ' + JSON.stringify(resolve(import.meta.dirname, 'surfaces.ts'));
+        }
+        if (source.endsWith('/src/ui/floaters.ts')) return swapped(code, id, 'display.ts', 'floatText', 'clearFloaters', 'anchorLabel', 'removeLabel');
+      }
       const swap = swaps.get(source);
       if (swap) return `export * from ${JSON.stringify(swap)};`;
       if (source.endsWith('/@dgreenheck/ez-tree/src/lib/presets/index.js')) return arenaPresets(code);

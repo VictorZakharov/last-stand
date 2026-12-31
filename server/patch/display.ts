@@ -1,5 +1,5 @@
-// The server has no HUD or viewing camera. Keep floaters.ts itself, including floatText's seeded
-// random offsets, and stop at the label that would have painted it.
+// The server has no HUD or viewing camera.
+import type * as Text from '../../src/ui/floaters';
 import type * as Layer from '../../src/ui/overlay/layer';
 import type * as Glyphs from '../../src/ui/overlay/glyphs';
 import type * as Meter from '../../src/ui/damageMeter';
@@ -8,6 +8,12 @@ import type * as Sight from '../../src/core/sight';
 export { thinsByBlending } from '../../src/core/seeThroughMarks';
 
 const skip = () => undefined;
+// Preserve both offsets and the horizontal velocity in the shared random stream, without
+// allocating and checkpointing a pool of labels for every hit.
+export const floatText: typeof Text.floatText = () => { Math.random(); Math.random(); Math.random(); };
+export const clearFloaters: typeof Text.clearFloaters = skip;
+export const anchorLabel = (): Pick<Layer.Label, 'show' | 'showParts' | 'remove'> => new Label();
+export const removeLabel: typeof Text.removeLabel = skip;
 export const ORDER: Pick<typeof Layer.ORDER, 'bar' | 'float'> = { bar: 1, float: 3 };
 export class Label implements Pick<Layer.Label, 'show' | 'showParts' | 'remove'> {
   show() {}

@@ -371,7 +371,7 @@ export class Player {
   /** played on this game: its own hero, or an AI hero it runs (`bot`); a partner's copy is neither */
   get driven(): boolean { return this.local || !!this.bot; }
   /** what drives his keys, his aim and his stick: the page's, or his brain's */
-  get keys(): HeroKeys { return this.bot?.keys ?? PAGE_KEYS; }
+  get keys(): HeroKeys { return ROOM_HERO ? this.bot!.keys : this.bot?.keys ?? PAGE_KEYS; }
   /** An action of his for the other games to replay: the session's sink for the player's own, his brain's for an AI
    *  hero (which the game running him sends on his behalf). */
   private tell(a: PlayerAction): void {
@@ -1336,31 +1336,26 @@ export class Player {
       if (this.channel) this.stopChannel();
       return;
     }
-    // movement is screen-relative: W is away from the camera, whatever its yaw
-    let mx = 0, mz = 0;
-    if (this.keys.down('w') || this.keys.down('arrowup')) mz -= 1;
-    if (this.keys.down('s') || this.keys.down('arrowdown')) mz += 1;
-    if (this.keys.down('a') || this.keys.down('arrowleft')) mx -= 1;
-    if (this.keys.down('d') || this.keys.down('arrowright')) mx += 1;
-    // the touch stick is analog: a small push walks
-    if (!mx && !mz) { mx = this.keys.stick.x; mz = this.keys.stick.y; }
+    const { x: mx, y: mz } = this.keys.stick;
     if (mx || mz) this.walkTo = null;
     const len = Math.hypot(mx, mz);
-    // (E sits him down at once, and gets him up again; a partner down within reach is raised by it instead)
-    // (sat by something that takes E, the campfire: E is its, and doesn't get him up, #721)
-    const keyLeft = this.sitting.keyLeft;
-    const sitKey = this.local && this.keys.pressed('e') && !keyLeft && !this.downedNear() && !this.sitting.ask();
-    // (sat or getting up: any key gets him up, and nothing else is done until he's up; a key still held then acts)
-    // (a click that took the tavern's mug is the mug's: sat at the bar, he stays sat)
-    const clickedThing = clickTaken();
-    const acted = sitKey || len > 0 || (this.sitting.placed && !!this.walkTo) ||
-      SKILL_KEYS.some((k) => !(k === 'mouse0' && clickedThing) && (this.keys.down(k) || this.keys.pressed(k)));
-    if (this.sitting.update(this, dt, this.freeToSit(), acted)) {
-      this.goal.set(0, 0, 0);
-      this.vel.set(0, 0, 0);
-      this.steered = true;
-      this.queued = null;
-      return;
+    if (!ROOM_HERO) {
+      // (E sits him down at once, and gets him up again; a partner down within reach is raised by it instead)
+      // (sat by something that takes E, the campfire: E is its, and doesn't get him up, #721)
+      const keyLeft = this.sitting.keyLeft;
+      const sitKey = this.local && this.keys.pressed('e') && !keyLeft && !this.downedNear() && !this.sitting.ask();
+      // (sat or getting up: any key gets him up, and nothing else is done until he's up; a key still held then acts)
+      // (a click that took the tavern's mug is the mug's: sat at the bar, he stays sat)
+      const clickedThing = clickTaken();
+      const acted = sitKey || len > 0 || (this.sitting.placed && !!this.walkTo) ||
+        SKILL_KEYS.some((k) => !(k === 'mouse0' && clickedThing) && (this.keys.down(k) || this.keys.pressed(k)));
+      if (this.sitting.update(this, dt, this.freeToSit(), acted)) {
+        this.goal.set(0, 0, 0);
+        this.vel.set(0, 0, 0);
+        this.steered = true;
+        this.queued = null;
+        return;
+      }
     }
     // (a giant's heavier stride under Colossus Form)
     let speed = this.stats.moveSpeed * formPace(this);
@@ -1376,7 +1371,7 @@ export class Player {
     if (this.chilledUntil > G.time) speed *= PVP.chill;
     if (bareWarrior(this)) speed *= 1 + BOLT_SWAT.pace;
     // (an AI hero's stick is the world's way: no camera turns it)
-    const yaw = this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const yaw = ROOM_HERO || this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
     // (walking of himself to a spot: along its way round what's in it, slowing as his feet can brake)
@@ -1411,7 +1406,7 @@ export class Player {
     // (as a body moves itself, pushing and braking against the ground: turning round from a run takes a braking step
     // and a push the other way, `entities/movement.ts`)
     this.goal.set(tx, 0, tz);
-    if (this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
+    if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
     this.slowForWall(this.goal);
     stepVelocity(this.vel, this.goal, dt, this.footing);
     this.steered = true;
@@ -2331,7 +2326,7 @@ export class Player {
       if (d.t >= d.dur + d.hold) { this.dashOver(d); this.vel.multiplyScalar(this.stats.moveSpeed / Math.max(1e-3, Math.hypot(d.vx, d.vz))); }
     }
     const speed = Math.hypot(this.vel.x, this.vel.z);
-    const look = lookFacing();
+    const look = ROOM_HERO ? null : lookFacing();
     // (between one attack or cast and the next, the body stays on its aim a moment rather than wheeling round to the way it
     // goes and back: held attacks while backing off or moving sideways would swing the body half round at every blow)
     // (the tavern's ale isn't fighting: held on his aim through it, he was never free to sit with a mug in hand, and E

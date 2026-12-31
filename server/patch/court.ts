@@ -8,6 +8,7 @@ export interface Court {
   plates: string[];
   banners: Record<string, [number, string, number[]]>;
   roof: number[];
+  hulls: Record<string, number[]>;
 }
 
 declare const __COURT__: Court;
@@ -23,6 +24,17 @@ function solid(vertices: string | number[]): Geometry {
 }
 
 export const buildHeadstoneGeo: typeof Crypt.buildHeadstoneGeo = () => solid(court.stone);
+
+// Only the Thornwood's fixed thicket calls this. Reuse the generated points,
+// in exactly the order the page uses for the planes, outlines and top grids.
+export const convexHull: typeof import('../../src/engine/api/index.ts').convexHull = points => {
+  const key = points[0].toArray().join();
+  const indices = court.hulls[key];
+  if (!indices) throw Error('Unmeasured collision hull');
+  const vertices = new Float32Array(indices.length * 3);
+  indices.forEach((index, i) => points[index].toArray(vertices, i * 3));
+  return new Geometry().setAttribute('position', floats(vertices, 3));
+};
 
 export function sigilPlates(tree: boolean) {
   return { back: solid(court.plates[+tree]), field: solid(court.plates[2]) };

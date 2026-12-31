@@ -225,18 +225,21 @@ export class HeroBrain {
     let best: Enemy | null = null;
     let bestScore = Infinity;
     const first = p.skillAt('mouse0')?.def;
-    const reach = first ? rangeOf(first) + 2 : Infinity;
+    const range = first ? rangeOf(first) : Infinity;
+    const reach = range + 2;
+    const strike = first?.impl === 'cleave' && this.level.picks ? strikeReach(range) : Infinity;
     for (const e of G.enemies) {
       if (!e.alive || e.spawning > 0 || e.standIn || e.ally || e.def.dummy) continue;
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       if (d > AI_HERO.sees) continue;
       let score = d;
-      // (the weakest first, and a foe a player drives, among those he can strike without walking off: a melee hero
-      // sent after the weakest across a crowd walked more than he struck)
-      if (this.level.picks && d <= reach) score -= (1 - e.life / e.maxLife) * 6 + (controlFor(e.id) ? 5 : 0);
+      // Prefer wounded and player-driven foes. After a knockback, don't chase
+      // one past a target the Warrior could hit where he stands.
+      const close = d <= strike + e.radius;
+      if (this.level.picks && close && d <= reach) score -= (1 - e.life / e.maxLife) * 6 + (controlFor(e.id) ? 5 : 0);
       // (the foe it fights now kept unless another is plainly better: re-picked at each decision by a hair, a quick
       // level's aim went from foe to foe and never settled)
-      if (e === this.foe) score -= AI_HERO.keepFoe;
+      if (e === this.foe && close) score -= AI_HERO.keepFoe;
       // (one he can shoot before one behind a prop)
       if (score < bestScore && this.cover.blocks(first, e)) score += AI_HERO.cover.behind;
       if (score < bestScore) { bestScore = score; best = e; }
@@ -417,7 +420,7 @@ export class HeroBrain {
       this.useSkill();
       if (this.held.size > 0) return;
     }
-    if (this.sight.distanceTo(foe) > rangeOf(first.def) * 1.05 + foe.radius) return;
+    if (this.sight.distanceTo(foe) > strikeReach(rangeOf(first.def)) + foe.radius) return;
     if (this.cover.blocks(first.def, foe)) return;
     this.heldShut = 0;
     // (held on till it's a Power Strike wherever it can be one, as a player's: its own key casts nothing)
@@ -537,3 +540,5 @@ export class HeroBrain {
   }
 
 }
+
+const strikeReach = (range: number) => range * 1.05;

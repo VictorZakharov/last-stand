@@ -50,6 +50,7 @@ import type { Player } from './player';
 export const SKULL_KINDS: readonly SkullKind[] = ['bomb', 'poison'];
 export { SKULL_LIGHT, type SkullKind };
 /** the skull's fall (m/s²), as the Brute's chunk's: heavier than the world's, so its arc reads as a throw */
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 const FALL = 22;
 /** the cloud's smoke, darker than its light */
 const POISON_SMOKE = 0x3f6a1c;
@@ -216,22 +217,29 @@ export function skullThrown(id: number, kind: number, ox: number, oy: number, oz
     foe.brain.beltOut = G.time + flight + (what === 'bomb' ? TWINS.bomb.fuse : TWINS.poison.life);
   }
   const radius = what === 'bomb' ? TWINS.bomb.radius : TWINS.poison.radius;
-  const mark = softDisc(what, { x: tx, z: tz }, radius, what === 'bomb' ? 'soft' : 'edge');
-  const skull = beltSkullMesh(what);
-  G.scene.add(skull);
-  const thrown = keep({
-    kind: what, by: id, at: G.time, flight, from: { x: ox, z: oz }, to: { x: tx, z: tz }, ring: mark.mesh, skull, struck: [],
+  // Combat owns all three clocks. A room has no flight path to draw or throw log to keep.
+  const view = COMBAT_VIEW ? flyArc(id, what, ox, oy, oz, tx, tz, flight, radius) : null;
+  let t = 0;
+  addEffect({
+    update(dt) {
+      t = Math.min(flight, t + dt);
+      if (COMBAT_VIEW) view!.step(t);
+      if (t < flight) return true;
+      if (COMBAT_VIEW) {
+        t = Infinity;
+        view!.thrown.landed = { x: tx, z: tz, t: G.time };
+        layDown(view!.thrown.skull, tx, tz);
+      }
+      if (what === 'bomb') bombLies(tx, tz, foe, damage, view);
+      else {
+        poisonCloud(tx, tz, foe, damage, view);
+        freeIfMissed(foe, tx, tz, radius);
+      }
+      return false;
+    },
+    dispose() { if (COMBAT_VIEW && t !== Infinity) view!.away(); },
   });
-  flyArc(thrown, skull, mark, ox, oy, oz, flight, () => {
-    thrown.landed = { x: tx, z: tz, t: G.time };
-    layDown(skull, tx, tz);
-    if (what === 'bomb') bombLies(thrown, foe, damage, mark);
-    else {
-      poisonCloud(thrown, foe, damage, mark);
-      freeIfMissed(foe, tx, tz, radius);
-    }
-  });
-  twinSounds.skullThrow();
+  if (COMBAT_VIEW) twinSounds.skullThrow();
 }
 
 // --- the soft glows on the floor --------------------------------------------------------------------------
@@ -307,123 +315,129 @@ function layDown(skull: Node, x: number, z: number): void {
   skull.userData.lying = true;
 }
 
-/** The skull on its ballistic arc to where it lands, tumbling as it flies, a faint trail of its colour, its glow on the
- *  floor there swelling in; `landed` called as it lands. */
-function flyArc(thrown: SkullThrown, skull: Node, mark: SoftDisc, ox: number, oy: number, oz: number,
-  flight: number, landed: () => void): void {
-  const { x: tx, z: tz } = thrown.to;
+/** The throw as drawn, including the lab's record. Clear it if the run ends in flight. */
+function flyArc(id: number, what: SkullKind, ox: number, oy: number, oz: number, tx: number, tz: number,
+  flight: number, radius: number) {
+  const mark = softDisc(what, { x: tx, z: tz }, radius, what === 'bomb' ? 'soft' : 'edge');
+  const skull = beltSkullMesh(what);
+  G.scene.add(skull);
+  const thrown = keep({
+    kind: what, by: id, at: G.time, flight, from: { x: ox, z: oz }, to: { x: tx, z: tz }, ring: mark.mesh, skull, struck: [],
+  });
   const ty = lyingY(tx, tz);
   const vx = (tx - ox) / flight, vz = (tz - oz) / flight, vy = (ty - oy + 0.5 * FALL * flight * flight) / flight;
   const light = SKULL_LIGHT[thrown.kind], tail = col(light, 1.2), end = col(0x200a04, 0.2);
-  const radius = thrown.kind === 'bomb' ? TWINS.bomb.radius : TWINS.poison.radius;
-  let t = 0;
   skull.position.set(ox, oy, oz);
-  addEffect({
-    update(dt) {
-      t = Math.min(flight, t + dt);
+  return {
+    thrown, mark,
+    step(t: number) {
       skull.position.set(ox + vx * t, oy + vy * t - 0.5 * FALL * t * t, oz + vz * t);
       skull.rotation.set(t * 9, Math.atan2(vx, vz), t * 3);
-      if (!import.meta.env?.FIGHT_SERVER) particles.glow.spawn({ x: skull.position.x, y: skull.position.y, z: skull.position.z, vx: -vx * 0.05, vy: 0.2, vz: -vz * 0.05,
+      particles.glow.spawn({ x: skull.position.x, y: skull.position.y, z: skull.position.z, vx: -vx * 0.05, vy: 0.2, vz: -vz * 0.05,
         life: 0.3, size: 0.3, sizeEnd: 0.05, color: tail, colorEnd: end });
       mark.glow(radius, 0.35 * Math.min(1, t / flight));
-      if (t < flight) return true;
-      t = Infinity;
-      landed();
-      return false;
     },
-    // (the effects cleared in flight, as a run ends: the skull and its glow taken with them, never left in the scene)
-    dispose() {
-      if (t === Infinity) return;
-      G.scene.remove(skull);
-      mark.away();
-    },
-  });
+    away() { G.scene.remove(skull); mark.away(); },
+  };
 }
+
+type SkullView = Pick<ReturnType<typeof flyArc>, 'thrown' | 'mark'> | null;
 
 /** Slab's bomb lying where it landed over its fuse: rocking harder and glowing hotter, its glow on the floor tightening
  *  in on it and brightening (never flashing), then its blast. */
-function bombLies(thrown: SkullThrown, foe: Enemy | null, damage: number, mark: SoftDisc): void {
+function bombLies(x: number, z: number, foe: Enemy | null, damage: number, view: SkullView): void {
+  const fuse = TWINS.bomb.fuse, radius = TWINS.bomb.radius;
+  blowMarked(x, z, x, z, radius, fuse, true);
+  const glow = COMBAT_VIEW ? fuseGlow(view!.thrown, view!.mark) : null;
+  let t = 0;
+  addEffect({
+    update(dt) {
+      t += dt;
+      if (COMBAT_VIEW) glow!.step(t);
+      if (t < fuse) return true;
+      if (COMBAT_VIEW) { t = Infinity; glow!.away(false); }
+      bombBursts(x, z, foe, damage, view);
+      return false;
+    },
+    dispose() { if (COMBAT_VIEW && t !== Infinity) glow!.away(true); },
+  });
+}
+
+function fuseGlow(thrown: SkullThrown, mark: SoftDisc) {
   const { x, z } = thrown.landed!, light = SKULL_LIGHT.bomb, skull = thrown.skull;
   const fuse = TWINS.bomb.fuse, radius = TWINS.bomb.radius;
   const y = lyingY(x, z);
   const rest = skull.rotation.clone();
   debris({ x, y, z }, { count: 4, color: 0x6a5a48, speed: 2, size: 0.12 });
-  blowMarked(x, z, x, z, radius, fuse, true);
   const closing = softDisc('bomb', { x, z }, radius, 'soft');
   // (lit from over it by a pooled light through its fuse, so the skull itself reads from the run's camera: a glow laid
   // on it hid it)
   flash({ color: light, intensity: 14, distance: radius * 2.2, life: 0.2, hold: fuse, pos: { x, y: y + 1.6, z } });
   twinSounds.fuse(fuse);
-  let t = 0;
-  addEffect({
-    update(dt) {
-      t += dt;
+  return {
+    step(t: number) {
       const hot = Math.min(1, t / fuse);
       // (its reach held soft; within it a glow drawing in on the skull, brighter as it closes)
       mark.glow(radius, 0.3 + 0.15 * hot);
       closing.glow(radius * (1 - 0.82 * hot), 0.15 + 0.6 * hot);
       skull.rotation.set(rest.x, rest.y, rest.z + Math.sin(t * (6 + hot * 8)) * 0.06 * hot);
-      if (!import.meta.env?.FIGHT_SERVER && Math.random() < 0.2 + hot * 0.5) {
+      if (Math.random() < 0.2 + hot * 0.5) {
         particles.glow.spawn({ x, y: y + 0.2, z, vx: (Math.random() - 0.5) * 1.2, vy: 1.5 + Math.random() * 1.5, vz: (Math.random() - 0.5) * 1.2,
           life: 0.5, size: 0.14, sizeEnd: 0.02, color: col(light, 3), colorEnd: col(0x401000, 0.3), gravity: 2 });
       }
-      if (t < fuse) return true;
-      t = Infinity;
-      closing.away();
-      mark.away();
-      bombBursts(thrown, foe, damage);
-      return false;
     },
-    // (the effects cleared over its fuse: it goes unburst, its skull and glows with it)
-    dispose() {
-      if (t === Infinity) return;
+    away(interrupted: boolean) {
       closing.away();
       mark.away();
+      if (!interrupted) return;
       G.scene.remove(skull);
       skull.userData.lying = false;
     },
-  });
+  };
 }
 
 /** The blast: the skull gone in a soft swell of light and a few large shards; this game's hero within its radius hurt
  *  and stunned (`stunBy`). */
-function bombBursts(thrown: SkullThrown, foe: Enemy | null, damage: number): void {
-  const { x, z } = thrown.landed!, b = TWINS.bomb, light = SKULL_LIGHT.bomb;
+function bombBursts(x: number, z: number, foe: Enemy | null, damage: number, view: SkullView): void {
+  const b = TWINS.bomb, light = SKULL_LIGHT.bomb;
   const at = new Vec3(x, groundHeight(x, z), z);
-  thrown.blast = { t: G.time };
   freeIfMissed(foe, x, z, b.radius);
-  thrown.gone = G.time;
-  G.scene.remove(thrown.skull);
-  thrown.skull.userData.lying = false;
-  const swell = softDisc('bomb', { x, z }, 0.5, 'soft');
-  let t = 0;
-  addEffect({
-    update(dt) {
-      t += dt;
-      const k = Math.min(1, t / 0.45);
-      swell.glow(0.5 + (b.radius * 1.25 - 0.5) * Math.sqrt(k), 1.1 * (1 - k));
-      return k < 1;
-    },
-    dispose: () => swell.away(),
-  });
-  groundFlash(at, { color: light, intensity: 1.4, radius: b.radius, life: 0.45 });
-  burst(new Vec3(x, at.y + 0.5, z), { count: 14, color: light, speed: 6, up: 3, life: 0.6, size: 0.5 });
-  smokePuff(at, { count: 6, color: 0x2a1a10, alpha: 0.45, size: 1.4, sizeEnd: 3.4, speed: 1.4, life: 1.2 });
-  debris(at, { count: 5, color: 0xcfc3a3, speed: 6, size: 0.3 });
-  flash({ color: light, intensity: 40, distance: b.radius * 4, life: 0.35, pos: { x, y: at.y + 1.2, z } });
-  addShake(0.45);
-  twinSounds.blast();
+  if (COMBAT_VIEW) {
+    const { thrown } = view!;
+    thrown.blast = { t: G.time };
+    thrown.gone = G.time;
+    G.scene.remove(thrown.skull);
+    thrown.skull.userData.lying = false;
+    const swell = softDisc('bomb', { x, z }, 0.5, 'soft');
+    let t = 0;
+    addEffect({
+      update(dt) {
+        t += dt;
+        const k = Math.min(1, t / 0.45);
+        swell.glow(0.5 + (b.radius * 1.25 - 0.5) * Math.sqrt(k), 1.1 * (1 - k));
+        return k < 1;
+      },
+      dispose: () => swell.away(),
+    });
+    groundFlash(at, { color: light, intensity: 1.4, radius: b.radius, life: 0.45 });
+    burst(new Vec3(x, at.y + 0.5, z), { count: 14, color: light, speed: 6, up: 3, life: 0.6, size: 0.5 });
+    smokePuff(at, { count: 6, color: 0x2a1a10, alpha: 0.45, size: 1.4, sizeEnd: 3.4, speed: 1.4, life: 1.2 });
+    debris(at, { count: 5, color: 0xcfc3a3, speed: 6, size: 0.3 });
+    flash({ color: light, intensity: 40, distance: b.radius * 4, life: 0.35, pos: { x, y: at.y + 1.2, z } });
+    addShake(0.45);
+    twinSounds.blast();
+  }
   for (const p of grounded()) {
     if (Math.hypot(p.pos.x - x, p.pos.z - z) > b.radius + p.radius) continue;
-    const from = { x: p.pos.x, z: p.pos.z };
+    const from = COMBAT_VIEW ? { x: p.pos.x, z: p.pos.z } : undefined;
     // (a raised shield turned to the blast takes it as any hit, and the stun with it)
     const raised = Boolean(p.channel?.skill.def.block);
     const taken = hurtPlayer(p, damage, 'fire', at, { foe, attack: 'bomb' });
     const shielded = raised && p.lastBlock === G.time;
     const stunned = !shielded && stunBy(p, foe);
     // (the lab reads this game's own hero's)
-    if (p === G.player) thrown.struck.push({ t: G.time, taken, from, stunned, shielded });
-    burst(p.pos, { count: 10, color: light, speed: 5, life: 0.4, size: 0.3 });
+    if (COMBAT_VIEW && p === G.player) view!.thrown.struck.push({ t: G.time, taken, from, stunned, shielded });
+    if (COMBAT_VIEW) burst(p.pos, { count: 10, color: light, speed: 5, life: 0.4, size: 0.3 });
   }
 }
 
@@ -459,25 +473,47 @@ const _gas = new Vec3();
 /** Reliquary's poison: a cloud where it landed for `poison.life` s, the skull lying in its middle breathing its gas out
  *  of its eyes and jaw, the cloud's reach a soft glow even to near its rim, denser near the skull; hurting this game's
  *  hero inside it every `poison.every` s. The skull crumbles and sinks as the cloud ends. */
-function poisonCloud(thrown: SkullThrown, foe: Enemy | null, damage: number, mark: SoftDisc): void {
-  const { x, z } = thrown.landed!, P = TWINS.poison, light = SKULL_LIGHT.poison, skull = thrown.skull;
-  const y = groundHeight(x, z);
+function poisonCloud(x: number, z: number, foe: Enemy | null, damage: number, view: SkullView): void {
+  const P = TWINS.poison;
   groundHurts(x, z, x, z, P.radius, P.life);
-  const dense = softDisc('poison', { x, z }, P.radius * 0.55, 'soft');
-  burst(new Vec3(x, y + 0.5, z), { count: 16, color: light, speed: 3.5, up: 2, life: 0.6, size: 0.35 });
-  twinSounds.poison();
+  const cloud = COMBAT_VIEW ? poisonGlow(view!.thrown, view!.mark) : null;
   const by = { foe, attack: 'poison' as const };
-  const lyingAt = skull.position.y;
   let t = 0, next = P.every;
   addEffect({
     update(dt) {
       t += dt;
+      if (COMBAT_VIEW) cloud!.step(t);
+      while (t >= next && next <= P.life) {
+        next += P.every;
+        for (const p of grounded()) {
+          if (heldByBomb(p) || Math.hypot(p.pos.x - x, p.pos.z - z) >= P.radius + p.radius * 0.5) continue;
+          const taken = hurtPlayer(p, damage, 'vitality', null, by);
+          if (COMBAT_VIEW && p === G.player) view!.thrown.struck.push({ t: G.time, taken });
+        }
+      }
+      if (t < P.life) return true;
+      if (COMBAT_VIEW) cloud!.end();
+      return false;
+    },
+    dispose() { if (COMBAT_VIEW) cloud!.away(); },
+  });
+}
+
+function poisonGlow(thrown: SkullThrown, mark: SoftDisc) {
+  const { x, z } = thrown.landed!, P = TWINS.poison, light = SKULL_LIGHT.poison, skull = thrown.skull;
+  const y = groundHeight(x, z);
+  const dense = softDisc('poison', { x, z }, P.radius * 0.55, 'soft');
+  burst(new Vec3(x, y + 0.5, z), { count: 16, color: light, speed: 3.5, up: 2, life: 0.6, size: 0.35 });
+  twinSounds.poison();
+  const lyingAt = skull.position.y;
+  return {
+    step(t: number) {
       const fade = Math.min(1, t / 0.4) * Math.min(1, Math.max(0, P.life - t));
       // (a slow breath, well under a beat a second)
       mark.glow(P.radius, fade * (0.28 + 0.05 * Math.sin(t * 2.4)));
       dense.glow(P.radius * 0.55, fade * 0.3);
       gasFrom(skull, light, fade);
-      if (!import.meta.env?.FIGHT_SERVER && Math.random() < 0.45) {
+      if (Math.random() < 0.45) {
         // (drifting gas over its reach, more of it near the skull)
         const a = Math.random() * Math.PI * 2, r = Math.pow(Math.random(), 0.8) * P.radius * 0.92;
         particles.smoke.spawn({ x: x + Math.sin(a) * r, y: y + 0.2, z: z + Math.cos(a) * r, vx: Math.sin(a) * 0.15, vy: 0.35, vz: Math.cos(a) * 0.15,
@@ -487,26 +523,18 @@ function poisonCloud(thrown: SkullThrown, foe: Enemy | null, damage: number, mar
       const sink = Math.min(1, Math.max(0, (t - (P.life - SINKS.over)) / SINKS.over));
       skull.position.y = lyingAt - SINKS.by * sink;
       skull.scale.setScalar(BELT_K * (1 - 0.35 * sink));
-      while (t >= next && next <= P.life) {
-        next += P.every;
-        for (const p of grounded()) {
-          if (heldByBomb(p) || Math.hypot(p.pos.x - x, p.pos.z - z) >= P.radius + p.radius * 0.5) continue;
-          const taken = hurtPlayer(p, damage, 'vitality', null, by);
-          if (p === G.player) thrown.struck.push({ t: G.time, taken });
-        }
-      }
-      if (t < P.life) return true;
+    },
+    end() {
       thrown.gone = G.time;
       debris({ x, y: y + 0.1, z }, { count: 4, color: 0xcfc3a3, speed: 1.5, size: 0.1 });
-      return false;
     },
-    dispose() {
+    away() {
       mark.away();
       dense.away();
       G.scene.remove(skull);
       skull.userData.lying = false;
     },
-  });
+  };
 }
 
 /** Gas let out of the poison skull's eyes and jaw, as it lies. */

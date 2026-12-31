@@ -15,6 +15,8 @@ export interface Use {
   shorthand: boolean;
   /** called as it stands: `name(...)` */
   called: boolean;
+  /** A constructed object's prototype may have to be restored even if nobody passes its constructor around. */
+  constructed: boolean;
   /** handed straight to an array's method: `rows.map(name)` */
   handed: boolean;
   /** an argument of any call: `later(name)` */
@@ -171,7 +173,9 @@ export class Names {
     if (!binding || binding.at === node) return;
     const call = parent.type === 'CallExpression' || parent.type === 'NewExpression';
     binding.uses.push({
-      node, within, written, shorthand, called: call && parent.callee === node, handed: handedOver(node, parent), given: call && parent.callee !== node,
+      node, within, written, shorthand, called: call && parent.callee === node,
+      constructed: parent.type === 'NewExpression' && parent.callee === node,
+      handed: handedOver(node, parent), given: call && parent.callee !== node,
     });
   }
 

@@ -523,23 +523,40 @@ export function slashAt(id: number, x: number, z: number, facing: number, damage
 export function stoneAt(id: number, ox: number, oy: number, oz: number, tx: number, tz: number, flight: number,
   damage: number): void {
   const foe = foeById(id), H = SENTINEL.hurl, ty = groundHeight(tx, tz);
+  // Only the landing circle deals damage. The page spins the stone on
+  // its way there. Both use the same clock and order in the effects queue.
+  const view = COMBAT_VIEW ? hurlView(foe, ox, oy, oz, tx, ty, tz, flight, H.radius) : undefined;
+  let t = 0;
+  addEffect({
+    update(dt) {
+      t = Math.min(flight, t + dt);
+      view?.move(t, dt);
+      if (t < flight) return true;
+      stoneLands(foe, tx, ty, tz, damage);
+      return false;
+    },
+    dispose: view?.dispose,
+  });
+}
+
+function hurlView(foe: Enemy | null, ox: number, oy: number, oz: number, tx: number, ty: number, tz: number,
+  flight: number, radius: number) {
   const vel = new Vec3((tx - ox) / flight, (ty - oy + 0.5 * STONE_FALL * flight * flight) / flight, (tz - oz) / flight);
   const stone = thrownStone(foe);
   stone.position.set(ox, oy, oz);
   G.scene.add(stone);
-  const ring = telegraph({ x: tx, z: tz }, H.radius, flight, DEEPSTONE_LIGHT);
+  const ring = telegraph({ x: tx, z: tz }, radius, flight, DEEPSTONE_LIGHT);
   ring.group.name = 'guardian stone warning';
-  glyphMarker({ x: tx, z: tz }, { radius: H.radius * 0.78, color: DEEPSTONE_LIGHT, intensity: 1, life: flight });
+  glyphMarker({ x: tx, z: tz }, { radius: radius * 0.78, color: DEEPSTONE_LIGHT, intensity: 1, life: flight });
   sfx.swing();
-  let t = 0, shed = 0, trail = 0;
+  let shed = 0, trail = 0;
   // Sample the arc in game time so the cold tail stays connected on slow frames.
   const ice = col(0xbafaff, 2.2), dusk = col(0x384ad0, 0.5);
-  addEffect({
-    update(dt: number) {
-      t = Math.min(flight, t + dt);
+  return {
+    move(t: number, dt: number) {
       stone.position.set(ox + vel.x * t, oy + vel.y * t - 0.5 * STONE_FALL * t * t, oz + vel.z * t);
       stone.rotation.set(t * 7, t * 4, t * 2);
-      if (COMBAT_VIEW) for (; trail <= t; trail += 1 / 55) {
+      for (; trail <= t; trail += 1 / 55) {
         particles.glow.spawn({
           x: ox + vel.x * trail, y: oy + (vel.y - 0.5 * STONE_FALL * trail) * trail, z: oz + vel.z * trail,
           vx: 0, vy: 0.12, vz: 0, life: 0.22, size: 0.32, sizeEnd: 0.035, color: ice, colorEnd: dusk, gravity: 0, drag: 0,
@@ -550,15 +567,12 @@ export function stoneAt(id: number, ox: number, oy: number, oz: number, tx: numb
         shed = 0;
         smokePuff(stone.position, { count: 1, color: STONE_DUST, alpha: 0.25, size: 0.2, sizeEnd: 0.6, speed: 0.3, life: 0.5 });
       }
-      if (t < flight) return true;
-      stoneLands(foe, tx, ty, tz, damage);
-      return false;
     },
     dispose() {
       ring.cancel();
       G.scene.remove(stone);
     },
-  });
+  };
 }
 
 /** What flies: the stone its model held (its own meshes, the model's materials: nothing to compile), or, its model

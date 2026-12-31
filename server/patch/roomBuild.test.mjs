@@ -6,15 +6,40 @@ import { inflateRawSync } from 'node:zlib';
 import { runnerImport } from 'vite';
 import fight from '../fight/whole.config.ts';
 import { minifySync } from 'rolldown/utils';
+import { liftClosures } from './closures.ts';
 import { packTables } from './packTables.ts';
 import { shareKeys } from './keys.ts';
 import { roomClass, roomSkills } from './roles.ts';
 import { quietCalls } from './quiet.ts';
 
+test('a recovery root needs an identity, a direct call alone needs none', () => {
+  const { code } = liftClosures(`var simulation = (function(exports) {
+    // src/entities/actor.ts
+    function Body() {}
+    const paint = { tint: 42 };
+    const Face = class { draw() { return 42; } };
+    const registration = later();
+    function hit() {}
+    function step() { hit(); }
+    const run = () => step();
+    function later() { run(); }
+    const timers = [later, new Body()];
+    exports.timers = timers;
+    return exports;
+  })({});`);
+  const roots = code.slice(code.lastIndexOf('bindFight('));
+  assert.match(roots, /\[Body, later\],\s*\[timers\]/);
+  assert.doesNotMatch(roots, /\b(?:hit|step|run|Face|paint|registration)\b/);
+  assert.match(code, /registration = later\(\)/);
+});
+
 test('discarded looks preserve rolls, observed values, unrelated calls and shadows', () => {
   const id = resolve(import.meta.dirname, '../../src/entities/foe.ts');
   const code = quietCalls(`
     import { sfx } from '../core/audio';
+    import { Vec3 as Point } from '../engine/api/index.ts';
+    const scratch = new Point(roll());
+    export function shadowPoint(Point) { new Point(); }
     import { burst as dust, smokePuff } from '../fx/particles.ts';
     import { flash } from '../fx/lights';
     import { lightning, shockwave, soundRing } from '../fx/effects';
@@ -35,6 +60,8 @@ test('discarded looks preserve rolls, observed values, unrelated calls and shado
   assert.deepEqual(result.errors, []);
   const calls = result.code;
   assert.match(calls, /firstRoll\(\).*secondRoll\(\)/s);
+  assert.ok(calls.includes('roll()'));
+  assert.equal(calls.split('new Point').length, 2);
   assert.doesNotMatch(calls, /dust\(point|smokePuff\(point|shockwave\(point/);
   for (const call of ['lightning(point)', 'soundRing(point,', 'burst()', 'flash({', 'dust()', 'sfx.slam()']) {
     assert.ok(calls.includes(call), call);
@@ -108,10 +135,26 @@ test('receiver names respect constructors, default arguments and nested receiver
   assert.deepEqual(result, [2, 8, 8, 44]);
 });
 
+test('frequent short and optional keys keep the receiver, null check and wire names', async () => {
+  const source = `let reads = 0;
+    const target = {pos: 1, increment() { return this.pos++; }};
+    function change(obj) {
+      ${'obj?.increment();'.repeat(26)}
+      ${'reads += target.pos;'.repeat(120)}
+    }
+    change(null); change(target);
+    export const result = [reads, JSON.stringify(target)];`;
+  const packed = shareKeys(source);
+  assert.ok(packed.length < source.replace(/\s/g, '').length);
+  assert.match(packed, /\?\.\[/);
+  const { result } = await import('data:text/javascript,' + encodeURIComponent(packed));
+  assert.deepEqual(result, [120 * 28, '{"pos":27}']);
+});
+
 test('combat leaves drawing out of the emitted room', () => {
   const room = readFileSync(new URL('./dist/server/fight.js', import.meta.url), 'utf8');
-  for (const name of ['Void Lance: portal', 'Lifethread: beam', 'deepstone beam glow',
-    'guardian slash warning', 'lane edge', 'fire core', 'fx:rings', 'arrow rain']) {
+  for (const name of ['Color: unknown colour', 'Void Lance: portal', 'Lifethread: beam', 'deepstone beam glow',
+    'guardian slash warning', 'lane edge', 'fire core', 'fx:rings', 'arrow rain', "belt skull's glow"]) {
     assert.ok(!room.includes(name), name);
   }
 });
@@ -122,12 +165,28 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
       root: fight.root, plugins: fight.plugins, resolve: fight.resolve, logLevel: 'error',
       define: { ...fight.define, 'import.meta.env.FIGHT_SERVER': String(room) },
     });
+    assert.deepEqual(module.movementTrace(), [[-0.3, 0.1], [1, -1], [-0.3, 0.1], [0.2, -0.7]]);
     const combat = module.combatTrace();
     assert.deepEqual(module.slamTrace(), {
       hooks: 0, rings: room ? 0 : 3, before: [1, 2, 1, 'ground'], after: [2, 'ground'],
-      remaining: room ? 0 : 1, last: ['ground'], end: 0,
+      remaining: room ? 0 : 1, last: ['ground'], end: 0, replaced: true,
     });
-    return combat;
+    const { skulls, hits, rolls, scheduled, live, landed } = await module.throwTrace();
+    assert.deepEqual(landed, room ? [] : [true, false]);
+    assert.equal(live, 0);
+    assert.ok(hits.length >= 3);
+    assert.equal(hits[0][0], 6); // the stone
+    assert.equal(hits[1][0], 10); // the unblocked branch
+    assert.ok(hits[2][0] > 10); // its bramble
+    assert.equal(skulls.left, 0);
+    assert.equal(skulls.live, 0);
+    assert.equal(skulls.hits.filter(([, type]) => type === 'fire').length, 1);
+    assert.equal(skulls.hits.filter(([, type]) => type === 'stun').length, 1);
+    assert.ok(skulls.hits.filter(([, type]) => type === 'vitality').length > 1);
+    assert.equal(skulls.warnings.length, 2);
+    if (room) assert.deepEqual([rolls, skulls.pictures, skulls.kept, scheduled], [0, 0, 0, 3]);
+    else assert.ok(skulls.pictures > 0 && skulls.kept > 0);
+    return { ...combat, skulls, hits };
   }
   const reference = await trace(false), room = await trace(true);
   assert.ok(reference.pictures > 0 && reference.cosmeticRolls > 0 && reference.scheduled > 0);
@@ -136,6 +195,9 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
   assert.equal(room.pictures, 0);
   assert.equal(room.live, 0);
   assert.deepEqual(room.events, reference.events);
+  assert.deepEqual(room.skulls.hits, reference.skulls.hits);
+  assert.deepEqual(room.hits, reference.hits);
+  assert.deepEqual(room.skulls.warnings, reference.skulls.warnings);
   assert.equal(room.scheduled, 0);
   assert.equal(room.cosmeticRolls, 0);
 });

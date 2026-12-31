@@ -44,6 +44,9 @@ Keep module notes alphabetical, one bullet per module with its name in backticks
 See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) and [Trials measurements](TRIALS.md) before editing lab checks for the Trials.
 
 <!-- sorted -->
+- `aiHeroFight.ts` gives each enemy the same id for its slot in every round, as in `headless/aiFights.ts`.
+  Bull Rush uses it to choose a throw. Letting ids depend on earlier fights changed the results
+  between difficulty levels and when replaying in another order. Check with `aiheroes --twice`.
 - `autoBack.ts` (#1351) triples GPU time twice for 6 s on each settled device. Time recovery until the original
   level holds with no pending trial. Ignore a step during the next 4 s window, which still contains the dip.
   Space dips 90 s apart as in waves (30 s caught a 16 s retry delay). Smaller windows swap `autoScreen` with

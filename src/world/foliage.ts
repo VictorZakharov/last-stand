@@ -93,6 +93,7 @@ const LEAF_REACH = 1.4;
  * core's facets, so the whole crown lights as one soft mass instead of a heap of flat planes.
  */
 export function canopyGeo(rng: () => number, blobs: [number, number, number, number][], cardsPerBlob: number, card: number): { core: Geometry; cards: Geometry; lumps: Geometry[]; leafLumps: Geometry[] } {
+  const room = import.meta.env?.SSR && import.meta.env.PATCH_ROOM;
   const cores: Geometry[] = [], leafLumps: Geometry[] = [];
   const cardsOf: Geometry[][] = blobs.map(() => []);
   const q = new Quat(), z = new Vec3(0, 0, 1), roll = new Quat(), n = new Vec3();
@@ -103,10 +104,16 @@ export function canopyGeo(rng: () => number, blobs: [number, number, number, num
   };
   blobs.forEach(([x, y, zz, s], bi) => {
     const core = lumpy(shapes.icosahedron(1, 1), 0.15, bi * 7 + rng()).scale(s * 0.62, s * 0.52, s * 0.62).translate(x, y, zz);
-    soft(core, x, y, zz, s);
+    if (!room) soft(core, x, y, zz, s);
     cores.push(core);
     leafLumps.push(core.clone().translate(-x, -y, -zz).scale(LEAF_REACH, LEAF_REACH, LEAF_REACH).translate(x, y, zz));
     for (let i = 0; i < cardsPerBlob; i++) {
+      // Arrows meet the expanded hull, never a card. Keep the direction,
+      // size, roll, two tilts and distance draws in order for the next blob.
+      if (room) {
+        for (let j = 0; j < 8; j++) rng();
+        continue;
+      }
       // all round, a little more on top, where the light and the camera are: a crown has no flat underside
       const d = new Vec3(rng() * 2 - 1, rng() * 2 - 0.85, rng() * 2 - 1).normalize();
       const size = card * (0.8 + rng() * 0.45) * s;
@@ -124,9 +131,10 @@ export function canopyGeo(rng: () => number, blobs: [number, number, number, num
   });
   // (the cards merged a blob's each in turn, so any share of them from the start covers every blob alike: a quality
   // level draws fewer, `thinLeaves` in world/culling.ts)
-  const cards = Array.from({ length: cardsPerBlob }, (_, i) => cardsOf.map((blob) => blob[i])).flat();
+  const cards = room ? new Geometry().setAttribute('position', floats([], 3))
+    : mergeGeometries(Array.from({ length: cardsPerBlob }, (_, i) => cardsOf.map((blob) => blob[i])).flat())!;
   // (and each blob's core alone, and swollen into its leaves: the wall meets each by its own hull, world/wall.ts)
-  return { core: mergeGeometries(cores.map((g) => g.index ? g.toNonIndexed() : g))!, cards: mergeGeometries(cards)!, lumps: cores, leafLumps };
+  return { core: mergeGeometries(cores.map((g) => g.index ? g.toNonIndexed() : g))!, cards, lumps: cores, leafLumps };
 }
 
 /** A clump of arching fern fronds, rooted at the origin, about 1 across; normals up like the ground. */

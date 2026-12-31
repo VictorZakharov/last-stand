@@ -111,7 +111,7 @@ function nodeStage(classId: string, gear = () => starterGear(classId)): MortalSt
       await step(SETTLE, nothing, nothing);
       return hero;
     },
-    spawnFoe: (kind, at, wave) => spawnEnemy(kind, at, { wave }),
+    spawnFoe: (kind, at, wave, id) => spawnEnemy(kind, at, { wave, id }),
     step,
     until: async (done, limit, what) => {
       for (let frame = 0; frame < limit; frame++) {

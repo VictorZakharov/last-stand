@@ -6,18 +6,16 @@ import { hangCagePool } from '../../src/entities/models/rootCage';
 import { NO_SIZE } from '../../src/entities/models/sculpts/bosses/rootmother/rig';
 import { inOneStep } from '../../src/entities/models/steps';
 import type { Model } from '../../src/types';
-import type { Contacts } from '../../src/headless/contacts';
+import { measuredBody } from '../../src/headless/contacts';
 
 export { BRANCH_LENGTH, NO_SIZE } from '../../src/entities/models/sculpts/bosses/rootmother/rig';
 export { STAKES, STAKE_LENGTH } from '../../src/entities/models/sculpts/bosses/stag/rig';
 
-declare const __REACHES__: Record<string, Contacts>;
-
 function build(id: string): Model {
-  const { scale, height } = __REACHES__[id];
+  const { scale, height, stakes } = measuredBody(id);
   const root = new Node(), kit = createKit();
   root.scale.setScalar(scale);
-  // Thrown branches, breakable roots and stakes are separate obstacles or projectiles.
+  // Breakable roots and stakes are separate obstacles.
   // Only the cage needs surfaces for ray tests. The other objects need positions.
   function part() {
     const node = new Node();
@@ -25,9 +23,8 @@ function build(id: string): Model {
     root.add(node);
     return node;
   }
-  const { branches, stakes } = __REACHES__[id], data = root.userData;
-  if (branches) {
-    data.thrown = Array.from({ length: branches }, part);
+  const data = root.userData;
+  if (id === 'rootmother') {
     data.cage = hangCagePool(root, new Material());
     data.burrow = { sank: part(), rises: part(), ridge: part() };
     data.bury = { dive: 0, depth: 0 };

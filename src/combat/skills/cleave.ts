@@ -78,6 +78,8 @@ interface Swing {
   /** ...and those marked as he let it go, who are among them unless they got well away */
   promised?: readonly Enemy[];
   pass?: BladePass;
+  /** A fight worker has body circles and a cut clock, but no posed blade. */
+  reached?: Enemy[];
   pending?: Contact[];
   planted?: boolean;
   landedAt?: number;
@@ -775,6 +777,8 @@ interface SweepOpts {
   /** what shows where it lands on a foe, in place of a blade's sparks (a fist's), `k` its damage's share (`scale`) */
   mark?: (e: Enemy, k: number, dealt: number, contact?: Contact, blow?: Blow) => void;
   contacts?: Contact[];
+  /** Bodies the cut already reached on this step, without a rendered contact. */
+  reached?: Enemy[];
   follow?: boolean;
   /** each foe's share of the damage by how far its edge is from his middle (m): a fist's clean hit */
   scale?: (gap: number, contact?: Contact) => number;
@@ -790,24 +794,28 @@ interface SweepOpts {
 export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, facing: number, opts: SweepOpts = {}): number {
   let hits = 0;
   const p = player.pos;
-  const foes = opts.contacts?.map(c => c.foe) ?? [];
-  if (!opts.contacts) queryFoeRadius(p.x, p.z, def.range, foes);
+  const judged = opts.reached ?? opts.contacts?.map(c => c.foe);
+  const foes = judged ?? [];
+  if (!judged) queryFoeRadius(p.x, p.z, def.range, foes);
   for (let i = 0; i < foes.length; i++) {
     const e = foes[i];
     if (!e.alive) continue;
     const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
     // (whom the weapon met is settled already: one marked that had shifted a little was dropped here, unhurt)
-    if (!opts.contacts && (d > def.range + e.radius || (opts.meets ? !opts.meets(e) : !blowMeets(def, facing, dx, dz, e.radius)))) continue;
+    if (!judged && (d > def.range + e.radius || (opts.meets ? !opts.meets(e) : !blowMeets(def, facing, dx, dz, e.radius)))) continue;
     const contact = opts.contacts?.[i];
     const swing = opts.swing ?? 1;
-    const blow = contact ? { ...bladeBlow(p, contact, swing), ...opts.way ? { dir: opts.way, rocks: opts.rocks } : {} } : opts.blow ?? { dir: swingWay(p, e.pos, swing), lift: opts.lift ?? 0.3, on: swingOn(p, e.pos, swing, e.radius) };
+    const blow: Blow = contact ? bladeBlow(p, contact, swing) : opts.blow ?? {
+      dir: swingWay(p, e.pos, swing), lift: opts.lift ?? 0.3, on: swingOn(p, e.pos, swing, e.radius),
+    };
+    if (judged && opts.way) { blow.dir = opts.way; blow.rocks = opts.rocks; }
     const k = opts.scale ? opts.scale(d - e.radius, contact) : 1;
     if (contact && k <= 0) continue;
     const sharp = opts.sharp?.(d - e.radius, e);
     const drive = contact ? opts.drive?.(contact) : undefined;
     const knock = drive === undefined ? opts.knockBy?.(d - e.radius) ?? opts.knock : (opts.knock ?? 0) * drive;
     const dealt = hitEnemy(e, def.damage * k, { by: player, skill: def, sharp, tags: def.tags, type: opts.type ?? 'physical', knock,
-      push: contact && opts.way ? blow.dir : undefined, from: p, blow, stab: opts.stab || (def.combo !== undefined && takeOpenBack(e, player)), stabbed: opts.stabbed });
+      push: judged ? opts.way : undefined, from: p, blow, stab: opts.stab || (def.combo !== undefined && takeOpenBack(e, player)), stabbed: opts.stabbed });
     opts.dealt?.(dealt);
     if (opts.mark) opts.mark(e, k, dealt, contact, blow);
     else {
@@ -906,17 +914,20 @@ function sampleCut(player: Player): boolean {
   const c = player.casting!, swing = swings.get(c.target);
   if (!swing || c.t < (c.run ?? 0)) return false;
   const chained = chains(player, c.motion), dual = c.motion?.style === 'dual' && !chained;
-  if (c.fired && (!swing.pass || c.t - c.fireAt > (c.dur - c.fireAt) * (chained ? CHAIN_LANDS_FOR : LANDS_FOR) + G.dt)) return false;
+  if (c.fired && (!(swing.pass || swing.reached) || c.t - c.fireAt > (c.dur - c.fireAt) * (chained ? CHAIN_LANDS_FOR : LANDS_FOR) + G.dt)) return false;
   // (a pair's held strike is made by the side it comes from, or by both)
   const strikes = c.motion?.style === 'dual' && c.motion.strike ? pairStrikes(c.motion.strike) : [0];
   const blades = player.model.swung, hand = dual ? (swing.side < 0 ? 1 : 0) : strikes[0];
-  const path = swing.path ??= new SwingPath();
   const single = !dual && player.gear.weapon === 'Sword' && (chained || c.motion?.style === 'single');
   const measure = single || (dual && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword') ? G.time : undefined;
-  const ready = path.track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62, measure);
-  const crossed = !dual || c.form !== DRIVE
+  // The server has no posed edge. Follow the same cut clock and targeting rules
+  // as a first-person swing before its weapon comes into view.
+  const ready = !COMBAT_VIEW || (swing.path ??= new SwingPath()).track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62, measure);
+  const crossed = !COMBAT_VIEW || !dual || c.form !== DRIVE
     || (swing.crossing ??= new SwingPath()).track(player.obj, blades?.[1 - hand], c.t, 0.46, measure);
-  const pass = swing.pass ??= new BladePass(single, single && chainLink(c.motion!) !== undefined);
+  const pass = COMBAT_VIEW ? swing.pass ??= new BladePass(single, single && chainLink(c.motion!) !== undefined) : undefined;
+  const reached = COMBAT_VIEW ? undefined : swing.reached ??= [];
+  if (reached) reached.length = 0;
   const beat = c.t < c.fireAt ? (c.t - (c.run ?? 0)) / (c.fireAt - (c.run ?? 0))
     : 1 + (c.t - c.fireAt) / (c.dur - c.fireAt);
   const def = c.skill.def as Def, held = c.motion?.strike;
@@ -954,7 +965,7 @@ function sampleCut(player: Player): boolean {
     return angleBetween(bearing(player, e.pos), mid) <= arc / 2 + side;
   };
   if (settled && !swing.due && c.t >= c.fireAt) swing.due = settle(player, def, held!, swing);
-  pass.advance(blades ?? [], beat, nearby, active, e =>
+  pass?.advance(blades ?? [], beat, nearby, active, e =>
     inArc(e) && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85),
     swing.stroke && swing.foe ? { plan: swing.stroke, foe: swing.foe, time: c.t - (c.run ?? 0) } : undefined);
   // The chain lands on its strike on every foe before him: whether the edge met the body by then turned on the
@@ -962,55 +973,57 @@ function sampleCut(player: Player): boolean {
   // (a pair's likewise on those of ordinary build: two maces went by three skeletons, eight blows of twelve)
   // (each as the weapon comes to it: all at once, a cut read as a burst with a swing drawn over it)
   // (a thrust as its point goes in: at arm's length a golem had the sword right through it for ten frames, unhurt)
-  const pointIn = c.motion?.strike === 'poke' && beat > (c.motion.style === 'dual' ? PAIR_THRUSTS : THRUSTS) && !!swing.foe && isIn(swing.foe, blades?.[hand]);
+  const pointIn = COMBAT_VIEW && c.motion?.strike === 'poke' && beat > (c.motion.style === 'dual' ? PAIR_THRUSTS : THRUSTS) && !!swing.foe && isIn(swing.foe, blades?.[hand]);
   // (a cut likewise as its edge goes in, as others see it: a golem's side is met before its middle, and it stood with the
   // blade across it for three frames, then answered as the blade came back)
-  const cutIn = !player.eyes && c.motion?.strike !== 'poke' && beat > CUTS_IN && !!swing.foe && edgeIn(swing.foe, blades?.[hand]);
+  const cutIn = COMBAT_VIEW && !player.eyes && c.motion?.strike !== 'poke' && beat > CUTS_IN && !!swing.foe && edgeIn(swing.foe, blades?.[hand]);
   // (and one the weapon goes by on its way to the first is hurt as it's passed, as others see it: made to wait for the beat,
   // a maul's was two frames gone from it)
   // (through his own eyes by where his weapon is seen: by the clock, those beside the first were hurt a metre from it)
-  const seen = player.eyes && chained && across && swing.seen !== undefined
+  const seen = COMBAT_VIEW && player.eyes && chained && across && swing.seen !== undefined
     ? headSeen(cutKind(c.motion!), swing.seen, !!player.gear.twoHanded, swing.aside ?? 0) + delta(lookingTo(), player.facing) : undefined;
   if (settled && !swing.due && cutIn) swing.due = settle(player, def, held!, swing);
   const lands = c.t >= c.fireAt || pointIn || cutIn, passes = across && (!player.eyes || seen !== undefined || dual) && beat > PASSES_FROM;
-  if ((chained || dual) && (lands || passes)) {
+  if (c.motion && (chained || dual || !COMBAT_VIEW) && (lands || passes)) {
     const struck = swing.struck ??= new Set();
     const s = Math.sin(player.facing), k = Math.cos(player.facing), side = cutsRight(c.motion!) ? -1 : 1;
     const way = c.motion!.cut === 'overhead' ? new Vec3(s * 0.4, -1, k * 0.4) : new Vec3(k * side + s * 0.4, 0, -s * side + k * 0.4);
     const sweeps = c.motion!.cut === 'overhead' || c.motion!.strike === 'poke' || c.motion!.strike === 'under' ? 0 : side;
     for (const e of nearby) {
-      if (struck.has(e)) continue;
+      if (struck.has(e) || (!COMBAT_VIEW && (!e.alive || e.spawning || e.buried || e.ally))) continue;
       const on = sweeps * delta(bearing(player, e.pos), player.facing);
       // (by the head itself, as others see it: by the clock, a maul held up in the first foe hurt the next a head's swing
       // before it got there. Before his own eyes it's by the clock, his arms not in the view yet)
       // (a pair's too: made to wait for its landing, one it had gone by was hurt with the axe four frames gone)
-      const goneBy = (player.eyes && seen === undefined) || comeTo(player, e, sweeps, blades?.[hand], PASSES_LEAD, seen);
+      const byClock = !COMBAT_VIEW || (player.eyes && seen === undefined);
+      const goneBy = byClock || comeTo(player, e, sweeps, blades?.[hand], PASSES_LEAD, seen);
       if (!lands && (e === swing.foe || on >= 0 || !goneBy)) continue;
       const since = c.t - c.fireAt, last = (c.dur - c.fireAt) * CHAIN_LANDS_FOR - 2 * G.dt;
       // (the first too: slowed in the one beside it, a maul was four frames short of the foe it was aimed at as that was hurt)
       // (through his own eyes too: held up in the one on his left, a greatsword was still there as the one ahead was hurt)
-      const comes = chained && !!sweeps && (!player.eyes || seen !== undefined);
+      const comes = chained && !!sweeps && !byClock;
       // (one gone by on the way to the first has had it by now: told to wait by the clock too, a maul's went through it unfelt)
-      const waits = !lands ? false : (comes && e === swing.foe) || (chained && (!player.eyes || seen !== undefined) && on > 0 && e !== swing.foe)
+      const waits = !lands ? false : (comes && e === swing.foe) || (chained && !byClock && on > 0 && e !== swing.foe)
         ? since < last && !comeTo(player, e, sweeps, blades?.[hand], e === swing.foe ? 0 : seen === undefined ? ENDS_LEAD : SEEN_LEAD, seen)
         : since < on / (player.gear.twoHanded ? SWEPT.great : SWEPT.light);
       if (waits && (e !== swing.foe || comes)) continue;
       // (and only with the weapon at it, whoever stands in the arc: as he turned back, one the axe had left behind came into
       // it and was hurt with the axe two metres off on his other side)
       // (a Power Strike's takes in all that was shown before it was let go, its light reaching past the blade)
-      if (e !== swing.foe && !player.eyes && !settled && !isBy(player, e, blades?.[hand])) continue;
+      if (COMBAT_VIEW && e !== swing.foe && !player.eyes && !settled && !isBy(player, e, blades?.[hand])) continue;
       // (and wherever it is as the weapon goes through it: a greatsword's return began in one left just out of its arc)
       // (through the eyes too: left to where the blades met the body, one tap in five passed a dummy he stood before)
-      if ((settled || gapTo(player, e) <= (held === 'poke' ? POKE_LANDS : CHAIN_LANDS) + furtherBy(player)) && (inArc(e) || (passes && !player.eyes && isBy(player, e, blades?.[hand])))
+      if ((settled || gapTo(player, e) <= (held === 'poke' ? POKE_LANDS : CHAIN_LANDS) + furtherBy(player)) && (inArc(e) || (COMBAT_VIEW && passes && !player.eyes && isBy(player, e, blades?.[hand])))
           && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85)) {
         const name = (hand ? player.gear.offWeapon : player.gear.weapon) ?? undefined;
         struck.add(e);
-        pass.land(e, blades?.[hand], way, name, hand, dual ? WHOLE[name ?? ''] ?? 0 : 0);
+        if (reached) reached.push(e);
+        else pass?.land(e, blades?.[hand], way, name, hand, dual ? WHOLE[name ?? ''] ?? 0 : 0);
       }
     }
   }
   nearby.length = 0;
-  return pass.contacts.length > 0 || (!c.fired && c.t >= c.fireAt && (chained || (ready && crossed)));
+  return !!(reached?.length || pass?.contacts.length) || (!c.fired && c.t >= c.fireAt && (chained || (ready && crossed)));
 }
 
 /** Whether a cut goes to his right. (A pair's tapped cuts go to either side by turns, whichever cut of the chain each is.) */
@@ -1345,12 +1358,19 @@ const skill: InstantSkill = {
       // The partner's pose may reach the victim just before the fire
       // message. Keep only visual contacts until the swing is confirmed.
       if (sampleCut(player) && swing.pass?.contacts.length) (swing.pending ??= []).push(...swing.pass.contacts);
-    } else if (swing.pass && c.fired && sampleCut(player)) {
+    } else if ((swing.pass || swing.reached) && c.fired && sampleCut(player)) {
       deliver(player, c.skill.def, c.form, true);
     }
   },
   pose(player, _def, action) {
     const c = player.casting!, swing = swings.get(c.target);
+    // Recovery affects the next windup, including when a room drives the hero.
+    // A held pair can still become a tap until its brace is shown.
+    const unsure = c.motion?.style === 'dual' && !!c.brace && player.driven && !c.brace.shown && !c.motion.strike;
+    const chained = !unsure && chains(player, c.motion);
+    const recovering = swing && c.motion && (chained || (player.gear.weapon === 'Sword' && c.motion.style === 'single'));
+    if (recovering && (!player.eyes || chained)) swordRecovery.set(player, G.time + 0.3);
+    if (!COMBAT_VIEW) return;
     const chop = downward(player, c.form);
     const heavy = chop || c.form === WHEEL, great = player.gear.twoHanded;
     if (chop) action.name = 'chop';
@@ -1364,12 +1384,11 @@ const skill: InstantSkill = {
       if (!action.undecided) c.begun = true;
       // (a pair's press may yet be a tap, whose cut is its own: raised for a few frames and dropped, both arms jumped. Through
       // the eyes it stays where its own cut has it: an overhead pressed in its raise lost its right weapon for three frames)
-      const unsure = c.motion.style === 'dual' && !!c.brace && player.driven && !c.brace.shown && !c.motion.strike;
-      if (!player.eyes || (chains(player, c.motion) && !unsure)) {
+      if (!player.eyes || chained) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         action.cleave.releasing = swing?.releasing;
         action.cleave.brace = c.brace;
-        const chained = action.cleave.chained = !unsure && chains(player, c.motion);
+        action.cleave.chained = chained;
         // (its overhead is a cut like the others, with none of Power Strike's end: held there, his arm turned over as it let go)
         if (chained && (player.eyes || !player.sword)) action.name = 'swing';
         // (read once, as the cut begins: his lunge and his foot's place are both set by it)
@@ -1378,11 +1397,10 @@ const skill: InstantSkill = {
           swing.room = foe ? clamp((Math.hypot(foe.pos.x - player.pos.x, foe.pos.z - player.pos.z) - 0.85 - bulk(foe) - 2 * standsOff(player, foe)) / 0.6, 0, 1) : 1;
         }
         action.cleave.room = swing?.room;
-        if (swing && (chained || (player.gear.weapon === 'Sword' && c.motion.style === 'single'))) {
-          swordRecovery.set(player, G.time + 0.3);
+        if (recovering) {
           action.cleave.response = swing.response = {};
           action.cleave.stroke = swing.stroke?.at(c.t - run, false, chainLink(c.motion));
-          if (COMBAT_VIEW && swing.stroke && !chains(player, c.motion) && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
+          if (swing.stroke && !chains(player, c.motion) && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
           // (the chain's arm drives on through: giving at the first graze, it threw the overhead's blade back up as it fell)
           if (swing.stroke && swing.pass?.pressure && !chains(player, c.motion)) {
             const load = Math.min(1, swing.pass.pressure / 0.055);
@@ -1393,20 +1411,18 @@ const skill: InstantSkill = {
           action.cleave.response = swing.response ??= {};
         }
         // Only the drawn arm fits around its neighbours. The room's hero has a tip and a palm.
-        if (COMBAT_VIEW) {
-          nearby.length = 0;
-          queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
-          // (one flying is off the blade already: his arm was fitted round it as it rose, and the tip flicked up 20 cm for a frame)
-          const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
-          // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
-          // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
-          action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
-          // During the close opener resolve against the posed rig. The
-          // navigation capsule extends well past the lower chest.
-          action.cleave.bodies = witnesses.filter(e => !(action.cleave?.stroke || pairCuts(player, e, c.motion) || chains(player, c.motion)) || e !== swing?.foe)
-            .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
-          nearby.length = 0;
-        }
+        nearby.length = 0;
+        queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
+        // (one flying is off the blade already: his arm was fitted round it as it rose, and the tip flicked up 20 cm for a frame)
+        const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
+        // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
+        // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
+        action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
+        // During the close opener resolve against the posed rig. The
+        // navigation capsule extends well past the lower chest.
+        action.cleave.bodies = witnesses.filter(e => !(action.cleave?.stroke || pairCuts(player, e, c.motion) || chains(player, c.motion)) || e !== swing?.foe)
+          .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
+        nearby.length = 0;
         const turn = turns.get(player);
         const step = turn?.at === G.time && !(chained && c.motion.style === 'dual') ? turn.step : undefined;
         if (step) action.cleave.pivot = step;
@@ -1596,6 +1612,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
   const hits = sweep(player, blow, middle, {
     stab: deep(strike), stabbed: peak ? POWER.each.back : undefined,
     contacts: (!player.driven && !follow ? stroke?.pending : stroke?.pass?.contacts) ?? [],
+    reached: stroke?.reached,
     follow,
     knock: (peak ? powerBlow(player, strike).knock : (cut.knock ?? 0) * power) * (strong && !maul ? OPENED.push : deep(strike) ? OPENED.stab : 1), swing, lift: strike === 'under' ? 1.1 : heavy ? 0.56 : 0.23,
     scale: (_gap, edge) => {
@@ -1663,7 +1680,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
             : dealt > 0 && strong && open(e, player, strike === 'left' ? -1 : 1) ? 1 : dealt > 0 ? stagger(e, player, form === DRIVE || form === WHEEL, force) : 0;
           if (peak && dealt > 0) stopWindup(player, e);
           const weight = (deep(strike) ? OPENED.stab : 1) * (heavy ? paired ? 1.6 : player.gear.twoHanded ? 2 : 1.6 : maul || mace ? 1.15 : paired ? 0.9 : 1) * (0.88 + 0.22 * pressure);
-          const way = (edge && (blow?.rocks ?? blow?.dir)) ?? swingWay(p, e.pos, chop ? 0 : swing, 0.85, chop ? 1 : 0.6);
+          const way = ((edge || stroke?.reached) && (blow?.rocks ?? blow?.dir)) ?? swingWay(p, e.pos, chop ? 0 : swing, 0.85, chop ? 1 : 0.6);
           // The head can already be deflected by the moving arm on
           // the contact frame. Start the check along the incoming arc.
           const incoming = !chop && edge?.posed && edge.name === 'Mace'

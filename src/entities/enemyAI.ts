@@ -53,7 +53,9 @@ let _byIdAt = -1;
 export function enemyById(id: number): Enemy | undefined {
   const cached = _byId.get(id);
   if (cached && !cached.removed) return cached;
-  if (_byIdAt !== G.time || _byId.size > G.enemies.length * 2 + 64) {
+  // A fresh fight can reuse both the id and the clock of the last lookup.
+  // A disposed entry never proves the replacement is absent this frame.
+  if (cached || _byIdAt !== G.time || _byId.size > G.enemies.length * 2 + 64) {
     _byId.clear();
     const list = G.enemies;
     for (let i = 0; i < list.length; i++) {
