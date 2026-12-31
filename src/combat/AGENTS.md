@@ -38,7 +38,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `damage.ts`: the yard's fence holds harm (#1193): in the lobby's village nothing past its fade band takes damage, daze, root or carry from a lobby cast (`hitEnemy`, `dazeEnemy`, `rootEnemy`, `carryEnemy` gated by `game/yardBounds.ts`), a backstop over every skill's own containment.
 - `dangers.ts`: what is marked or burns on the floor, noted by the effect that draws it, for the AI heroes to keep out of
   (`docs/agents/versus.md`). A new telegraph, pool, fire or cloud that hurts a hero notes itself there; `enemyAI`'s `tele`
-  fx does it for every ring sent that way.
+  fx does it for every ring sent that way. Keep a slam's owner on the active danger and the ring on the
+  page alone. Death, daze and interruptions remove all that attacker's slams, leaving other attacks and
+  floor hazards intact. A callback per slam on the foe kept every expired ring until the foe died.
 - `heldStrikes.ts` picks the Warrior's held strike (pull, look, drag, step) and times its pose: read [`docs/agents/warrior-strikes.md`](../../docs/agents/warrior-strikes.md) before changing his swings, their hits or their trails.
 - `hitMost.ts`: the most a hero's hit on a foe can deal (#1058): his class's biggest skill base (`skillMost`: its damage or two-handed damage, every Frenzy stack it can spend with a leap's slam, a drawn shot's full-draw bonus) by his stats, at the roll's top, a crit, the strongest mark and the foe's weak spot, times `LEGAL.hitHeadroom` (1.5). A co-op host or the fight server deals a guest's reported hit up to it (`onGuestHits`); a guest whose gear it doesn't know (an older host told the server nothing) is not bounded. A new way a skill scales its base past these fields must be added to `skillMost`: `npm run lab -- legal --class <hero>` casts every skill the hero can and fails a hit over the bound without its headroom (the largest now: Lancewood Shot's, 62%).
 - `numbersAhead.ts`: the numbers the hero's own blows show are painted in the lobby, a step a frame, the first under

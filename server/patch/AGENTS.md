@@ -101,6 +101,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   the next checkpoint reuses that scratch space. Only the complete string goes into the durable save.
   New records in the same capture can share their ordered key list and signature after matching every
   key and the constructor. The mutable fields and references belong to each object separately.
+  A cached row number is valid only when the current queue already holds that exact object at that
+  index. Array rows are scratch too. Refresh every reference and truncate lists that shrank.
   `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.
   A body is built again from its kind, so each must build alike. Keep decorative motes off the room's random stream.
   AI heroes stand in the arena's part, their nodes written down as they move

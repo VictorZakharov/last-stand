@@ -123,7 +123,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   tick series for deadlines and the whole recovery for startup, arena and input replay. A heap delta alone
   misses allocations reclaimed during the call. Include the V8 collections, and keep external buffers and
   peak RSS separate. `--deadlines` counts every combat tick including input. The eight slowest are
-  diagnostics only. Never apply a warm-up period or subtract a throttling pause from the deadline count.
+  diagnostics only. The CPU count is a subset of elapsed misses and includes inputs and the entire step.
+  With `--poses`, decode and count checkpoint layouts after the clock stops. Never apply a warm-up
+  period or subtract a throttling pause from the deadline count.
 - `pictureHold.mjs`: `ui` keeps no picture in memory: each state's come one a message (`picturedCommand`), and each
   is put on disk as it comes (the session's `pictures`, under `out/tmp`), moved to `out/ui` as the run is written, and
   read back only to be compared. A film's sent at once at `--screens 1920x1080@1` were past Node's longest string, and
