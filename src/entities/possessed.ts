@@ -7,9 +7,8 @@
 // A lure draws it no more, and the Rust swarm's fast path never takes it (`Enemy.updatePreWasm`).
 import { G } from '../state';
 import { AI } from './enemyAI';
-import { energyOf, fillEnergy, makeMove, movesOf, ownFrame } from './foeMoves';
+import { aimedHero, energyOf, fillEnergy, makeMove, movesOf, ownFrame } from './foeMoves';
 import type { Enemy } from './enemy';
-import type { Player } from './player';
 
 /** A possessed foe's player's controls: his steering (unit, the world's x and z), his aim on the floor, attack held. */
 export interface Control {
@@ -24,9 +23,6 @@ export interface Control {
   /** when they were last heard (game time) */
   heard: number;
 }
-
-/** how far from the aim a hero may stand and still be the one attacked (m, past his body) */
-const AIM_NEAR = 6;
 
 /** every possessed foe by id, on the game that simulates the fight */
 const controls = new Map<number, Control>();
@@ -51,17 +47,6 @@ export const moveMade = { tell: (_e: Enemy, _move: number, _every: number, _ener
 /** Foe `id` let go: its own AI again. */
 export function letGoOf(id: number): void { controls.delete(id); }
 
-/** The hero in the fight nearest the aim (x, z), within `AIM_NEAR` past his body, or null. */
-function aimedHero(x: number, z: number): Player | null {
-  let best: Player | null = null, bd = Infinity;
-  for (const p of G.players) {
-    if (!p.active) continue;
-    const d = Math.hypot(p.pos.x - x, p.pos.z - z) - p.radius;
-    if (d < bd) { bd = d; best = p; }
-  }
-  return bd <= AIM_NEAR ? best : null;
-}
-
 /**
  * A frame of foe `e`'s mind, where the fight is simulated: false if no player drives it (its own AI thinks), else
  * driven here by its player's controls, as `Enemy.tickAi` would have it think.
@@ -70,17 +55,16 @@ export function drive(e: Enemy, dt: number): boolean {
   const c = controls.get(e.id);
   if (!c) return false;
   if (ownFrame(e, dt)) return true;
-  const hero = aimedHero(c.ax, c.az);
   const moves = movesOf(e).length > 0;
-  const byAI = !moves && c.move === 0 && !!hero;
-  if (byAI) {
+  const hero = !moves && c.move === 0 ? aimedHero(c.ax, c.az) : null;
+  if (hero) {
     e.target = hero;
     AI[e.def.ai](e, dt);
   } else if (moves && c.move >= 0) {
-    const every = makeMove(e, c.move, { x: c.ax, z: c.az, hero });
+    const every = makeMove(e, c.move, c);
     if (every !== null) moveMade.tell(e, c.move, every, energyOf(e));
   }
-  if (!byAI && !e.action) {
+  if (!hero && !e.action) {
     // (turned to the aim, or to where it walks with none)
     const ax = c.ax - e.pos.x, az = c.az - e.pos.z;
     if (ax * ax + az * az > 0.04) e.faceTo(c.ax, c.az);
@@ -91,6 +75,6 @@ export function drive(e: Enemy, dt: number): boolean {
   if (steer > 0.05) {
     const k = Math.min(1, steer) / steer;
     e.desired.set(c.mx * k * e.speed, 0, c.mz * k * e.speed);
-  } else if (!byAI) e.desired.set(0, 0, 0);
+  } else if (!hero) e.desired.set(0, 0, 0);
   return true;
 }

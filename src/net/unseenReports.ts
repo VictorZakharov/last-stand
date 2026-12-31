@@ -10,13 +10,32 @@ const UNREAD = new Set(['t', 'x', 'z', 'vx', 'vz', 'f', 'ax', 'az', 'e', 'l']);
 
 export class UnseenReports {
   private said = '';
+  private last?: [string, unknown][];
+
+  /** Most 20 Hz reports change only fields nobody reads. Compare the previous wire order directly.
+   * A nested value can change in place, so always compare its serialized contents. */
+  private unchanged(state: Record<string, unknown>): boolean {
+    if (!this.last) return false;
+    let i = 0;
+    for (const key in state) {
+      if (UNREAD.has(key) || !Object.hasOwn(state, key)) continue;
+      const pair = this.last[i++];
+      if (!pair || pair[0] !== key || pair[1] !== state[key]) return false;
+    }
+    return i === this.last.length;
+  }
   private at = -Infinity;
 
   /** Whether `state`, due now at `now` (ms), goes out. */
   due(state: object, now: number): boolean {
-    const says = JSON.stringify(Object.entries(state).filter(([field]) => !UNREAD.has(field)));
-    if (says === this.said && now - this.at < UNSEEN_MS) return false;
-    this.said = says;
+    if (!this.said || !this.unchanged(state as Record<string, unknown>)) {
+      const fields = Object.entries(state).filter(([key]) => !UNREAD.has(key));
+      const says = JSON.stringify(fields);
+      this.last = fields.some(([, v]) => v !== null && typeof v === 'object') ? undefined : fields;
+      const changed = this.said !== says;
+      this.said = says;
+      if (!changed && now - this.at < UNSEEN_MS) return false;
+    } else if (now - this.at < UNSEEN_MS) return false;
     this.at = now;
     return true;
   }
@@ -24,6 +43,7 @@ export class UnseenReports {
   /** Seen again: the next report unseen goes out at once. */
   reset(): void {
     this.said = '';
+    this.last = undefined;
     this.at = -Infinity;
   }
 }

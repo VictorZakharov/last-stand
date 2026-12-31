@@ -137,6 +137,7 @@ export function* nameArena(slice = 6000): Generator<void> {
   moving = [];
   bodies = new WeakMap();
   records = new WeakMap();
+  priorSize = 0;
   rowHint = new WeakMap();
   arrayRows = new WeakMap();
   const waiting: unknown[] = [...values, ...holders];
@@ -261,13 +262,19 @@ let records = new WeakMap<Thing, RecordState>();
 // current queue. Neither table keeps dead combat objects alive between captures.
 let rowHint = new WeakMap<Thing, number>();
 let arrayRows = new WeakMap<Thing, Cell[]>();
+// Size the two work lists from the last fight snapshot. Never keep the queue itself alive.
+let priorSize = 0;
 const missing: Cell[] = [];
 const links: Cell[][] = [], arenaLinks: Cell[][] = [];
 
 class Freezer {
-  readonly out: Frozen<Cell[] | Fields> = { shapes: [], rows: [], changed: [], lets: [], weak: [] };
+  readonly out: Frozen<Cell[] | Fields> = {
+    shapes: [], rows: new Array(priorSize), changed: [], lets: [], weak: [],
+  };
   readonly problems: string[] = [];
-  private readonly queue: Thing[] = [];
+  private readonly queue: Thing[] = new Array(priorSize);
+  private queued = 0;
+  private written = 0;
   private readonly shapeOf = new Map<string, number>();
   private readonly recent: RecordState[] = [];
   /** what each thing was met in, for a problem's report */
@@ -304,19 +311,20 @@ class Freezer {
   private row(thing: Thing): number {
     const prior = rowHint.get(thing);
     if (prior !== undefined && this.queue[prior] === thing) return prior;
-    const row = this.queue.length;
+    const row = this.queued++;
     if (row !== prior) rowHint.set(thing, row);
-    this.queue.push(thing);
+    this.queue[row] = thing;
     if (names.length) this.from.set(thing, this.at);
     return row;
   }
 
   /** Everything met and not yet written, written. */
   private drain(): void {
-    for (let i = this.out.rows.length; i < this.queue.length; i++) {
+    while (this.written < this.queued) {
+      const i = this.written++;
       const thing = this.queue[i];
       if (names.length) this.at = `${this.from.get(thing)} > ${(thing as { constructor?: { name: string } }).constructor?.name}`;
-      this.out.rows.push(this.write(thing));
+      this.out.rows[i] = this.write(thing);
     }
   }
 
@@ -426,18 +434,21 @@ class Freezer {
     const model = body.parts[0] as Model, root = model.root;
     const parts: Cell[] = [], nodes: Cell[] = [];
     // (what one the pass left as it was holds is out of sight, and so out of the save)
-    for (const part of body.parts) {
+    for (let i = 0; i < body.parts.length; i++) {
+      const part = body.parts[i];
       if (typeof part !== 'function' || (part as Made).held) continue;
       this.problems.push(`${body.kind}: a function that doesn't say what it holds: ${String(part).slice(0, 80)}`);
     }
-    for (const was of body.kept) {
+    for (let i = 0; i < body.kept.length; i++) {
+      const was = body.kept[i];
       const now = this.content(was);
       if (now) parts.push(was.at, now);
     }
-    body.nodes.forEach(({ node, was }, i) => {
+    for (let i = 0; i < body.nodes.length; i++) {
+      const { node, was } = body.nodes[i];
       const now = this.moved(node, was);
       if (now) nodes.push(i, now);
-    });
+    }
     return ['b', body.kind, this.cell(root.parent), parts, nodes];
   }
 
@@ -499,17 +510,21 @@ class Freezer {
       say(names[0], i / 2);
       out.lets.push(this.cell(lets[i]()));
     }
-    for (const was of kept) {
+    for (let i = 0; i < kept.length; i++) {
+      const was = kept[i];
       if (names.length) this.at = arenaNames.get(was.thing)!;
       const now = this.content(was);
-      if (now) out.changed.push([was.at, ...now]);
+      if (now) { now.unshift(was.at); out.changed.push(now); }
     }
-    for (const { node, at, was } of moving) {
+    for (let i = 0; i < moving.length; i++) {
+      const { node, at, was } = moving[i];
       const now = this.moved(node, was);
-      if (now) out.changed.push([at, ...now]);
+      if (now) { now.unshift(at); out.changed.push(now); }
     }
     this.drain();
     this.writeWeak();
+    out.rows.length = this.queued;
+    priorSize = this.queued;
     return out;
   }
 
@@ -517,7 +532,7 @@ class Freezer {
   private writeWeak(): void {
     const rows: Cell[][] = [];
     // Drain immediately, in key then holder order. A weak value may itself bring another key into reach.
-    for (let i = -kept.length; i < this.queue.length; i++) {
+    for (let i = -kept.length; i < this.queued; i++) {
       const key = i < 0 ? kept[kept.length + i].thing : this.queue[i];
       const list = weakKeys.get(key);
       if (!list || typeof key !== 'object' || !keysOf(key).length) continue;

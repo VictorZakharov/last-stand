@@ -70,10 +70,16 @@ function report(name, result) {
     lines.push(`  ${lateWrites} of ${writes} commit ticks over budget. Quota throttles in combat: ${throttles}.`);
     const { lateCaptures, capture } = result.paced;
     if (capture.count) lines.push(`  ${lateCaptures} of ${capture.count} capture ticks over budget.`);
-    for (const { tick, ms, inputWall, input, work, phase, save, wrote } of result.paced.slow) {
+    for (const sample of result.paced.slow) {
+      const { tick, ms, inputWall, input, work, phase, save, wrote, pause, wall, collections } = sample;
       lines.push(`  Tick ${tick} took ${ms.toFixed(2)} ms (${inputWall.toFixed(2)} input).`
         + ` CPU ${input.toFixed(2)} input, ${(work - save).toFixed(2)} step, ${save.toFixed(2)} ${phase}.`
         + (wrote ? ' Checkpoint committed.' : ''));
+      if (pause) {
+        const wait = pause.wait === null ? 'unknown' : pause.wait.toFixed(2) + ' ms';
+        lines.push(`    Tick window: scheduler wait ${wait}, quota throttles ${pause.quota ?? 'unknown'}.`
+          + (wall === undefined ? '' : ` ${phase} elapsed ${wall.toFixed(2)} ms, GC events ${collections}.`));
+      }
     }
   }
   if (result.rows) lines.push('  Largest checkpoint by field count: ' + result.rows);
@@ -96,6 +102,7 @@ export default {
   help: 'build the optional Patch server and time its handlers locally in a cold process per room',
   options: {
     ai: { kind: 'switch', help: 'four AI heroes a group, played by the server, against the room\'s 64 mob players' },
+    allocations: { kind: 'switch', help: 'sample native combat allocations into out/profile' },
     active: { kind: 'switch', help: 'every player moves, strikes or steers a possessed foe at the game\'s send rate' },
     built: { kind: 'text', usage: 'folder', help: 'use a saved build containing room.js, skipping the server build' },
     unseen: { kind: 'switch', help: 'with --active, send hidden heroes less often but steer at full rate' },
@@ -132,12 +139,16 @@ export default {
     profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per room under out/profile' },
     recover: { kind: 'switch', help: 'then restart in a fresh process and compare the next second' },
     seconds: { kind: 'number', usage: 'n', help: 'how long it is fought (10 seconds, 20 with --full)' },
+    stalls: { kind: 'switch', help: 'sample Linux scheduler and quota counters around each Docker tick' },
     wave: { kind: 'number', usage: 'n', help: 'the wave fought (1, or 119 with --full)' },
   },
   async run(options) {
     const { biome, groups, profile, recover, player, part, built, unseen, poses, full, docker } = options;
     let { ai, wave, seconds, active } = options;
-    const { core, cpus, deadlines, period, pool } = options;
+    const { allocations, core, cpus, deadlines, period, pool, stalls } = options;
+    if (allocations && (docker || player || profile || built)) {
+      throw Error('--allocations needs a fresh native room without --docker, --player, --profile or --built');
+    }
     if (pool !== undefined && (!docker || !Number.isInteger(pool) || pool < 1 || pool > 16)) {
       throw Error('--pool requires --docker and 1 to 16 background workers');
     }
@@ -148,6 +159,7 @@ export default {
     if (core !== undefined && (!docker || !Number.isSafeInteger(core) || core < 0 || (cpus ?? 1) !== 1)) {
       throw Error('--core requires --docker, a nonnegative logical CPU and a one-CPU quota');
     }
+    if (stalls && !docker) throw Error('--stalls requires --docker');
     if (deadlines && !docker) throw Error('--deadlines requires --docker');
     if (cpus !== undefined && (!docker || !Number.isFinite(cpus) || cpus <= 0)) {
       throw Error('--cpus requires --docker and a positive CPU quota');
@@ -175,7 +187,7 @@ export default {
         {
           cwd: REPO,
           timeout: 60000,
-          env: { ...process.env, FIGHT_READABLE: profile ? '1' : '0' },
+          env: { ...process.env, FIGHT_READABLE: profile || allocations ? '1' : '0' },
         }
       );
     const { pathToFileURL } = await import('node:url');
@@ -196,7 +208,13 @@ export default {
             `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`,
           ]
         : [];
-      const plan = { groups: room.groups, seconds, active, recover, unseen, entry, poses };
+      const heap = allocations && join(OUT, 'profile', `patch-${room.name.replace(' ', '-')}.heapprofile`);
+      if (heap) {
+        const { mkdir } = await import('node:fs/promises');
+        await mkdir(join(OUT, 'profile'), { recursive: true });
+        console.log('Sampling a readable build. Ignore timings here. Heap profile: ' + heap);
+      }
+      const plan = { heap, groups: room.groups, seconds, active, recover, unseen, entry, poses, stalls };
       let result;
       if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus, { core, period, pool });
       else {

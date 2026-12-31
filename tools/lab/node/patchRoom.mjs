@@ -7,10 +7,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { unpack } from '../../../server/patch/pack.ts';
 import { PatchLoad, TICK_RATE, checkpointRows, poseCounts } from './patchLoad.mjs';
-import { costs, measuredRoom, timing } from './patchMeasure.mjs';
+import { costs, measuredRoom, pauses, pressure, timing } from './patchMeasure.mjs';
 
 const input = process.argv[2] === '-' ? readFileSync(0, 'utf8') : process.argv[2];
-const { groups, seconds, active, recover, unseen, entry, poses, gear } = JSON.parse(input);
+const { heap, groups, seconds, active, recover, unseen, entry, poses, gear, stalls } = JSON.parse(input);
 const { server, saves, captures, encodes } = await measuredRoom(entry, gear !== undefined);
 /** the last seconds, over which a tick that writes the fight down is held to those that only step it */
 const STEADY = 5;
@@ -25,8 +25,12 @@ const joins = load.join(), start = load.start();
 const clock = () => Number(process.hrtime.bigint()) / 1e6;
 const period = 1000 / TICK_RATE;
 const began = clock();
-async function step() {
+const read = file => readFileSync(file, 'utf8');
+let pause;
+async function step(diagnose = false) {
+  const before = diagnose && pressure(read);
   const ms = await load.tick();
+  if (before) pause = pauses(before, pressure(read));
   if (docker) {
     const wait = began + load.ticks.length * period - clock();
     if (wait > 0) await sleep(wait);
@@ -44,6 +48,16 @@ function throttles() {
     return null;
   }
 }
+// Native diagnostic only. Include short-lived allocations even if a minor GC ran before the fight ended.
+let sampler;
+if (heap) {
+  const { Session } = await import('node:inspector/promises');
+  sampler = new Session();
+  sampler.connect();
+  await sampler.post('HeapProfiler.startSampling', {
+    samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true,
+  });
+}
 const prior = docker ? throttles() : null;
 const fighting = clock();
 
@@ -53,7 +67,7 @@ const checkpoints = new Set(), deadlines = [];
 const points = () => load.groups.map((group) => load.save(group)?.point?.tick).join();
 for (let i = 0, before = points(); i < seconds * TICK_RATE; i++) {
   const priorSaves = saves?.length, priorCaptures = captures?.length, priorEncodes = encodes?.length;
-  const ms = await step();
+  const ms = await step(docker && stalls);
   const current = points();
   if (docker) {
     const { input, inputWall, step: work } = load.samples.at(-1);
@@ -61,6 +75,7 @@ for (let i = 0, before = points(); i < seconds * TICK_RATE; i++) {
     const sample = phase === 'capture' ? captures.at(-1) : phase === 'encode' ? encodes.at(-1)
       : saves.length === priorSaves ? null : saves.at(-1);
     deadlines.push({
+      pause, wall: sample?.wall, collections: sample?.collections,
       tick: i + 1, ms, inputWall, input, work, phase, save: sample?.ms ?? 0, wrote: current !== before,
     });
   }
@@ -76,6 +91,12 @@ for (let i = 0, before = points(); i < seconds * TICK_RATE; i++) {
   if (i % 10 === 9) saved = Math.max(saved, Buffer.byteLength(JSON.stringify(load.room.memory)));
 }
 const elapsed = (clock() - fighting) / 1000;
+if (sampler) {
+  const { profile } = await sampler.post('HeapProfiler.stopSampling');
+  sampler.disconnect();
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(heap, JSON.stringify(profile));
+}
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 const result = {
   cpu: process.threadCpuUsage ? 'thread' : 'process',
