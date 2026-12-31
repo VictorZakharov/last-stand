@@ -9,8 +9,9 @@ import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 
 /** Refine the existing Mage surface without replacing its pores, tendons, UVs or weights.
  * Work in the rest frames so the thumb and nail move together through the curl. */
-export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy') {
+export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy' | 'knuckles') {
   const thumbStudy = version !== 'refined';
+  const anatomy = version === 'anatomy' || version === 'knuckles';
   const skin = hand.bareSkin!;
   const frames = [...hand.f, hand.thumb].map((d, i) => {
     const local = new Mat4().multiplyMatrices(skin.skeleton.boneInverses[2 + 3 * i], skin.bindMatrix);
@@ -37,7 +38,7 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
           p.z += 0.0024 * saddle * ramp(p.z, -0.008, 0.004);
           const pad = soft((p.x + hand.s * 0.035) / 0.017) * soft((p.y + 0.05) / 0.026);
           p.z -= 0.002 * pad * ramp(p.z, -0.004, -0.019);
-          if (version === 'anatomy') thenar(p, hand.s);
+          if (anatomy) thenar(p, hand.s);
         } else {
           p.y += 0.002 * web;
           p.z -= (p.z + 0.004) * 0.14 * web;
@@ -67,10 +68,18 @@ export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy'
           p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
         }
         if (digit === 4) {
-          if (version === 'anatomy') thumbContour(p, len[1], len[2]);
+          if (anatomy) thumbContour(p, len[1], len[2]);
           if (thumbStudy) thumbProfile(p, len[1], len[2], hand.s, nail);
           p.y -= 0.005 * ramp(t, 0.002, len[1]);
         }
+        p.applyMatrix4(world);
+      }
+      // The root spans both palm and thumb weights. Work on the continuous
+      // surface after the contour changes, independent of the dominant bone.
+      if (version === 'knuckles' && !nail) {
+        const { local, world, len } = frames[4];
+        p.applyMatrix4(local);
+        thumbKnuckles(p, len[1] + 0.005, hand.s);
         p.applyMatrix4(world);
       }
       position.setXYZ(i, p.x, p.y, p.z);
@@ -117,6 +126,25 @@ function roundWeb(g: Geometry, side: number, thumbStudy: boolean) {
 const sq = (x: number) => x * x;
 const soft = (x: number) => Math.exp(-x * x);
 const ramp = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));
+
+// The MCP head sits just behind the base hinge. Take volume off its flanks
+// and carry a low extensor ridge forward to the narrower IP head. Fade out
+// before the nail bed so its rim stays seated on the fourth-pass fingertip.
+function thumbKnuckles(p: Vec3, joint: number, side: number) {
+  const t = -p.y;
+  const region = ramp(t, -0.026, -0.012) * ramp(t, joint + 0.006, joint + 0.001)
+    * ramp(Math.hypot(p.x, p.z), 0.027, 0.016);
+  if (!region) return;
+  const back = ramp(p.z, -0.002, 0.009);
+  const across = side * p.x;
+  const base = soft((t + 0.002 - 0.12 * across) / 0.014);
+  const hinge = soft((t - joint + 0.002 + 0.14 * across) / 0.008);
+  const tendon = soft((across + 0.002) / 0.0045) * soft((t - 0.014) / 0.025);
+  const crown = soft((across - 0.001) / 0.008);
+  p.x *= 1 - region * (0.10 * base + 0.075 * hinge);
+  p.z += region * back * (base * (0.0026 * crown - 0.0021)
+    + hinge * (0.0014 * crown - 0.00125) + 0.00072 * tendon);
+}
 
 // Fan the muscle from the heel of the palm to the thumb's first knuckle.
 // The inner edge is a curved valley, not a straight line across the palm.
