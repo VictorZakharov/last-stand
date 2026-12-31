@@ -7,6 +7,7 @@ import { tunable } from '../../core/tuning';
 import { damp, lerp } from '../../util';
 import type { Joints } from './rig';
 import { swordRunOn } from './swordRun';
+import type { StopLoad } from './warriorStop';
 
 const GRAVITY = 9.81;
 /** a trunk's share of the lean that would balance the push outright */
@@ -152,7 +153,7 @@ export class Carriage {
 
   /** Moves the trunk on by `dt`, `weight` of the way: none while a pose has his body for something else. `cased`: a scabbard
    *  hangs at his left hip and that hand is free; `headed`: the velocity he's sent on to. */
-  carry(j: Joints, dt: number, weight: number, cased = false, headed: Vec3 | null = null): void {
+  carry(j: Joints, dt: number, weight: number, cased = false, headed: Vec3 | null = null, stop?: StopLoad): void {
     // (in the world: the model's root rides on the hero's, and never moves of itself)
     j.root.updateWorldMatrix(true, false);
     const { x, z } = _at.setFromMatrixPosition(j.root.matrixWorld);
@@ -160,7 +161,7 @@ export class Carriage {
     const dx = x - this.x, dz = z - this.z;
     this.x = x;
     this.z = z;
-    if (dt <= 0) return this.lean(j, weight, cased);
+    if (dt <= 0) return this.lean(j, weight, cased, stop);
     if (!this.begun || Math.hypot(dx, dz) > PLACED) {
       this.begun = true;
       this.vx = this.vz = this.pushX = this.pushZ = 0;
@@ -222,29 +223,30 @@ export class Carriage {
       to = within(way, -LEADS_ROUND.most, LEADS_ROUND.most) * Math.min(1, 1.6 * this.bracedLately);
     }
     this.round += (to - this.round) * (1 - Math.exp(-LEADS_ROUND.quick * dt));
-    this.lean(j, weight, cased);
+    this.lean(j, weight, cased, stop);
   }
 
-  private lean(j: Joints, weight: number, cased: boolean): void {
+  private lean(j: Joints, weight: number, cased: boolean, stop?: StopLoad): void {
     const pitch = this.pitch.at * weight * CARRIAGE.on;
     const braked = Math.min(1, Math.max(0, -pitch) / MOST_BACK);
     const setsOff = Math.max(0, this.driven.at) * weight * CARRIAGE.on * (1 - CARRIAGE.round * this.bracedLately);
-    j.body.position.z += CARRIAGE.leads * setsOff - CARRIAGE.sits * braked;
+    j.body.position.z += CARRIAGE.leads * setsOff + (stop?.lead ?? -CARRIAGE.sits) * braked;
     // (sunk by how hard he pushes whichever way he leans: sent back against his run he passes from the one to the other,
     // and stood up tall over both feet as he came round)
     const low = Math.max(0, this.dipped.at) * weight * CARRIAGE.on;
     const braced = Math.max(0, this.braced.at) * weight * CARRIAGE.on;
     const sunk = Math.max(0, this.sunk.at) * weight * CARRIAGE.on;
-    j.body.position.y -= Math.max(CARRIAGE.dips * low, CARRIAGE.sinks * sunk);
+    j.body.position.y -= Math.max((stop?.dip ?? CARRIAGE.dips) * low, (stop?.sink ?? CARRIAGE.sinks) * sunk);
     // (thrown out and ahead by the run they were in, bent, the one further than the other, and swinging back in after it:
     // hung at his sides, he came round like a post)
     const right = Math.max(0, this.bracedRight.at) * weight * CARRIAGE.on;
-    const { out, on, back, bent } = ARMS_OUT;
+    const arms = stop?.arms ?? ARMS_OUT;
+    const { out, on, back, bent } = arms;
     const release = cased ? this.released : 0;
-    const fold = lerp(CARRIAGE.folds, STOP.fold, release);
+    const fold = stop?.fold ?? lerp(CARRIAGE.folds, STOP.fold, release);
     const folds = fold * this.folded.at * weight * CARRIAGE.on * (1 - Math.min(1, this.driven.at));
     const loose = 1 - this.clasps;
-    j.shoulderL.rotation.z += ARMS_OUT.case * braced * loose;
+    j.shoulderL.rotation.z += arms.case * braced * loose;
     j.shoulderR.rotation.z -= out * right;
     j.shoulderL.rotation.x += back * braced * loose;
     j.shoulderR.rotation.x -= on * right;
@@ -252,7 +254,7 @@ export class Carriage {
     // (bent at once: as the run's own bend went, the arm it had swung ahead of him stood out straight)
     j.elbowR.rotation.x -= bent * Math.max(right, 1.3 * braced) + BENDS_OFF * setsOff;
     if (cased) j.elbowR.rotation.x -= Math.max(0, j.elbowR.rotation.x + RUN_BENT) * this.runs * weight * CARRIAGE.on;
-    const brace = lerp(BRACE.back, STOP.back, release);
+    const brace = stop ? 0 : lerp(BRACE.back, STOP.back, release);
     const thrown = Math.max(0, pitch) * (1 + this.thrownOn) + Math.min(0, pitch) * brace;
     // (from the hips up through the back; the head held nearer level, as eyes on the way ahead keep it)
     j.body.rotation.x += pitch * CARRIAGE.hipsAhead + Math.max(0, pitch) * CARRIAGE.tips * setsOff;

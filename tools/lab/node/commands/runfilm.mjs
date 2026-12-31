@@ -13,6 +13,8 @@ export default {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     tune: SETUP_OPTIONS.tune,
+    stops: { kind: 'switch', help: 'film Warrior releases with a shield, bare, paired, one-handed and two-handed weapons at 30 fps' },
+    measure: { kind: 'switch', help: 'with --stops, measure each frame without recording a movie' },
     side: { kind: 'switch', help: 'seen from his side as he sets off, where his lean shows' },
     weapon: {
       kind: 'choice',
@@ -23,12 +25,13 @@ export default {
   },
   each(side, options) {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
-    const take = { weapon: options.weapon ?? 'none', side: options.side, tune };
+    const take = { weapon: options.weapon ?? 'none', side: options.side, tune, stops: options.stops, measure: options.measure };
     return side.command('runfilm', take, { ms: 86000, at: 'filming the run' });
   },
   textOf: asText,
   problemsOf: problemsIn,
   finish(results, options, session) {
+    if (options.stops && options.measure) return results.map(([, result]) => result.text).join('\n');
     const root = session.outFor('runfilm');
     mkdirSync(root, { recursive: true });
     const dir = mkdtempSync(join(root, 'take-'));

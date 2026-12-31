@@ -29,6 +29,8 @@ const FROM_THE_SIDE: Record<string, string> = { w: 'd', d: 's', a: 'w' };
 
 /** A take of him running. */
 export interface RunTake {
+  stops?: boolean;
+  measure?: boolean;
   weapon: 'Sword' | 'none';
   /** seen from his side as he sets off, where his lean shows, and not from behind */
   side?: boolean;
@@ -132,6 +134,7 @@ class ArmJumps {
 
 /** `lab runfilm`: the run filmed at 60 frames a second, a line for each part. */
 export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
+  if (take.stops) return releases(lab, take);
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
   const worn = { wear: ['chest', 'hands'], rarity: 'legendary', view: 'third' } as const;
   await lab.setup({ gear: 'oneHanded', weapon: 'Sword', ...worn, wear: [...worn.wear], tune: take.tune });
@@ -174,4 +177,65 @@ export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
 /** A spot well ahead of him, for the aim. */
 function ahead(from: Vec3, forward: Vec3): Vec3 {
   return from.clone().addScaledVector(forward, 8);
+}
+
+// A short uninterrupted run into a key release. Use real gear and controller input. The opening
+// take matches the unarmoured mace and round shield seen from the Warrior's right in the village.
+const RELEASES = [
+  ['shield', 'Mace', true], ['shield', 'Mace', false], ['bare', undefined, true],
+  ['twoHanded', 'Greataxe', true], ['oneHanded', 'Sword', false], ['dual', 'Axe', true],
+  ['oneHanded', 'Mace', true], ['twoHanded', 'Maul', false], ['twoHanded', 'Greatsword', true],
+] as const;
+
+async function releases(lab: Lab, take: RunTake): Promise<Report> {
+  await lab.showOn({ width: 960, height: 540, ratio: 1 });
+  await lab.setup({ view: 'third', tune: take.tune, gear: 'shield', weapon: 'Mace', wear: [] });
+  const moments: Pictured[] = [], lines: string[] = [], problems: string[] = [];
+  const lane = clearLane([-14, 14], 0, { long: 15, wide: 6 });
+  const { forward } = waysOf(lane.facing);
+  const hero = lab.player;
+  for (const [gear, weapon, side] of RELEASES) {
+    lab.wield({ gear, weapon, wear: [] });
+    const name = (weapon ?? 'Bare hands') + (gear === 'shield' ? ' + shield' : gear === 'dual' ? ' pair' : '');
+    if (hero.gear.weapon !== (weapon ?? null) || hero.gear.shield !== (gear === 'shield')) {
+      throw new Error(`missed equipment for ${name}`);
+    }
+    hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
+    turnBy(lane.facing - Math.PI - cameraYaw() + (side ? Math.PI / 2 : 0));
+    settleCamera(hero.pos);
+    const controls = new CleaveInputs(name, false, true);
+    const arms = new ArmJumps(lab), braking = new Carriage(lab);
+    const release = side ? 90 : 107;
+    const start = release - 36;
+    let least = Infinity, speed = 0, retreat = 0, last = 0, final = 0;
+    for (let tick = 0; tick < release + 96; tick++) {
+      const input = { keys: tick < release ? [side ? 'd' : 'w'] : [], m0: false, aim: ahead(hero.pos, forward) };
+      const before = hero.pos.clone();
+      await lab.step(1, () => input);
+      if (tick < start) continue;
+      controls.read(tick - start, input, lab, false);
+      arms.read(tick - start);
+      const joints = hero.model.joints!;
+      const neck = joints.neck.getWorldPosition(new Vec3());
+      const hip = joints.hips.getWorldPosition(new Vec3());
+      const axis = waysOf(hero.facing).forward;
+      const offset = neck.clone().sub(hero.pos).dot(axis);
+      if (tick === release - 1) speed = hero.pos.distanceTo(before) * 60;
+      if (tick >= release) {
+        const angle = Math.atan2(neck.sub(hip).dot(axis), neck.y) * DEGREES;
+        least = Math.min(least, angle);
+        retreat = Math.max(retreat, last - offset);
+        final = hero.pos.distanceTo(before) * 60;
+        braking.read();
+      }
+      last = offset;
+      // The motion is measured at 60 Hz, the film at 30 fps.
+      if (!take.measure && (tick - start) % 2 === 0) moments.push(capture(lab, moments.length, controls, true, 0.87));
+    }
+    lines.push(`${name} ${side ? 'side' : 'third'}: ${speed.toFixed(1)} to ${final.toFixed(1)} m/s, least lean ${least.toFixed(1)} deg, peak recoil ${(100 * retreat).toFixed(1)} cm/tick`, braking.course());
+    if (speed < 3 || final > 0.15) problems.push(`${name}: did not run to a stop`);
+    if (least < -2 || retreat > 0.055) problems.push(`${name}: backward lurch during release`);
+    problems.push(...arms.popped().map(line => `${name}: ${line}`));
+  }
+  return { text: lines.join('\n'), moments, problems };
 }

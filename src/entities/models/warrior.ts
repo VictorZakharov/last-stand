@@ -19,6 +19,7 @@ import { fineRungs } from './fineRungs';
 import { FurSway } from './furSway';
 import { Carriage, SENT_RUNNING } from './carriage';
 import { SwordRun } from './swordRun';
+import { WarriorStop } from './warriorStop';
 import { LegIK, IK } from './ik';
 import { RUN_FORM, WARRIOR_LEGS } from './runForm';
 import { fitArm, forgetArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
@@ -1546,6 +1547,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   legs.runner = WARRIOR_LEGS;
   const carriage = new Carriage();
   const swordRun = new SwordRun();
+  const runStop = new WarriorStop();
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   yield;
@@ -1757,6 +1759,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   }
 
   function setGear(gear: Gear): void {
+    runStop.reset();
     carry.release();
     carry.pose(undefined);
     rollR.reset(); rollL.reset();
@@ -3909,6 +3912,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       pairLast = [hewHeld(ARM_R), hewHeld(ARM_L)];
       pairGone = 0;
     }
+    // Read the balance of the arms and the gear in the last running pose before clearing it.
+    const stopLoad = runStop.begin(j, dt, legs, !fp && st.dead < 0 && !st.action && !st.sit && !st.over &&
+      !st.puts && !st.flinch && !st.guard && !st.chairStep, wielded, offHeld?.group.name ?? '', grip, gripL, shield,
+      wielded === 'Sword' && !offHeld && !shield.visible && (st.swordDraw ?? 1) < 0.28, held?.off != null, surface);
     resetPose(j);
     const move = st.move;
     const dir = st.moveDir ?? 1;
@@ -3965,7 +3972,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     const looseR = 0, looseL = shield.visible || offHeld || bare || freeR ? 0 : 1;
     const swung = walkCycle(j, st.phase, move, { stride: 0.55, knee: 1.0, arm: armR, armL, bob: 0.08, dir, run: true, pump, pumpL, looseR, looseL, counter: two ? 1 : lone && freeR ? 2.4 : 1.7, drive: two || fp ? 0 : 1, setsOff: fp ? 0 : carriage.setsOff, steadies: dt, form: RUN_FORM, ownArms: true });
     const runK = fp ? 0 : runShareOf(move);
-    if (!fp && !st.sit && !readied && st.dead < 0) carriage.carry(j, dt, 1, lone && freeR, j.root.userData.headed ?? null);
+    if (!fp && !st.sit && !readied && st.dead < 0) carriage.carry(j, dt, 1, lone && freeR, j.root.userData.headed ?? null, stopLoad);
     // (the wrists against each forearm's swing, the shoulder's and the elbow's together)
     const wrist = WRIST * (1 - (1 - RUN_WRIST) * runK), levelR = held && !two ? RUN_LEVEL * runK : 0, levelL = offHeld ? RUN_LEVEL * runK : 0;
     if (!fp) {
@@ -6264,6 +6271,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     }
     // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
     swordRun.pump(j, legs, body, st.phase, dt);
+    runStop.apply(dt);
     st.over?.legs?.();
     const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     // (the cloth round each armhole part of the way with its arm, as posed)
@@ -6529,6 +6537,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
     reset: () => { atEase = 1; legs.reset(); overBoot.reset(); legEase.reset(); fade.reset(); offLeg.reset(); hiltsOff.R.reset(); hiltsOff.L.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
       swordRun.reset();
+      runStop.reset();
       pairEnd = null; wasPair = false; pairLast = undefined; pairGone = 1;
       carry.release(); carry.pose(undefined);
       rollR.reset(); rollL.reset(); mountAll();

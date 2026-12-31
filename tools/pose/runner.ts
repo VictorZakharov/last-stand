@@ -11,8 +11,8 @@ import { buildWarrior } from '../../src/entities/models/warrior';
 import { HZ, runCourse, SPEED } from './runCourse';
 import { swordRunOn } from '../../src/entities/models/swordRun';
 import { courseCaption, runFloor } from './runView';
-import { readStop, stopBalance, tryingStop } from './stopBalance';
-import { catching, quickStop, softened } from './quickStop';
+import { readStop } from './stopBalance';
+import { checkStop } from './quickStop';
 import type { Lab } from '../lab/page/lab';
 import { studio, studioPicture } from '../lab/page/studio';
 import { cameraOf, jpegOf, type WalkerAsked, type WalkerPlayed } from './walker';
@@ -80,13 +80,13 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
   frames.sort((a, b) => a - b);
   const { name, steps } = runCourse(from, seconds);
   // His hand reaches farthest on the first long step after he turns back.
-  const study = from === 'stop' && (twoHanded || bare || shield);
+  const study = from === 'stop';
   const bounds = study ? { ...FRAME, half: twoHanded ? 1.04 : 0.84, high: 2.28 } :
     from === 'reverse' || from === 'stop' ? { ...FRAME, half: 1.13 } : FRAME;
-  const quick = study && tryingStop() && catching();
+  const quick = study && !!window.__tuned!('warriorStop.on')[0];
   const held = shield ? `${weapon} + shield` : bare ? 'Bare hands' : weapon;
   const caption = courseCaption(`${held} · ${name}`, steps, study ? quick : swordRunOn(),
-    study ? (quick ? (softened() ? 'Forward catch' : 'Quick steps') : tryingStop() ? 'Previous stop' : 'Current stop') : undefined);
+    study ? (quick ? 'Forward catch' : 'Previous stop') : undefined);
   const scene = studio(true);
   const hero = buildWarrior();
   hero.setGear!({ weapon: bare ? null : weapon, offWeapon: null, twoHanded, shield,
@@ -106,11 +106,10 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
   const pictures: WalkerPlayed['pictures'] = Object.fromEntries(views.map((view) => [view, []]));
   let phase = 0;
   let next = 0;
-  const restore = new Map<string, number[]>();
   const read: string[] = [];
   const lean: number[] = [];
   const contacts = study && readStop(joints, read);
-  let stop: ReturnType<typeof quickStop> | undefined, release = 0, slide = 0;
+  let slide = 0;
   try {
     await head.ready;
     if (!head.who) throw new Error('the Warrior’s head did not load');
@@ -121,18 +120,6 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
       if (study && frame > 0 && !step.goal.lengthSq() && steps[frame - 1].goal.lengthSq()) {
         const guard = shield ? hero.carried![2] : undefined;
         if (shield && !guard?.visible) throw new Error('shield was not equipped');
-        const { settings, moment, carried, load } = stopBalance(joints, bare ? null : weapon, hero.carried![0], guard);
-        if (quick) {
-          release = frame;
-          stop = quickStop(joints, steps, frame, carried, bare, shield);
-        }
-        if (tryingStop()) for (const [path, value] of Object.entries(settings)) {
-          restore.set(path, window.__tuned!(path));
-          window.__tune!(path, [value]);
-        }
-        read.push(`arm and weapon moment: ${moment.z.toFixed(2)} kg m forward, ${moment.x.toFixed(2)} left`
-          + (bare ? ', no weapon' : `; balance point ${load.z.toFixed(2)} m ahead of hips, ${load.y.toFixed(2)} above`)
-          + `; load factor ${carried.toFixed(2)}`);
       }
       if (frame < 0) lead.position.z = frame / HZ * SPEED;
       root.position.copy(step.position);
@@ -144,7 +131,6 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
       hero.animate({
         t: (frame + LEAD + after) / HZ, dt: 1 / HZ, phase, move: step.speed / SPEED, moveDir: 1, lean: step.aside / SPEED,
         action: null, dead: -1, hit: 0, swordDraw: 0,
-        over: stop && Object.assign(() => {}, { fromRest: true as const, legs: () => stop!(frame - release) }),
       });
       hero.finishPose?.();
       if (study && !step.goal.lengthSq()) {
@@ -165,10 +151,10 @@ async function take({ from, weapon = 'Sword', shield = false, after, seconds, vi
       }
       if (next === frames.length) break;
     }
+    if (quick && lean.length) checkStop(lean, slide, read);
     if (lean.length) read.push(`after release (${lean.length} frames), forward lean from ${Math.min(...lean).toFixed(1)}° to ${Math.max(...lean).toFixed(1)}°, planted drift up to ${(100 * slide).toFixed(1)} cm`);
     return { pictures, steps: [], read };
   } finally {
-    for (const [path, value] of restore) window.__tune!(path, value);
     scene.remove(root);
     shade.dispose();
     floor.dispose();
