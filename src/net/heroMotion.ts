@@ -1,6 +1,6 @@
 // Only the visible copy runs ahead. Combat, action replay and the fight clock read the original track.
 import { predictMotion, QUICK, WEIGHTY, type Flat } from '../entities/movement.ts';
-import type { Track } from './timeline';
+import { PAST_NEWEST, type Track } from './timeline.ts';
 
 /** Steering velocity in cm/s, with the heavy Warrior's footing when needed. */
 export type Intent = [number, number, 1?];
@@ -8,11 +8,13 @@ interface Report extends Flat {
   t: number; vx: number; vz: number; mv?: Intent;
 }
 
-const LEAD = 60; // ms ahead of the combat copy
-const HORIZON = 70; // ms after the latest known steering
-const HOLD = LEAD + 150; // the combat clock stops 150 ms beyond its newest report
+export const LEAD = 40; // ms ahead of the combat copy
+const HORIZON = 50; // predict at most three more 60 Hz steps of acceleration
+const LATE = 70;
+const HOLD = LEAD + PAST_NEWEST;
 const LIMIT = 0.45; // m, even at a sprint
-const EASE = 0.08; // seconds to absorb a revised prediction
+const EASE = 0.09; // seconds to absorb a revised prediction
+const STEER = 0.012; // soften a change in velocity when new input revises several predicted frames
 const MAX_SPEED = 20;
 
 /** Sample at render cadence, even if the next ordinary position report isn't due yet. */
@@ -22,7 +24,7 @@ export class Steering {
   changed(goal: Flat | null): boolean {
     const last = this.last;
     if (!goal || !last) return !!goal !== !!last;
-    return (goal.x === 0 && goal.z === 0) !== (!last[0] && !last[1])
+    return (!Math.round(100 * goal.x) && !Math.round(100 * goal.z)) !== (!last[0] && !last[1])
       || Math.abs(100 * goal.x - last[0]) > 25 || Math.abs(100 * goal.z - last[1]) > 25;
   }
 
@@ -43,6 +45,7 @@ export class HeroMotion {
   private readonly goal = { x: 0, z: 0 };
   private readonly projected = { at: { x: 0, z: 0 }, v: { x: 0, z: 0 } };
   private readonly shown = { x: 0, z: 0 };
+  private readonly velocity = { x: 0, z: 0 };
   private time = NaN;
 
   reset(): undefined {
@@ -61,6 +64,10 @@ export class HeroMotion {
         Math.abs(r.vx) > MAX_SPEED || Math.abs(r.vz) > MAX_SPEED) return this.reset();
 
     const { v, at: delta } = this.projected;
+    // While both copies are at rest there is nothing to integrate or collide again.
+    if (!gx && !gz && !r.vx && !r.vz && r.x === combat.x && r.z === combat.z &&
+        (Number.isNaN(this.time) || (Math.abs(this.shown.x - combat.x) < 0.001 &&
+          Math.abs(this.shown.z - combat.z) < 0.001))) return this.reset();
     v.x = r.vx;
     v.z = r.vz;
     this.goal.x = gx / 100;
@@ -71,19 +78,27 @@ export class HeroMotion {
     const coast = Math.max(0, age - HORIZON);
     let x = r.x + delta.x + v.x * coast / 1000, z = r.z + delta.z + v.z * coast / 1000;
     const dt = (time - this.time) / 1000;
+    const speed = this.velocity;
     if (dt >= 0 && dt < 0.1) {
-      const dx = this.shown.x + v.x * dt - x, dz = this.shown.z + v.z * dt - z;
+      const starting = speed.x * speed.x + speed.z * speed.z < 0.04 && (gx !== 0 || gz !== 0);
+      const turn = starting ? 1 : 1 - Math.exp(-dt / STEER);
+      speed.x += (v.x - speed.x) * turn;
+      speed.z += (v.z - speed.z) * turn;
+      const dx = this.shown.x + speed.x * dt - x, dz = this.shown.z + speed.z * dt - z;
       if (dx * dx + dz * dz < LIMIT * LIMIT) {
         const keep = Math.exp(-dt / EASE);
         x += dx * keep;
         z += dz * keep;
       }
+    } else {
+      speed.x = v.x;
+      speed.z = v.z;
     }
     // A teleport or a stalled connection must never drag the model away from its hit box.
     const dx = x - combat.x, dz = z - combat.z;
     const distance2 = dx * dx + dz * dz;
     if (!(distance2 < 1)) return this.reset();
-    const fade = coast / (HOLD - HORIZON);
+    const fade = Math.max(0, age - LATE) / (HOLD - LATE);
     const scale = (1 - fade * fade) * (distance2 > LIMIT * LIMIT ? LIMIT / Math.sqrt(distance2) : 1);
     this.shown.x = combat.x + dx * scale;
     this.shown.z = combat.z + dz * scale;
