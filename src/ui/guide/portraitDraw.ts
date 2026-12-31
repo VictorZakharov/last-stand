@@ -30,10 +30,12 @@ export interface Framed {
   preview?: boolean;
   /** a hero's large picture, cut to what it shows */
   large?: boolean;
+  /** Side of a sheet of small pictures, before cutting it into individual portraits. */
+  sheet?: number;
 }
 
 /** The lights a portrait is drawn by: a warm key from the front right, a cool rim from behind, a dim fill. */
-function lights(scene: World, preview: boolean): void {
+export function lights(scene: World, preview: boolean): void {
   // At full height the face and the dye need a softer, more oblique
   // key than the tiny Guide portraits. Keep the same colour temperature.
   scene.add(new HemisphereLight(0xcfd8ff, 0x2a1e14, preview ? .78 : 1.1));
@@ -270,7 +272,7 @@ function drawnAgainst(m: Framed, backdrop: Color, width: number, height: number,
   // (`frameKeyOf` in engine/draws.ts), and with a camera's own each picture's two draws and the frame's after them
   // wrote the whole village's again, 28 ms of each frame a picture was drawn in)
   m.camera.layers.mask = G.camera.layers.mask;
-  const size = m.preview ? 576 : m.large ? LARGE : SIZE;
+  const size = m.sheet ?? (m.preview ? 576 : m.large ? LARGE : SIZE);
   let give: (picture: Promise<ImageBitmap>) => void = () => {};
   const coming = new Promise<ImageBitmap>((resolve) => { give = resolve; });
   const later = handedLater((picture) => give(middleSquare(picture, width, height, size)));

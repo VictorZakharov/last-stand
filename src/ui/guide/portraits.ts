@@ -21,6 +21,7 @@
 import { portraitPoses as poses } from '../../audio/hollis/poses';
 import { frameRect, sceneApart } from '../../core/renderer';
 import { drawnNow, SIZE } from './portraitDraw';
+import { faceAt, faceSheet, sitter, tabLook, type Sitter } from './hallFaces';
 import { PLAIN_GRADE, type Grade } from '../../engine/globals';
 import { piece, portraitPlant, stagedSteps, type Making, type Who } from './portraitBuild';
 import { CACHE, keep, kept, keptOne } from './portraitStore';
@@ -32,7 +33,7 @@ import { folkReady, isFolk } from './folkPortraits';
 import { disposeFurnitureModel } from '../../furniture/ui/furnitureView';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
-import { heroIn, isHeroArt, letGoBodies, prepareTabFace, type HeroArt } from './heroArt';
+import { heroIn, isHeroArt, letGoBodies, prepareStarterOutfit, type HeroArt } from './heroArt';
 
 export { handedOver, portraitPieces, portraitPlant, type Who } from './portraitBuild';
 
@@ -194,7 +195,7 @@ let keptRead: Promise<void> | null = null;
 
 /** The pictures this build kept on an earlier visit settled, read once whoever asks first. */
 function readKept(): Promise<void> {
-  keptRead ??= kept<Who>((id) => !isHeroArt(id), (id, picture) => {
+  keptRead ??= kept<Who>((id) => !isHeroArt(id) && !id.startsWith('hero:'), (id, picture) => {
     if (made.has(id)) return;
     if (!isFolk(id)) { settle(id, copied(picture)); return; }
     if (picture.width !== SIZE * poses.length) return;
@@ -272,14 +273,60 @@ export function stepPortraits(all = true): void {
   picturesLast = perfClock.now() - began;
 }
 
-/** whether no picture is made (the guide's opening: its frames are its page's) */
+/** Hold model builds while the Guide opens. The already prepared heads need only a single sheet. */
 let held = false;
+
+/** A Hall picture is personal to this save and look. Keep it only here, never under a class's shared storage key. */
+const photographed = new Map<Who, string>();
+/** Distinguish the kit's cached tab paints when the player picks another look. */
+export const portraitLook = (id: Who): string => photographed.get(id) ?? '';
+let sitting: Sitter[] = [];
+
+/** Take one picture of the ready heroes during layout. Never hold the page for a shader or for the readback. */
+function drawFaces(width: number, height: number, grade: Grade): void {
+  const group = sitting;
+  if (!group.length) return;
+  try {
+    const sheet = piece('Hall faces: staged', () => faceSheet(group));
+    const drawn = piece('Hall faces: drawn', () => drawnNow(sheet, width, height, grade));
+    if (!drawn) { sitting = []; return; }
+    void drawn.then((picture) => {
+      if (sitting !== group) return;
+      group.forEach(({ id, look }, i) => {
+        const pic = faceAt(picture, i);
+        photographed.set(id, look);
+        pending = pending.filter((who) => who !== id);
+        const at = perfClock.now();
+        portraitTimes.set(id, { compiled: at, sent: at, onCard: at, drawn: at });
+        settle(id, pic);
+      });
+    }).catch((err) => console.warn('guide: no Hall portraits', err)).finally(() => {
+      if (sitting === group) sitting = [];
+    });
+  } catch (err) {
+    sitting = [];
+    console.warn('guide: no Hall portraits', err);
+  }
+}
 
 /** The pictures' making held as the guide opens, and let go on once it's in sight: a first piece and the engine's draw
  *  of the first picture's meshes were 40 ms of the opening (`lab guide`, #973), the guide out of sight till its page
  *  is whole. */
 export function holdPortraits(hold: boolean): void {
   held = hold;
+  if (!hold || portraitPlant.notWhileOpen) return;
+  sitting = [];
+  for (const cls of CLASS_IDS) {
+    const id = `hero:${cls}` as const;
+    if (photographed.get(id) !== tabLook(cls)) {
+      made.delete(id);
+      photographed.delete(id);
+    }
+    if (made.has(id) || id === portraitPlant.failNext || id === staging || making.some((m) => m.id === id)) continue;
+    const ready = sitter(cls);
+    if (ready && !sceneApart.take) sitting.push(ready);
+  }
+  if (sitting.length) sceneApart.take = drawFaces;
 }
 
 /** what the open page shows, or shows next: made before the others, once those kept from an earlier visit are read */
@@ -289,7 +336,10 @@ let wanted: Who[] = [];
  *  every way, asked for here alone: `askPictures` in turning.ts). */
 export function hurryPortraits(ids: Who[], heroes = false): void {
   if (heroes && !tabsShown) void readKept().then(() => {
-    if (tabsShown) for (const cls of CLASS_IDS) if (!made.has(`hero:${cls}`)) prepareTabFace(cls);
+    // A ready tab no longer means the large illustration's starter outfit is ready.
+    if (tabsShown) for (const cls of CLASS_IDS) {
+      if (!lastShown.has(cls) || !made.has(`hero:${cls}`)) prepareStarterOutfit(cls);
+    }
   });
   tabsShown = heroes;
   wanted = [...new Set(ids)];
@@ -328,6 +378,8 @@ const letGoIdle = (): void =>
 /** Drop the guide's backlog. Let the current picture finish, as well as any requested by other screens. */
 export function stopGuidePortraits(): void {
   started = false;
+  if (sceneApart.take === drawFaces) sceneApart.take = null;
+  sitting = [];
   tabsShown = false;
   const keep = (id: Who) => separate.has(id) || id === staging || making.some((picture) => picture.id === id);
   pending = pending.filter(keep);
@@ -477,7 +529,7 @@ function matting(m: Making, drawn: Promise<HTMLCanvasElement>): void {
     portraitTimes.set(m.id, { compiled: at, sent: at, onCard: at, drawn: at });
     // (kept for a later visit, encoded off the page's thread: nothing waits on it; a hero's large one smaller, as each
     // is a megabyte as a PNG)
-    if (CACHE.on && !portraitPlant.allAtOnce) {
+    if (CACHE.on && !portraitPlant.allAtOnce && !m.id.startsWith('hero:')) {
       const { type, quality } = isHeroArt(m.id) ? LARGE_AS : SMALL_AS;
       cache.toBlob((blob) => { if (blob) keep(m.id, blob); }, type, quality);
     }
@@ -511,6 +563,7 @@ function* steps(): Generator<BuildStep, void, undefined> {
       continue;
     }
     const next = pending[0];
+    if (sitting.some((s) => s.id === next)) { yield; continue; }
     staging = next;
     try {
       const back = isHeroArt(next) ? yield* readBack(next) : null;

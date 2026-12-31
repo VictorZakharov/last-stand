@@ -20,8 +20,8 @@ export const heroArt = (cls: string, way: string): HeroArt => `art:${cls}:${way}
 export const isHeroArt = (id: string): id is HeroArt => id.startsWith('art:');
 
 /** The people worker makes the ranger's face and outfit together. The Hall's look may have a different coat.
- *  Request the exact starter outfit while the other faces are drawn. HeroHead shares this request. */
-export function prepareTabFace(id: string): void {
+ *  Request the starter outfit ahead of his first weapon illustration. HeroHead shares this request. */
+export function prepareStarterOutfit(id: string): void {
   const cls = CLASSES[id];
   if (cls.model !== 'ranger') return;
   const tier = (slot: 'chest' | 'hands'): number => {
