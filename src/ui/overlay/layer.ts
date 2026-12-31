@@ -407,6 +407,10 @@ function repaints(label: Label, paint: number): boolean {
 
 /** Every label where it shows now, painted where it changed, into this frame's draw (after the camera moved). */
 export function layoutLabels(): void {
+  layoutWorldRows(true);
+}
+
+function layoutWorldRows(canRetry: boolean): void {
   const ratio = G.renderer.getPixelRatio();
   restaleLeft = RESTALE_A_FRAME;
   inLayout = true;
@@ -415,6 +419,7 @@ export function layoutLabels(): void {
   const side = atlasSide();
   drawn = [...labels].filter((l) => l.shown && l.alpha > 0.002 && l.size.w > 0).sort((a, b) => a.order - b.order);
   ensureRows(drawn.length);
+  let missed = false;
   let n = 0;
   for (const l of drawn) {
     const k = uiScales[l.sizedBy], paint = ratio * k;
@@ -433,6 +438,7 @@ export function layoutLabels(): void {
         const src = q.source;
         if (repaints(src, paint)) src.paint(paint);
         const slot = src.slot;
+        if (!slot) missed = true;
         if (!slot || !src.painted) continue;
         // (read where it was painted, at its own ratio: drawn stretched to this one till it's painted again)
         const at = src.painted;
@@ -462,6 +468,7 @@ export function layoutLabels(): void {
     }
     if (repaints(l, paint)) l.paint(paint);
     const slot = l.slot;
+    if (!slot) missed = true;
     if (!slot || !l.painted) continue;
     // (in canvas pixels; on whole pixels when it's drawn at its size, so each texel falls on one; read where it was
     // painted, at its own ratio, drawn stretched to this one till it's painted again)
@@ -475,6 +482,9 @@ export function layoutLabels(): void {
     putRow(n++, x, y, pw * l.scale, ph * l.scale, slot.x / side, slot.y / side, (slot.x + sw) / side,
       (slot.y + sh) / side, l.alpha);
   }
+  // A newly taller name tag (Idle) can be the first paint to exhaust a shelf. A repack changes
+  // every UV, so rebuild the rows once before drawing. A genuinely full atlas cannot loop.
+  if (missed && canRetry && atlasCrowded()) return layoutWorldRows(false);
   filled = n;
 }
 
