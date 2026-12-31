@@ -44,6 +44,7 @@ const STATE: Steps = {
       const nail = new Vec3(0, 0, 1)
         .applyQuaternion(tip.quaternion).applyQuaternion(knuckle.quaternion).applyQuaternion(base.quaternion);
       if (-hand.s * nail.x <= 0) problems.push(id + ' ' + twisted.name);
+      hands.push(await handAtRest(lab, hand, id));
       const sides = id === 'ranger' ? ['R', 'L'] as const : ['L', 'R'] as const;
       for (const side of sides) {
         const shown = player.model.hands![side];
@@ -70,7 +71,6 @@ const STATE: Steps = {
           G.camera.updateProjectionMatrix();
         }
       }
-      hands.push(await handAtRest(lab, hand, id));
     }
   },
   close: closeHeroes,

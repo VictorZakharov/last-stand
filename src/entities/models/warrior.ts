@@ -56,7 +56,7 @@ import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTuftsSt
 import { headFor, headPlace, toGroup, handSkin, wearHead, HEAD_MM } from './head';
 import type { HeroWho } from './person/who';
 import { NECKLINE_BACK, onTunic, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
-import { buildHand, drawnSkin, poseHand, restThumb, hold, loosen, closeFist, wrapPoses, readyShutSkinSteps, seat, seatHeld, fistReach, fistTurn, fistOn, gripTurn, bare as setBareHand, handCapsules, SLANT, fistLength } from './hands';
+import { buildHand, drawnSkin, poseHand, relaxHand, hold, loosen, closeFist, wrapPoses, readyShutSkinSteps, seat, seatHeld, fistReach, fistTurn, fistOn, gripTurn, bare as setBareHand, handCapsules, SLANT, fistLength } from './hands';
 import { ShieldGrip } from './shieldGrip';
 import { ShieldOffLeg, STRAP, strapShield, thickest } from './shieldStrap';
 import { sheetHeld } from './sheetHold';
@@ -6371,7 +6371,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     else {
       const closing = Math.max(fistedR, freeR ? 0.95 * Math.max(runShareOf(move), carriage.runs, carriage.brakes) : 0);
       poseHand(handR, lerp(0.5 + Math.sin(t * 1.3) * 0.05, FIST.curl, closing), lerp(0.1, FIST.spread, fistedR));
-      restThumb(handR, 1 - closing);
+      relaxHand(handR, 0.8 * (1 - closing));
       if (freeR && !fp) palmIn(handR, -1, hanging);
       // The palm turns after the arm fit while he lowers himself into the chair.
       if (st.sit && bare && !fp && !st.over) wristInGrip(false, handR.vis.quaternion);
@@ -6394,7 +6394,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     else {
       const closing = Math.max(fisted, carry.steady, hewFree, 0.95 * runShareOf(move));
       poseHand(handL, shield.visible ? 1.35 : lerp(0.5 + Math.sin(t * 1.3 + 1) * 0.05, FIST.curl, closing), lerp(0.08, FIST.spread, fisted));
-      if (!shield.visible) restThumb(handL, 1 - closing);
+      if (!shield.visible) relaxHand(handL, 0.8 * (1 - closing));
       if (a?.name === 'seize') poseHand(handL, lerp(0.12, 0.92, smooth(ramp(a.t, 0.27, 0.34))), 0.3);
       if (bare && !fp) palmIn(handL, 1, hanging);
       if (st.sit && bare && !fp && !st.over) wristInGrip(true, handL.vis.quaternion);

@@ -501,14 +501,23 @@ export const THUMB_ROLL = -1.3;
 
 /** A hanging thumb lies beside the index with its pad turned in. Bend mainly at
  * the knuckle, leaving the tip almost straight. Fade out as the hand takes hold. */
-export function restThumb(h: HandJoints, share = 1): void {
+export function relaxHand(h: HandJoints, share = 1): void {
   if (share <= 0) return;
   const { s } = h, [base, knuckle, tip] = h.thumb.j;
+  // Slightly more flexion toward the little finger, with the tips converging.
+  // A partial bowstring hook left the little finger tucked up under the others.
+  h.f.forEach(({ j }, i) => {
+    const curl = 0.18 + i * 0.04;
+    j[0].rotation.x += (curl * 0.8 - j[0].rotation.x) * share;
+    j[0].rotation.z += (-s * (i - 1.5) * 0.018 - j[0].rotation.z) * share;
+    j[1].rotation.x += (curl * 1.2 - j[1].rotation.x) * share;
+    j[2].rotation.x += (curl * 0.55 - j[2].rotation.x) * share;
+  });
   _q.copy(base.quaternion);
-  base.rotation.set(0.46, s * 0.35, -s * 0.32);
+  base.rotation.set(0.46, s * 0.35, -s * 0.39);
   base.rotateY(s * THUMB_ROLL);
   if (share < 1) base.quaternion.slerp(_q, 1 - share);
-  knuckle.rotation.x += (0.29 - knuckle.rotation.x) * share;
+  knuckle.rotation.x += (0.24 - knuckle.rotation.x) * share;
   tip.rotation.x += (0.09 - tip.rotation.x) * share;
 }
 

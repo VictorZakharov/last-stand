@@ -19,7 +19,7 @@ import type { SkirtBody } from './armor';
 import { EYE, headFor, headPlace, toGroup, handSkin, wearHead } from './head';
 import type { HeroWho } from './person/who';
 import { mageHand, prepareHandMaps, wristRelief, wristSkin } from './mageHand';
-import { buildHand, closeHand, poseHand, restThumb, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
+import { buildHand, closeHand, poseHand, relaxHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
@@ -1478,11 +1478,11 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
     // (and curled further at a run, as a runner's: open and straight, it went before him like a blade)
     const breathing = Math.sin(t * 1.3) * 0.06;
     poseHand(handL, 0.45 + breathing, 0.12);
-    restThumb(handL);
+    relaxHand(handL, 0.8);
     if (!fp) closeHand(handL, RUN_FIST.bends, RUN_FIST.thumb, jogs);
     if (!armed) {
       poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
-      restThumb(handR);
+      relaxHand(handR, 0.8);
     }
     lightHands(st);
     const raw = st.action;
