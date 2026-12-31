@@ -33,8 +33,8 @@ import { siblingRelays } from './siblings.mjs';
 /** what this relay can do, said in its hi: 2 has hosts, public rooms and passwords (rooms.mjs), 3 a fight server
  *  (fights.mjs), 4 a room handed on as its host leaves (heirs.mjs), 5 a message sent to a list of peers (`to`: a
  *  group's fight, one send of its leader's in place of one a member) and more than one fight server a room,
- *  6 a socket can reuse an acknowledged list and share a position or action with its referee */
-export const RELAY_VERSION = 6;
+ *  6 saved lists and sharing a report with the referee, 7 opt-in dedicated binary worlds */
+export const RELAY_VERSION = 7;
 
 /** Origins from a comma-separated list, a `*` standing for one DNS label's worth (`https://pr-*.ls.wellscoped.dev`:
  *  each PR's preview, at a host of its own), as something with `has(origin)` and the list as `names`. */
@@ -191,7 +191,9 @@ export function startRelay({
     const asHost = url.searchParams.get('host') === '1';
     // Older clients omit max and still expect four. Only an explicit choice opens a larger village.
     const opening = asHost ? openingOf(url.searchParams, ROOM_MOST) : null;
-    wss.handleUpgrade(req, socket, head, (ws) => arrive(Object.assign(ws, { wire: socket }), key, id, { site: siteOf(origin), opening, address: addressOf(req) }));
+    const world = url.searchParams.get('world') === '1';
+    wss.handleUpgrade(req, socket, head, (ws) => arrive(Object.assign(ws, { wire: socket, world }), key, id,
+      { site: siteOf(origin), opening, address: addressOf(req) }));
   });
 
   const gather = new Gather();
@@ -323,6 +325,13 @@ export function startRelay({
     // Local to this socket, even when the same peer returns inside the grace period.
     // Keep ids only. A disconnected peer's socket must never receive new frames.
     let saved;
+    const source = fight ? Buffer.from(String.fromCharCode(id.length) + id, 'ascii') : null;
+    if (fight) peer.refresh = who => {
+      if (!saved?.ids.has(who)) return;
+      saved.packed = false;
+      if (ws.readyState === 1) ws.send('{"t":"refreshWorld"}');
+    };
+    else for (const other of peers.values()) other.refresh?.(id);
     ws.alive = true;
     // (each pong timed: the round trip a room's heir is judged by, heirs.mjs; the first asked for at once)
     ws.on('pong', () => {
@@ -336,7 +345,14 @@ export function startRelay({
       const now = Date.now(), dt = (now - bucket.at) / 1000; bucket.at = now;
       bucket.msgs = Math.min(RATE.msgs * 2, bucket.msgs + dt * RATE.msgs) - 1;
       bucket.bytes = Math.min(RATE.bytes * 2, bucket.bytes + dt * RATE.bytes) - raw.length;
-      if (binary || bucket.msgs < 0 || bucket.bytes < 0) return;
+      if (bucket.msgs < 0 || bucket.bytes < 0 || peer.ws !== ws) return;
+      if (binary) {
+        // A client cannot provide a sender, a channel or an audience inside a binary frame.
+        if (fight && saved?.packed && raw.length >= 7 && raw.readUInt32LE(0) === saved.n) {
+          toEach(peers, saved.ids, Buffer.concat([source, raw.subarray(4)]));
+        }
+        return;
+      }
       let m;
       try { m = JSON.parse(raw.toString()); } catch { return; }
       // (the game's own ping, answered straight back for its round trip)
@@ -359,8 +375,11 @@ export function startRelay({
         if ('saveTo' in m) {
           if (!Number.isSafeInteger(m.saveTo) || m.saveTo <= 0 || m.to.length > ROOM_MOST ||
               !m.to.every(pid => typeof pid === 'string' && NAME.test(pid))) return;
-          saved = { n: m.saveTo, ids: named };
-          ws.send(JSON.stringify({ t: 'savedTo', n: saved.n }));
+          // A Versus roster can be registered by a control message before the first world.
+          const packed = fight && named.size > 0 &&
+            [...named].every(pid => peers.get(pid)?.ws?.world === true);
+          saved = { n: m.saveTo, ids: named, packed };
+          ws.send(JSON.stringify({ t: 'savedTo', n: saved.n, ...(packed ? { packed } : {}) }));
         }
       } else if ('saveTo' in m) return;
       if ('referee' in m) {

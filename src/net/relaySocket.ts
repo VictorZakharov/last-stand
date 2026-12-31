@@ -13,7 +13,7 @@ export type ToSocket =
 /** What the worker tells the page (`at`: when it arrived, its clock's epoch, `performance.timeOrigin` + now). */
 export type FromSocket =
   | { k: 'open' }
-  | { k: 'msg'; text: string; at: number }
+  | { k: 'msg'; text: string | ArrayBuffer; at: number }
   | { k: 'rtt'; ms: number }
   | { k: 'close'; code: number; reason: string };
 
@@ -25,7 +25,7 @@ export interface RelaySocket {
   close(code?: number, reason?: string): void;
   onopen: () => void;
   /** a message, and when it arrived (the page's `performance.now()`) */
-  onmessage: (text: string, at: number) => void;
+  onmessage: (text: string | ArrayBuffer, at: number) => void;
   onclose: (code: number, reason: string) => void;
   onRtt: (ms: number) => void;
 }
@@ -109,6 +109,7 @@ function inWorker(url: string): RelaySocket {
 
 function onPage(url: string): RelaySocket {
   const ws = new WebSocket(url);
+  ws.binaryType = 'arraybuffer';
   let pinger: ReturnType<typeof setInterval> | undefined;
   const socket: RelaySocket = {
     get open() { return ws.readyState === WebSocket.OPEN; },
@@ -122,8 +123,8 @@ function onPage(url: string): RelaySocket {
   };
   ws.onopen = () => socket.onopen();
   ws.onmessage = (e) => {
-    const text = e.data as string;
-    if (text.startsWith('{"t":"pong"')) {
+    const text = e.data as string | ArrayBuffer;
+    if (typeof text === 'string' && text.startsWith('{"t":"pong"')) {
       const sent = (JSON.parse(text) as { n?: unknown }).n;
       if (typeof sent === 'number') socket.onRtt(performance.now() - sent);
       return;

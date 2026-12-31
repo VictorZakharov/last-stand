@@ -3,6 +3,7 @@
 // hero's blows and his choice after a wave, a mob player's foe asked for and steered, a duel's hits and falls.
 import { clock, rollsOf } from './seat.mjs';
 import { UnseenReports } from '../../../src/net/unseenReports.ts';
+import { COMBAT_HZ } from '../../../src/net/timeline.ts';
 import { hearersOf } from '../../../src/net/villageReports.ts';
 
 /** the game's reports a second (COOP.sendRate; a foe's steering goes as often, `CONTROL.every`) */
@@ -124,10 +125,17 @@ export class Play {
     else if (kind === 'fighter') this.fighter();
     else {
       const state = this.state();
-      if (kind === 'hero' || this.unseen.due(state, performance.now())) this.toGroup('pl', this.seat.numbered(state));
+      if (kind !== 'hero' && this.unseen.due(state, performance.now())) this.toGroup('pl', this.seat.numbered(state));
       if (kind === 'hero') this.hero();
       else this.mob();
     }
+  }
+
+  /** Active fighters send their poses separately from the 20 Hz combat script. */
+  move() {
+    const state = this.seat.numbered({ ...this.state(), hz: COMBAT_HZ });
+    if (this.plan.kind === 'fighter') this.seat.send('pl', state);
+    else this.toGroup('pl', state);
   }
 
   villager() {
@@ -189,7 +197,6 @@ export class Play {
   /** A duel's fighter: heard by the whole room, as a run of the room's own is. */
   fighter() {
     const { rivals, side } = this.plan;
-    this.seat.send('pl', this.seat.numbered(this.state()));
     if (this.turn % EVERY.numbers === 0) this.seat.send('st', this.numbers());
     if (this.turn % EVERY.cast === 0) this.seat.send('ev', this.cast());
     if (this.turn % EVERY.hits === 0) {

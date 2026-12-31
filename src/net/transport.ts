@@ -6,6 +6,7 @@
 import { netLog, countMsg, watchServer, serverState, serverRtt } from './netlog';
 import { arrivedAt, relaySocket, type RelaySocket } from './relaySocket';
 import { RelayTargets } from './relayTargets';
+import { WorldStreams } from './worldDelta';
 import type { BankKeeper } from '../loot/keptBanks';
 import { COOP } from '../data/balance';
 
@@ -276,7 +277,8 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
       if (!peers.has(p)) { peers.add(p); netLog(`peer ${p.slice(0, 6)} joined`); join(p); }
     };
     const connect = () => {
-      const t0 = performance.now(), sock = relaySocket(url);
+      const t0 = performance.now(), sock = relaySocket(url + '&world=1');
+      const worlds = new WorldStreams();
       targets = new RelayTargets();
       ws = sock;
       serverState('connecting');
@@ -284,6 +286,14 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
       sock.onRtt = serverRtt;
       sock.onmessage = (text, at) => {
         if (ws !== sock) return;
+        if (typeof text !== 'string') {
+          const packet = worlds.read(new Uint8Array(text));
+          if (packet && servers.has(packet.from) && peers.has(packet.from)) {
+            countMsg('in');
+            onMsg('w', packet.d, packet.from, at);
+          }
+          return;
+        }
         let m: {
           t?: string; p?: string; peers?: string[]; ch?: Channel; d?: unknown; from?: string; n?: number; v?: number; why?: string; table?: number;
           fs?: string[] | number; ok?: boolean; host?: string;
@@ -340,6 +350,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
           if (m.fs === 1) servers.add(m.p);
           arrive(m.p);
         } else if (m.t === 'leave' && m.p && peers.delete(m.p)) {
+          worlds.left(m.p);
           const heir = typeof m.host === 'string' ? m.host : '';
           netLog(`peer ${m.p.slice(0, 6)} left${heir ? `, the room ${heir.slice(0, 6)}'s now` : ''}`);
           gone(m.p, heir);

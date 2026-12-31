@@ -25,8 +25,8 @@ const newCode = () => `F${++codeNo}X`;
 function listen(ws) {
   const got = [];
   const waiting = [];
-  ws.on('message', (raw) => {
-    const m = JSON.parse(raw.toString());
+  ws.on('message', (raw, binary) => {
+    const m = binary ? raw : JSON.parse(raw.toString());
     const at = waiting.findIndex((wait) => wait.kind(m));
     if (at >= 0) waiting.splice(at, 1)[0].resolve(m);
     else got.push(m);
@@ -136,6 +136,53 @@ test('one upload sends the raw report only to the referee and the expedition pac
     host.send({ ch: 'st', d: 'end' });
     assert.deepEqual(await word(guest), { ch: 'pl', d: report, from: 'h' });
     for (const peer of [referee, guest, villager]) assert.equal((await word(peer)).d, 'end');
+  } finally { for (const peer of sockets) peer.ws.close(1000); }
+});
+
+test('only a verified worker can send binary worlds to a negotiated audience on this socket', async () => {
+  const fights = await service();
+  answering(fights, { ok: true });
+  const code = newCode(), host = game(code, 'h', '&host=1&max=4&world=1');
+  const sockets = [fights, host];
+  try {
+    await host.t('hi');
+    host.send({ t: 'fight?' });
+    await host.t('fight');
+    const referee = await serverPeer(code, 'srv');
+    const guest = game(code, 'g', '&world=1'), old = game(code, 'old');
+    sockets.push(referee, guest, old);
+    await Promise.all([referee, guest, old].map(peer => peer.t('hi')));
+    const save = async (n, to, ch = 'w') => {
+      referee.send({ ch, d: {}, to, saveTo: n });
+      return (await referee.t('savedTo')).packed;
+    };
+    const frame = n => Buffer.from([n, 0, 0, 0, 8, 9, 10]);
+    assert.equal(await save(1, ['h', 'old']), undefined);
+    referee.ws.send(frame(1));
+    assert.equal(await save(2, ['h', 'g'], 'ctl'), true);
+    await Promise.all([host.next(m => m.ch === 'ctl'), guest.next(m => m.ch === 'ctl')]);
+    referee.ws.send(frame(1)); // stale
+    guest.send({ ch: 'w', d: {}, to: ['h'], saveTo: 2 });
+    assert.equal((await guest.t('savedTo')).packed, undefined);
+    guest.ws.send(frame(2));
+    guest.send({ ch: 'ctl', to: 'h', d: 'fence' });
+    const word = m => Buffer.isBuffer(m) || m.ch === 'ctl';
+    assert.equal((await host.next(word)).d, 'fence');
+    referee.ws.send(frame(2));
+    referee.send({ ch: 'ctl', d: 'fence' });
+    const expected = Buffer.from([3, 115, 114, 118, 8, 9, 10]);
+    for (const member of [host, guest]) assert.deepEqual(await member.next(word), expected);
+    assert.equal((await old.next(word)).d, 'fence');
+    guest.ws.terminate();
+    await guest.closed;
+    const back = game(code, 'g');
+    sockets.push(back);
+    await back.t('hi');
+    await referee.t('refreshWorld');
+    referee.ws.send(frame(2));
+    referee.send({ ch: 'ctl', d: 'back' });
+    assert.equal((await back.next(word)).d, 'back');
+    assert.equal(await save(3, ['h', 'g']), undefined);
   } finally { for (const peer of sockets) peer.ws.close(1000); }
 });
 

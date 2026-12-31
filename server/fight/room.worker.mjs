@@ -20,6 +20,9 @@ const EMPTY_S = emptyS;
 
 const fight = await import(pathToFileURL(bundle).href);
 const targets = new fight.RelayTargets();
+const worlds = new fight.WorldWriter();
+const FAST_HZ = 60;
+let rate = STEP_HZ;
 const players = new Set();
 let ws = null;
 let lastStep = performance.now();
@@ -32,8 +35,16 @@ let finishing = false;
 /** The room's message to send, through the relay (to one peer, a list of them, or every other). */
 function send(ch, data, to) {
   if (ws?.readyState !== WebSocket.OPEN) return;
-  if (ch === 'w' && data.s) data.hz = STEP_HZ;
-  ws.send(JSON.stringify(targets.packet(ch, data, to)));
+  const packet = targets.packet(ch, data, to);
+  if (ch === 'w' && data.s) {
+    data.hz = rate;
+    if (targets.packed && packet.useTo) {
+      const bytes = worlds.pack(packet.useTo, data);
+      if (bytes) { ws.send(bytes); return; }
+    }
+    worlds.reset();
+  }
+  ws.send(JSON.stringify(packet));
 }
 
 const peer = fight.openPeer({ self: id, send,
@@ -64,7 +75,11 @@ function heard(text) {
     targets.version = m.v ?? 0;
     const servers = new Set(m.fs ?? []);
     for (const p of m.peers ?? []) met(p, servers.has(p));
-  } else if (m.t === 'savedTo') targets.saved(m.n);
+  } else if (m.t === 'savedTo') targets.saved(m.n, m.packed);
+  else if (m.t === 'refreshWorld') {
+    targets.reset();
+    worlds.reset();
+  }
   else if (m.t === 'join') met(m.p, m.fs === 1);
   else if (m.t === 'leave') gone(m.p);
   else if (typeof m.ch === 'string' && players.has(m.from)) {
@@ -125,8 +140,20 @@ function report() {
   steps = [];
 }
 
+// Only a fully opted-in audience gets the faster simulation. Keep one deadline, avoiding both
+// the 16 ms interval's 62.5 Hz and bursts of overdue snapshots after a stall.
+let deadline = performance.now();
+function schedule() {
+  rate = targets.packed ? FAST_HZ : STEP_HZ;
+  const period = 1000 / rate;
+  const now = performance.now();
+  deadline += period;
+  if (deadline <= now) deadline = now + period;
+  setTimeout(() => { step(); schedule(); }, Math.ceil(deadline - now));
+}
+
 connect();
-setInterval(step, 1000 / STEP_HZ);
+schedule();
 setInterval(report, 1000);
 parentPort.on('message', (message) => {
   if (message?.type === 'close') end('the service closed');

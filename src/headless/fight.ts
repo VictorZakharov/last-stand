@@ -32,6 +32,7 @@ export { cutNothing } from './cuts';
 export { bossesLoading } from './bossLoads';
 export { openPeer, type FightPeer, type PeerWire } from './fightPeer';
 export { RelayTargets } from '../net/relayTargets';
+export { WorldWriter } from '../net/worldDelta';
 
 const BUILDERS = { crypt: buildCryptSteps, forest: buildForestSteps };
 

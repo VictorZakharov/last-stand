@@ -185,7 +185,9 @@ export class Timeline {
     else {
       const off = place - this.playing;
       const steady = this.fast ? FAST_MARGIN : STEADY;
-      const rate = Math.abs(off) < steady ? 1 : 1 + Math.max(-CATCH_MOST, Math.min(CATCH_MOST, off / CATCH_UP));
+      // Build a missing jitter reserve promptly, without jumping over events or speeding a hero up.
+      const ease = this.fast && off < 0 ? 400 : CATCH_UP;
+      const rate = Math.abs(off) < steady ? 1 : 1 + Math.max(-CATCH_MOST, Math.min(CATCH_MOST, off / ease));
       this.playing += step * rate;
     }
     this.held = this.playing > this.newest + PAST_NEWEST;
@@ -201,7 +203,9 @@ export class Timeline {
     const n = this.sorted.length;
     const late = this.freshest - this.sorted[n - 1 - Math.floor(n * WAIT_FOR)];
     const margin = this.fast ? FAST_MARGIN : MARGIN_LEAST;
-    const wanted = this.spacing + Math.min(MARGIN_MOST, Math.max(margin, late));
+    // On an uneven link allow up to one extra report for bursts beyond the measured percentile.
+    const guard = this.fast ? Math.min(1000 / COMBAT_HZ, late / 2) : 0;
+    const wanted = this.spacing + Math.min(MARGIN_MOST, Math.max(margin, late + guard));
     if (Number.isNaN(this.behind)) return wanted;
     const change = wanted - this.behind;
     return this.behind + Math.max(-SHRINK * step / 1000, Math.min(GROW * step / 1000, change));

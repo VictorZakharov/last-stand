@@ -4,7 +4,10 @@ import { Sender } from 'ws';
 
 /** `text` as the one WebSocket frame every peer is sent (a server's frames carry no mask, so they can share it). */
 export function framed(text) {
-  return Buffer.concat(Sender.frame(Buffer.from(text), { fin: true, rsv1: false, opcode: 1, mask: false, readOnly: true }));
+  const binary = Buffer.isBuffer(text);
+  return Buffer.concat(Sender.frame(binary ? text : Buffer.from(text), {
+    fin: true, rsv1: false, opcode: binary ? 2 : 1, mask: false, readOnly: true,
+  }));
 }
 
 export class Gather {

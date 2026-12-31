@@ -2,6 +2,7 @@
 // turns, and what each counted. One whose fight a player's own game runs has that seat to itself, the fight in it.
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { Play, REPORT_MS } from './seatPlay.mjs';
+import { COMBAT_HZ } from '../../../src/net/timeline.ts';
 import { Seat } from './seat.mjs';
 import { Shown } from './seatShown.mjs';
 
@@ -126,6 +127,11 @@ setInterval(() => {
   const list = [...plays.values()];
   for (const [place, play] of list.entries()) {
     const due = place / list.length;
+    if (play.plan.kind === 'hero' || play.plan.kind === 'fighter') {
+      const tick = Math.floor(now * COMBAT_HZ / 1000 - due);
+      if (play.lastMove !== tick) play.move();
+      play.lastMove = tick;
+    }
     const mine = Math.floor(now / REPORT_MS) + (share >= due ? 1 : 0);
     if (play.lastTurn !== mine && play.lastTurn !== undefined) play.report();
     play.lastTurn = mine;

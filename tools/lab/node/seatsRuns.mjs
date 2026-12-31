@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { FAR_EVERY, NEAREST } from '../../../src/net/villageReports.ts';
 import { UNSEEN_MS } from '../../../src/net/unseenReports.ts';
 import { phaseOf, REPORTS } from './seatPlay.mjs';
+import { COMBAT_HZ } from '../../../src/net/timeline.ts';
 import { SeatsRoom, seatId } from './seatsRoom.mjs';
 
 /** the wave measured: the one before a boss's */
@@ -199,7 +200,7 @@ function problemsOf(result, seats, groups, duel) {
   if (duel) return problems;
   const dedicated = groups.some(group => group.fs);
   if (dedicated && !(result.fightUp > 0)) problems.push('no fight server traffic measured');
-  const minimum = dedicated ? 29 : 19;
+  const minimum = dedicated ? COMBAT_HZ - 2 : 19;
   if (result.worlds < minimum) problems.push(`a player heard ${result.worlds.toFixed(1)} snapshots a second`);
   for (const { id, turns } of seats) {
     const mine = groups.some(({ heroes, mobs }) => heroes.includes(id) || mobs.includes(id));
@@ -219,7 +220,7 @@ function askedOf(ids, groups, duel) {
   return sum(ids.map((id) => {
     const hears = hearersOf(id, groups, ids, duel).length;
     if (mobs.has(id)) return hears * 1000 / UNSEEN_MS;
-    if (duel || heroes.has(id)) return hears * REPORTS;
+    if (duel || heroes.has(id)) return hears * COMBAT_HZ;
     const near = Math.min(NEAREST, hears);
     return near * REPORTS + (hears - near) * REPORTS / FAR_EVERY;
   }));

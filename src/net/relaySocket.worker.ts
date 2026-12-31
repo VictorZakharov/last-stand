@@ -14,9 +14,14 @@ self.onmessage = (event: MessageEvent<ToSocket>): void => {
   const order = event.data;
   if (order.k === 'open') {
     const ws = new WebSocket(order.url);
+    ws.binaryType = 'arraybuffer';
     socket = ws;
     ws.onopen = () => post({ k: 'open' });
     ws.onmessage = (e) => {
+      if (e.data instanceof ArrayBuffer) {
+        self.postMessage({ k: 'msg', text: e.data, at: now() }, { transfer: [e.data] });
+        return;
+      }
       const text = e.data as string;
       // (the relay's answer to a ping is timed and kept here, never passed on)
       if (text.startsWith('{"t":"pong"')) {
