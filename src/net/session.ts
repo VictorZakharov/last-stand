@@ -38,6 +38,8 @@ import { aloneIn, atTable, followedInto, inOwnHouse, sharesHome, showCarriedGear
 import { homePeerLeft } from './homeVisits';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
 import { COMBAT_HZ, Playout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
+import { HeroMotion, Steering, type Intent } from './heroMotion';
+import { WEIGHTY } from '../entities/movement';
 import { portraitOf, receivePortrait } from './portraits';
 import { cleanTag, sameTag, saveTag, tagProblem } from './nameTag';
 import { changedColour, colourOf, freeColour, ownColour, saveColour, savedColour, setRoomColour, roomColoursOf } from './heroColour';
@@ -163,6 +165,7 @@ interface Peer {
   /** its run in numbers and its round trips to the server, as it reports them (the scoreboard) */
   numbers: RunNumbers; rtt: number | null; pings: number[];
   clock: Timeline; track: Track<StateMsg>; smooth: Smoother; actions: Playout<PlayerAction>;
+  motion?: HeroMotion;
   /** whether its reports have placed its hero yet: made, he stands on the party's spawn by the fountain until his
    *  timeline reaches his first report, and showed there a moment (from play, "heroes on the fountain briefly") */
   placed: boolean;
@@ -426,6 +429,7 @@ function returned(id: string, key: string): void {
     peer.placed = false;
     peer.track = new Track();
     peer.smooth = new Smoother();
+    peer.motion = undefined;
     peer.actions = new Playout();
   }
   syncAway();
@@ -480,6 +484,7 @@ let hooks: SessionHooks;
 let joinTimer: ReturnType<typeof setTimeout> | undefined;
 const reports = new ReportClock(COOP.sendRate);
 const combatReports = new ReportClock(COMBAT_HZ);
+const steering = new Steering();
 /** when the local player's numbers go out next (s) */
 let numbersT = 0;
 /** this hero's village reports so far, for who hears each (net/villageReports.ts) */
@@ -1470,6 +1475,7 @@ function reportedVelocity(p: Player): [number, number] {
  *  share, its hips' height and its feet's way ahead, m). */
 interface StateMsg {
   hz?: number;
+  mv?: Intent;
   /** Life share for the duel referee's tie-break, with the rack's gear setting applied. */
   duelLife?: number;
   /** Only visitors name the owner. */
@@ -1532,6 +1538,7 @@ function onState(from: string, m: StateMsg, at: number): void {
     peer.room = room;
     peer.track = new Track();
     peer.smooth = new Smoother();
+    peer.motion = undefined;
     peer.clock.closeUp();
     syncAway();
   }
@@ -1613,7 +1620,11 @@ export function playSession(dt: number): void {
     const at = peer.shownAt = peer.clock.advance(stepNow());
     if (peer.id === simulator() && !fight.server) playWorld(at, dt);
     if (peer.track.at(at, _pose)) {
-      playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), peer.track.dataAt(at)!);
+      const state = peer.track.dataAt(at)!;
+      playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), state);
+      p.remote.display = !patchBuild && G.mode === 'run' && !G.run?.duel && state.hz === COMBAT_HZ && state.mv
+        ? (peer.motion ??= new HeroMotion()).sample(peer.track, at, _shown)
+        : peer.motion?.reset();
       p.remote.chair = peer.track.between(at, chairShare);
       // (where his reports have him at last: shown from here, never on the spawn he was made on)
       if (!peer.placed) {
@@ -2050,12 +2061,13 @@ export function updateSession(dt: number, raising: number): void {
   const due = reports.due(dt);
   // Keep the village, unseen heroes, player-led world snapshots and Patch on their existing budgets.
   const fast = !patchBuild && G.mode === 'run' && G.player.out !== 'watching' && G.player.out !== 'banked';
-  if (fast ? combatReports.due(dt) : due) {
+  const goal = fast && !G.run?.duel ? G.player.walkingGoal : null;
+  if (fast ? combatReports.due(dt) || steering.changed(goal) : due) {
     const p = G.player, s = p.stats, sat = p.sitting.pose;
     const r2 = (v: number) => Math.round(v * 100) / 100;
     const [vx, vz] = reportedVelocity(p);
     const state = {
-      ...(fast ? { hz: COMBAT_HZ } : {}),
+      ...(fast ? { hz: COMBAT_HZ, mv: steering.sent(goal, p.footing === WEIGHTY) } : {}),
       t, x: r2(p.pos.x), z: r2(p.pos.z), vx: r2(vx), vz: r2(vz), f: r2(p.facing), ax: r2(p.aim.x), az: r2(p.aim.z),
       run: G.mode === 'run' ? 1 : 0, ...(raising >= 0 ? { rs: raising } : {}), e: r2(p.energy / s.maxEnergy), l: r2(p.life), av: portraitOf(p), rm: roomIndex(),
       ...(standsAloft() ? { ku: 1 as const } : {}),
