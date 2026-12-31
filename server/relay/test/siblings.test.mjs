@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { startRelay } from '../relay.mjs';
@@ -256,23 +258,34 @@ test('two deploys in a row: the newest relay reaches the rooms of both before it
   assert.deepEqual((await game(third, 'THIRD', 'z').t('hi')).peers, ['c']);
 });
 
-// (Windows ends a process at once, whatever it does with SIGTERM: CI's Linux runs this)
-test('the deploy\'s process: its first SIGTERM keeps the room, and it exits once that is left',
-  { skip: process.platform === 'win32' }, async (t) => {
-    const relay = fileURLToPath(new URL('../relay.mjs', import.meta.url));
-    const port = 20000 + Math.floor(Math.random() * 20000);
-    const child = spawn(process.execPath, [relay], {
-      env: { ...process.env, PORT: String(port), ORIGINS: ORIGIN, FIGHT_TOKEN: TOKEN, SIBLINGS: 'localhost' },
-    });
-    t.after(() => child.kill('SIGKILL'));
-    const exited = new Promise((resolve) => { child.on('exit', (code) => resolve(code)); });
-    const there = { address: () => ({ port }) };
-    for (let left = 60; left && !(await get(there, '/health').catch(() => null))?.ok; left--) await wait(100);
-    const host = game(there, 'PROC', 'host', '&host=1');
-    await host.t('hi');
-    child.kill('SIGTERM');
-    await wait(500);
-    assert.equal(host.open, true);
-    host.ws.close(1000);
-    assert.equal(await exited, 0);
+test('the deployed relay accepts a host on its listening port', { timeout: 12000 }, async (t) => {
+  const relay = fileURLToPath(new URL('../relay.mjs', import.meta.url));
+  // Let the OS reserve the port. Guessing one could exhaust the health checks and still try to join a room.
+  const child = spawn(process.execPath, [relay], {
+    env: { ...process.env, PORT: '0', ORIGINS: ORIGIN, FIGHT_TOKEN: TOKEN, SIBLINGS: 'localhost' },
+    stdio: ['ignore', 'pipe', 'inherit'],
   });
+  t.after(() => child.kill('SIGKILL'));
+  const exited = once(child, 'exit');
+  const log = createInterface({ input: child.stdout });
+  const [line] = await Promise.race([
+    once(log, 'line', { signal: AbortSignal.timeout(6000) }),
+    exited.then(([code, signal]) => { throw Error('Relay exited before listening: ' + (signal ?? code)); }),
+  ]);
+  const port = Number(/co-op relay on :(\d+)/.exec(line)?.[1]);
+  assert.ok(port, line);
+  const there = { address: () => ({ port }) };
+  await healthy(there);
+  const host = game(there, 'PROC', 'host', '&host=1');
+  await host.t('hi');
+
+  // Windows ends a process at once, whatever it does with SIGTERM. CI's Linux exercises the signal.
+  await t.test('its first SIGTERM keeps the room, and it exits once that is left',
+    { skip: process.platform === 'win32' }, async () => {
+      child.kill('SIGTERM');
+      await wait(500);
+      assert.equal(host.open, true);
+      host.ws.close(1000);
+      assert.equal((await exited)[0], 0);
+    });
+});

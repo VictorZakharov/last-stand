@@ -100,7 +100,7 @@ export function pwa(): Plugin {
       for (const name of publicFiles) {
         if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
       }
-      for (const name of ['index.html', 'heroes.html', 'play.html']) {
+      for (const name of ['index.html', 'heroes.html', 'pictures.html', 'play.html']) {
         const html = bundle[name];
         if (html && 'source' in html) hash.update(html.source);
       }
@@ -163,7 +163,7 @@ self.addEventListener('fetch', (e) => {
   // OAuth's return window must never bootstrap the game, even if the network drops on the way back.
   const route = url.pathname.slice(SCOPE.length);
   const fallback = route === 'google-signin.html' ? './google-signin.html'
-    : route === 'heroes.html' ? './heroes.html'
+    : route === 'heroes' || route === 'pictures' ? './' + route + '.html'
     : route === 'play' || route === 'play.html' ? './play.html' : './';
   e.respondWith(req.mode === 'navigate' ? page(e, fallback) : file(req));
 });
@@ -197,7 +197,9 @@ async function file(req) {
   // Optional item sheets, portraits, the WebGL2 fallback bundle and the music stay out of install downloads,
   // but remain available offline once requested on a device that needs them (the music: once heard).
   const pathname = new URL(req.url).pathname;
-  const onDemand = pathname.includes('/assets/gear-') || pathname.includes('/assets/portrait-') || pathname.includes('/assets/foe-') || pathname.includes('/assets/bulwark-webgl')
+  const gallery = pathname.startsWith(SCOPE + 'assets/') && (pathname.includes('-thumb-') || pathname.endsWith('.jpg'));
+  const onDemand = gallery
+    || pathname.includes('/assets/gear-') || pathname.includes('/assets/portrait-') || pathname.includes('/assets/foe-') || pathname.includes('/assets/bulwark-webgl')
     || ${MUSIC}.test(pathname) || ${HEADS}.test(pathname) || CASTLE.has(pathname.slice(SCOPE.length));
   if (response.ok && onDemand) {
     const cache = await caches.open(CACHE);

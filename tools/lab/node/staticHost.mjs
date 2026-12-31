@@ -132,7 +132,8 @@ export class StaticHost {
       root = folderRoot;
       relative = relative.slice(folder.length);
     }
-    return fileIn(root, relative === 'play' ? 'play.html' : relative || 'index.html');
+    if (['play', 'heroes', 'pictures'].includes(relative)) relative += '.html';
+    return fileIn(root, relative || 'index.html');
   }
 
   /** The build's 404.html, which Pages serves for a path it has nothing for, or null. */

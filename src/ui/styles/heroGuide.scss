@@ -17,10 +17,10 @@
     font: 700 17px $font-display;
     color: $accent;
   }
-  .home, .hero-tabs, .hero-tabs a { display: flex; align-items: center; gap: 10px; }
-  .home { justify-self: start; }
-  .brand { height: 48px; }
-  .play { width: 128px; min-height: 44px; font-size: 16px; justify-self: end; }
+  .hero-tabs, .hero-tabs a { display: flex; align-items: center; gap: 10px; }
+  @media (max-width: 950px) {
+    .page-links a:not(.home) span { display: none; }
+  }
   .hero-tabs {
     gap: clamp(6px, 1vw, 18px);
     a {
@@ -321,8 +321,6 @@
     section:not([hidden]) { display: block; padding-top: 14px; }
     .book-bar { font-size: 14px; }
     .hero-tabs a { min-height: 60px; padding-inline: 8px; }
-    .home .brand { display: none; }
-    .play { width: 86px; min-height: 40px; font-size: 14px; }
     h1 { font-size: clamp(27px, 7.5vw, 40px); }
     h2 { font-size: 18px; margin: 8px 0 13px; }
     .skill-list { row-gap: 12px; }
@@ -337,9 +335,10 @@
     .book-bar { width: 96%; }
     .hero-tabs { gap: 1px; }
     .hero-tabs a { padding-inline: 5px; font-size: clamp(12px, 3.2vw, 15px); min-height: 54px; }
-    .play { width: clamp(58px, 20vw, 80px); font-size: 12px; text-align: center; }
   }
   @media (max-width: 375px) {
+    .page-links { gap: 0; }
+    .hero-tabs a { padding-inline: 3px; }
     .skill-list a { width: calc(100% / min(6, var(--columns))); }
   }
 }

@@ -16,7 +16,7 @@ import { posix } from 'node:path';
 export const NO_PICTURES = 'no-pictures';
 /** the folders and files whose changes a player sees drawn */
 const LOOKS = [
-  'index.html', 'heroes.html', 'play.html', 'src/entities/bosses/', 'src/entities/foes/', 'src/entities/models/',
+  'index.html', 'heroes.html', 'pictures.html', 'play.html', 'src/entities/bosses/', 'src/entities/foes/', 'src/entities/models/',
   'src/fx/', 'src/ui/',
   'src/world/',
 ];

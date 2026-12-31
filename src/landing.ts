@@ -192,7 +192,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-const links = [...nav.querySelectorAll('a')];
+const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
 const sections = links.map((link) => get(link.hash));
 function markSection(): void {
   const bottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
@@ -218,7 +218,7 @@ guide.onclick = event => {
     || event.clientY < rect.top || event.clientY > rect.bottom) guide.close();
 };
 
-installGallery(get('#gallery'), [...document.querySelectorAll<HTMLButtonElement>('.shots button')]);
+installGallery();
 installParallax(get('.hero'), get('.company'));
 installSmoke();
 

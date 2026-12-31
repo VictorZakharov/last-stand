@@ -1,0 +1,22 @@
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="restore" viewBox="0 0 24 24">
+      <path d="M10 3v7H3m11-7v7h7M10 21v-7H3m11 7v-7h7" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="expand" viewBox="0 0 24 24">
+      <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+  </svg>
+  <dialog id="gallery" aria-label="Gameplay screenshots">
+    <div class="slides"></div>
+    <div class="toolbar">
+      <span class="paging"></span>
+      <button class="fullscreen" aria-label="Enter fullscreen"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+      <button class="close" aria-label="Close">×</button>
+    </div>
+    <button class="previous" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    <button class="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    <p aria-live="polite"></p>
+  </dialog>

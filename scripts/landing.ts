@@ -107,7 +107,7 @@ export function landingSkills(): Plugin {
         if (ctx.path === '/heroes.html') return heroGuide(html, skillsOf, icon, size);
         return html.replace(/<!-- skills: (\w+) -->/g, (_, hero: string) => {
           const buttons = skillsOf(hero).map(({ impl: id, name, desc }, index) => {
-            return `<a href="./heroes.html#${hero}/${id}" draggable="false" aria-label="${attribute(name)}" data-active="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' inert'}>
+            return `<a href="./heroes#${hero}/${id}" draggable="false" aria-label="${attribute(name)}" data-active="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' inert'}>
                   ${icon(id)}
                 </a>`;
           });
@@ -164,7 +164,7 @@ export function landingArt(): Plugin {
       const skySource = read('src/ui/styles/sky.svg');
       const sky = await kept([OWN, 'sky', skySource], () => new Resvg(skySource).render().asPng());
       const dial = emit('sky.webp', await webp(sky, 940, 84, '#120907'));
-      let html = home.source.toString()
+      const html = home.source.toString()
         .replaceAll('https://last-stand.cc/landing.jpg', 'https://last-stand.cc/' + share)
         .replaceAll('src="./loading-shield.webp"', `src="./${crest}"`)
         .replace('</title>', `</title>
@@ -178,15 +178,25 @@ export function landingArt(): Plugin {
     body .portrait { background-image: url(./${party}) }
     body .sky, body .classes .painting::before { background-image: url(./${dial}) }
   </style>`);
-      for (const [, path, width] of html.matchAll(/<img [^>]*src="\.\/([^"]+)" data-thumbnail="(\d+)"/g)) {
-        const asset = bundle[path];
-        if (!asset || asset.type !== 'asset') this.error(`Missing home page image ${path}`);
-        const name = asset.names[0].replace(/\.[^.]+$/, '-thumb.webp');
-        const thumb = emit(name, await webp(Buffer.from(asset.source), Number(width), 80));
-        const full = path.endsWith('.jpg') ? ` data-full="./${path}"` : '';
-        html = html.replace(`src="./${path}" data-thumbnail="${width}"`, `src="./${thumb}"${full}`);
-      }
       home.source = html;
+      const pictures = bundle['pictures.html'];
+      if (pictures?.type === 'asset') {
+        pictures.source = pictures.source.toString()
+          .replace('</head>', `<style>body .brand { background-image: url(./${sword}) }</style></head>`);
+      }
+      for (const page of [home, pictures]) {
+        if (page?.type !== 'asset') continue;
+        let markup = page.source.toString();
+        for (const [, path, width] of markup.matchAll(/<img [^>]*src="\.\/([^"]+)" data-thumbnail="(\d+)"/g)) {
+          const asset = bundle[path];
+          if (!asset || asset.type !== 'asset') this.error(`Missing screenshot ${path}`);
+          const name = asset.names[0].replace(/\.[^.]+$/, '-thumb.webp');
+          const thumb = emit(name, await webp(Buffer.from(asset.source), Number(width), 80));
+          const full = path.endsWith('.jpg') ? ` data-full="./${path}"` : '';
+          markup = markup.replace(`src="./${path}" data-thumbnail="${width}"`, `src="./${thumb}"${full}`);
+        }
+        page.source = markup;
+      }
       const guide = bundle['heroes.html'];
       if (guide?.type === 'asset') {
         guide.source = guide.source.toString().replace('</head>', `<style>

@@ -58,17 +58,8 @@
     <symbol id="party" viewBox="0 0 48 48">
       <circle cx="24" cy="15" r="7"/><path d="M11 40v-3a13 13 0 0 1 26 0v3zM13 14a6 6 0 1 0 0 12A10 10 0 0 0 3 36h4m28-22a6 6 0 1 1 0 12 10 10 0 0 1 10 10h-4"/>
     </symbol>
-    <symbol id="restore" viewBox="0 0 24 24">
-      <path d="M10 3v7H3m11-7v7h7M10 21v-7H3m11 7v-7h7" fill="none" stroke="currentColor" stroke-width="2"/>
-    </symbol>
     <symbol id="book" viewBox="0 0 24 24">
       <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14M5 9l4 .5m-4 3 4 .5m6-3.5 4-.5m-4 4 4-.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="arrow" viewBox="0 0 24 24">
-      <path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/>
-    </symbol>
-    <symbol id="expand" viewBox="0 0 24 24">
-      <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/>
     </symbol>
   </svg>
   <header>
@@ -90,6 +81,7 @@
         <a href="#overview" aria-current="location">Overview</a>
         <a href="#gameplay">Gameplay</a>
         <a href="#heroes">Heroes</a>
+        <a href="./pictures">Pictures</a>
         <a href="#updates">What’s new</a>
       </nav>
       <div class="join">
@@ -153,6 +145,7 @@
           <span>Explore the village</span>
         </button>
       </div>
+      <a class="all-pictures" href="./pictures">View all pictures<svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </section>
 
     <section class="wrap chapter" id="heroes">
@@ -243,16 +236,6 @@
     </ol>
     <a class="play" href="./play">Play now</a>
   </dialog>
-  <dialog id="gallery" aria-label="Gameplay screenshots">
-    <div class="slides"></div>
-    <div class="toolbar">
-      <span class="paging"></span>
-      <button class="fullscreen" aria-label="Enter fullscreen"><svg aria-hidden="true"><use href="#expand"/></svg></button>
-      <button class="close" aria-label="Close">×</button>
-    </div>
-    <button class="previous" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-    <button class="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-    <p aria-live="polite"></p>
-  </dialog>
+  <!-- part: gallery -->
 </body>
 </html>

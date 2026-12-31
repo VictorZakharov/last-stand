@@ -106,6 +106,18 @@ const DUSK: Place = {
 /** The village at dusk, as Take photo saves it. */
 export const dusk = (lab: Lab): Promise<Pictured> => photoOf(lab, 'dusk', DUSK, 'the village at dusk');
 
+/** The library from the door, looking across the reading desks to the gallery. */
+export const library = (lab: Lab): Promise<Pictured> => photoOf(lab, 'library', {
+  room: 'library', hour: 16, shot: { from: [2.9, 2.1, 3.4], to: [-1.4, 1.8, -1.3], fov: 60 },
+  hero: [0.6, -1.2, Math.PI],
+}, 'the library');
+
+/** The merchant at his counter, with the curios on display round him. */
+export const shop = (lab: Lab): Promise<Pictured> => photoOf(lab, 'shop', {
+  room: 'merchant', hour: 14, shot: { from: [-2.6, 1.7, 1.2], to: [0.5, 1.2, -2.4], fov: 50 },
+  hero: [0.75, -1, -2.8],
+}, 'the merchant’s shop');
+
 /** Highwarden from over its south wall in the late afternoon: the ward at its work, the keep, the lake beyond. */
 const CASTLE: Place = { room: 'castle', hour: 16.5, shot: { from: [22, 34, 40], to: [0, 0, -4], fov: 50 } };
 /** Highwarden from outside, as Take photo saves it. */

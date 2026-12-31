@@ -9,7 +9,7 @@ import { REPO } from './paths.mjs';
 
 /** what the page's build reads (the preview's Dockerfile copies the same), and the lab's own part in an exported one */
 const READ_BY_BUILD = [
-  'index.html', 'heroes.html', 'play.html', 'vite.config.ts', 'tsconfig.json', 'package-lock.json',
+  'index.html', 'heroes.html', 'pictures.html', 'play.html', 'vite.config.ts', 'tsconfig.json', 'package-lock.json',
   'docs/screenshots', 'scripts',
   'public', 'src', 'tools/lab/node/commits.mjs', 'tools/lab/node/pwaBuilds.mjs',
 ];
