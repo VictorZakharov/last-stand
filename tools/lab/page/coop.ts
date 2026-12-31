@@ -681,6 +681,9 @@ function nearestFoe(): Enemy | null {
 
 /** the frame of `shoot` from which the host holds Tab (the scores), for its picture */
 const SCORES_FROM = 570;
+// Keep the full volley, then allow the last projectile to fly and its damage to reach the host.
+const SHOOT_FRAMES = 600;
+const SHOT_TAIL = 120;
 
 /** the guest's reaction to a blow it sees coming, s into the foe's attack */
 const REACTION = 0.15;
@@ -752,6 +755,7 @@ function stateOf(player: Player): HeroState {
 
 /** The guest in `shoot`: a tap at the foe every so often, aimed where its screen shows it. */
 function shootInput(frame: number): Frame {
+  if (frame >= SHOOT_FRAMES) return {};
   const foe = nearestFoe();
   if (!foe) return {};
   const aim = foe.pos.clone();
@@ -983,7 +987,7 @@ const SCENARIOS: Record<string, Scenario> = {
   },
   shoot: {
     about: 'a foe chases the host round in circles while the guest shoots at it, the host holding Tab at the end',
-    frames: 600,
+    frames: SHOOT_FRAMES + SHOT_TAIL,
     host: [6, 16],
     guest: [16, 25],
     foes: [{ type: 'mossback', at: [10, 12] }],
