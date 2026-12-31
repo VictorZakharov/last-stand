@@ -178,7 +178,12 @@ export function slamTrace() {
     const next = make(a.id);
     G.enemies[count] = next;
     const replaced = cached && enemyById(a.id) === next;
-    return { hooks, rings, before, after, remaining, last: owners(), end: effectCount(), replaced };
+    // A new fight can also have the same timestamp and count but a previously unseen shooter.
+    b.removed = true;
+    const fresh = make(3);
+    G.enemies[count + 1] = fresh;
+    const discovered = enemyById(fresh.id) === fresh;
+    return { hooks, rings, before, after, remaining, last: owners(), end: effectCount(), replaced, discovered };
   } finally {
     G.time = was;
     for (const foe of G.enemies.splice(count)) foe.removed = true;
