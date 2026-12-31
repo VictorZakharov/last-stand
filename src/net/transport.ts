@@ -5,6 +5,7 @@
 // between tabs of one browser, for testing with no server at all.
 import { netLog, countMsg, watchServer, serverState, serverRtt } from './netlog';
 import { arrivedAt, relaySocket, type RelaySocket } from './relaySocket';
+import { RelayTargets } from './relayTargets';
 import type { BankKeeper } from '../loot/keptBanks';
 import { COOP } from '../data/balance';
 
@@ -25,6 +26,8 @@ export interface Link {
   /** a message for every other peer, one (`to`), or each of a list once (a group's fight: one send on a relay of
    *  v5, its leader's upload a party's, where a send a member made it three times one) */
   send(ch: Channel, data: unknown, to?: string | readonly string[]): void;
+  /** When supported, one upload gives the party the report and the referee its unwrapped packet. */
+  shareReport?(ch: 'pl' | 'ev', report: unknown, party: readonly string[], referee: string): boolean;
   /** each message as it comes, with when it arrived (`performance.now()`: in a worker, before the frame that hands
    *  it over; a partner's play-out judges the link's lateness by it, `Timeline.heard`) */
   onMessage(fn: (ch: Channel, data: unknown, from: string, at: number) => void): void;
@@ -202,6 +205,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
   /** the peers the relay vouches for as our fight server, the relay's version, a host's ask on its way */
   const servers = new Set<string>();
   let relayVersion = 0;
+  let targets: RelayTargets;
   let tableMax = 4, tableSeats = 4;
   /** what this game last said of its machine (ms; 0 nothing yet), said again on every hi: a restarted relay forgot it */
   let powerSaid = 0;
@@ -220,7 +224,13 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
           return;
         }
         countMsg('out');
-        ws?.send(JSON.stringify(to ? { ch, d: data, to } : { ch, d: data }));
+        ws?.send(JSON.stringify(targets.packet(ch, data, to)));
+      },
+      shareReport(ch, report, party, referee) {
+        if (!targets.groups) return false;
+        countMsg('out');
+        ws?.send(JSON.stringify({ ...targets.packet(ch, report, party), referee }));
+        return true;
       },
       card(c) { toServer({ t: 'card', c }); },
       villageLimit: () => tableMax,
@@ -267,16 +277,19 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
     };
     const connect = () => {
       const t0 = performance.now(), sock = relaySocket(url);
+      targets = new RelayTargets();
       ws = sock;
       serverState('connecting');
       sock.onopen = () => { tries = 0; serverState('open'); netLog(`server ${host} open after ${((performance.now() - t0) / 1000).toFixed(1)}s`); };
       sock.onRtt = serverRtt;
       sock.onmessage = (text, at) => {
+        if (ws !== sock) return;
         let m: {
           t?: string; p?: string; peers?: string[]; ch?: Channel; d?: unknown; from?: string; n?: number; v?: number; why?: string; table?: number;
           fs?: string[] | number; ok?: boolean; host?: string;
         };
         try { m = JSON.parse(text); } catch { return; }
+        if (m.t === 'savedTo') { targets.saved(m.n); return; }
         // a locked room asks for its password (again after a reconnect: the relay may have restarted)
         if (m.t === 'locked') {
           if (as.password) toServer({ t: 'pass', pw: as.password });
@@ -295,6 +308,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
         }
         if (m.t === 'hi') {
           relayVersion = m.v ?? 0;
+          targets.version = relayVersion;
           // (the most a room of this relay holds: 8 from a relay before rooms of 64, 4 from one before villages)
           const table = typeof m.table === 'number' && Number.isInteger(m.table) ? m.table : 0;
           tableMax = table >= 4 ? Math.min(table, COOP.villagePlayers) : 4;

@@ -25,7 +25,8 @@ function linesOf({ title, size, seated, asked, result }) {
       + `(half / 95% / 99%). ${whole(result.fanOut)} messages a second in all.`,
     `  Partners corrected ${corrected(partners)}.`,
     `  Host's upload ${one(result.up)} KB and ${whole(result.upMessages)} messages a second, the others' `
-      + `${one(result.othersUp)} KB; the most a player hears ${whole(result.down)} KB a second.`,
+      + `${one(result.othersUp)} KB. Fight workers to relay ${one(result.fightUp)} KB/s. `
+      + `The most a player hears ${whole(result.down)} KB a second.`,
     `  CPU a second: relay ${whole(result.relay)} ms, fight service ${whole(result.service)} ms, nine in ten steps `
       + `within ${one(result.step)} ms. Memory ${result.memory.map(whole).join(' and ')} MB. The harness at most `
       + `${whole(result.late)} ms late.`,
@@ -48,6 +49,7 @@ const COLUMNS = {
   'Partner corrections a minute, middle / most (cm)': ({ result: { partners } }) =>
     `${one(partners.rate)}, ${one(partners.middle)} / ${whole(partners.most)}`,
   'Host upload (KB/s)': ({ result }) => one(result.up),
+  'Fight upload (KB/s)': ({ result }) => one(result.fightUp),
   'Most heard (KB/s)': ({ result }) => whole(result.down),
   'Relay CPU (ms/s)': ({ result }) => whole(result.relay),
   'Fight CPU (ms/s)': ({ result }) => (result.leader ? `${whole(result.leader)}, the leader's` : whole(result.service)),

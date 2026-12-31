@@ -1,7 +1,7 @@
 // A partner played out from a crowd's reports, one in four of them (timeline.ts, villageReports.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Smoother, Timeline, Track, type Pose } from './timeline.ts';
+import { ReportClock, Smoother, Timeline, Track, type Pose } from './timeline.ts';
 import { FAR_EVERY } from './villageReports.ts';
 
 /** the game's reports, 20 a second, and its frames */
@@ -10,6 +10,28 @@ const FRAME = 1000 / 60;
 const SPEED = 4.8;
 /** he turns back every two seconds */
 const TURNS = 2000;
+
+test('a 20 Hz sender keeps the fraction of a frame and discards a stall', () => {
+  for (const fps of [15, 20, 30, 60, 75, 90, 120, 144]) {
+    const clock = new ReportClock(20);
+    let sent = 0;
+    for (let i = 0; i < fps * 10; i++) if (clock.due(1 / fps)) sent++;
+    assert.equal(sent, Math.min(fps, 20) * 10, `${fps} frames a second`);
+    assert.ok(clock.due(2));
+    assert.equal(clock.due(0.049), false);
+    assert.ok(clock.due(0.001));
+  }
+});
+
+test('the dedicated fight saves one sixtieth of a second of playout delay on a steady link', () => {
+  function play(hz?: number): number {
+    const clock = new Timeline(EVERY);
+    clock.world(1000, hz, 1040);
+    return clock.advance(1040);
+  }
+  assert.ok(Math.abs(play(30) - play() - 1000 / 60) < 1e-6);
+  for (const unknown of [0, -1, 20, Infinity]) assert.equal(play(unknown), play());
+});
 
 /** Where a hero running to and fro is at `t` (ms). */
 function runner(t: number): Pose {

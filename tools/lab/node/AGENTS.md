@@ -168,6 +168,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   player starts at a turn of his own in the 50 ms between reports; started together, 64 of them sent in one burst, and
   the relay's queue read 221 ms where spread out it reads 13. Its figures are the loopback's: they give a server's
   share and what the protocol loses, never the internet's.
+  Check native workers at 30 snapshots a second and player-led fights at 20. Measure the workers' upload
+  at the relay sockets (`relayLoad.child.mjs`) so headers, recipient lists and retries count too. Keep
+  `seatShown.mjs` on the same world timeline as the game when comparing corrections.
 - `session.mjs`: a command that says `ownScale` (`wind`) has its browser launched again at the screen's own pixel ratio
   (`browserAt`), and the next command that doesn't, at 1 again. Every other emulates the ratio, which lays the page out
   in CSS px where a player's screen lays it out in its own pixels: what a measure at 125% reads of the page's own

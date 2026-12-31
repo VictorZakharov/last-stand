@@ -31,6 +31,7 @@ import { placesAlone } from './cuts';
 export { cutNothing } from './cuts';
 export { bossesLoading } from './bossLoads';
 export { openPeer, type FightPeer, type PeerWire } from './fightPeer';
+export { RelayTargets } from '../net/relayTargets';
 
 const BUILDERS = { crypt: buildCryptSteps, forest: buildForestSteps };
 

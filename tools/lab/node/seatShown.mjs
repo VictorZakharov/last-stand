@@ -52,8 +52,8 @@ export class Shown {
     partner.copy.track.add(state.t, state);
   }
 
-  world({ t, s }, now) {
-    this.worldClock.heard(t, now);
+  world({ t, s, hz }, now) {
+    this.worldClock.world(t, hz, now);
     const standing = new Set();
     for (const [id, x, z, f] of s.e) {
       standing.add(id);

@@ -41,7 +41,7 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   (`tools/lab/commands/fight.md`). A worker a room stays the plan; packs at most a few rooms if memory runs short.
 - `service.mjs`: a room past four may hold two of its workers (`n` 1 keys the second `<room>#1`), one for each
   portal group of a room of eight (`src/net/AGENTS.md`'s `session.ts`); a server sends its `w` to its own
-  seats' party alone, a list the relay (v5) copies to each.
+  seats' party alone. The relay copies the list on v5 and can remember it on v6.
 - `service.mjs`: **its `/health` says its rooms in play for Dokci**, always (0 too) as `"dokci": "dokci-finishing: N
   rooms"` (`healthAnswer`): the compose's health check prints the answer into Docker's health log, and Dokci reads the
   last `dokci-finishing: COUNT WORD` of the latest probe (Dokci's ADR 0185) to show what an old service stopped by a
@@ -76,6 +76,8 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   room through the relay as its server's peer (`&fs=1`, the token its first word), stepped at 30 Hz in steps of at
   most 0.1 s. Each second it tells the service its steps' busy time and their 90th percentile, and around a run's
   start that a battleground is building. It ends after 30 s with no player in the room, or when the relay closes it.
+  Send one snapshot per worker turn and mark its rate for the guest timeline. A catch-up sends every step's
+  events and only the last step's snapshot. Leave the shared peer's default at 20 Hz for Patch and replays.
 - `headroom.mjs`: **refusing rooms by measured headroom, never a fixed count** (from the owner: "decline new rooms if
   its under heavy load already... to ensure good experience for existing players"): the rooms' busy time over the
   last 60 s against the cores' (refused at 70%, open again under 60%), any room's 90th-percentile step over 25 ms,

@@ -32,8 +32,9 @@ import { siblingRelays } from './siblings.mjs';
 
 /** what this relay can do, said in its hi: 2 has hosts, public rooms and passwords (rooms.mjs), 3 a fight server
  *  (fights.mjs), 4 a room handed on as its host leaves (heirs.mjs), 5 a message sent to a list of peers (`to`: a
- *  group's fight, one send of its leader's in place of one a member) and more than one fight server a room */
-export const RELAY_VERSION = 5;
+ *  group's fight, one send of its leader's in place of one a member) and more than one fight server a room,
+ *  6 a socket can reuse an acknowledged list and share a position or action with its referee */
+export const RELAY_VERSION = 6;
 
 /** Origins from a comma-separated list, a `*` standing for one DNS label's worth (`https://pr-*.ls.wellscoped.dev`:
  *  each PR's preview, at a host of its own), as something with `has(origin)` and the list as `names`. */
@@ -49,9 +50,7 @@ export function originsFrom(list) {
 /** pages allowed to open a socket (a browser always sends its Origin; anything else is turned away) */
 const DEFAULT_ORIGINS = 'https://last-stand.cc,https://www.last-stand.cc,https://victorzakharov.github.io,https://ls.wellscoped.dev,https://pr-*.ls.wellscoped.dev,https://c-*.ls.wellscoped.dev,http://localhost:5173,http://localhost:5199';
 const ROOM_MAX = 4, ROOMS_MAX = 500, MSG_MAX = 64 * 1024, PING = 20000;
-/** in a room with more peers than `CROWD` (players and fight servers), how long what a peer is sent waits for more, to
- *  go in one write (gather.mjs; ms). A smaller room is sent too little at once for that to save anything. */
-const HOLD = 4;
+/** Gather each turn's writes only in rooms larger than this (players and fight servers). */
 const CROWD = 10;
 /** the most a room opened for more holds (the game says one of over 8 is experimental) */
 export const ROOM_MOST = 64;
@@ -72,14 +71,13 @@ const LEFT = new Set([1000, 1005]);
  * or his way to the relay, `tripsAlike` counts every way to it as alike (`lab hostleaves`). `agentOrigins` the
  * pages that may invite an agent (agents.mjs: previews and dev builds, never production's), `agentTtl` how long an invitation's code is good unjoined (ms), `fightToken` the
  * token our fight server proves itself with (fights.mjs; '' none, no server let in), `ping` how often every socket is
- * pinged, one that answered none since the last closed (ms), `hold` how long what a peer of a crowded room is sent
- * is gathered (ms), `siblings` finds the relays already running that this one takes over from (siblings.mjs).
+ * pinged, one that answered none since the last closed (ms), `siblings` finds the relays already running that this one takes over from (siblings.mjs).
  * Resolves to the HTTP server once it listens, its `finish()` a deploy's stop: no new room, settled once the last one
  * it holds is left.
  */
 export function startRelay({
   port = 0, origins = DEFAULT_ORIGINS, grace = 8000, faults = {}, log = defaultLog,
-  agentOrigins = DEFAULT_AGENT_ORIGINS, agentTtl, fightToken = '', ping = PING, hold = HOLD, siblings: find,
+  agentOrigins = DEFAULT_AGENT_ORIGINS, agentTtl, fightToken = '', ping = PING, siblings: find,
 } = {}) {
   const ORIGINS = originsFrom(origins);
   const agents = agentRooms({ origins: originsFrom(agentOrigins), ttl: agentTtl, faults, log });
@@ -196,9 +194,10 @@ export function startRelay({
     wss.handleUpgrade(req, socket, head, (ws) => arrive(Object.assign(ws, { wire: socket }), key, id, { site: siteOf(origin), opening, address: addressOf(req) }));
   });
 
-  const gather = new Gather(hold);
+  const gather = new Gather();
   function pass(peer, frame) {
-    if (peer.ws?.readyState === 1) gather.send(peer.ws.wire, frame, peer.peers.size > CROWD);
+    if (peer.ws?.readyState !== 1) return;
+    gather.send(peer.ws.wire, frame, peer.peers.size > CROWD);
   }
   function send(peer, msg) { pass(peer, framed(msg)); }
   function others(room, id, msg) {
@@ -206,9 +205,8 @@ export function startRelay({
     for (const [pid, p] of room.peers) if (pid !== id) pass(p, frame);
   }
   /** A Versus group can name the whole room. Skip the sender and send once per peer. */
-  function toEach(peers, id, to, msg) {
+  function toEach(peers, named, msg) {
     const frame = framed(msg);
-    const named = new Set(to.slice(0, ROOM_MOST).filter((pid) => typeof pid === 'string' && pid !== id));
     for (const pid of named) {
       const p = peers.get(pid);
       if (p) pass(p, frame);
@@ -322,6 +320,9 @@ export function startRelay({
     const hi = { t: 'hi', self: id, peers: [...peers.keys()].filter((p) => p !== id), v: RELAY_VERSION, table: ROOM_MOST };
     ws.send(JSON.stringify(servers.length ? { ...hi, fs: servers } : hi));
     const bucket = { msgs: RATE.msgs * 2, bytes: RATE.bytes * 2, at: Date.now() };
+    // Local to this socket, even when the same peer returns inside the grace period.
+    // Keep ids only. A disconnected peer's socket must never receive new frames.
+    let saved;
     ws.alive = true;
     // (each pong timed: the round trip a room's heir is judged by, heirs.mjs; the first asked for at once)
     ws.on('pong', () => {
@@ -349,9 +350,30 @@ export function startRelay({
         return;
       }
       if (typeof m?.ch !== 'string') return;
+      let named;
+      if ('useTo' in m) {
+        if (!saved || m.useTo !== saved.n || !Array.isArray(m.to) || m.to.length || 'saveTo' in m) return;
+        named = saved.ids;
+      } else if (Array.isArray(m.to)) {
+        named = new Set(m.to.slice(0, ROOM_MOST).filter(pid => typeof pid === 'string' && pid !== id));
+        if ('saveTo' in m) {
+          if (!Number.isSafeInteger(m.saveTo) || m.saveTo <= 0 || m.to.length > ROOM_MOST ||
+              !m.to.every(pid => typeof pid === 'string' && NAME.test(pid))) return;
+          saved = { n: m.saveTo, ids: named };
+          ws.send(JSON.stringify({ t: 'savedTo', n: saved.n }));
+        }
+      } else if ('saveTo' in m) return;
+      if ('referee' in m) {
+        // Never unwrap for another player or turn a missing group into a broadcast.
+        if (!named || (m.ch !== 'pl' && m.ch !== 'ev') || !m.d?.packet) return;
+        const referee = peers.get(m.referee);
+        if (referee?.fight && !named.has(m.referee)) {
+          send(referee, JSON.stringify({ ch: m.ch, d: m.d.packet, from: id }));
+        }
+      }
       const out = JSON.stringify({ ch: m.ch, d: m.d, from: id });
       if (typeof m.to === 'string') { const p = peers.get(m.to); if (p) send(p, out); }
-      else if (Array.isArray(m.to)) toEach(peers, id, m.to, out);
+      else if (named) toEach(peers, named, out);
       else others(room, id, out);
     });
     ws.on('close', (code) => {

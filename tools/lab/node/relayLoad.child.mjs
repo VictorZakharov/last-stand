@@ -8,8 +8,18 @@ const [, , origins, fightToken = ''] = process.argv;
 const quiet = () => {};
 const relay = await startRelay({ port: 0, origins, fightToken, log: quiet });
 
+// Count the fight workers' actual upstream traffic, including WebSocket headers.
+// Each room has its own relay. Keep finished sockets in the count across departures.
+const fights = [];
+relay.on('upgrade', (request, socket) => {
+  if (new URL(request.url, 'http://localhost').searchParams.get('fs') === '1') fights.push(socket);
+});
+
 process.on('message', (message) => {
-  if (message === 'cpu') process.send({ cpu: process.cpuUsage(), rss: process.memoryUsage().rss });
+  if (message === 'cpu') {
+    const fightBytes = fights.reduce((sum, socket) => sum + socket.bytesRead, 0);
+    process.send({ cpu: process.cpuUsage(), rss: process.memoryUsage().rss, fightBytes });
+  }
   if (message === 'stop') relay.close(() => process.exit(0));
 });
 process.send({ port: relay.address().port });

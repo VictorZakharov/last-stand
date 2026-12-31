@@ -19,6 +19,7 @@ const MOST_STEP = 0.1;
 const EMPTY_S = emptyS;
 
 const fight = await import(pathToFileURL(bundle).href);
+const targets = new fight.RelayTargets();
 const players = new Set();
 let ws = null;
 let lastStep = performance.now();
@@ -31,7 +32,8 @@ let finishing = false;
 /** The room's message to send, through the relay (to one peer, a list of them, or every other). */
 function send(ch, data, to) {
   if (ws?.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify(to ? { ch, d: data, to } : { ch, d: data }));
+  if (ch === 'w' && data.s) data.hz = STEP_HZ;
+  ws.send(JSON.stringify(targets.packet(ch, data, to)));
 }
 
 const peer = fight.openPeer({ self: id, send,
@@ -59,9 +61,11 @@ function heard(text) {
   try { m = JSON.parse(text); } catch { return; }
   // Only the roster carries an array. A second server joins with the scalar flag fs=1.
   if (m.t === 'hi') {
+    targets.version = m.v ?? 0;
     const servers = new Set(m.fs ?? []);
     for (const p of m.peers ?? []) met(p, servers.has(p));
-  } else if (m.t === 'join') met(m.p, m.fs === 1);
+  } else if (m.t === 'savedTo') targets.saved(m.n);
+  else if (m.t === 'join') met(m.p, m.fs === 1);
   else if (m.t === 'leave') gone(m.p);
   else if (typeof m.ch === 'string' && players.has(m.from)) {
     // (a run's start builds its battleground, a second of a core: the service counts the builds under way)
@@ -100,7 +104,8 @@ function step() {
     const dt = Math.min(owed, MOST_STEP);
     owed -= dt;
     const start = performance.now();
-    peer.step(dt);
+    // Events go through on every step. Only the freshest state is useful after a stall.
+    peer.step(dt, owed <= 1e-4);
     steps.push(performance.now() - start);
   }
   if (!players.size && now - emptySince > EMPTY_S * 1000) end('empty');

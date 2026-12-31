@@ -18,9 +18,11 @@ player must hear each turn once:
 What it says of each: the reports that came of those sent and how long they were in the relay; the snapshots a second
 of the player who heard the fewest, and the longest gap; **corrections**, the moments a late report moved a copy the
 game had carried on (by the game's own `Timeline`, `Track` and `Smoother`, 60 frames a second, for a hero and a mob
-player of each group); the host's upload and what a player hears; both servers' CPU and memory.
+player of each group); the host's upload, all fight workers' upload to the relay including WebSocket headers,
+what a player hears and both servers' CPU and memory.
 
-It fails on any report lost, a player who never heard another, under 19 snapshots a second, a turn of the run missed or
+It fails on any report lost, a player who never heard another, under 29 snapshots a second on our dedicated
+server (19 player-led), missing worker traffic during a server fight, a turn of the run missed or
 heard twice, a fight's word heard in the village, or a harness that ran late itself (a busy PC measures nothing: other
 sessions' labs beside it read 1.6 s in the relay, where a free PC reads 1 to 2 ms).
 
