@@ -2,7 +2,7 @@
 // e.faceTo(), and starts timed actions whose events apply the effects.
 // An enemy goes for its target (e.target, the nearest player in the fight). What its attacks look
 // like goes through `fx`, which co-op guests replay: their copies of the enemies don't think.
-import { blowMarked, forgetDanger } from '../combat/dangers';
+import { blowMarked } from '../combat/dangers';
 import { Vec3 } from '../engine/api/index.ts';
 import { syncCrowdUnder } from '../engine/crowd';
 import { G } from '../state';
@@ -312,11 +312,10 @@ const CORE_FX = {
   },
   /** the red ring where a slam will land; it goes if the enemy dies or is dazed before it lands */
   tele(id: number, x: number, z: number, radius: number, dur: number, color: number) {
-    const tg = telegraph({ x, z }, radius, dur, color);
     const e = enemyById(id);
     const danger = blowMarked(x, z, x, z, radius, dur, !!e?.boss);
-    e?.onDeath.push(() => { tg.cancel(); forgetDanger(danger); });
-    e?.onDazed.push(() => { tg.cancel(); forgetDanger(danger); });
+    if (e) danger.slam = e.id;
+    if (!import.meta.env?.FIGHT_SERVER) danger.ring = telegraph({ x, z }, radius, dur, color);
   },
   /** a hero's wall's health as the fight's owner deals it (a prop raised in the fight, world/wards.ts: found by where
    *  it stands, as its index in the biome's list differs from game to game) */

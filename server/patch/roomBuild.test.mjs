@@ -122,7 +122,12 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
       root: fight.root, plugins: fight.plugins, resolve: fight.resolve, logLevel: 'error',
       define: { ...fight.define, 'import.meta.env.FIGHT_SERVER': String(room) },
     });
-    return module.combatTrace();
+    const combat = module.combatTrace();
+    assert.deepEqual(module.slamTrace(), {
+      hooks: 0, rings: room ? 0 : 3, before: [1, 2, 1, 'ground'], after: [2, 'ground'],
+      remaining: room ? 0 : 1, last: ['ground'], end: 0,
+    });
+    return combat;
   }
   const reference = await trace(false), room = await trace(true);
   assert.ok(reference.pictures > 0 && reference.cosmeticRolls > 0 && reference.scheduled > 0);
@@ -182,4 +187,16 @@ test('incremental saves track only reachable weak entries and refresh links when
   assert.deepEqual(batch.rows.slice(1), [[0, 1, 2], [0, 3, 4], [1, 5, 6], [2, 7, 8], [3, 9, 10]]);
   root[1].x = 11;
   assert.deepEqual(save().rows.slice(1, 3), [[0, 1, 2], [0, 11, 4]], 'only the names are shared');
+
+  const list = [1, 2, 3];
+  root = [list, list, { item: list }];
+  const held = save().rows[1];
+  root.reverse();
+  list.splice(0, 3, root);
+  const reordered = save();
+  assert.equal(reordered.rows[2], held, 'reuse the array row, even at a different index');
+  assert.deepEqual(reordered.rows, [['a', [1], [2], [2]], [0, [2]], ['a', [0]]]);
+  root = [list];
+  list.length = 0;
+  assert.deepEqual(save().rows, [['a', [1]], ['a']], 'forget removed entries and stale references');
 });

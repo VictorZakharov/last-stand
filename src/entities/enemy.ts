@@ -21,6 +21,7 @@ import { AI, fx, lured } from './enemyAI';
 import { drive, possessed } from './possessed';
 import { swallowDone, swallowStep, type Swallowed } from './swallow';
 import { carrying, flown, HAND_OFF, hoistOf, placeBefore, throwOf, tipOf, tossOf, type Carry, type Toss } from './carry';
+import { cancelSlams } from '../combat/dangers';
 import { lures, type Lure } from '../combat/lures';
 import { anchorLabel, removeLabel } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
@@ -388,10 +389,12 @@ export class Enemy {
   net: EnemyNet | null = null;
   /** co-op: the extra life a party's foes get (a boss's summons get it too) */
   readonly lifeMult: number;
-  /** run when it's dazed (a slam's telegraph going with the slam it drops) */
-  readonly onDazed: (() => void)[] = [];
-  /** run when it dies (a slam's telegraph going with it) */
-  readonly onDeath: (() => void)[] = [];
+  /** extra callbacks when this foe is dazed or interrupted */
+  get onDazed(): (() => void)[] { return this.dazeHooks ??= []; }
+  private dazeHooks?: (() => void)[];
+  /** extra callbacks when this foe dies */
+  get onDeath(): (() => void)[] { return this.deathHooks ??= []; }
+  private deathHooks?: (() => void)[];
   /** carried before a hero's charge, or thrown through the air off it (entities/carry.ts) */
   carried: Carry | null = null;
   /** how far that has bent it back, off its feet (rad) */
@@ -447,7 +450,7 @@ export class Enemy {
   /** Live presentation rig borrowed from `RigPool` while featured/outlined/tossed/ragdolling. */
   private rig: PooledRig | null = null;
   /** Lightweight detached node returned by `obj` while rendered in the GPU swarm batch (never added to `G.scene`). */
-  private readonly stubObj = new Node();
+  private stubObj?: Node;
   /** True for wave foes whose presentation uses `RigPool` + `SwarmBank` instead of owning a per-foe scene subtree. */
   readonly pooled: boolean;
   private readonly unitSize: number;
@@ -509,8 +512,9 @@ export class Enemy {
   get obj(): Node {
     if (this.ownObj) return this.ownObj;
     if (this.rig) return this.rig.obj;
-    this.stubObj.position.set(this.pos.x, this.swarmY, this.pos.z);
-    return this.stubObj;
+    const stub = this.stubObj ??= new Node();
+    stub.position.set(this.pos.x, this.swarmY, this.pos.z);
+    return stub;
   }
 
   /** Borrows a live pooled rig on demand (for featured close-up LegIK, Quarry Mark outline, ping, toss, or ragdoll). */
@@ -533,7 +537,7 @@ export class Enemy {
     this.swarmY = y;
     if (this.ownObj) this.ownObj.position.y = y;
     else if (this.rig) this.rig.obj.position.y = y;
-    this.stubObj.position.y = y;
+    if (this.stubObj) this.stubObj.position.y = y;
   }
 
   /** Updates full world placement on both ECS swarm state (`swarmY`) and any active scene rig. */
@@ -541,7 +545,7 @@ export class Enemy {
     this.swarmY = y;
     if (this.ownObj) this.ownObj.position.set(x, y, z);
     else if (this.rig) this.rig.obj.position.set(x, y, z);
-    this.stubObj.position.set(x, y, z);
+    this.stubObj?.position.set(x, y, z);
   }
 
   /** Returns any borrowed rig back to `RigPool` in O(1) without disposing nodes or materials. */
@@ -780,11 +784,16 @@ export class Enemy {
     return this.starred;
   }
 
+  private interruptWarnings(hooks?: (() => void)[]): void {
+    cancelSlams(this.id);
+    if (hooks?.length) for (const drop of hooks.splice(0)) drop();
+  }
+
   daze(s: number): void {
     if (!this.alive || this.spawning > 0 || this.def.dummy) return;
     this.dazed = Math.max(this.dazed, s * (1 - (this.def.freezeResist || 0)));
     if (!this.net) this.cancelAction();
-    for (const drop of this.onDazed.splice(0)) drop();
+    this.interruptWarnings(this.dazeHooks);
   }
 
   /** What it was doing broken off, with no stun (a boss under a Pounce): not one changing its phase, which nothing touches. */
@@ -796,7 +805,7 @@ export class Enemy {
       // (a moment before the next: one begun on the very next frame, nothing had been broken off)
       this.cd = Math.max(this.cd, 0.8);
     }
-    for (const drop of this.onDazed.splice(0)) drop();
+    this.interruptWarnings(this.dazeHooks);
   }
 
   /** when what it was doing was last broken off (`G.time`): its face shows it for `STARTLED` s (models/foeFace.ts) */
@@ -841,7 +850,7 @@ export class Enemy {
   private lieFor(seconds: number): void {
     this.dazed = Math.max(this.dazed, seconds);
     if (!this.net) this.cancelAction();
-    for (const drop of this.onDazed.splice(0)) drop();
+    this.interruptWarnings(this.dazeHooks);
   }
 
   /** Its fall and its getting up moved on: in the air as far as its flight has gone, then down with a thud. */
@@ -1670,7 +1679,7 @@ export class Enemy {
     this.tossed = null;
     this.ownFor = -1;
     this.cancelAction();
-    for (const fn of this.onDeath.splice(0)) fn();
+    this.interruptWarnings(this.deathHooks);
 
     removeLabel(this.bar);
     this.bar = null;

@@ -54,6 +54,7 @@ function report(name, result) {
     const { ticks, late, p99, most, rss, elapsed, writes, lateWrites, throttles } = result.paced;
     lines.push(`  ${ticks} combat ticks in ${elapsed.toFixed(2)} s. Handler p99 ${p99.toFixed(2)} ms,`
       + ` worst ${most.toFixed(2)} ms, ${late} over 33.33 ms. Peak worker RSS ${whole(rss / 1024)} MiB.`);
+    lines.push(`  ${result.paced.lateCpu} of ${late} late ticks also exceeded the deadline in handler CPU.`);
     lines.push(measured('Combat tick', result.paced.cpu), measured('Save', result.paced.save));
     if (result.paced.capture.count) {
       lines.push(measured('Capture', result.paced.capture), measured('Encode', result.paced.encode));
@@ -69,6 +70,7 @@ function report(name, result) {
         + (wrote ? ' Checkpoint committed.' : ''));
     }
   }
+  if (result.rows) lines.push('  Largest checkpoint by field count: ' + result.rows);
   if (result.poses) lines.push('  Foes at checkpoints (pose scripts / bodies): ' + result.poses);
   if (recovery) {
     lines.push(cost('Recovery', recovery));

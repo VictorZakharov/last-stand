@@ -46,10 +46,11 @@ export function costs(samples) {
 export function timing(ticks, period) {
   const slow = ticks.slice().sort((a, b) => b.ms - a.ms);
   const missed = ticks.filter(tick => tick.ms > period);
+  const lateCpu = missed.filter(tick => tick.input + tick.work > period).length;
   const lateWrites = missed.filter(tick => tick.wrote).length;
   const lateCaptures = missed.filter(tick => tick.phase === 'capture').length;
   return {
-    late: missed.length, ticks: ticks.length, lateWrites, lateCaptures, slow: slow.slice(0, 8),
+    late: missed.length, ticks: ticks.length, lateCpu, lateWrites, lateCaptures, slow: slow.slice(0, 8),
     p99: slow[Math.floor(ticks.length / 100)]?.ms ?? 0, most: slow[0]?.ms ?? 0,
   };
 }

@@ -21,6 +21,8 @@ for (const biome of ['crypt', 'forest']) {
     for (const enemy of enemies) {
       const shape = shapes[enemy[0]], [body] = enemy[shape.indexOf('ownModel')];
       assert.equal(shape.includes('pendingPose'), false);
+      assert.equal(shape.includes('stubObj'), true);
+      assert.deepEqual(enemy[shape.indexOf('stubObj')], [], 'an unused swarm node was allocated');
       assert.equal(enemy[shape.indexOf('look')], null);
       const row = rows[body];
       assert.equal(row[0], 'b');

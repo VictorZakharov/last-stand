@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { unpack } from '../../../server/patch/pack.ts';
-import { PatchLoad, TICK_RATE, poseCounts } from './patchLoad.mjs';
+import { PatchLoad, TICK_RATE, checkpointRows, poseCounts } from './patchLoad.mjs';
 import { costs, measuredRoom, timing } from './patchMeasure.mjs';
 
 const input = process.argv[2] === '-' ? readFileSync(0, 'utf8') : process.argv[2];
@@ -102,7 +102,11 @@ if (docker) {
   };
 }
 // Decode after clocking the room. The referee never runs these diagnostics.
-if (poses) result.poses = poseCounts([...checkpoints].map(unpack));
+if (poses) {
+  const points = [...checkpoints].map(unpack);
+  result.poses = poseCounts(points);
+  result.rows = checkpointRows(points);
+}
 if (recover) {
   // (the worst a restart finds: a second's steps to take again since the last checkpoint)
   const [first] = load.groups;

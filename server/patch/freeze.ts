@@ -137,6 +137,8 @@ export function* nameArena(slice = 6000): Generator<void> {
   moving = [];
   bodies = new WeakMap();
   records = new WeakMap();
+  rowHint = new WeakMap();
+  arrayRows = new WeakMap();
   const waiting: unknown[] = [...values, ...holders];
   for (let i = 0; i < lets.length; i += 2) waiting.push(lets[i]());
   for (let done = 0; waiting.length; done++) {
@@ -255,13 +257,16 @@ const ARRAYS = [Float32Array, Float64Array, Int8Array, Int16Array, Int32Array, U
 // another live object goes in a record, only its number in the current traversal.
 interface RecordState { keys: string[]; id: number; signature: string; fields: Fields | Cell[] }
 let records = new WeakMap<Thing, RecordState>();
+// The last traversal's index is only a hint. A hit must point at this very object in the
+// current queue. Neither table keeps dead combat objects alive between captures.
+let rowHint = new WeakMap<Thing, number>();
+let arrayRows = new WeakMap<Thing, Cell[]>();
 const missing: Cell[] = [];
 const links: Cell[][] = [], arenaLinks: Cell[][] = [];
 
 class Freezer {
   readonly out: Frozen<Cell[] | Fields> = { shapes: [], rows: [], changed: [], lets: [], weak: [] };
   readonly problems: string[] = [];
-  private readonly rowOf = new Map<Thing, number>();
   private readonly queue: Thing[] = [];
   private readonly shapeOf = new Map<string, number>();
   private readonly recent: RecordState[] = [];
@@ -297,12 +302,12 @@ class Freezer {
   }
 
   private row(thing: Thing): number {
-    let row = this.rowOf.get(thing);
-    if (row === undefined) {
-      this.rowOf.set(thing, row = this.rowOf.size);
-      this.queue.push(thing);
-      if (names.length) this.from.set(thing, this.at);
-    }
+    const prior = rowHint.get(thing);
+    if (prior !== undefined && this.queue[prior] === thing) return prior;
+    const row = this.queue.length;
+    if (row !== prior) rowHint.set(thing, row);
+    this.queue.push(thing);
+    if (names.length) this.from.set(thing, this.at);
     return row;
   }
 
@@ -319,13 +324,19 @@ class Freezer {
     if (typeof thing === 'function') {
       const { held } = thing as Made;
       if (!held) this.problems.push(`${this.at}: a closure with no maker: ${String(thing).slice(0, 80)}`);
-      return ['f', ...this.cells(held ?? [])];
+      const row: Cell[] = ['f'];
+      if (held) for (let i = 0; i < held.length; i++) row.push(this.cell(held[i]));
+      return row;
     }
     const body = bodies.get(thing);
     if (body) return this.writeBody(body);
     if (Array.isArray(thing)) {
-      const row: Cell[] = new Array(thing.length + 1);
-      row[0] = 'a';
+      let row = arrayRows.get(thing);
+      if (!row) {
+        row = ['a'];
+        arrayRows.set(thing, row);
+      }
+      if (row.length !== thing.length + 1) row.length = thing.length + 1;
       for (let i = 0; i < thing.length; i++) row[i + 1] = this.cell(thing[i]);
       return row;
     }
