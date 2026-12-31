@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import patch from '../node/commands/patch.mjs';
 import { dockerArgs } from '../node/patchDocker.mjs';
-import { allocated, costs, relativeCost, timing } from '../node/patchMeasure.mjs';
+import { allocated, costs, pauses, pressure, relativeCost, timing } from '../node/patchMeasure.mjs';
 
 test('the Docker lab runs offline with a bounded quota and only read-only worker inputs', () => {
   const args = dockerArgs('/built server', 100);
@@ -25,17 +25,26 @@ test('the Docker lab runs offline with a bounded quota and only read-only worker
   assert.ok(!short.some(a => a.startsWith('--cpus=')));
   assert.ok(!args.some(a => a.includes('NODE_OPTIONS')));
   assert.ok(dockerArgs('/test', 90, 1, { pool: 1 }).includes('--env=NODE_OPTIONS=--v8-pool-size=1'));
+  const memory = dockerArgs('/test', 90, 1, { pool: 1, semi: 8 });
+  assert.ok(memory.includes('--env=NODE_OPTIONS=--v8-pool-size=1 --max-semi-space-size=8'));
+  assert.ok(memory.includes('--memory=512m') && memory.includes('--cpus=1'));
   const pinned = dockerArgs('/test', 90, 1, { core: 0 });
   assert.ok(pinned.includes('--cpuset-cpus=0') && pinned.includes('--cpus=1'));
 });
 
 test('a Docker measurement cannot silently become a native, browser or profiling run', async () => {
+  await assert.rejects(patch.run({ semi: 8 }), /--semi/);
+  for (const semi of [0, 1.5, 17]) await assert.rejects(patch.run({ docker: true, semi }), /--semi/);
   await assert.rejects(patch.run({ docker: true, pool: 0 }), /--pool/);
   await assert.rejects(patch.run({ pool: 1 }), /--pool/);
   await assert.rejects(patch.run({ docker: true, period: 10, cpus: 2 }), /--period/);
   await assert.rejects(patch.run({ docker: true, period: 0 }), /--period/);
   await assert.rejects(patch.run({ docker: true, core: 0, cpus: 2 }), /--core/);
   await assert.rejects(patch.run({ docker: true, core: -1 }), /--core/);
+  await assert.rejects(patch.run({ docker: true, allocations: true }), /--allocations/);
+  await assert.rejects(patch.run({ built: 'old', allocations: true }), /--allocations/);
+  await assert.rejects(patch.run({ profile: true, allocations: true }), /--allocations/);
+  await assert.rejects(patch.run({ stalls: true }), /--stalls requires --docker/);
   await assert.rejects(patch.run({ deadlines: true }), /--docker/);
   await assert.rejects(patch.run({ cpus: 1 }), /--docker/);
   await assert.rejects(patch.run({ docker: true, cpus: 0 }), /positive CPU/);
@@ -83,5 +92,18 @@ test('the deadline counts the first tick, captures and commits, even below the t
   assert.equal(result.lateCpu, 1);
   assert.equal(result.lateWrites, 1);
   assert.equal(result.lateCaptures, 1);
-  assert.equal(result.slow.length, 8);
+  assert.equal(result.slow.length, 11, 'include every miss even when more than eight');
+  assert.equal(timing(ticks.slice(11), period).slow.length, 8);
+});
+
+test('stall counters cover a single tick and preserve unknown or reset readings', () => {
+  const read = (ns, n) => pressure(file => file.endsWith('schedstat')
+    ? `100 ${ns} 7\n` : `usage_usec 100\nnr_throttled ${n}\nthrottled_usec 22\n`);
+  const a = read(500_000, 10), b = read(4_000_000, 12);
+  assert.deepEqual(pauses(a, b), { wait: 3.5, quota: 2 });
+  assert.deepEqual(pauses(b, b), { wait: 0, quota: 0 });
+  assert.deepEqual(pauses(b, a), { wait: null, quota: null });
+  const missing = pressure(() => { throw Error('not mounted'); });
+  assert.deepEqual(pauses(a, missing), { wait: null, quota: null });
+  assert.deepEqual(pauses(pressure(() => ''), b), { wait: null, quota: null });
 });

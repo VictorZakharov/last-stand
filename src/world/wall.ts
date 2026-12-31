@@ -521,7 +521,8 @@ export class Wall {
     const up = standsAloft();
     // (a few times over: in a notch, kept off one side onto the other once a frame, he crept into it for seconds)
     for (let pass = 0; pass < KEEP_PASSES; pass++) {
-      const middle = binOf(Math.atan2(pos.z, pos.x));
+      const x = pos.x, z = pos.z;
+      const middle = binOf(Math.atan2(z, x));
       if (this.past(pos)) this.ontoLine(pos, radius, middle, span + PAST_BINS);
       for (let k = -span; k < span; k++) this.offStretch(pos, radius, (middle + k + BINS) % BINS);
       const stamp = ++this.casts;
@@ -533,6 +534,9 @@ export class Wall {
           pushOff(part.outline!, pos, radius);
         }
       }
+      // The next pass visits the same stretches and outlines in the same order at this position.
+      // Keep iterating even for a tiny correction in a notch. Signed zero also matters to atan2.
+      if (Object.is(pos.x, x) && Object.is(pos.z, z)) break;
     }
   }
 

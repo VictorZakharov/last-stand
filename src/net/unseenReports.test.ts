@@ -29,3 +29,19 @@ test('seen for a while, he is told at once as he goes unseen again', () => {
   reports.reset();
   assert.ok(reports.due(state(1), 50));
 });
+
+test('the unseen report keeps wire order, deletions and changes within a shared object', () => {
+  const reports = new UnseenReports();
+  const nested = { floor: 1 };
+  assert.ok(reports.due({ x: 1, run: 1, nested }, 0));
+  assert.ok(!reports.due({ x: 2, run: 1, nested }, 50));
+  nested.floor++;
+  assert.ok(reports.due({ run: 1, nested }, 100));
+  assert.ok(reports.due({ x: 3 }, 150));
+  assert.ok(!reports.due({ x: 4 }, 200));
+  assert.ok(reports.due({ a: 1, b: 2 }, 250));
+  assert.ok(reports.due({ b: 2, a: 1 }, 300));
+  assert.ok(!reports.due(Object.assign(Object.create({ ghost: 1 }), { b: 2, a: 1 }), 350));
+  assert.ok(!reports.due({ b: 2, a: 1 }, 1299));
+  assert.ok(reports.due({ b: 2, a: 1 }, 1300));
+});

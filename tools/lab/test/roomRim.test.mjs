@@ -54,6 +54,27 @@ test('a walk in a room goes straight on short of what stands in it, and an arena
     assert.ok(room.rimAt(STOOD.x, STOOD.z) > reach + 1, 'the keep-off is read as the room\'s rim');
     assert.ok(await shareTowardsSpot(host.load, room) > 0.999, 'the walk was turned aside');
 
+    // At the same distance on the opposite side the wall still needs testing, but one pass settles it.
+    const clear = { x: -STOOD.x, z: -STOOD.z };
+    const past = room.past.bind(room);
+    let passes = 0;
+    room.past = p => {
+      passes++;
+      return past(p);
+    };
+    room.keepIn(clear, HERO_RADIUS);
+    assert.deepEqual(clear, { x: -STOOD.x, z: -STOOD.z });
+    assert.equal(passes, 1);
+    // Even a subpixel correction must prompt another pass. A moving body keeps the four-pass bound.
+    passes = 0;
+    room.past = p => {
+      passes++;
+      p.x += 1e-10;
+      return past(p);
+    };
+    room.keepIn(clear, HERO_RADIUS);
+    assert.equal(passes, 4);
+
     const arena = await wallWithKeepOff(host.load, 'crypt');
     assert.equal(arena.rimAt(STOOD.x, STOOD.z), arena.reachAt(STOOD.x, STOOD.z));
     assert.ok(await shareTowardsSpot(host.load, arena) < 0.5, 'an arena\'s rim no longer turns a walk');

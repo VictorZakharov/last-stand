@@ -124,6 +124,10 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   misses allocations reclaimed during the call. Include the V8 collections, and keep external buffers and
   peak RSS separate. `--deadlines` counts every combat tick including input. The eight slowest are
   diagnostics only. The CPU count is a subset of elapsed misses and includes inputs and the entire step.
+  Sample `--stalls` around the work only, before waiting for the next tick. A quota change covers all
+  threads. Use `--allocations` separately, since the native room shares a heap with the simulated clients.
+  `--semi` changes V8’s semi-space limit in Docker only. Report it with the CPU settings and compare
+  peak RSS as well as missed ticks. Keep default runs free of V8 overrides.
   With `--poses`, decode and count checkpoint layouts after the clock stops. Never apply a warm-up
   period or subtract a throttling pause from the deadline count.
 - `pictureHold.mjs`: `ui` keeps no picture in memory: each state's come one a message (`picturedCommand`), and each

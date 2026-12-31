@@ -14,6 +14,20 @@ import { rand } from '../util';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
 
+/** how far from the aim a hero may stand and still be the one attacked (m, past his body) */
+const AIM_NEAR = 6;
+
+/** The hero in the fight nearest the aim (x, z), within `AIM_NEAR` past his body, or null. */
+export function aimedHero(x: number, z: number): Player | null {
+  let best: Player | null = null, bd = Infinity;
+  for (const p of G.players) {
+    if (!p.active) continue;
+    const d = Math.hypot(p.pos.x - x, p.pos.z - z) - p.radius;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return bd <= AIM_NEAR ? best : null;
+}
+
 /** Where the player aims a move: the floor's point, and the hero there if one stands near it. */
 export interface MoveAim { x: number; z: number; hero: Player | null }
 
@@ -94,12 +108,14 @@ export const moveIn = (e: Enemy, i: number): number => Math.max(0, (e.brain[read
  * Foe `e`'s move `i` made at `aim`, where the fight is simulated, if it's ready and the foe is free: its cooldown spent,
  * and the seconds till it's ready again returned (null: not made).
  */
-export function makeMove(e: Enemy, i: number, aim: MoveAim): number | null {
+export function makeMove(e: Enemy, i: number, target: MoveAim | { ax: number; az: number }): number | null {
   const move = movesOf(e)[i];
   if (!move || e.action || moveIn(e, i) > 0 || e.dazed > 0 || e.frozen > 0 || e.spawning > 0) return null;
   const cost = moveCost(e, move, i);
   const energy = energyOf(e);
   if (energy < cost) return null;
+  // A held key can reach here every tick. Only resolve the controller's target for a usable move.
+  const aim = 'hero' in target ? target : { x: target.ax, z: target.az, hero: aimedHero(target.ax, target.az) };
   e.faceTo(aim.x, aim.z);
   if (!move.go(e, aim)) return null;
   e.brain[ENERGY] = energy - cost;

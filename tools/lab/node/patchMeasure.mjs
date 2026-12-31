@@ -23,12 +23,40 @@ function measure(samples, run) {
   gc.start();
   const before = getHeapStatistics().used_heap_size;
   const start = cpu();
+  const began = process.hrtime.bigint();
   const value = run();
+  const wall = Number(process.hrtime.bigint() - began) / 1e6;
   const ms = cpu() - start;
   const after = getHeapStatistics().used_heap_size;
-  const heap = allocated(before, after, gc.stop().statistics);
-  samples.push({ ms, heap });
+  const { statistics } = gc.stop();
+  const heap = allocated(before, after, statistics);
+  samples.push({ ms, heap, wall, collections: statistics.length });
   return value;
+}
+
+/** Linux schedstat reports nanoseconds waiting to run. The cgroup counter includes every thread.
+ * Missing counters are unknown. They must never read as evidence of zero delay. */
+export function pressure(read) {
+  const value = (file, pattern) => {
+    try {
+      const parsed = pattern.exec(read(file));
+      return parsed ? Number(parsed[1]) : null;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    wait: value('/proc/thread-self/schedstat', /^\s*\d+\s+(\d+)/),
+    quota: value('/sys/fs/cgroup/cpu.stat', /^nr_throttled (\d+)$/m),
+  };
+}
+
+/** Covers one load.tick(), including local packet work, excluding the sleep used for pacing. */
+export function pauses(before, after) {
+  const delta = key => before[key] === null || after[key] === null || after[key] < before[key]
+    ? null : after[key] - before[key];
+  const wait = delta('wait');
+  return { wait: wait === null ? null : wait / 1e6, quota: delta('quota') };
 }
 
 /** Nearest-rank CPU distribution for one phase. Count the first invocation, including any cold work. */
@@ -42,7 +70,7 @@ export function costs(samples) {
 }
 
 /** Keep every combat tick in the deadline count, including capture, publication and input handlers.
- * Limit only the diagnostic listing to the eight slowest ticks. */
+ * Show the eight slowest and every miss, including ties beyond the eighth. */
 export function timing(ticks, period) {
   const slow = ticks.slice().sort((a, b) => b.ms - a.ms);
   const missed = ticks.filter(tick => tick.ms > period);
@@ -50,7 +78,8 @@ export function timing(ticks, period) {
   const lateWrites = missed.filter(tick => tick.wrote).length;
   const lateCaptures = missed.filter(tick => tick.phase === 'capture').length;
   return {
-    late: missed.length, ticks: ticks.length, lateCpu, lateWrites, lateCaptures, slow: slow.slice(0, 8),
+    late: missed.length, ticks: ticks.length, lateCpu, lateWrites, lateCaptures,
+    slow: slow.slice(0, Math.max(8, missed.length)),
     p99: slow[Math.floor(ticks.length / 100)]?.ms ?? 0, most: slow[0]?.ms ?? 0,
   };
 }

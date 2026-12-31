@@ -1,11 +1,16 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--cpus n] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--cpus n] [--core n] [--period ms] [--pool n] [--semi MiB] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile] [--allocations] [--stalls] [--deadlines]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
 server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
 to reuse the current emitted files, or give the folder of another complete build to measure it with the same lab.
 The cold recovery process reads the same build.
+
+Use `--allocations` for a separate native run. It samples allocations during combat, including
+objects garbage-collected before the end, into `tools/lab/out/profile/patch-<arena>.heapprofile`.
+Open it in DevTools Memory. Follow the call stack to distinguish the handlers from the simulated
+clients sharing their heap. Sampling affects timing. Use a normal build for the deadline test.
 
 With `--poses`, the lab decodes distinct checkpoints after timing. Each kind shows the number of
 saved pose scripts over the number of enemy bodies, counting a body once per checkpoint.
@@ -66,14 +71,22 @@ from the separate rolling combat peak.
 The clock excludes generating the players' packets, checking delivery and waiting between steps.
 Initial loading and cold recovery timings are separate from the combat deadline.
 
-The eight slowest ticks show elapsed input time, then CPU for inputs, step and checkpoint work. A
+With `--stalls`, the Docker worker samples Linux thread wait time and the container's quota counter
+just before and after each tick, outside the handler timers and before the pacing sleep. This window
+includes local packet generation and delivery. A quota change can involve any thread. Save elapsed time
+and the number of V8 collection events describe just the indicated phase. None of these numbers are
+subtracted from the deadline. Missing counters read as unknown.
+
+The eight slowest ticks and any other misses show elapsed input time, then CPU for inputs, step and checkpoint work. A
 large gap between elapsed and thread CPU can include scheduling and garbage collection. The quota
 counter is for the entire fight. To diagnose concurrent compiler or GC threads, `--core 0` additionally
 restricts all container threads to the first logical CPU. The default allows Docker to schedule threads
 anywhere within the same quota. `--period 10` gives the container 10 ms of CPU every 10 ms.
 This changes how often the quota refills and can throttle concurrent work more often.
 `--pool 1` limits the V8 background pool to a single worker in both the live and recovery
-processes. These are local diagnostics. Leave all three out for the standard `--cpus 1` comparison.
+processes. `--semi 8` sets V8’s maximum semi-space size to 8 MiB within the same 512 MiB limit.
+This can change collection frequency and peak memory. Leave these diagnostics out for the standard
+`--cpus 1` comparison.
 
 ### Comparing two builds on one CPU
 
