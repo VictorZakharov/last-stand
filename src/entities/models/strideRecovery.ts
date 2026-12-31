@@ -268,9 +268,7 @@ export class StrideRecovery {
       // lands. Let it push off a few frames early instead of locking the knee.
       const stretched = !this.still && next.planted > 0.05 && next.bend < 0.63
         && next.shown.clone().sub(here).dot(velocity) < -0.12;
-      // At running speed another two frames on a trailing, extended leg
-      // would pull the hips down several centimetres just before toe-off.
-      const lead = stretched ? 0.094 + 0.034 * running : 0.038 + 0.048 * running;
+      const lead = stretched ? 0.094 : 0.038 + 0.048 * running;
       if (!swing || swing.duration - swing.time <= lead) next.lift(duration, this.still > 0);
     }
     for (const boot of boots) {
@@ -296,10 +294,15 @@ export class StrideRecovery {
     const contacts = legs.poseFeet();
     let drop = 0;
     for (const boot of boots) {
-      if (boot.duration || boot.handoff > 0) continue;
-      const d = j[`thigh${boot.side}`].getWorldPosition(new Vec3()).sub(boot.at);
+      if (boot.handoff > 0) continue;
+      // Start accepting weight before the heel meets the ground. Project
+      // the hip to touchdown, since the landing target leads the moving body.
+      const left = boot.duration ? boot.duration - boot.time : 0;
+      if (left >= 0.085) continue;
+      const d = j[`thigh${boot.side}`].getWorldPosition(new Vec3()).sub(boot.duration ? boot.target : boot.at);
+      d.addScaledVector(this.velocity, left);
       const high = Math.sqrt(Math.max(0, reach * reach - d.x * d.x - d.z * d.z));
-      drop = Math.max(drop, (d.y - high) / scale);
+      drop = Math.max(drop, (d.y - high) / scale * (1 - ease(left, 0, 0.085)));
     }
     // The pelvis rises over the next boot, not in a single frame when
     // the old support leaves the ground.
