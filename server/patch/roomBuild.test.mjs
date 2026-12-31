@@ -144,6 +144,7 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
       root: fight.root, plugins: fight.plugins, resolve: fight.resolve, logLevel: 'error',
       define: { ...fight.define, 'import.meta.env.FIGHT_SERVER': String(room) },
     });
+    assert.deepEqual(module.movementTrace(), [[-0.3, 0.1], [1, -1], [-0.3, 0.1], [0.2, -0.7]]);
     const combat = module.combatTrace();
     assert.deepEqual(module.slamTrace(), {
       hooks: 0, rings: room ? 0 : 3, before: [1, 2, 1, 'ground'], after: [2, 'ground'],

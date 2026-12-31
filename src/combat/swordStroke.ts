@@ -60,11 +60,17 @@ export class SwordStroke {
   // A swung cut can meet a near foe's arm well before the middle.
   get start() { return this.chops ? 0.52 : 0.72; }
 
+  /** The contact window follows the same chain link even without a drawn pose. */
+  takeLink(link: number | undefined = 0) {
+    this.chops = link !== undefined;
+    return link;
+  }
+
   /** `link` is the place in the lone Sword's chain, none for a cut outside it. */
-  at(t: number, reverse = false, link: number | undefined = 0) {
+  at(t: number, reverse = false, chain?: number) {
+    const link = this.takeLink(chain);
     const beat = t <= this.wind ? Math.max(link !== undefined && kindOf(link) === 0 ? HEW_START : 0, t / this.wind) : 1 + Math.min(1, (t - this.wind) / this.out);
     const b = reverse ? 2 - beat : beat;
-    this.chops = link !== undefined;
     const crowd = Math.max(0, Math.min(1, (1.21 - this.gap) / 0.57));
     const values = open.map((track, i) => {
       const a = curve(track, b);

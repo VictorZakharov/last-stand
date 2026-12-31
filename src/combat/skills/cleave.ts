@@ -1351,6 +1351,16 @@ const skill: InstantSkill = {
   },
   pose(player, _def, action) {
     const c = player.casting!, swing = swings.get(c.target);
+    // Recovery affects the next windup, including when a room drives the hero.
+    // A held pair can still become a tap until its brace is shown.
+    const unsure = c.motion?.style === 'dual' && !!c.brace && player.driven && !c.brace.shown && !c.motion.strike;
+    const chained = !unsure && chains(player, c.motion);
+    const recovering = swing && c.motion && (chained || (player.gear.weapon === 'Sword' && c.motion.style === 'single'));
+    if (recovering && (!player.eyes || chained)) swordRecovery.set(player, G.time + 0.3);
+    if (!COMBAT_VIEW) {
+      if (recovering) swing.stroke?.takeLink(chainLink(c.motion!));
+      return;
+    }
     const chop = downward(player, c.form);
     const heavy = chop || c.form === WHEEL, great = player.gear.twoHanded;
     if (chop) action.name = 'chop';
@@ -1364,12 +1374,11 @@ const skill: InstantSkill = {
       if (!action.undecided) c.begun = true;
       // (a pair's press may yet be a tap, whose cut is its own: raised for a few frames and dropped, both arms jumped. Through
       // the eyes it stays where its own cut has it: an overhead pressed in its raise lost its right weapon for three frames)
-      const unsure = c.motion.style === 'dual' && !!c.brace && player.driven && !c.brace.shown && !c.motion.strike;
-      if (!player.eyes || (chains(player, c.motion) && !unsure)) {
+      if (!player.eyes || chained) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         action.cleave.releasing = swing?.releasing;
         action.cleave.brace = c.brace;
-        const chained = action.cleave.chained = !unsure && chains(player, c.motion);
+        action.cleave.chained = chained;
         // (its overhead is a cut like the others, with none of Power Strike's end: held there, his arm turned over as it let go)
         if (chained && (player.eyes || !player.sword)) action.name = 'swing';
         // (read once, as the cut begins: his lunge and his foot's place are both set by it)
@@ -1378,11 +1387,10 @@ const skill: InstantSkill = {
           swing.room = foe ? clamp((Math.hypot(foe.pos.x - player.pos.x, foe.pos.z - player.pos.z) - 0.85 - bulk(foe) - 2 * standsOff(player, foe)) / 0.6, 0, 1) : 1;
         }
         action.cleave.room = swing?.room;
-        if (swing && (chained || (player.gear.weapon === 'Sword' && c.motion.style === 'single'))) {
-          swordRecovery.set(player, G.time + 0.3);
+        if (recovering) {
           action.cleave.response = swing.response = {};
           action.cleave.stroke = swing.stroke?.at(c.t - run, false, chainLink(c.motion));
-          if (COMBAT_VIEW && swing.stroke && !chains(player, c.motion) && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
+          if (swing.stroke && !chains(player, c.motion) && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
           // (the chain's arm drives on through: giving at the first graze, it threw the overhead's blade back up as it fell)
           if (swing.stroke && swing.pass?.pressure && !chains(player, c.motion)) {
             const load = Math.min(1, swing.pass.pressure / 0.055);
@@ -1393,20 +1401,18 @@ const skill: InstantSkill = {
           action.cleave.response = swing.response ??= {};
         }
         // Only the drawn arm fits around its neighbours. The room's hero has a tip and a palm.
-        if (COMBAT_VIEW) {
-          nearby.length = 0;
-          queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
-          // (one flying is off the blade already: his arm was fitted round it as it rose, and the tip flicked up 20 cm for a frame)
-          const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
-          // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
-          // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
-          action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
-          // During the close opener resolve against the posed rig. The
-          // navigation capsule extends well past the lower chest.
-          action.cleave.bodies = witnesses.filter(e => !(action.cleave?.stroke || pairCuts(player, e, c.motion) || chains(player, c.motion)) || e !== swing?.foe)
-            .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
-          nearby.length = 0;
-        }
+        nearby.length = 0;
+        queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
+        // (one flying is off the blade already: his arm was fitted round it as it rose, and the tip flicked up 20 cm for a frame)
+        const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
+        // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
+        // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
+        action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
+        // During the close opener resolve against the posed rig. The
+        // navigation capsule extends well past the lower chest.
+        action.cleave.bodies = witnesses.filter(e => !(action.cleave?.stroke || pairCuts(player, e, c.motion) || chains(player, c.motion)) || e !== swing?.foe)
+          .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
+        nearby.length = 0;
         const turn = turns.get(player);
         const step = turn?.at === G.time && !(chained && c.motion.style === 'dual') ? turn.step : undefined;
         if (step) action.cleave.pivot = step;

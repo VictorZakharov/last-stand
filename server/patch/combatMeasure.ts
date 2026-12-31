@@ -2,6 +2,8 @@
 // Load through the native fight's swaps so no browser or graphics device is needed.
 import '../../src/headless/page';
 import { G } from '../../src/state';
+import { input } from '../../src/core/input';
+import { BrainKeys, PAGE_KEYS } from '../../src/entities/heroKeys';
 import { DANGERS, forgetDanger, groundHurts } from '../../src/combat/dangers';
 import { Enemy } from '../../src/entities/enemy';
 import { fx } from '../../src/entities/enemyAI';
@@ -15,6 +17,26 @@ import {
   clearEffects, crackDecal, crystalBurst, driftGlow, effectCount, fireLine, glyphMarker, glowTelegraph, iceSpikes,
   laneMark, lightning, soundRing, telegraph, updateEffects,
 } from '../../src/fx/effects';
+
+export function movementTrace() {
+  const brain = new BrainKeys();
+  const movement = () => [PAGE_KEYS.stick.x, PAGE_KEYS.stick.y];
+  brain.walk(0.2, -0.7);
+  const down = [...input.down], { x, y } = input.stick;
+  try {
+    input.down.clear();
+    Object.assign(input.stick, { x: -0.3, y: 0.1 });
+    const analog = movement();
+    input.down.add('arrowup').add('w').add('d');
+    const diagonal = movement();
+    input.down.add('s').add('arrowleft');
+    return [analog, diagonal, movement(), [brain.stick.x, brain.stick.y]];
+  } finally {
+    input.down.clear();
+    for (const key of down) input.down.add(key);
+    Object.assign(input.stick, { x, y });
+  }
+}
 
 export function combatTrace() {
   G.scene = new World();

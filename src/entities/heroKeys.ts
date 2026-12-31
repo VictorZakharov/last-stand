@@ -20,7 +20,7 @@ export interface HeroKeys {
   readonly foePoint: Vec3;
   /** where a drawn shot is aimed: the first thing under the aim an arrow meets (core/input.ts `aimedShot`) */
   readonly shot: Vec3;
-  /** the touch stick (-1..1 each way), screen-relative where `world` is false */
+  /** movement (-1..1 each way), screen-relative where `world` is false */
   readonly stick: { x: number; y: number };
   /** whether the stick and the keys are the world's ways (an AI hero's), not the camera's (the player's) */
   readonly world: boolean;
@@ -30,6 +30,10 @@ export interface HeroKeys {
   overUI(key: SkillKey): boolean;
 }
 
+// Buttons take precedence over the analog stick unless opposite directions
+// cancel. Only the page reads physical movement keys. A brain supplies axes directly.
+const move = { x: 0, y: 0 };
+
 /** The player's own hero's keys: the page's input. */
 export const PAGE_KEYS: HeroKeys = {
   down: isDown,
@@ -38,7 +42,17 @@ export const PAGE_KEYS: HeroKeys = {
   get foe() { return input.foe; },
   get foePoint() { return input.foePoint; },
   get shot() { return aimedShot(); },
-  get stick() { return input.stick; },
+  get stick() {
+    let x = 0, y = 0;
+    if (isDown('w') || isDown('arrowup')) y--;
+    if (isDown('s') || isDown('arrowdown')) y++;
+    if (isDown('a') || isDown('arrowleft')) x--;
+    if (isDown('d') || isDown('arrowright')) x++;
+    if (!x && !y) return input.stick;
+    move.x = x;
+    move.y = y;
+    return move;
+  },
   world: false,
   get touch() { return input.touchMode; },
   overUI(key) {
