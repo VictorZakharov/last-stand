@@ -27,7 +27,10 @@ export class CarryThrough {
   constructor(private readonly j: Joints, private readonly legs: LegIK,
     private readonly ground: (x: number, z: number) => number) {
     this.scale = j.root.getWorldScale(new Vec3()).y;
-    this.ankles = [j.ankleL, j.ankleR].map(node => ({ node, previous: node.quaternion.clone() }));
+    this.ankles = sides.map(side => {
+      const node = j[`ankle${side}`], knee = j[`knee${side}`];
+      return { node, knee, bend: knee.rotation.x, previous: node.quaternion.clone() };
+    });
     this.chain = [j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, j.neck, j.head, j.chest, j.spine]
       .map(node => ({ node, previous: node.quaternion.clone(), velocity: new Quat() }));
   }
@@ -35,10 +38,14 @@ export class CarryThrough {
     if (dt <= 0) return;
     if (!moving) {
       for (const { node, previous, velocity } of this.chain) {
+        this.step.copy(previous).invert().multiply(node.quaternion);
+        velocity.identity().rotateTowards(this.step, 7.5 * dt);
         previous.copy(node.quaternion);
-        velocity.identity();
       }
-      for (const { node, previous } of this.ankles) previous.copy(node.quaternion);
+      for (const foot of this.ankles) {
+        foot.previous.copy(foot.node.quaternion);
+        foot.bend = foot.knee.rotation.x;
+      }
       return;
     }
     const limit = 185 * dt * dt;
@@ -54,9 +61,12 @@ export class CarryThrough {
       } else velocity.copy(this.step);
       previous.copy(q);
     }
-    for (const [i, { node, previous }] of this.ankles.entries()) {
+    for (const [i, leg] of this.ankles.entries()) {
+      const { node, knee, previous } = leg;
       const foot = this.legs.contacts[i];
       if (foot.state === 'swing' && foot.t < 0.2) {
+        // Carry the knee's bend into the gait's first airborne frames too.
+        if (knee.rotation.x > leg.bend + 16 * dt) knee.rotation.x = leg.bend + 16 * dt;
         // On the first fast stride the heel can rise slower than the shin pitches.
         // Unroll the toes as the leg leaves its support, before limiting ankle speed.
         const { sole, toe } = this.legs.measureFeet()[i];
@@ -78,6 +88,7 @@ export class CarryThrough {
           }
         }
       }
+      leg.bend = knee.rotation.x;
       if (foot.state !== 'plant') node.quaternion.copy(previous.rotateTowards(node.quaternion, 17 * dt));
       previous.copy(node.quaternion);
     }
@@ -129,6 +140,7 @@ export class StrideRecovery {
   private quiet = 0;
   private yaw: number;
   private still = 0;
+  private compression = 0;
 
   constructor(private readonly j: Joints, private readonly legs: LegIK, private readonly ground: (x: number, z: number) => number,
     last: Vec3, here: Vec3, facing: number, previous: number) {
@@ -191,7 +203,7 @@ export class StrideRecovery {
       ankle.getWorldQuaternion(boot.nativeTurn);
     }
     const speed = velocity.length();
-    const out = pressed ? ease(this.quiet, 0.25, 0.54) : ease(this.still, 0, 0.6);
+    const out = pressed ? ease(this.quiet, 0.28, 0.54) : ease(this.still, 0, 0.6);
     const follow = 1 - Math.exp(-dt * 14);
     const load = ease(this.age, 0, 0.16) * (1 - out);
     const raw = j.body.position.clone();
@@ -278,14 +290,19 @@ export class StrideRecovery {
 
   private solve(dt: number, out: number, pressed: boolean) {
     const { j, legs, scale, boots } = this;
-    const reach = (j.P.thighL + j.P.shinL) * scale * lerp(0.993, 1, out);
+    const reach = (j.P.thighL + j.P.shinL) * scale * lerp(0.985, 1, out);
     const contacts = legs.poseFeet();
+    let drop = 0;
     for (const boot of boots) {
       if (boot.duration || boot.handoff > 0) continue;
       const d = j[`thigh${boot.side}`].getWorldPosition(new Vec3()).sub(boot.at);
       const high = Math.sqrt(Math.max(0, reach * reach - d.x * d.x - d.z * d.z));
-      j.body.position.y -= Math.max(0, d.y - high) / scale;
+      drop = Math.max(drop, (d.y - high) / scale);
     }
+    // The pelvis rises over the next boot, not in a single frame when
+    // the old support leaves the ground.
+    this.compression = Math.max(drop, this.compression - dt * 0.46);
+    j.body.position.y -= lerp(this.compression, drop, out);
     const inverse = j.hips.getWorldQuaternion(new Quat()).invert();
     for (const [i, boot] of boots.entries()) {
       const { side, at, rotation } = boot;
