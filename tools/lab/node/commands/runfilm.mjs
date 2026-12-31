@@ -14,6 +14,7 @@ export default {
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     tune: SETUP_OPTIONS.tune,
     approach: { kind: 'switch', help: 'walk and run to the village fountain, check the free palm and compare S-turns' },
+    corners: { kind: 'switch', help: 'turn directly left and right at four points in the stride' },
     stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
     taps: { kind: 'switch', help: 'check posture and boot contact at 2 to 5 presses a second, including reversals' },
     trace: { kind: 'switch', help: 'with --taps, trace the Greataxe footfalls' },
@@ -29,13 +30,13 @@ export default {
   each(side, options) {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     const { weapon = 'none', side: profile, stops, measure, taps, trace, approach } = options;
-    const take = { weapon, side: profile, tune, stops, measure, taps, trace, approach };
+    const take = { weapon, side: profile, tune, stops, measure, taps, trace, approach, corners: options.corners };
     return side.command('runfilm', take, { ms: stops && !measure ? 125000 : 86000, at: 'filming the run' });
   },
   textOf: asText,
   problemsOf: problemsIn,
   finish(results, options, session) {
-    if ((options.stops || options.taps || options.approach) && options.measure) {
+    if ((options.stops || options.taps || options.approach || options.corners) && options.measure) {
       return results.map(([, result]) => result.text).join('\n');
     }
     const root = session.outFor('runfilm');
