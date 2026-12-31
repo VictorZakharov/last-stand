@@ -8,6 +8,7 @@ import type { FootShape, LegIK } from './ik';
 import { reachArm, type Joints } from './rig';
 
 const up = new Vec3(0, 1, 0);
+const right = new Vec3(1, 0, 0);
 const sides = ['L', 'R'] as const;
 type Side = typeof sides[number];
 const ease = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));
@@ -21,7 +22,10 @@ export class CarryThrough {
   private readonly step = new Quat();
   private readonly wish = new Quat();
   private readonly still = new Quat();
+  private readonly toe = new Vec3();
+  private readonly scale: number;
   constructor(j: Joints, private readonly legs: LegIK) {
+    this.scale = j.root.getWorldScale(new Vec3()).y;
     this.ankles = [j.ankleL, j.ankleR].map(node => ({ node, previous: node.quaternion.clone() }));
     this.chain = [j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, j.neck, j.head, j.chest, j.spine]
       .map(node => ({ node, previous: node.quaternion.clone(), velocity: new Quat() }));
@@ -42,7 +46,19 @@ export class CarryThrough {
       previous.copy(q);
     }
     for (const [i, { node, previous }] of this.ankles.entries()) {
-      if (this.legs.contacts[i].state !== 'plant') node.quaternion.copy(previous.rotateTowards(node.quaternion, 17 * dt));
+      const foot = this.legs.contacts[i];
+      if (foot.state === 'swing' && foot.t < 0.2) {
+        // On the first fast stride the heel can rise slower than the shin pitches.
+        // Unroll the toes as the leg leaves its support, before limiting ankle speed.
+        const { sole, toe } = this.legs.measureFeet()[i];
+        const tip = node.localToWorld(this.toe.set(0, -sole, toe));
+        const lift = (foot.A.y - tip.y) / this.scale + 0.012 * (1 - ease(foot.t, 0, 0.2));
+        if (lift > 0) {
+          node.quaternion.multiply(this.step.setFromAxisAngle(right, -Math.min(0.15, lift / toe)));
+          clampAnkle(node.quaternion, i === 0, false);
+        }
+      }
+      if (foot.state !== 'plant') node.quaternion.copy(previous.rotateTowards(node.quaternion, 17 * dt));
       previous.copy(node.quaternion);
     }
   }
