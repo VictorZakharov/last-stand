@@ -9,6 +9,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { laneClear, waysOf } from './lanes';
 import type { RunTake } from './runShowcase';
 import { Vec3 } from './sceneApi';
+import { snapsIn, type Turn } from './strideJudge';
 
 const cm = (m: number) => (100 * m).toFixed(1);
 const height = (p: Vec3) => p.y - groundHeight(p.x, p.z);
@@ -49,6 +50,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
       let start = 0, end = 0, turn = 0, at = '', sliding = '';
       const previous = feet.map(() => ({ points: [] as Vec3[], slip: 0, down: false }));
       const label = weapon + ' ' + key + run;
+      const turns: Record<string, Turn[]> = {};
       for (let t = -run; t < 114; t++) {
         const before = hero.pos.clone();
         const keys = t < 0 ? ['w'] : t < 60 ? [key] : [];
@@ -67,6 +69,10 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         }
         j.root.updateWorldMatrix(true, true);
         const { left } = waysOf(hero.facing);
+        for (const name of ['thighL', 'thighR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'] as const) {
+          const q = j[name].quaternion;
+          (turns[name] ??= []).push([q.x, q.y, q.z, q.w]);
+        }
         const pelvis = j.hips.getWorldPosition(new Vec3());
         const spots = [j.ankleL, j.ankleR].map(a => a.getWorldPosition(new Vec3()).sub(pelvis).dot(left));
         const knees = j.kneeL.getWorldPosition(new Vec3()).sub(j.kneeR.getWorldPosition(new Vec3())).dot(left);
@@ -101,7 +107,9 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
       lines.push(`${label} gap ${cm(ankle)} knees ${cm(knee)} inward ${cm(-hip)} crossed ${crossed} `
         + `slip ${cm(slide)} ${sliding} air ${most} worst ${at}`);
       if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(`${label} missed turn ${turn} ${start} ${end}`);
-      if (ankle < -0.02 || knee < 0) problems.push(label + ' crossed');
+      if (ankle < 0.02 || knee < 0) problems.push(label + ' crossed');
+      const snap = snapsIn(turns, 18)[0];
+      if (snap) problems.push(`${label} ${snap.joint} ${snap.by.toFixed(1)} deg at ${snap.frame}`);
       if (slide > 0.03 || most > 12) problems.push(label + ' lost support');
     }
   }

@@ -13,11 +13,14 @@ import { enterRoom } from '../../../src/game/rooms';
 import { openRuinsForPage } from '../../../src/game/trialsQuest';
 import { groundHeight, setAloft } from '../../../src/world/ground';
 import { bootOf, placed } from './bootSlip';
+import { holdHour } from '../../../src/game/clock';
+import { CleaveInputs } from './cleaveInputs';
+import { capture } from './cleaveShowcase';
 import { measureBody, ROM } from '../../../src/entities/models/anatomy';
 import type { LegIK } from '../../../src/entities/models/ik';
 
 /** Movement setup for checking foot contact on stairs. */
-export interface StairOptions { pictures: boolean; canary: boolean; script: boolean }
+export interface StairOptions { pictures: boolean; canary: boolean; script: boolean; film?: boolean }
 
 /** Walk along z. Read the final skeleton in world space, after both the body and legs have moved. */
 export async function walkStairs(lab: Lab, options: StairOptions): Promise<Report> {
@@ -26,7 +29,9 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     setTunes({ 'legsRust.on': [0] });
     await lab.setup();
   }
+  if (options.film) await lab.showOn({ width: 960, height: 540, ratio: 1 });
   await toVillage(lab);
+  holdHour(12);
   openRuinsForPage();
   await viewAs(lab, 'third');
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
@@ -41,6 +46,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     settleCamera(G.player.pos);
     const start = G.player.obj.position.y;
     const label = name + (down ? '-down' : '-up');
+    const controls = new CleaveInputs(label, false, true);
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, bump = 0, velocity = 0, previous = 0;
@@ -48,7 +54,12 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     let kneeSpeed = 0, kneeFrame = 0, angleL = 0, angleR = 0;
     for (; f < 420 && settled < 30; f++) {
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
-      await lab.step(1, () => ({ keys: settled ? [] : ['w'] }));
+      const input = { keys: settled ? [] : ['w'] };
+      await lab.step(1, () => input);
+      if (options.film && f % 2 === 0) {
+        controls.read(f, input, lab, false);
+        moments.push(capture(lab, moments.length, controls, true, 0.86));
+      }
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
       const change = Math.max(Math.abs(j.kneeL.rotation.x - angleL), Math.abs(j.kneeR.rotation.x - angleR));
@@ -86,8 +97,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       }
       air = clearance > 0.02 ? air + 1 : 0;
       flight = Math.max(flight, air);
-      const capture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [32, 44, 55, 69, 93].includes(f);
-      if (options.pictures && capture) {
+      const picture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [32, 44, 55, 69, 93].includes(f);
+      if (options.pictures && picture) {
         // The stair walls hide the legs from the side. Hide the masonry only for this picture.
         const village = G.arena.shownGroup();
         const shown = village.visible;

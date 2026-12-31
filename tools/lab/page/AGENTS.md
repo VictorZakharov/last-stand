@@ -281,10 +281,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   its draw is left out. Held without the box, nothing was left out: the lab's boot makes the room's pipelines ahead,
   so a picture drawn blank as a busy GPU compiles never showed here (`--cold`, `--boot verylow` and `low` too).
   Its canary plays both as they were (`ROOM_SHOT.atOnce`, `ROOM_SHOT.whole` false).
-- `runApproach.ts` uses `runfilm --approach` for S bends, the free palm and held input at the fountain.
-- `runTaps.ts` checks interrupted stops and A/D and W/S reversals. Check drawn soles, hip height, the
-  straighter knee and neck over root. The spine can lean forward while the whole body tips back.
-  `--trace` prints Greataxe boot positions.
+- `runApproach.ts` checks S bends, the palm and held input at the fountain.
+- `runCorners.ts` checks W straight to A or D at four stride phases. A diagonal splits the turn in two.
+- `runTaps.ts` checks stops and reversals. Check soles, hip height, the straighter knee and neck over root.
+  The spine can lean forward while he tips back.
 - `shop.ts`, `shopDay.ts`: `lab shop`'s measure (its rays, its day, its costs and canary) is
   [`commands/shop.md`](../commands/shop.md): read it before changing it.
 - `storageReads.ts`: `perf` counts each frame's `localStorage.getItem` calls and their keys (the storage's prototype wrapped once), says them for each phase, and fails a phase that reads storage in more than 2 of its frames: counted, not timed, as the lab's small saves read in 1 ms what a player's took 150 (#1076's curio spots, some 860 reads a frame of three saves; c66d05a18 fails it in every frame of every village phase). Its canary reads a save in each frame's input. The fight and the village read none (the logo's wind once on a walk).

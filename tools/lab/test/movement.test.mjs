@@ -1,12 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  QUICK, WEIGHTY, paceToStop, slowForProps, stepVelocity, stoppingRoom, timeToSlow,
+  QUICK, WEIGHTY, paceToStop, slowForProps, stairPace, stepVelocity, stoppingRoom, timeToSlow,
 } from '../../../src/entities/movement.ts';
 
 const RUN = 5.8;
 const FRAME = 1 / 60;
 const GRAVITY = 9.81;
+
+test('walk a flight in either direction and run past a kerb or a single drop', () => {
+  for (const footing of [QUICK, WEIGHTY]) for (const sign of [-1, 1]) {
+    const pos = { x: 0, z: 0 };
+    for (const height of [0, 0.18, 2.4]) {
+      const goal = { x: 6.2 * sign, z: 0 };
+      assert.equal(stairPace(goal, pos, footing, x => x > 0 ? height : 0), false);
+      assert.equal(goal.x, 6.2 * sign);
+    }
+    for (const [tread, rise] of [[0.2, 0.2], [0.36, 0.24], [0.4, 0.2]]) {
+      for (let edge = 0; edge < tread; edge += 0.02) {
+        const goal = { x: 0, z: sign * 6.2 };
+        const floor = (_x, z) => Math.floor((z + edge) / tread) * rise;
+        assert.ok(stairPace(goal, pos, footing, floor));
+        assert.ok(goal.z * sign > 0 && goal.z * sign < 2);
+        const careful = { x: 0, z: sign * 0.5 };
+        stairPace(careful, pos, footing, floor);
+        assert.equal(careful.z, sign * 0.5);
+      }
+    }
+  }
+});
 
 test('a held direction brakes to the first circle at walking and running speeds', () => {
   for (const footing of [WEIGHTY, QUICK]) for (const speed of [2, 6.2, 9]) {
