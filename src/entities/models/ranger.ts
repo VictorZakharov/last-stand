@@ -1357,7 +1357,9 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     j.elbowR.rotation.x -= 0.21 * resting;
     // (and at a run its palm turned in, as a runner's: it faced back, and down as the arm came forward; through his own
     // eyes, its fingers open there, it stays as it was)
-    j.handR.rotation.y -= 1.1 * Math.max(resting, fp ? 0 : runs);
+    // Let the thumb sit clear of the index in front view. Keep the full turn
+    // as the forearm swings across the chest on a run.
+    j.handR.rotation.y -= Math.max(0.76 * resting, fp ? 0 : 1.1 * runs);
     j.shoulderL.rotation.z -= 0.068 * resting;
     j.elbowL.rotation.x -= 0.085 * resting;
     hook(handR, 0, 0);
