@@ -69,6 +69,8 @@ const DRAG_START = 8;
  *  long it may have stood still before the lift for its speed to count */
 const FLICK_MS = 220;
 const FLICK_STILL_MS = 80;
+/** A zoomed inspection only changes hero on a deliberate sideways throw (CSS px and px/ms). */
+const PAN_FLICK = { distance: 72, speed: 1.1, horizontal: 1.8 };
 /** the most a tap may land from a hero's middle on screen to pick him, as a share of the screen's width */
 const TAP_REACH = 0.12;
 /** the hero in focus's height on the screen as the hall frames him, a share of its height (game/hall.ts `SHOT`), and
@@ -116,6 +118,11 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       lightHero(!press?.dragging && e.pointerType === 'mouse' ? heroAt(e.clientX, e.clientY) : -1);
     });
     el.addEventListener('pointerleave', () => lightHero(-1));
+    // The browser targets the canvas or the captured shade, depending on when it opens the menu.
+    window.addEventListener('contextmenu', (e) => {
+      if (e.button === 2 && heroSelectOpen() && hallOpen() && !G.paused && !G.menuOpen && !savesOpen())
+        e.preventDefault();
+    }, true);
     // The kit forwards presses to the shade, but the wheel lands on the canvas.
     onClaimPress((e) => {
       if (!(e instanceof WheelEvent) || !heroSelectOpen() || !hallOpen() || !e.deltaY || e.ctrlKey
@@ -132,8 +139,18 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       const p = press;
       press = null;
       if (p.mode === 'turn') { releaseHallTurn(); return; }
-      if (p.mode === 'pan') dragTo(p, e.clientX, e.clientY);
-      if (p.dragging && p.mode === 'pan') return;
+      if (p.mode === 'pan') {
+        if (p.lastX !== e.clientX || p.lastY !== e.clientY) dragTo(p, e.clientX, e.clientY);
+        if (p.dragging) {
+          const dx = e.clientX - p.x;
+          if (Math.abs(dx) >= Math.max(PAN_FLICK.distance, PAN_FLICK.horizontal * Math.abs(e.clientY - p.y))
+            && performance.now() - p.lastT <= FLICK_STILL_MS && p.v * Math.sign(dx) >= PAN_FLICK.speed) {
+            sfx.click();
+            step(-Math.sign(dx));
+          }
+          return;
+        }
+      }
       if (p.dragging) letGo(p, e.clientX);
       else tapAt(e.clientX, e.clientY);
       // (a hero chosen as the finger lifted: the screen is gone before the browser's click after the tap, which would
@@ -347,17 +364,13 @@ function dragTo(p: Press, x: number, y: number): void {
   if (!p.dragging && (p.mode === 'pan' ? Math.hypot(dx, y - p.y) : Math.abs(dx)) < DRAG_START) return;
   p.dragging = true;
   if (p.mode === 'turn') return turnHall(dx);
-  if (p.mode === 'pan') {
-    panHall(x - p.lastX, y - p.lastY);
-    p.lastX = x;
-    p.lastY = y;
-    return;
-  }
+  if (p.mode === 'pan') panHall(x - p.lastX, y - p.lastY);
   const now = performance.now(), dt = now - p.lastT;
   if (dt > 0) p.v = 0.3 * p.v + 0.7 * (x - p.lastX) / dt;
   p.lastX = x;
+  p.lastY = y;
   p.lastT = now;
-  dragHall(p.along - dx / spacing());
+  if (p.mode === 'row') dragHall(p.along - dx / spacing());
 }
 
 function cancelDrag(): void {
