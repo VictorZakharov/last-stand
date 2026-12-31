@@ -14,7 +14,7 @@ export default {
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     tune: SETUP_OPTIONS.tune,
     stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
-    taps: { kind: 'switch', help: 'interrupt stops and alternate directions at 2 to 4 presses a second' },
+    taps: { kind: 'switch', help: 'check posture and boot contact at 2 to 5 presses a second, including reversals' },
     trace: { kind: 'switch', help: 'with --taps, trace the Greataxe footfalls' },
     measure: { kind: 'switch', help: 'with --stops or --taps, measure each frame without recording a movie' },
     side: { kind: 'switch', help: 'seen from his side as he sets off, where his lean shows' },
