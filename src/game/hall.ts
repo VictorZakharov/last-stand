@@ -1244,7 +1244,10 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
   // Height belongs to the framing, independent of the temporary orbit and available at full width.
   pos.y += panY;
   look.y += panY;
-  return { pos, look, fov: SHOT.fov, glide: glide ?? (G.time < inspectingTill ? 22 : G.time < rolledTill ? NEAR.glide : undefined) };
+  // The side cut dips his head faster than the idle camera can follow at close range.
+  const follow = rolled && slot?.id === 'warrior' && weapon && slot.hero?.cast;
+  const rate = G.time < inspectingTill ? 22 : follow ? 18 : G.time < rolledTill ? NEAR.glide : undefined;
+  return { pos, look, fov: SHOT.fov, glide: glide ?? rate };
 }
 
 let panX = 0, panY = 0, orbit = 0, inspectingTill = 0;

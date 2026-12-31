@@ -1,5 +1,7 @@
 // The selection screen at 20 fps. Start with the Warrior for a side swing and the Mage for Void Lance.
 import { G } from '../../../../src/state';
+import { faceOn } from '../../../../src/core/faceView';
+import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { makeItem } from '../../../../src/loot/items';
 import { hallFocus, hallSlots } from '../../../../src/game/hall';
 import type { Pictured } from '../lab';
@@ -32,9 +34,13 @@ const STATE: Steps = {
     if (cls.id === 'mage' && hero.player.gear.bases?.weapon !== 'Staff') throw new Error('Missing staff');
     if (cls.id === 'warrior' && !hero.player.gear.twoHanded) throw new Error('Missing two-handed strike');
     const at = { x: 385, y: 330 };
-    const film = async (n: number) => {
+    const film = async (n: number, track = false) => {
       for (let i = 0; i < n; i++) {
         await lab.step(3);
+        if (track) {
+          const face = faceOn(hero.player.model.joints!.head, new Vec3()).project(G.camera);
+          if (Math.abs(face.y) > 0.55) problems.push('face left the close-up at frame ' + frames.length);
+        }
         if (!asked.canary) frames.push(await lab.screenNow('inspect-' + String(frames.length).padStart(3, '0')));
       }
     };
@@ -44,7 +50,7 @@ const STATE: Steps = {
     hero.due = G.time;
     await film(6);
     if (!hero.cast) throw new Error('Showcase did not start');
-    await film(hero.id === 'mage' ? 78 : 56);
+    await film(hero.id === 'mage' ? 78 : 56, hero.id === 'warrior');
     const drag = async (dx: number, dy: number, right = false) => {
       const button = right ? 'right' : 'left';
       const start = G.camera.position.clone();
