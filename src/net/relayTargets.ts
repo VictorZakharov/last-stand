@@ -9,6 +9,7 @@ export class RelayTargets {
   private ids: readonly string[] = [];
   private serial = 0;
   private ready = false;
+  private waiting = 0;
 
   get groups(): boolean { return this.version >= GROUP_RELAY; }
 
@@ -22,7 +23,13 @@ export class RelayTargets {
     if (this.ids.length !== to.length || !this.ids.every((id, i) => id === to[i])) {
       this.ids = to.slice();
       this.ready = false;
+      this.waiting = 0;
       return { ch, d, to, saveTo: ++this.serial };
+    }
+    // Retry a dropped registration on an actual report. An outstanding ack stays valid.
+    if (!this.ready && ++this.waiting === 20) {
+      this.waiting = 0;
+      return { ch, d, to, saveTo: this.serial };
     }
     // An explicit empty destination also reaches nobody on an older relay.
     return this.ready ? { ch, d, to: [], useTo: this.serial } : { ch, d, to };

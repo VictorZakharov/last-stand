@@ -13,8 +13,6 @@ const SETTLE_S = 3;
 const BOSS_S = 4;
 /** the harness itself this late (ms, 99% of its turns) measured nothing */
 const MOST_LATE = 40;
-/** the snapshots a seat must hear a second (20 are sent) */
-const LEAST_WORLDS = 19;
 const CLASSES = ['mage', 'warrior', 'ranger', 'mage'];
 
 const range = (from, to) => Array.from({ length: to - from }, (_, i) => seatId(from + i));
@@ -182,7 +180,7 @@ export function measure({ seats, late }, before, after, { groups, ids, duel, hos
     othersUp: middle(seats.filter((seat) => seat !== hostSeat).map(({ up }) => up.bytes)) / seconds / 1000,
     down: Math.max(...seats.map(({ down }) => down.bytes)) / seconds / 1000,
     fanOut: sum(seats.map(({ down }) => down.messages)) / seconds,
-      fightUp: (after.relay.fightBytes - before.relay.fightBytes) / between / 1000,
+    fightUp: (after.relay.fightBytes - before.relay.fightBytes) / between / 1000,
     relay: cpu('relay'), service: cpu('service'),
     leader: Math.max(...seats.map((seat) => seat.fightMs / seat.seconds)),
     step: Math.max(0, ...steps.map(([, , p90]) => p90)),
@@ -199,7 +197,9 @@ function problemsOf(result, seats, groups, duel) {
   const [first] = result.missing;
   if (first) problems.push(`${result.missing.length} players never heard another, first ${first}`);
   if (duel) return problems;
-  if (result.worlds < LEAST_WORLDS) problems.push(`a player heard ${result.worlds.toFixed(1)} snapshots a second`);
+  const dedicated = groups.some(group => group.fs);
+  if (dedicated && !(result.fightUp > 0)) problems.push('no fight server traffic measured');
+  if (result.worlds < (dedicated ? 29 : 19)) problems.push(`a player heard ${result.worlds.toFixed(1)} snapshots a second`);
   for (const { id, turns } of seats) {
     const mine = groups.some(({ heroes, mobs }) => heroes.includes(id) || mobs.includes(id));
     const { clear = 0, next = 0, over = 0 } = turns;

@@ -32,6 +32,7 @@ let finishing = false;
 /** The room's message to send, through the relay (to one peer, a list of them, or every other). */
 function send(ch, data, to) {
   if (ws?.readyState !== WebSocket.OPEN) return;
+  if (ch === 'w' && data.s) data.hz = STEP_HZ;
   ws.send(JSON.stringify(targets.packet(ch, data, to)));
 }
 
@@ -103,7 +104,8 @@ function step() {
     const dt = Math.min(owed, MOST_STEP);
     owed -= dt;
     const start = performance.now();
-    peer.step(dt);
+    // Events go through on every step. Only the freshest state is useful after a stall.
+    peer.step(dt, owed <= 1e-4);
     steps.push(performance.now() - start);
   }
   if (!players.size && now - emptySince > EMPTY_S * 1000) end('empty');

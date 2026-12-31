@@ -11,6 +11,16 @@ const SPEED = 4.8;
 /** he turns back every two seconds */
 const TURNS = 2000;
 
+test('the dedicated fight saves one sixtieth of a second of playout delay on a steady link', () => {
+  function play(hz?: number): number {
+    const clock = new Timeline(EVERY);
+    clock.world(1000, hz, 1040);
+    return clock.advance(1040);
+  }
+  assert.ok(Math.abs(play(30) - play() - 1000 / 60) < 1e-6);
+  for (const unknown of [0, -1, 20, Infinity]) assert.equal(play(unknown), play());
+});
+
 /** Where a hero running to and fro is at `t` (ms). */
 function runner(t: number): Pose {
   const lap = t % (2 * TURNS);

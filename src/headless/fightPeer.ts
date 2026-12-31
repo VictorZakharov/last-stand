@@ -59,8 +59,8 @@ export interface FightPeer {
   /** peer `from` came into the room, or left it */
   joined(from: string): void;
   left(from: string): void;
-  /** the fight stepped `dt` s, and what it said sent */
-  step(dt: number): void;
+  /** Step the fight and send its events. A real-time worker can request the final state of a catch-up batch. */
+  step(dt: number, snapshot?: boolean): void;
   /** the run on, and where it stands (for a harness) */
   state(): PeerState;
   /** a harness's: the wave's foes gone and none to come, so it's cleared (`lab coop`'s `coopClearWave` on a host) */
@@ -272,7 +272,7 @@ function left(from: string): void {
   for (const e of G.enemies) if (e.target === p) e.target = null;
 }
 
-function step(dt: number): void {
+function step(dt: number, snapshot?: boolean): void {
   if (G.mode !== 'run' || !G.run) return;
   if (ai && !seats.size && !mobs.size) ai.leave();
   stepFight(dt, ai?.step);
@@ -286,10 +286,12 @@ function step(dt: number): void {
   }
   // (no one left in it: over, as the host's own `checkRunOver` ends it)
   if (G.run.phase !== 'over' && !G.players.some((p) => p.inRun)) endRun();
-  snapshotIn -= dt;
-  const due = snapshotIn <= 0;
-  // Keep the fractional tick. Resetting the interval every send turns 20 Hz into 15 Hz at a 30 Hz step.
-  if (due) snapshotIn = Math.max(0, snapshotIn + 1 / COOP.sendRate);
+  if (snapshot === undefined) {
+    // Patch and player-led fights keep the fractional tick. Rounding down loses five snapshots a second.
+    snapshotIn -= dt;
+    snapshot = snapshotIn <= 0;
+    if (snapshot) snapshotIn = Math.max(0, snapshotIn + 1 / COOP.sendRate);
+  }
   // (to the run's party alone: in a room of two portal groups, the other group and the village have no part in it)
   const party = group();
   sendWorld((m) => {
@@ -313,7 +315,7 @@ function step(dt: number): void {
       }
     }
     wire.send('w', m, party);
-  }, due);
+  }, snapshot);
   if (G.run.phase === 'over') G.mode = 'menu';
 }
 

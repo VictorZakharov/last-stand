@@ -77,7 +77,9 @@ test('both workers survive a 64-player room and every player receives its Versus
     host.send(JSON.stringify({ ch: 'ctl', to: workers[0], d: {
       t: 'fight', biome: 'crypt', wave: 1, seed: 118, training: false, party: [hero], versus: { key: 'full', mobs },
     } }));
-    assert.equal((await next(m => m.ch === 'w')).from, workers[0]);
+    const first = await next(m => m.ch === 'w' && m.d?.s);
+    assert.equal(first.from, workers[0]);
+    assert.equal(first.d.hz, 30);
     const expired = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
     assert.deepEqual(await Promise.race([Promise.all(worlds), expired]), Array(63).fill(workers[0]));
   } finally {
@@ -203,8 +205,16 @@ test('a hero goes through a foe as he casts Bloodrush, and pushes it off him oth
   assert.ok(dashed < stood - 0.3, `${dashed} m apart in the dash, ${stood} m standing`);
 });
 
-test('the 30 Hz worker sends 20 world snapshots per second', () => {
+test('the shared fight defaults to 20 snapshots at 30 steps a second', () => {
   start({ party: [hero, ['guest', 1, 'ranger']] });
   step(30);
   assert.equal(sent.filter(row => row.ch === 'w' && row.data.s).length, 20);
+  sent.length = 0;
+  for (let i = 0; i < 30; ++i) peer.step(1 / 30, true);
+  assert.equal(sent.filter(row => row.ch === 'w' && row.data.s).length, 30);
+  sent.length = 0;
+  peer.step(0.1, false);
+  peer.step(0.1, false);
+  peer.step(1 / 30, true);
+  assert.equal(sent.filter(row => row.ch === 'w' && row.data.s).length, 1);
 });

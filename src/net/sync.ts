@@ -66,7 +66,7 @@ type WorldEvent =
 interface Snapshot { r: number[]; v: number[]; p: number[][]; e: (number | string)[][]; a: number[][] }
 
 /** A report of the fight: the host's clock as it was sent (ms), what happened, where everything stands. */
-export interface WorldMessage { t: number; x?: WorldEvent[]; s?: Snapshot }
+export interface WorldMessage { t: number; x?: WorldEvent[]; s?: Snapshot; hz?: number }
 
 /** A guest's hit on a foe, for the host: [its number, foe, amount, crit, type, knock, from x, from z, chill, freeze,
  *  daze, carry, carry's way x, z, evade, evade's x, z, burn, root] (a burn alone, `igniteEnemy`, a daze alone,
@@ -109,10 +109,9 @@ const ASK_AGAIN_MS = 1000;
 /** guest: the foes felled here that the host's last snapshot still counted among the wave's (its report of the fall came
  *  after it, or our own hit's hasn't reached it): not to be drawn again if this game takes the fight on */
 let felled: Enemy[] = [];
-/** guest: how many of the host's snapshots in a row each copy has been missing from (a snapshot names every foe
- *  standing on the host), and how many make it a ghost: a foe the host no longer has, gone here too (`dropGhosts`) */
+/** Guest: sender time of the first snapshot missing each copy, independent of the server's snapshot rate. */
 const unseen = new Map<number, number>();
-const GHOST_SNAPSHOTS = 20;
+const GHOST_MS = 1000;
 /** guest: its way to the host's game (set by the session): the foes it never had word of, its leaving said again */
 let toHost: ((m: Record<string, unknown>) => void) | null = null;
 export function setToHost(fn: typeof toHost): void { toHost = fn; }
@@ -202,7 +201,7 @@ export function playOut(standings: boolean): void {
   asGuest(() => {
     for (const m of world.due(Infinity)) {
       for (const ev of m.x ?? []) if (ev.k !== 'fx') apply(ev);
-      if (standings && m.s && G.run) applySnapshot(m.s);
+      if (standings && m.s && G.run) applySnapshot(m.s, m.t);
       if (!G.run) return;
     }
   });
@@ -459,7 +458,7 @@ export function playWorld(at: number, dt: number): void {
   sayAgain();
   for (const m of world.due(at)) {
     if (m.x) for (const ev of m.x) apply(ev);
-    if (m.s && G.run) applySnapshot(m.s);
+    if (m.s && G.run) applySnapshot(m.s, m.t);
     if (!G.run) return;
   }
   for (const e of G.enemies) {
@@ -571,15 +570,14 @@ function dropGhost(e: Enemy): void {
   forgetCopy(e.id);
 }
 
-/** Guest: the copies missing from `GHOST_SNAPSHOTS` of the host's snapshots in a row (a second of them), dropped. */
-function dropGhosts(rows: (number | string)[][]): void {
-  const standing = new Set(rows.map((row) => row[0] as number));
+/** Drop a copy after a full second missing from the sender's snapshots. */
+function dropGhosts(standing: Set<string | number>, at: number): void {
   for (const e of G.enemies) {
     if (!e.net || !e.alive) continue;
     if (standing.has(e.id)) { unseen.delete(e.id); continue; }
-    const missing = (unseen.get(e.id) ?? 0) + 1;
-    if (missing >= GHOST_SNAPSHOTS) dropGhost(e);
-    else unseen.set(e.id, missing);
+    const since = unseen.get(e.id);
+    if (since === undefined || since > at) unseen.set(e.id, at);
+    else if (at - since >= GHOST_MS) dropGhost(e);
   }
 }
 
@@ -589,7 +587,7 @@ export function sendBiomeSwap(biome: BiomeId): void { push({ k: 'biome', b: biom
 /** Our hits on foe `id` the host hadn't dealt yet as of the snapshot just played. */
 const pendingOn = (id: number): number => pending.reduce((sum, h) => (h.id === id ? sum + h.amount : sum), 0);
 
-function applySnapshot(s: Snapshot): void {
+function applySnapshot(s: Snapshot, at: number): void {
   const r = G.run!;
   const [wave, phase, timer, waveTime, score, mult, kills, remaining, held, clock] = s.r;
   Object.assign(r, { wave, timer, waveTime, score, multiplier: mult, kills, remaining, held: held === 1 });
@@ -614,8 +612,8 @@ function applySnapshot(s: Snapshot): void {
   const acked = s.a?.find(([slot]) => slot === G.player.slot)?.[1] ?? 0;
   pending = pending.filter((h) => h.seq > acked);
   askAboutUnknown(s.e);
-  dropGhosts(s.e);
   const standing = new Set(s.e.map((row) => row[0]));
+  dropGhosts(standing, at);
   felled = felled.filter((e) => standing.has(e.id));
   for (const [id, , , , life, act, t, dur, flags] of s.e as [number, number, number, number, number, string, number, number, number][]) {
     const e = G.enemies.find((q) => q.id === id);

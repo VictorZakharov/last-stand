@@ -4,6 +4,16 @@ import { RelayTargets } from './relayTargets.ts';
 
 const group = Array.from({ length: 63 }, (_, index) => 'peer' + index);
 
+test('a dropped registration is retried without a timer or another upload', () => {
+  const targets = new RelayTargets();
+  targets.version = 6;
+  const first = targets.packet('pl', 0, group);
+  for (let i = 1; i < 20; i++) assert.deepEqual(targets.packet('pl', i, group), { ch: 'pl', d: i, to: group });
+  assert.deepEqual(targets.packet('pl', 0, group), first);
+  targets.saved(1);
+  assert.deepEqual(targets.packet('pl', 21, group), { ch: 'pl', d: 21, to: [], useTo: 1 });
+});
+
 test('a new socket and old relays always send the full address', () => {
   const targets = new RelayTargets();
   for (const version of [0, 4, 5]) {

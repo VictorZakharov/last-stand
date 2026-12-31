@@ -88,6 +88,12 @@ export class Timeline {
     this.spacing = this.usual;
   }
 
+  /** Play one snapshot behind the dedicated server. Older workers and Patch use the usual spacing. */
+  world(sent: number, hz: number | undefined, now: number): void {
+    this.spacing = hz === 30 ? 1000 / hz : this.usual;
+    this.heard(sent, now);
+  }
+
   /** A message stamped `sent` (the sender's clock, ms) arrived now. */
   heard(sent: number, now = performance.now()): void {
     const gap = sent - now;

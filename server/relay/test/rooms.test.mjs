@@ -66,12 +66,14 @@ test('saved recipients stay private, ordered and scoped to the sending socket', 
     a.send({ ch: 'w', d: 'ambiguous', to: ['b'], useTo: 2 });
     a.send({ ch: 'w', d: 'missing', useTo: 2 });
     a.send({ ch: 'w', d: 5, to: [], useTo: 2 });
-    b.send({ ch: 'w', d: 'another socket', to: [], useTo: 2 });
     a.send({ ch: 'w', d: 6 });
     assert.deepEqual(await both(), [1, 3]);
     assert.deepEqual(await both(), [2, 4]);
     assert.equal(await next(c), 5);
     assert.deepEqual(await both(), [6, 6]);
+    b.send({ ch: 'w', d: 'another socket', to: [], useTo: 2 });
+    b.send({ ch: 'w', d: 'fence', to: 'c' });
+    assert.equal(await next(c), 'fence');
 
     a.ws.terminate();
     await a.closed;

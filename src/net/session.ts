@@ -1556,7 +1556,8 @@ function onFight(from: string, m: WorldMessage, at: number): void {
   if (from !== simulator()) return;
   const clock = fight.server ? fightServer.clock : session.peers.get(from)?.clock;
   if (!clock) return;
-  clock.heard(m.t, at);
+  if (fight.server && m.s) clock.world(m.t, m.hz, at);
+  else clock.heard(m.t, at);
   onWorld(m);
 }
 
