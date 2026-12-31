@@ -29,7 +29,7 @@ export class LegEase {
     // Finish the first ordinary stride with the same joint speed limit.
     // A key release on the short loft landing can otherwise shut a knee
     // by 30 degrees in a frame as the support foot changes.
-    this.landing = stairs ? 0.38 : Math.max(0, this.landing - dt);
+    this.landing = stairs ? 0.65 : Math.max(0, this.landing - dt);
     LEGS.forEach((names, side) => {
       const leg = this.legs[side], joints = names.map(name => j[name].quaternion);
       // (the thigh by its way in the body, not on the hips: they turn over a planted foot)

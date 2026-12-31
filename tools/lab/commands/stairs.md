@@ -6,8 +6,9 @@ Run with `--script` for the script solver.
 
 For the Warrior, `npm run lab -- runfilm --class warrior --stairs` records six runs from the third-person
 camera at 30 fps. Hold W well onto the flat at both ends of the hall to catch a second slowdown from steps
-behind the player. The other two flights use their shorter landings. Two more cases off camera
-release W halfway up the loft stairs and wait 36 frames before pressing S, or switch straight to S halfway down.
+behind the player. The other two flights use their shorter landings. Four cases off camera release W shortly
+after the hall in both directions, wait 36 frames halfway up the loft stairs before pressing S, or switch
+straight to S halfway down.
 Use `--measure` to skip filming.
 
 At 60 Hz the checks read the knees and the bearing points of the actual boot meshes against the visible treads.
@@ -16,4 +17,5 @@ sliding over 5 mm in a frame. They also flag a knee changing over 18 degrees in 
 inside a step or both boots more than 2 cm above the stairs for over a tenth of a second.
 
 From the final riser, track how far the stair pose and foot corrections continue, and measure the speed
-after a tenth of a second. On the hall approaches check that he accelerates back into his normal run.
+after a tenth of a second. At the hall check that he accelerates back into his normal run. Beyond the original
+landing a full sprint has a longer flight phase. Check that separately on the additional stretch of level ground.

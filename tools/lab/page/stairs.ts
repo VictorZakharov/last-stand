@@ -57,7 +57,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
   const j = lab.joints;
   const boots = [j.ankleL, j.ankleR].map(foot => bootOf(foot, j.root));
   const walk = async (name: string, x: number, top: number, bottom: number, height: number, down: boolean,
-    reverse = false) => {
+    finish: 'run' | 'reverse' | 'release' = 'run') => {
+    const reverse = finish === 'reverse', short = finish === 'release';
     const from = down ? top : bottom, to = down ? bottom : top;
     const dir = Math.sign(to - from), facing = dir < 0 ? Math.PI : 0;
     if (name === 'loft') setAloft(down);
@@ -65,7 +66,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     faceCamera(facing);
     settleCamera(G.player.pos);
     const start = G.player.obj.position.y;
-    const label = name + (down ? '-down' : '-up') + (reverse ? '-reverse' : '');
+    const label = name + (down ? '-down' : '-up') + (finish === 'run' ? '' : '-' + finish);
     // Read the tops of the visible stones. The Sunken Stair uses a ramp for
     // collision, and the height grid interpolates across the other risers.
     const count = name === 'sunken' ? STAIR.steps : name === 'loft' ? LOFT.stair.steps : TERRACE.high / STEP_RISE;
@@ -75,7 +76,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       ? (LOFT.stair.foot - LOFT.front) / count : (TERRACE.stairFoot - TERRACE.front) / count;
     // The hall has a long, unobstructed landing at both ends. Keep running
     // past the edge so a second slowdown on level ground is visible.
-    const through = name === 'hall' && lab.player.cls.id === 'warrior';
+    const through = !short && name === 'hall' && lab.player.cls.id === 'warrior';
     const end = to + (through ? 2.4 * dir : 0);
     const exitDir = reverse ? -dir : dir;
     const exit = down !== reverse ? foot : foot + exitDir * (count - 1) * tread;
@@ -105,7 +106,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       await lab.step(1, () => input);
       if (turn === 36 && !down && Math.abs(G.player.pos.z - z) < 0.001 &&
         level(z) > level(bottom) && level(z) < level(top)) stood = true;
-      if (!reverse && options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
+      if (finish === 'run' && options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
       const change = Math.max(Math.abs(j.kneeL.rotation.x - angleL), Math.abs(j.kneeR.rotation.x - angleR));
@@ -185,7 +186,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       }
       gap = Math.max(gap, clearance);
       const picture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [32, 44, 55, 69, 93].includes(f);
-      if (!reverse && options.pictures && picture) {
+      if (finish === 'run' && options.pictures && picture) {
         // The stair walls hide the legs from the side. Hide the masonry only for this picture.
         const village = G.arena.shownGroup();
         const shown = village.visible;
@@ -242,6 +243,10 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       STAIR.steps * STAIR.rise, down);
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down);
   }
+  // Also release on the original short landing in both directions.
+  if (lab.player.cls.id === 'warrior') for (const down of [true, false]) {
+    await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down, 'release');
+  }
   await stand(lab, [0, 10], Math.PI);
   enterRoom('home');
   for (let i = 0; G.arena.room !== 'home' && i < 600; i++) {
@@ -256,7 +261,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
   const centre = (LOFT.stair.x0 + LOFT.stair.x1) / 2;
   for (const reverse of lab.player.cls.id === 'warrior' ? [false, true] : [false]) {
     for (const down of [false, true]) {
-      await walk('loft', centre, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down, reverse);
+      await walk('loft', centre, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down, reverse ? 'reverse' : 'run');
     }
   }
   return { text: lines.join('\n'), problems, moments };
