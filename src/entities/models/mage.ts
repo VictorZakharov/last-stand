@@ -1389,6 +1389,11 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
     handGlow.copy(HAND_GLOW.color).multiplyScalar(fp ? (gloved ? HAND_GLOW.eyes : 0.045) * breath : heldGlow.palm * 1.28);
     // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
     handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
+    // Keep a faint rim on idle bare skin. The fill hid the folds and left a seam at the wrist.
+    if (!fp && !gloved) {
+      handBody.multiplyScalar(charged);
+      handGlow.multiplyScalar(0.12 + 0.88 * charged);
+    }
     // Only leather gets the warm fill. On bare skin it stopped in a hard
     // line at the wrist. Let the portal light both surfaces together.
     if (fp && gloved && st.action?.name === 'channel') {

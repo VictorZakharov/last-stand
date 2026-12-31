@@ -4,6 +4,7 @@ import { focusHall, hallSlots, zoomHall } from '../../../../src/game/hall';
 import { makeItem } from '../../../../src/loot/items';
 import { G } from '../../../../src/state';
 import { handAtRest } from '../hands';
+import { heroFinest } from '../heroHeads';
 import type { Pictured } from '../lab';
 import { countsOf } from '../studio';
 import { closeHeroes, openHeroes } from '../uiHeroes';
@@ -54,7 +55,12 @@ const STATE: Steps = {
         for (let j = finger.j.length - 1; j >= 0; j--) down.applyQuaternion(finger.j[j].quaternion);
         if (down.y >= 0) problems.push(id + ' ' + hooked.name);
       }
-      hands.push(await handAtRest(lab, hand, id));
+      // The dressed Ranger removes the rig's original meshes. Rebuilding the
+      // SDF hand here would picture a different hand from the one in the hall.
+      const rigSkin = countsOf(hand.vis).triangles;
+      if (rigSkin) hands.push(await handAtRest(lab, hand, id));
+      else await heroFinest(lab, player.model);
+      detail.push(id + (rigSkin ? ' rig hand, triangles ' + rigSkin : ' dressed hand'));
       const sides = id === 'ranger' ? ['R', 'L'] as const : ['L', 'R'] as const;
       for (const side of sides) {
         const shown = player.model.hands![side];
@@ -77,16 +83,6 @@ const STATE: Steps = {
             capture(side === 'L' ? 'left' : 'right')];
           if (shown === hand) {
             tiles.push({ ...capture('front', hand.s * Math.PI / 4), view: 'quarter' });
-            const actual = countsOf(hand.vis).triangles;
-            const original = G.camera.position.distanceTo(player.obj.position);
-            try {
-              player.farDetail.update(0);
-              const whole = countsOf(hand.vis).triangles;
-              detail.push(id + ' hand triangles in hall ' + actual + ', full ' + whole);
-              tiles.push({ ...capture('front'), view: 'full' });
-            } finally {
-              player.farDetail.update(original);
-            }
           }
           closeUps.push({ label: id + (shown === hand ? '-free' : '-grip'), tiles, notes: [] });
         } finally {

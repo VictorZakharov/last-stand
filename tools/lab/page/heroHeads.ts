@@ -42,8 +42,8 @@ export async function grownAsPlayed(lab: Lab): Promise<() => void> {
 const CLOSE = 0.3;
 
 /** The hero's grown head in the finest his level draws, as close to him in play, grown first if he hasn't it. */
-export async function heroFinest(lab: Lab): Promise<void> {
-  const head = HEADS?.grownOn(lab.model);
+export async function heroFinest(lab: Lab, model = lab.model): Promise<void> {
+  const head = HEADS?.grownOn(model);
   if (!head) return;
   const { finest } = GROWING;
   GROWING.finest = true;

@@ -178,6 +178,7 @@ const SKIN_RELIEF = 0.25;
 /** `material` (a hand's own copy of its skin) in the bare skin's wrinkles and pores (core/pbr.ts `skin`, made once,
  *  shared by every hand), read across it as the glove's grain is: smooth and even, the fingers read as plastic (#425) */
 function wrinkled(material: LitMaterial, repeat: number | [number, number] = 1): void {
+  material.roughness = 0.81;
   const maps = pbrMaterialMaps(skinMaps(), repeat, SKIN_RELIEF);
   material.map = maps.map;
   material.normalMap = maps.normalMap;
@@ -501,7 +502,7 @@ export const THUMB_ROLL = -1.3;
 
 /** A hanging thumb lies beside the index with its pad turned in. Bend mainly at
  * the knuckle, leaving the tip almost straight. Fade out as the hand takes hold. */
-export function relaxHand(h: HandJoints, share = 1): void {
+export function relaxHand(h: HandJoints, share = 1, dressed = false): void {
   if (share <= 0) return;
   const { s } = h, [base, knuckle, tip] = h.thumb.j;
   // Slightly more flexion toward the little finger, with the tips converging.
@@ -514,7 +515,9 @@ export function relaxHand(h: HandJoints, share = 1): void {
     j[2].rotation.x += (curl * 0.65 - j[2].rotation.x) * share;
   });
   _q.copy(base.quaternion);
-  base.rotation.set(0.7, s * 0.16, -s * 0.54);
+  // The dressed hand turns its thumb back toward the palm in thumbRests.
+  // Give it more opposition here, leaving the turn on held objects alone.
+  base.rotation.set(dressed ? 0.82 : 0.7, s * 0.16, -s * (h.build.fist ? 0.4 : 0.54));
   base.rotateY(s * THUMB_ROLL);
   if (share < 1) base.quaternion.slerp(_q, 1 - share);
   knuckle.rotation.x += (0.4 - knuckle.rotation.x) * share;

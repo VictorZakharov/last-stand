@@ -61,10 +61,21 @@ function* fingerMaps(): Generator<void, PBRCanvases, undefined> {
       }
     }
   }
-  for (let i = 0; i < 6500; i++) {
+  // Broad, translucent changes in complexion under the fine pores.
+  for (let i = 0; i < 350; i++) {
+    const x = random() * 512, y = random() * 512, size = 6 + random() * 28;
+    const patch = c.createRadialGradient(x, y, 0, x, y, size);
+    patch.addColorStop(0, i % 2 ? '#af523828' : '#fff4d94a');
+    patch.addColorStop(1, '#ffffff00');
+    c.fillStyle = patch;
+    c.fillRect(x - size, y - size, size * 2, size * 2);
+  }
+  yield;
+  for (let i = 0; i < 16500; i++) {
     if (i % 1500 === 0) yield;
     const x = random() * 512, y = random() * 512;
-    c.fillStyle = '#72301d24'; c.fillRect(x, y, 1, 1);
+    c.fillStyle = i % 5 ? '#72301d20' : '#fff3dd80'; c.fillRect(x, y, 1, 1);
+    r.fillStyle = i % 4 ? '#ffffff' : '#b2b2b2'; r.fillRect(x, y, 1, 1);
     n.fillStyle = i % 2 ? '#9593fb' : '#6b70fb'; n.fillRect(x, y, 1, 1);
   }
   return maps;
@@ -273,6 +284,7 @@ export function* prepareHandMaps(): Generator<void, void, undefined> {
 }
 
 export function wristSkin(mat: LitMaterial) {
+  mat.roughness = 0.83;
   Object.assign(mat, pbrMaterialMaps(skinMaps ??= built(fingerMaps()), 1, 0.42));
 }
 

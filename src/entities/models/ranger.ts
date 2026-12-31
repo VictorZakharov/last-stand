@@ -1702,7 +1702,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     }
     // Let the fingers hang open, then roll the thumb out of its string hook only while the hand is free.
     hook(handR, hk, pinch);
-    relaxHand(handR, resting * (1 - onW) * (1 - pinch));
+    relaxHand(handR, resting * (1 - onW) * (1 - pinch), undressed);
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
     finishPose(st, drinkOut, drinking);
