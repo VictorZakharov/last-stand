@@ -18,12 +18,12 @@ export function knuckleRelief(g: Geometry, hand: Hand) {
       const across = x - root.x, along = y - root.y;
       const head = bell(across / 0.008) * bell((along - 0.005) / 0.010);
       const line = across + root.x * 0.43 * fade(along / 0.09);
-      lift += head * 0.00145 + 0.00072 * bell(line / 0.0035) * bell((along - 0.04) / 0.029);
+      lift += head * 0.00105 + 0.00058 * bell(line / 0.0035) * bell((along - 0.04) / 0.029);
       flush += head;
     }
     p.setZ(i, z + back * lift);
-    color.setXYZ(i, color.getX(i) * (1 + 0.08 * back * flush),
-      color.getY(i) * (1 - 0.09 * back * flush), color.getZ(i) * (1 - 0.06 * back * flush));
+    color.setXYZ(i, color.getX(i) * (1 + 0.06 * back * flush),
+      color.getY(i) * (1 - 0.035 * back * flush), color.getZ(i) * (1 - 0.025 * back * flush));
   }
 }
 
@@ -65,7 +65,7 @@ export function fitNailBeds(hand: Hand) {
     for (let j = 0; j < 56; j++) {
       const i = start + j, u = j % 7 / 3 - 1, v = Math.floor(j / 7) / 7;
       const q = new Vec3().fromBufferAttribute(position, i).applyMatrix4(local);
-      q.y += (0.00065 - 0.001 * u * u) * (1 - v) + 0.0006 * v * u * u;
+      q.y += (-0.0003 - 0.00075 * u * u) * (1 - v) + 0.0006 * v * u * u;
       const z = bedHeight(q, faces);
       if (!Number.isFinite(z)) continue;
       const moon = bell((v - 0.1 + 0.09 * u * u) / 0.11);
@@ -73,13 +73,21 @@ export function fitNailBeds(hand: Hand) {
       const lip = 1 - 0.11 * Math.abs(u) ** 5 - 0.06 * bell(v / 0.1);
       color.setXYZ(i, lip + 0.14 * free, lip * (0.85 + 0.19 * moon + 0.39 * free),
         lip * (0.88 + 0.2 * moon + 0.37 * free));
-      q.z = z + 0.00021 + 0.0002 * (1 - u * u) * Math.sin(v * Math.PI) + 0.00015 * free;
+      q.z = z + 0.00031 + 0.00019 * (1 - u * u) * Math.sin(v * Math.PI) + 0.00012 * free;
       q.applyMatrix4(world);
       position.setXYZ(i, q.x, q.y, q.z);
     }
+    // Carry the rim with the new outline, turning inward under the cuticle.
+    const rim = [0, 1, 2, 3, 4, 5, 6, 13, 20, 27, 34, 41, 48, 55, 54, 53, 52, 51, 50, 49, 42, 35, 28, 21, 14, 7];
+    for (const [k, j] of rim.entries()) {
+      const q = new Vec3().fromBufferAttribute(position, start + j).applyMatrix4(local);
+      q.z -= 0.00085;
+      q.applyMatrix4(world);
+      position.setXYZ(start + 56 + k, q.x, q.y, q.z);
+    }
   }
   nails.computeVertexNormals();
-  (hand.nails.material as LitMaterial).roughness = 0.36;
+  (hand.nails.material as LitMaterial).roughness = 0.42;
 }
 
 /** Break up the parallel finger folds and add fine intersecting lines on the back of the hand. */
@@ -108,7 +116,7 @@ export function skinLines(c: CanvasRenderingContext2D, n: CanvasRenderingContext
   };
   for (let i = 0; i < 22000; i++) {
     const x = rand() * 1024, y = rand() * 1024;
-    line(x, y, 2 + 13 * rand(), (rand() - 0.5) * 17, 0.055 + rand() * 0.13, 0.6 + rand());
+    line(x, y, 2 + 8 * rand(), (rand() - 0.5) * 10, 0.04 + rand() * 0.085, 0.5 + rand() * 0.65);
   }
   for (let k = 0; k < 4; k++) {
     for (const [x, y, size] of [[128 + k * 256, 544, 78], [128 + k * 256, 784, 62],
@@ -116,7 +124,7 @@ export function skinLines(c: CanvasRenderingContext2D, n: CanvasRenderingContext
       for (let i = 0; i < 45; i++) {
         const off = (rand() - 0.5) * size;
         const w = size * (0.14 + rand() * 0.86);
-        line(x + (rand() - 0.5) * size - w / 2, y + off, w, rand() * 14 - 7, 0.11 + rand() * 0.19, 1.45);
+        line(x + (rand() - 0.5) * size - w / 2, y + off, w, rand() * 9 - 4.5, 0.055 + rand() * 0.11, 1);
       }
     }
   }

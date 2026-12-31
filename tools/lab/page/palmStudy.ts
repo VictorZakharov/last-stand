@@ -134,5 +134,5 @@ export function finishPalm(g: Geometry, mat: LitMaterial, detail = false) {
   }
   g.setIndex(indices);
   Object.assign(mat, palmMaps(mat, detail));
-  if (detail) mat.roughness = 0.63;
+  if (detail) mat.roughness = 0.69;
 }
