@@ -1,0 +1,1 @@
+Hero portraits appear sooner on the Guide's tabs.
