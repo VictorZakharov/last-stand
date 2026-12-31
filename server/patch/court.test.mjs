@@ -4,7 +4,17 @@ import { measureCourt, omitPresentation } from './presentation.ts';
 
 const original = await measureCourt();
 const table = original.shapes();
-const room = await measureCourt([omitPresentation(true, true)], { __COURT__: JSON.stringify(table) });
+const room = await measureCourt([omitPresentation(true, true)], {
+  __COURT__: JSON.stringify(table), 'import.meta.env.PATCH_ROOM': 'true',
+});
+
+test('leaf cards are gone but the next roll and every canopy contact stay put', () => {
+  const { cards, ...full } = original.canopy();
+  const { cards: blank, ...stripped } = room.canopy();
+  assert.ok(cards > 0 && full.draws > 0);
+  assert.equal(blank, 0);
+  assert.deepEqual(stripped, full);
+});
 
 test('the room agrees on wall rays, walking and seeded prop tops before and after destruction', () => {
   for (const biome of ['crypt', 'forest']) {

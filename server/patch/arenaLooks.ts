@@ -6,6 +6,7 @@ import type * as Textures from '../../src/core/textures';
 import type * as Colours from '../../src/data/heroColours';
 import type * as Noise from '../../src/engine/looks/noiseTable';
 import type * as Trees from '../../src/world/simpleTrees';
+import type * as Foliage from '../../src/world/foliage';
 
 const skip = () => undefined;
 
@@ -66,5 +67,7 @@ export const noiseWgsl: typeof Noise.noiseWgsl = () => '';
 // --- the trees ---------------------------------------------------------------------------------------
 
 export const simpleTree: typeof Trees.simpleTree = skip;
+export const leafClusterTexture: typeof Foliage.leafClusterTexture = texture;
+export const leafTexture: typeof Foliage.leafTexture = texture;
 
 export const heroColour: typeof Colours.heroColour = () => null;

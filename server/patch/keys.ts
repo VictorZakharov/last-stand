@@ -10,8 +10,9 @@ import { children, type Node } from './scopes.ts';
 
 type Edit = { at: number; end: number; as: (name: string) => string };
 
-/** about what a name comes to once the mangler has given it out (letters) */
-const NAME = 2.5;
+/** The most frequent names (including three-letter fields like pos) get a
+ * single letter. Longer names are cheaper to leave alone at a short site. */
+const letters = (uses: number) => uses >= 100 ? 1 : 2.5;
 const NAME_CHAR = /[\w$]/;
 
 export function shareKeys(code: string): string {
@@ -40,10 +41,13 @@ export function shareKeys(code: string): string {
       if (node.kind !== 'constructor' && node.value.body) methods.push(node.value.body as unknown as Node);
     },
     MemberExpression(node) {
-      if (node.computed || node.optional || node.property.type !== 'Identifier') return;
+      if (node.computed || node.property.type !== 'Identifier') return;
       const { name, start, end } = node.property;
       if (code.slice(start - 1, end) !== '.' + name) return;
-      if (node.object.type === 'Identifier' && node.object.name === 'Math') add('Math.' + name, bare(node.start, node.end));
+      if (node.optional) {
+        // Keep the ?. and only use this form for keys that still shrink.
+        if (name.length >= 5) add(JSON.stringify(name), { at: start, end, as: (id) => `[${id}]` });
+      } else if (node.object.type === 'Identifier' && node.object.name === 'Math') add('Math.' + name, bare(node.start, node.end));
       else add(JSON.stringify(name), { at: start - 1, end, as: (id) => `[${id}]` });
     },
     TaggedTemplateExpression(node) { tagged.add(node.quasi.start); },
@@ -55,8 +59,9 @@ export function shareKeys(code: string): string {
   const constants: string[] = [], edits: (Edit & { name: string })[] = [];
   let next = 0;
   for (const [said, places] of sites) {
-    const each = places[0].as('').length + NAME, was = places[0].end - places[0].at;
-    if ((was - each) * places.length <= said.length + NAME + 2) continue;
+    const cost = letters(places.length);
+    const saved = places.reduce((sum, p) => sum + p.end - p.at - p.as('').length - cost, 0);
+    if (saved <= said.length + cost + 2) continue;
     let name: string;
     do name = '$' + (next++).toString(36); while (used.has(name));
     constants.push(`${name}=${said}`);

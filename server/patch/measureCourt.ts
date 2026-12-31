@@ -2,6 +2,7 @@
 import '../../src/headless/page';
 import { bannerGeo, buildCryptSteps, buildHeadstoneGeo, gable } from '../../src/world/crypt';
 import { buildForestSteps } from '../../src/world/forest';
+import { canopyGeo } from '../../src/world/foliage';
 import { built } from '../../src/entities/models/steps';
 import { Wall, wallHit } from '../../src/world/wall';
 import { hullOf } from '../../src/world/hull';
@@ -11,6 +12,13 @@ import { G } from '../../src/state';
 import { sigilPlates } from '../../src/world/standingSigil';
 import { Mesh, Node, Vec3, World, type Geometry } from '../../src/engine/api/index.ts';
 import type { Court } from './court.ts';
+
+export function canopy() {
+  let draws = 0;
+  const { core, cards, lumps, leafLumps } = canopyGeo(() => ++draws / 256, [[0, 0, 0, 1], [0.5, 0, 0.1, 0.7]], 11, 1);
+  return { draws, cards: cards.attributes.position.count,
+    contacts: [core, ...lumps, ...leafLumps].map(g => Array.from(g.attributes.position.array)) };
+}
 
 /** The room's walkable boundary and the triangles an arrow or a blow meets.
  * Exercise the public queries after sealing and again after clearing a path. */

@@ -130,9 +130,25 @@ test('receiver names respect constructors, default arguments and nested receiver
   assert.deepEqual(result, [2, 8, 8, 44]);
 });
 
+test('frequent short and optional keys keep the receiver, null check and wire names', async () => {
+  const source = `let reads = 0;
+    const target = {pos: 1, increment() { return this.pos++; }};
+    function change(obj) {
+      ${'obj?.increment();'.repeat(26)}
+      ${'reads += target.pos;'.repeat(120)}
+    }
+    change(null); change(target);
+    export const result = [reads, JSON.stringify(target)];`;
+  const packed = shareKeys(source);
+  assert.ok(packed.length < source.replace(/\s/g, '').length);
+  assert.match(packed, /\?\.\[/);
+  const { result } = await import('data:text/javascript,' + encodeURIComponent(packed));
+  assert.deepEqual(result, [120 * 28, '{"pos":27}']);
+});
+
 test('combat leaves drawing out of the emitted room', () => {
   const room = readFileSync(new URL('./dist/server/fight.js', import.meta.url), 'utf8');
-  for (const name of ['Void Lance: portal', 'Lifethread: beam', 'deepstone beam glow',
+  for (const name of ['Color: unknown colour', 'Void Lance: portal', 'Lifethread: beam', 'deepstone beam glow',
     'guardian slash warning', 'lane edge', 'fire core', 'fx:rings', 'arrow rain', "belt skull's glow"]) {
     assert.ok(!room.includes(name), name);
   }

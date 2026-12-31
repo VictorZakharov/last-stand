@@ -79,6 +79,22 @@ function arenaPresets(code: string): string {
   return result;
 }
 
+/** The room uses numbers and linear components. Keep those conversions intact
+ * and flag a new dependency on CSS instead of silently choosing a colour. */
+function numericColors(code: string, id: string): string {
+  for (const node of parseSync(id, code).program.body) {
+    if (node.type !== 'ExportNamedDeclaration') continue;
+    const cls = node.declaration;
+    if (cls?.type !== 'ClassDeclaration' || cls.id?.name !== 'Color') continue;
+    for (const method of cls.body.body) {
+      if (method.type !== 'MethodDefinition' || method.key.type !== 'Identifier' || method.key.name !== 'setStyle') continue;
+      const body = method.value.body!;
+      return code.slice(0, body.start) + '{throw Error("CSS in fight")}' + code.slice(body.end);
+    }
+  }
+  throw Error('Missing Color.setStyle');
+}
+
 /** The bosses' files imported with the rest, still handed over as a load that has settled. */
 function bossesAtHand(code: string): string {
   const glob = "import.meta.glob('./bosses/*.ts')", load = 'CHUNKS[chunk]()';
@@ -131,6 +147,8 @@ export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
     transform(code, id) {
       const source = id.replaceAll('\\', '/');
       if (this.environment.mode === 'build' || checkSurfaces) {
+        if (source.endsWith('/src/world/foliage.ts')) return swapped(code, id, 'arenaLooks.ts', 'leafClusterTexture', 'leafTexture');
+        if (source.endsWith('/src/engine/api/math/color.ts')) return numericColors(code, id);
         if (source.endsWith('/src/engine/api/geometry/hull.ts')) {
           return 'export { convexHull } from ' + JSON.stringify(resolve(import.meta.dirname, 'court.ts'));
         }
