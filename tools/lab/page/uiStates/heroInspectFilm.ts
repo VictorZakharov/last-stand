@@ -1,5 +1,6 @@
 // The selection screen at 20 fps. Start with the Warrior for Power Strike and the Mage for Void Lance.
 import { G } from '../../../../src/state';
+import { makeItem } from '../../../../src/loot/items';
 import { hallFocus, hallSlots } from '../../../../src/game/hall';
 import type { Pictured } from '../lab';
 import { closeHeroes, openHeroes } from '../uiHeroes';
@@ -14,9 +15,17 @@ const STATE: Steps = {
   screen: '1280x720@1',
   async open(lab) {
     frames.length = problems.length = 0;
+    const { cls } = G.player;
+    if (cls.id === 'warrior') {
+      const gear = G.profile.equipped;
+      gear.weapon = makeItem({ cls, slot: 'weapon', base: 'Greatsword' });
+      delete gear.offhand;
+      for (const slot of ['hands', 'head', 'chest'] as const) gear[slot] = makeItem({ cls, slot });
+    }
     await openHeroes(lab);
     await lab.reduceMotion(false);
     const focus = hallFocus(), hero = hallSlots()[focus].hero!;
+    if (cls.id === 'warrior' && !hero.player.gear.twoHanded) throw new Error('Missing two-handed strike');
     const at = { x: 385, y: 330 };
     const film = async (n: number) => {
       for (let i = 0; i < n; i++) {

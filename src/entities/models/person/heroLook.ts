@@ -14,6 +14,7 @@ import { skullOf, underHelm } from './underWorn';
 import { modelOf, type HeroModel, type HeroWho } from './who';
 import type { Expression } from './worn';
 import { pointScale } from '../../../core/renderer';
+import { perfClock } from '../../../core/perfClock';
 
 /** how large each one's head is beside the ranger's (from chin to crown 13% of the man's height, as people are: the
  *  warrior's body stands 1.99 m and the mage's 1.81), how far back of the eyes and up it's set (m), and how his throat goes
@@ -271,12 +272,12 @@ export class HeroLookDrawn {
     for (const { every, parts } of grown.fewer ?? []) for (const part of parts) heads.push([part, fewer.get(`${grown.fineness} ${every}` as Shown)!]);
     // (cast by the fewest)
     const casting = [...fewer.values()].pop() ?? hair;
-    let slice = performance.now();
+    let slice = perfClock.now();
     for (const [part, on] of heads) {
       // Batch cheap pieces instead of paying the nested timer delay for each eye and hair strip.
-      if (performance.now() - slice >= 2) {
+      if (perfClock.now() - slice >= 2) {
         await real.nextTask();
-        slice = performance.now();
+        slice = perfClock.now();
       }
       // (his left eye is the harness's first, as it is his place's)
       const material = real.materialOf(part, grown, this.face, eyes[part.kind === real.KIND.eye ? eye++ : 0]);
@@ -296,7 +297,10 @@ export class HeroLookDrawn {
       const scalp = part.kind === real.KIND.hair && !hairs.get(on);
       hairs.set(on, 1);
       for (const shape of part.meshes) {
-        if (scalp && !hairCut(shape)) await real.nextTask();
+        if (scalp && !hairCut(shape) && perfClock.now() - slice >= 2) {
+          await real.nextTask();
+          slice = perfClock.now();
+        }
         const mesh = Object.assign(new Mesh(real.geometryOf(shape), material), { name: `${this.who} grown ${part.what}` });
         on.add(mesh);
         if (part.kind !== real.KIND.hair) continue;

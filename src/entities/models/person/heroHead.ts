@@ -154,7 +154,11 @@ export class HeroHead {
       this.place.undressed = true;
       next.body.puts();
     }
-    this.dress(Infinity);
+    // A live swap can be drawn before the next pose. Choose its hair density from the
+    // current camera already, rather than flashing every strand for that first frame.
+    this.dress(this.model.root.parent?.parent
+      ? Math.max(0.3, this.model.joints!.head.getWorldPosition(this.at).distanceTo(G.camera.position))
+      : Infinity);
   }
 
   /** The head he's seen in as what he wears on it leaves it, `away` metres off. */

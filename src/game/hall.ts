@@ -888,6 +888,7 @@ function keepHero(id: string, profile: Profile, player: Player): NonNullable<Ret
   player.quiet = true;
   player.spellLight = 0.055;
   kept.set(id, hero);
+  if (id === 'ranger' && !PIPELINES.booting) previewPlayer(player);
   performance.mark('hero built ' + id);
   return hero;
 }
@@ -1160,6 +1161,7 @@ export function focusHall(i: number, cut = false): void {
   const left = slots[focus]?.hero;
   focus = ((i % n) + n) % n;
   panX = panY = orbit = 0;
+  lightPlinth(focus);
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
   clearTimeout(previewTimer);
@@ -1433,11 +1435,19 @@ export function updateHall(dt: number): void {
     }
     haloRound(h.player, dt);
   }
-  const at = hallPlinth(nearest(hallAlong()));
+  lightPlinth(nearest(hallAlong()));
+  stageCamera(dragged === null ? shotAlong(focus, t) : shotAlong(dragged, t, DRAG.glide));
+}
+
+/** A pooled flash can still have its last position and brightness until updateLights.
+ *  Set both before the first draw of a newly focused hero. */
+function lightPlinth(i: number): void {
+  const at = hallPlinth(i);
   const [key, rim] = lights;
+  key.light.intensity = key.peak;
+  rim.light.intensity = rim.peak;
   key.light.position.set(at.x + KEY.side, at.y + KEY.up, at.z + KEY.ahead);
   rim.light.position.set(at.x + RIM.side, at.y + RIM.up, at.z - RIM.behind);
-  stageCamera(dragged === null ? shotAlong(focus, t) : shotAlong(dragged, t, DRAG.glide));
 }
 
 const _gemAt = new Vec3();
