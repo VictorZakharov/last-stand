@@ -16,7 +16,7 @@ import { sfx } from '../core/audio';
 import { outline } from './overlay/outline';
 import { openHall, closeHall, dragHall, dropHall, focusHall, frameHall, hallAlong, hallFocus, hallSlots,
   hallPlinth, hallPlayable, hallProgress, hallOpen, zoomHall, hallZoomed, panHall, turnHall,
-  hallHeroRestyling, type HallSlot } from '../game/hall';
+  hallHeroRestyling, holdHallTurn, releaseHallTurn, type HallSlot } from '../game/hall';
 import { placeSilhouette } from './heroProgress';
 import { makeSkillSlot } from './hud';
 import { hideTooltip } from './tooltip';
@@ -107,6 +107,7 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       try { el.setPointerCapture(e.pointerId); } catch { /* not a pointer of the page's now */ }
       const now = performance.now();
       const mode = e.button === 2 ? 'turn' : e.pointerType === 'mouse' && hallZoomed() ? 'pan' : 'row';
+      if (mode === 'turn') holdHallTurn();
       press = { mode, pointer: e.pointerId, x: e.clientX, y: e.clientY, along: hallAlong(),
         dragging: false, v: 0, lastX: e.clientX, lastY: e.clientY, lastT: now };
     });
@@ -130,7 +131,7 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       if (press?.pointer !== e.pointerId) return;
       const p = press;
       press = null;
-      if (p.mode === 'turn') { turnHall(0); return; }
+      if (p.mode === 'turn') { releaseHallTurn(); return; }
       if (p.mode === 'pan') dragTo(p, e.clientX, e.clientY);
       if (p.dragging && p.mode === 'pan') return;
       if (p.dragging) letGo(p, e.clientX);
@@ -362,7 +363,7 @@ function dragTo(p: Press, x: number, y: number): void {
 function cancelDrag(): void {
   const p = press;
   press = null;
-  if (p?.mode === 'turn') turnHall(0);
+  if (p?.mode === 'turn') releaseHallTurn();
   if (p?.mode === 'row' && p.dragging && hallOpen()) letGo({ ...p, v: 0 }, p.lastX);
 }
 

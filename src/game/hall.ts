@@ -1164,7 +1164,8 @@ export function focusHall(i: number, cut = false): void {
   const n = slots.length;
   const left = slots[focus]?.hero;
   focus = ((i % n) + n) % n;
-  panX = panY = orbit = 0;
+  panX = panY = orbit = turnStart = 0;
+  returningAt = null;
   lightPlinth(focus);
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
@@ -1210,7 +1211,7 @@ const nearest = (along: number): number => Math.max(0, Math.min(slots.length - 1
  *  it, `stageCamera`). */
 function shotAlong(along: number, t: number, glide?: number): Shot {
   const at = hallSpot(along).setY(hallPlinth(nearest(along)).y);
-  const yaw = orbit + (reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift);
+  const yaw = hallOrbit() + (reduced() ? 0 : Math.sin(((t - opened) / SHOT.driftS) * Math.PI * 2) * SHOT.drift);
   const back = SHOT.back * further;
   const lift = upright ? SHOT.upright : 0;
   const pos = new Vec3(at.x + Math.sin(yaw) * back, at.y + SHOT.high + lift, at.z + Math.cos(yaw) * back);
@@ -1247,10 +1248,33 @@ export function panHall(dx: number, dy: number): void {
   inspectingTill = G.time + 0.35;
 }
 
+// Ease the angle itself so the camera follows an arc at the chosen distance.
+// The quintic has zero speed and acceleration at both ends, even at full turn.
+const RETURN_SECONDS = 0.84;
+let returningAt: number | null = null;
+let turnStart = 0;
+function hallOrbit(): number {
+  if (returningAt === null) return orbit;
+  const t = Maths.clamp((G.time - returningAt) / RETURN_SECONDS, 0, 1);
+  return orbit * (1 - t * t * t * (10 - 15 * t + 6 * t * t));
+}
+
+/** Catch a return in flight at its current angle. */
+export function holdHallTurn(): void {
+  turnStart = orbit = hallOrbit();
+  returningAt = null;
+}
+
 /** A quarter of the window either way gives the full three-quarter view. */
 export function turnHall(dx: number): void {
-  orbit = -Maths.clamp(dx / innerWidth, -0.25, 0.25) * Math.PI;
+  orbit = Maths.clamp(turnStart - dx * Math.PI / innerWidth, -Math.PI / 4, Math.PI / 4);
   inspectingTill = G.time + 0.35;
+}
+
+export function releaseHallTurn(): void {
+  if (reduced()) orbit = 0;
+  returningAt = G.time;
+  inspectingTill = G.time + (reduced() ? 0.35 : RETURN_SECONDS + 0.25);
 }
 
 /** how far the camera is rolled in on the hero in focus (turns of the wheel), and the game time it's followed fast till */
