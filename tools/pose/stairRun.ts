@@ -26,7 +26,7 @@ function mark(n: number) {
   const flat = n - up - down;
   const y = (2 * up - down) * rise;
   const z = (2 * up + down) * run + flat * level;
-  return { z, y, lip: n >= edge && n <= bottom, toeIn: n > edge && n <= bottom };
+  return { z, y, lip: n >= edge && n < bottom, toeIn: n > edge && n <= bottom };
 }
 
 /** Ease the travel over the break of slope without moving any support point. */

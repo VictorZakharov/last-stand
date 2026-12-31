@@ -3,9 +3,8 @@
 - **Stairs** (`rig.ts`, `shortenStep`). A running swing can span several risers. Interpolating the two contact heights
   lifted the Ranger's trailing ankle 61 cm above his hip on the Sunken Stair. Limit the lift relative to the moving
   hip before grounding the boot, using the last contact as well as the tread underneath. A check of the ground nearby
-  alone missed the last half of the swing as he stopped on the level below the hall and the loft. `npm run lab -- stairs`
-  reads both knees and ankles through those stops as well as the climb and descent. Both leg solvers pass through
-  `groundFeet` here.
+  alone missed the end of the swing below the hall and loft. `lab stairs` checks knees and ankles through the stops.
+  Both solvers use `groundFeet`. For the Warrior's running steps see `stairFlight.ts` in `src/entities/AGENTS.md`.
 
 Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), kept here as only work on the legs needs it: the leg IK (`models/ik.ts`) that places every walker's feet, a walk and a run as a person's, going round, stops, steps by the dais's edges, the body and arms swinging with the legs (`walkCycle` in `models/rig.ts`), the stance a pose asks for, and the head's look-at. Read it before changing any of them, measure with `npm run lab -- gait`, `stops`, `feet` and `form` against `main`, and add what you learn to it.
 

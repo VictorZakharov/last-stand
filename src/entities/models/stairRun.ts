@@ -25,7 +25,7 @@ export function takeStairs(j: Joints, soles: FootShape[], pass: StairPass) {
     const step = n * (down ? 1 : 2);
     const index = clamp(down ? f.count - step : step, 0, f.count);
     return { z: step * f.run, y: f.low + index * f.rise,
-      lip: down && step >= 0 && step <= f.count, toeIn: down && step > 0 && step <= f.count };
+      lip: down && step >= 0 && step < f.count, toeIn: down && step > 0 && step <= f.count };
   };
   const blend = weight < 1;
   const body = blend ? j.body.position.clone() : undefined;
@@ -65,7 +65,10 @@ function sole({ s, mark, run, dir, z, riseAt }: Stride, origin: Vec3, side: numb
   const lip = lerp(+a.lip, +b.lip, progress);
   const ball = run - 0.072 - shape.heel * scale;
   const pivot = new Vec3(0, -shape.sole * scale, lerp(shape.toe * scale, ball, lip));
-  const ahead = a.z + travel * progress + lerp(Math.min(0.105, run * 0.32), run / 2, lip);
+  // On the last landing there is no drop beyond the ball. Let the whole
+  // sole touch down and push off from the toe over the level ground.
+  const at = (m: Mark) => m.lip ? run / 2 : m.toeIn ? run / 2 + shape.toe * scale - ball : Math.min(0.105, run * 0.32);
+  const ahead = a.z + travel * progress + lerp(at(a), at(b), progress);
   const point = new Vec3(origin.x + dir * (side ? -0.11 : 0.11),
     high + (up ? 0.035 : down ? 0.066 : 0.088) * arc ** 2, origin.z + dir * (ahead - z));
   const rotation = new Quat().setFromAxisAngle(right, pitch);

@@ -3589,7 +3589,7 @@ export class LegIK {
     if (over <= 0) return;
     const { thigh, ankle } = this.legs[i];
     const height = thigh.getWorldPosition(_stepHip).y - ankle.getWorldPosition(_target).y;
-    const turn = Math.min(0.19, Math.atan2(over, height));
+    const turn = Math.min(0.27, Math.atan2(over, height));
     const axis = _tipAxis.set(1, 0, 0).applyQuaternion(this.j.hips.getWorldQuaternion(_tip).invert());
     thigh.quaternion.premultiply(_q.setFromAxisAngle(axis, f.up * turn));
   }

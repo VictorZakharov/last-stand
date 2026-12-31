@@ -68,7 +68,7 @@ export function onFlight(f: Flight, pos: Flat, velocity: Flat, facing: number) {
   const along = down ? f.count * f.run - z : z;
   const end = f.count * f.run;
   const pace = f.run * (down ? 4.8 : 8);
-  const weight = ease((Math.abs(velocity.z) / pace - 0.28) / 0.54)
+  const weight = ease((Math.abs(velocity.z) / pace - 0.12) / 0.74)
     * ease((dir * Math.cos(facing) - 0.72) / 0.24)
     * ease((along + 1.06) / 0.8) * ease((end + 0.92 - along) / 0.78);
   if (weight <= 0) return;
