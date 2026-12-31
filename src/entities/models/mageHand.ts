@@ -216,7 +216,7 @@ function sculpt(h: Hand) {
   }
   // The original colour buffer belongs to the Ranger's plain sculpt too.
   skin.setAttribute('color', skin.attributes.color.clone());
-  handVeins(skin, -h.s);
+  handVeins(skin, -h.s, h.f);
   skin.setAttribute('uv', new Attribute(uv, 2));
   const tips = ownShell(skin);
   tips.setIndex(h.skin.geometry.index);

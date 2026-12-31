@@ -271,18 +271,32 @@ function ridge(a: number[], b: number[], half: number, high: number[], x: number
 
 /** Low veins between the extensor tendons. Work in millimetres from the wrist,
  * positive across toward the thumb. Only touch the bare back in its bind pose. */
-export function handVeins(skin: Geometry, toward: number): void {
+export function handVeins(skin: Geometry, toward: number, fingers: Pick<DigitShape, 'j'>[]): void {
   const { position, normal, color } = skin.attributes;
+  const heads = fingers.map(({ j }) => ({ x: toward * j[0].position.x * 1000, y: -j[0].position.y * 1000 - 5 }));
   const n = new Vec3();
   for (let i = 0; i < position.count; i++) {
     const y = -1000 * position.getY(i);
     if (y <= 12 || y >= 120 || normal.getZ(i) <= 0.3) continue;
     const x = 1000 * toward * position.getX(i);
-    // A warm band across the knuckles, receding towards the little finger.
-    const offset = (y - 92 - 0.17 * x) / 12;
-    const flush = Math.exp(-offset * offset) * clamp((normal.getZ(i) - 0.3) / 0.7, 0, 1);
-    color.setXYZ(i, color.getX(i) * (1 + 0.04 * flush), color.getY(i) * (1 - 0.13 * flush),
-      color.getZ(i) * (1 - 0.11 * flush));
+    // Round the light over each knuckle separately, leaving a shallow valley
+    // between the heads. The position and skin weights stay fixed in a grip.
+    if (y > 48) {
+      n.fromBufferAttribute(normal, i);
+      const back = clamp((n.z - 0.3) / 0.7, 0, 1);
+      let flush = 0;
+      for (const head of heads) {
+        const dx = (x - head.x) / 10, dy = (y - head.y) / 14;
+        const bump = Math.exp(-dx * dx - dy * dy) * back;
+        n.x += toward * 0.42 * dx * bump;
+        n.y -= 0.3 * dy * bump;
+        flush += bump;
+      }
+      n.normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+      color.setXYZ(i, color.getX(i) * (1 + 0.08 * flush), color.getY(i) * (1 - 0.22 * flush),
+        color.getZ(i) * (1 - 0.18 * flush));
+    }
     if (y >= 93 || Math.abs(x) >= 31) continue;
     // A fork coming off the thumb side and a shorter branch on the little finger side.
     const fork = 14 + 3 * Math.sin(y * 0.105);
@@ -1392,7 +1406,7 @@ export function sculptHand(space: Node, fingers: DigitShape[], thumb: DigitShape
   const skin = sweeps && closed ? skinInPieces(parts, pieces, fingers, box)
     : skinnedNet(hand, box, parts, COARSE_SHARE.skin, closed ? undefined : apart);
   shadeSkin(skin, hand, digits, frames, closed);
-  if (build.fist && !closed) handVeins(skin, toward);
+  if (build.fist && !closed) handVeins(skin, toward, fingers);
   const glove = gloveField(hand, digits, frames, apart);
   return {
     skin,
