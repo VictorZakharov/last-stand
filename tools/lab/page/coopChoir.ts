@@ -51,7 +51,10 @@ function holdRun(): void {
  * This page set up: in the crypt, its hero at `at`, its frames kept from now. On the host, the run held. `canary`
  * (the guest's alone): its game raises each stone a metre off the spot it's told.
  */
-export function coopChoirSetup(lab: Lab, { at, host, canary }: { at: [number, number]; host: boolean; canary: boolean }): void {
+export function coopChoirSetup(
+  lab: Lab,
+  { at, host, canary }: { at: [number, number]; host: boolean; canary: boolean }
+): void {
   if (G.arena.biome !== 'crypt') G.arena.setBiome('crypt');
   G.player.place(new Vec3(at[0], 0, at[1]), Math.atan2(-at[0], -at[1]));
   samples.length = 0;
@@ -76,7 +79,8 @@ export function coopChoirSpawn(): number {
   return cantor.id;
 }
 
-/** The host: the Cantor's ring cast round it and its stones warned at spots rolled as its fight rolls them. How many. */
+/** The host: the Cantor's ring cast round it and its stones warned at
+ * spots rolled as its fight rolls them. How many. */
 export function coopChoirCast(): number {
   const cantor = G.enemies.find((foe) => foe.type === 'cantor' && foe.alive);
   if (!cantor) throw new Error('lab: coop choir: no Cantor stands on the host');

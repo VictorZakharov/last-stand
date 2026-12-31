@@ -106,10 +106,12 @@ export function friendsState(): FriendsState {
     }
     const buttons = [...element.querySelectorAll<HTMLElement>('.coop-friend-act')];
     rows.push({
-      section, name: text(element.querySelector('.coop-friend-who b')), line: text(element.querySelector('.coop-friend-who small')),
-      acts: buttons.map((b) => b.dataset.act ?? ''),
-      labels: buttons.map((b) => text(b)),
-      enabled: buttons.map((b) => !(b as HTMLButtonElement).disabled),
+      section,
+      name: text(element.querySelector('.coop-friend-who b')),
+      line: text(element.querySelector('.coop-friend-who small')),
+      acts: buttons.map(b => b.dataset.act ?? ''),
+      labels: buttons.map(b => text(b)),
+      enabled: buttons.map(b => !(b as HTMLButtonElement).disabled),
       away: element.classList.contains('away'),
       boxed: element.closest('.coop-invites') !== null,
       slots: buttons.map(slotOf),
@@ -125,8 +127,13 @@ export function friendsState(): FriendsState {
     note: text(inDialog('.coop-friend-note:not(.hidden)')),
     toast: toast.shown ? toast.text : '',
     toastKind: toast.shown ? toast.kind : '',
-    service: (view?.friends ?? []).map((f) => ({ name: f.name, online: f.online, room: f.room?.code ?? '', busy: f.busy })),
-    invites: (view?.invites ?? []).map((i) => i.name),
+    service: (view?.friends ?? []).map(f => ({
+      name: f.name,
+      online: f.online,
+      room: f.room?.code ?? '',
+      busy: f.busy,
+    })),
+    invites: (view?.invites ?? []).map(i => i.name),
     befriendAsk: inspectAskShown(),
     open: coopOpen(),
     session: session.status, roomCode: session.code, partners: session.peers.size,
@@ -149,7 +156,8 @@ export async function friendsOpenTab(lab: Lab): Promise<void> {
   // (the server checked first: its answer writes the dialog afresh, and a click across it was lost on a phone's screen)
   // (it answers in the browser's own time, not the lab's frames: waited for by real timeouts)
   // (said in the rooms' list now, in a line of its own over the pages before: either is waited out)
-  const checking = (): boolean => Boolean(inDialog('.coop-checking')) || text(inDialog('.coop-rooms-empty')).startsWith('Checking');
+  const checking = (): boolean =>
+    Boolean(inDialog('.coop-checking')) || text(inDialog('.coop-rooms-empty')).startsWith('Checking');
   for (let waited = 0; checking(); waited += 100) {
     if (waited > 15_000) throw new Error('lab: friends: the dialog never found the server');
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -370,8 +378,12 @@ export function friendsUnplantTypedLost(): void {
 /** The button `act` on `name`'s row pressed (Accept, Join, Invite...). */
 export async function friendsAct(lab: Lab, { name, act }: { name: string; act: string }): Promise<void> {
   const rows = [...document.querySelectorAll<HTMLElement>('#coop .coop-friend')];
-  const row = rows.find((r) => text(r.querySelector('.coop-friend-who b')) === name);
-  await click(lab, row?.querySelector<HTMLElement>(`.coop-friend-act[data-act="${act}"]`) ?? null, `${act} on ${name}'s row`);
+  const row = rows.find(r => text(r.querySelector('.coop-friend-who b')) === name);
+  await click(
+    lab,
+    row?.querySelector<HTMLElement>(`.coop-friend-act[data-act="${act}"]`) ?? null,
+    `${act} on ${name}'s row`
+  );
 }
 
 /** The text drawn over other text in a room's cards, the friends' rows and the invite's banner, as `where` says. */
@@ -387,8 +399,9 @@ export function friendsPlantOverlap(): void {
   if (plantInCoop([{ at: '.coop-list > .coop-card .coop-card-stats', box: { margin: [0, 0, 0, -260] } }])) return;
   const style = document.createElement('style');
   // (the name's column held to 12 px, as a narrow card squeezed it, and its text let run on past it)
-  style.textContent = '#coop .coop-list > .coop-card { grid-template-columns: 36px 12px auto minmax(48px, auto) !important; } '
-    + '#coop .coop-card-who b, #coop .coop-card-who small { overflow: visible !important; }';
+  style.textContent =
+    '#coop .coop-list > .coop-card { grid-template-columns: 36px 12px auto minmax(48px, auto) !important; } ' +
+    '#coop .coop-card-who b, #coop .coop-card-who small { overflow: visible !important; }';
   document.head.append(style);
 }
 
@@ -409,7 +422,8 @@ export function friendsLayout(): FriendsLayout {
 }
 
 /** The columns the Friends tab's rows and a room's cards don't share, said as problems: every row's first, middle and
- *  second buttons' slots at one left edge across all the tab's lists and the invites' box, and every card's stats and mark at one edge. */
+ *  second buttons' slots at one left edge across all the tab's lists and the invites'
+ * box, and every card's stats and mark at one edge. */
 export function friendsColumns(_lab: Lab, { where }: { where: string }): string[] {
   const edgesOf = (selector: string, side: 'left' | 'right'): number[] =>
     [...document.querySelectorAll<HTMLElement>(selector)]

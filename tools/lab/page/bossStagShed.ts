@@ -73,7 +73,13 @@ async function shedding(
 }
 
 /** Strike the posed skull and torso from the side through the same mesh test a projectile uses. */
-function checkParts(boss: Enemy, phase: 'before' | 'after', canary: boolean, lines: string[], problems: string[]): void {
+function checkParts(
+  boss: Enemy,
+  phase: 'before' | 'after',
+  canary: boolean,
+  lines: string[],
+  problems: string[]
+): void {
   // The muzzle's parent locates the skull independently of the head registration being tested.
   const root = boss.model.root;
   const skull = (root.userData.mouth as Node | undefined)?.parent;

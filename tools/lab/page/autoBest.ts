@@ -5,7 +5,16 @@
 // shows; the canary is Auto with nothing read (its target 50 frames a second, as it was).
 import type { QualityLevel } from '../../../src/data/quality';
 import { AUTO_QUALITY } from '../../../src/data/quality';
-import { autoSettled, autoTarget, bootAuto, noteRefresh, qualityLevel, qualitySetting, sampleQuality, setQuality } from '../../../src/core/quality';
+import {
+  autoSettled,
+  autoTarget,
+  bootAuto,
+  noteRefresh,
+  qualityLevel,
+  qualitySetting,
+  sampleQuality,
+  setQuality,
+} from '../../../src/core/quality';
 import { removeCookie, writeCookie } from '../../../src/core/cookies';
 
 /** Auto's cookies (src/core/quality.ts): the level it settled on, a missed trial's boots, the best frame rate read */
@@ -32,10 +41,21 @@ const PLAYED_S = 120;
 interface Case { label: string; device: Device; settled: QualityLevel; kept?: number; end: QualityLevel }
 
 const CASES: Case[] = [
-  { label: 'a 120 Hz phone settled on Medium at 62 fps, its best never read', device: PHONE, settled: 'medium', end: 'low' },
+  {
+    label: 'a 120 Hz phone settled on Medium at 62 fps, its best never read',
+    device: PHONE,
+    settled: 'medium',
+    end: 'low',
+  },
   { label: 'a fast desktop on a 60 Hz screen, settled on Medium', device: FAST_60, settled: 'medium', end: 'high' },
   { label: 'a weak device, 40 fps at its best, settled on Very low', device: WEAK, settled: 'verylow', end: 'low' },
-  { label: 'a fast desktop moved from a 120 Hz screen to a 60 Hz one', device: FAST_60, settled: 'high', kept: 120, end: 'high' },
+  {
+    label: 'a fast desktop moved from a 120 Hz screen to a 60 Hz one',
+    device: FAST_60,
+    settled: 'high',
+    kept: 120,
+    end: 'high',
+  },
 ];
 
 /** What a case came to: where Auto ended, what it kept for the next boot, its target then, and what it said. */

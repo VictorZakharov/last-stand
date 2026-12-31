@@ -16,6 +16,7 @@ const TARGET = join(OUT, 'naga', 'target');
 const CHECKER = join(TARGET, 'release', process.platform === 'win32' ? 'lab-naga.exe' : 'lab-naga');
 /** the module the checker must refuse (`--canary` in name only: it's always checked) */
 export const CANARY = join(CRATE, 'canary.wgsl');
+/** Shader expected to fail validation even when all game shaders pass. */
 export const CANARY_LABEL = 'the canary (tools/lab/naga/canary.wgsl), which naga must refuse';
 /** the most bytes of output read back from cargo or the checker */
 const OUTPUT_MOST = 64 * 1024 * 1024;

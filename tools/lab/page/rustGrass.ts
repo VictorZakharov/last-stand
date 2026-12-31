@@ -29,7 +29,8 @@ function faults(rings: number[], high: number, spread: number, least = ONE_GRASS
     }
     reached = band.to;
   }
-  if (Math.abs(reached - FAR) > EDGE) found.push(`${high} m up at a spread of ${spread}: the grass ends ${reached.toFixed(2)} m out`);
+  if (Math.abs(reached - FAR) > EDGE)
+    found.push(`${high} m up at a spread of ${spread}: the grass ends ${reached.toFixed(2)} m out`);
   return found;
 }
 
@@ -41,13 +42,16 @@ export function grassBandsEdgeToEdge(): Checked {
   const all = Array.from({ length: RINGS }, (_, k) => k);
   const found = HEIGHTS.flatMap((high) => SPREADS.flatMap((spread) => faults(all, high, spread)));
   // (and as the level that draws tufts keeps them)
-  found.push(...HEIGHTS.flatMap((high) => faults(all, high, 1, ONE_GRASS.leastTufts)));
-  const without = all.filter((k) => k !== 2);
-  const canary = HEIGHTS.flatMap((high) => faults(without, high, 1));
-  if (!canary.length) return failed('the canary: the grass\'s third ring left out, no ground was found bare');
-  if (found.length) return failed(`the one grass's rings leave ground bare or cover it twice: ${found.slice(0, 3).join('; ')}`);
-  return passed(`the one grass's rings lie edge to edge at ${HEIGHTS.length} heights and ${SPREADS.length} spreads `
-    + `(a ring left out: ${canary.length} faults found)`);
+  found.push(...HEIGHTS.flatMap(high => faults(all, high, 1, ONE_GRASS.leastTufts)));
+  const without = all.filter(k => k !== 2);
+  const canary = HEIGHTS.flatMap(high => faults(without, high, 1));
+  if (!canary.length) return failed("the canary: the grass's third ring left out, no ground was found bare");
+  if (found.length)
+    return failed(`the one grass's rings leave ground bare or cover it twice: ${found.slice(0, 3).join('; ')}`);
+  return passed(
+    `the one grass's rings lie edge to edge at ${HEIGHTS.length} heights and ${SPREADS.length} spreads ` +
+      `(a ring left out: ${canary.length} faults found)`
+  );
 }
 
 /** the last of the meadow's meshes' names: the ring of its own from above, which the one grass never draws */
@@ -62,9 +66,10 @@ export function grassDrawnByItsRings(): Checked {
   const meadow = G.scene.getObjectByName('meadow');
   if (!meadow) return failed('the village has no meadow to check');
   const blades = (mesh: Node): number => ((mesh as Mesh).geometry as InstancedGeometry).instanceCount;
-  const drawn = meadow.children.filter((mesh) => blades(mesh) > 0);
-  const above = drawn.filter((mesh) => mesh.name.startsWith(ABOVE_RING));
-  if (above.length) return failed(`the ring of its own from above draws ${blades(above[0])} blades: another grass than the rings'`);
+  const drawn = meadow.children.filter(mesh => blades(mesh) > 0);
+  const above = drawn.filter(mesh => mesh.name.startsWith(ABOVE_RING));
+  if (above.length)
+    return failed(`the ring of its own from above draws ${blades(above[0])} blades: another grass than the rings'`);
   if (!drawn.length) return failed('no ring of the grass draws a blade where the check stands');
   const said = drawn.map((mesh) => `${mesh.name.replace('meadow grass ', 'ring ')}: ${blades(mesh)}`).join(', ');
   return passed(`the grass drawn by its rings alone, blades listed: ${said}`);

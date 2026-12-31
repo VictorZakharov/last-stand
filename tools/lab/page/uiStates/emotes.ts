@@ -12,7 +12,11 @@ import type { Steps } from '../uiKit';
 
 /** the wheel: its box centred over the screen, its five slices round it */
 const LIST: ScreenShown = {
-  named: 'the emotes\' wheel', root: '#emotes', box: '#emotes .em-wheel', controls: '#emotes .em-slice', least: EMOTES.length,
+  named: "the emotes' wheel",
+  root: '#emotes',
+  box: '#emotes .em-wheel',
+  controls: '#emotes .em-slice',
+  least: EMOTES.length,
 };
 
 /** frames the kit takes to follow a change of the page's, and the most the wheel may take to show */
@@ -33,7 +37,8 @@ async function checkAim(lab: Lab, canary: boolean) {
   const found = await screenShown('emotes', LIST, canary, lab);
   if (canary || found.problems.length) return found;
   const buttons = [...document.querySelectorAll<HTMLElement>(LIST.controls)];
-  const at = (x: number, y: number) => new Vec3(2 * x / innerWidth - 1, 1 - 2 * y / innerHeight, 0.5).unproject(G.camera);
+  const at = (x: number, y: number) =>
+    new Vec3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0.5).unproject(G.camera);
   const point = (button: HTMLElement) => {
     const b = boxOf(button);
     return at(b.left + b.width / 2, b.top + b.height / 2);
@@ -44,7 +49,10 @@ async function checkAim(lab: Lab, canary: boolean) {
   await hold(at(1, 1), 22);
   for (const button of buttons) {
     await hold(point(button));
-    if (!button.classList.contains('pick') || document.querySelector('.em-hub-name')?.textContent !== emoteName(button)) {
+    if (
+      !button.classList.contains('pick') ||
+      document.querySelector('.em-hub-name')?.textContent !== emoteName(button)
+    ) {
       found.problems.push(`emotes: hover missed ${button.dataset.emote}`);
     }
   }
@@ -72,7 +80,9 @@ const STATE: Steps = {
     await lab.step(KIT_FRAMES);
     previous.copy(lab.aim);
     const b = boxOf(document.querySelector('[data-emote="dance"]')!);
-    lab.aim.set((b.left * 2 + b.width) / innerWidth - 1, 1 - (b.top * 2 + b.height) / innerHeight, 0.5).unproject(G.camera);
+    lab.aim
+      .set((b.left * 2 + b.width) / innerWidth - 1, 1 - (b.top * 2 + b.height) / innerHeight, 0.5)
+      .unproject(G.camera);
     await lab.step(KIT_FRAMES);
   },
   async close(lab) {

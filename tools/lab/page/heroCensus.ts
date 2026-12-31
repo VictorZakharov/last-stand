@@ -44,6 +44,7 @@ interface PoolReads {
   poolHeld?: () => PoolHeld;
 }
 
+/** Counts for the heroes drawn in a party performance run. */
 export interface HeroCensus {
   heroes: Counted[];
   /** the triangles the engine drew in the scene's own pass (no shadow maps) */
@@ -153,7 +154,8 @@ function heaviestLine(seen: Counted[]): string {
   const heaviest = [...seen].sort((a, b) => b.triangles - a.triangles)[0];
   if (!heaviest) return '';
   const parts = heaviest.meshes.slice(0, 6).map((mesh) => `${mesh.name} ${thousands(mesh.triangles)}`);
-  return `    the heaviest on the screen (${thousands(heaviest.triangles)}, rung ${heaviest.rung}): ${parts.join(', ')}`;
+  return `    the heaviest on the screen (${thousands(heaviest.triangles)}, rung ${heaviest.rung}): ` +
+    `${parts.join(', ')}`;
 }
 
 /** What of a hero's ladder the commit's heroes say (an A/B's other side may not). */
@@ -233,14 +235,16 @@ export function heroCensusLines(census: HeroCensus): string[] {
   const pixels = seen.reduce((sum, hero) => sum + hero.tall * hero.tall * SILHOUETTE, 0);
   const share = census.sceneTriangles ? Math.round((ofSeen / census.sceneTriangles) * 100) : 0;
   return [
-    `  the heroes' census: ${census.heroes.length} drawn, ${seen.length} on the screen; `
-      + `their height there ${Math.round(sharePoint(tall, 0.5))} px (10th ${Math.round(sharePoint(tall, 0.1))}, `
-      + `90th ${Math.round(sharePoint(tall, 0.9))}, most ${Math.round(sharePoint(tall, 1))})`,
-    `    triangles each ${thousands(sharePoint(triangles, 0.5))} (most ${thousands(sharePoint(triangles, 1))}); `
-      + `those on the screen ${millions(ofSeen)} of the scene's ${millions(census.sceneTriangles)} (${share}%), `
-      + `those off it ${millions(ofUnseen)} (culled by the engine)`,
-    `    the pixels they cover about ${millions(pixels)}, ${(ofSeen / Math.max(1, pixels)).toFixed(1)} triangles a pixel; `
-      + `those on the screen on ${rungsLine(seen)}`,
+    `  the heroes' census: ${census.heroes.length} drawn, ${seen.length} on the screen; ` +
+      `their height there ${Math.round(sharePoint(tall, 0.5))} px (10th ${Math.round(sharePoint(tall, 0.1))}, ` +
+      `90th ${Math.round(sharePoint(tall, 0.9))}, most ${Math.round(sharePoint(tall, 1))})`,
+    `    triangles each ${thousands(sharePoint(triangles, 0.5))} (most ${thousands(sharePoint(triangles, 1))}); ` +
+      `those on the screen ${millions(ofSeen)} of the scene's ${millions(census.sceneTriangles)} (${share}%), ` +
+      `those off it ${millions(ofUnseen)} (culled by the engine)`,
+    `    the pixels they cover about ${millions(pixels)}, ${
+      (ofSeen / Math.max(1, pixels)).toFixed(1)
+    } triangles a pixel; ` +
+      `those on the screen on ${rungsLine(seen)}`,
     ...(seen.length ? [heaviestLine(seen)] : []),
     ...(census.pooled.things ? [poolLine(census)] : []),
     ...(census.pooled.held ? [poolHeldLine(census.pooled.held)] : []),

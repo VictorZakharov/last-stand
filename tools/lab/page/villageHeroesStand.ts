@@ -148,9 +148,10 @@ export async function heroesStandInPieces(lab: Lab, canary: boolean): Promise<Li
   const slowest = samples[peak].piece;
   const slowestParts = `frame ${peak}: ${samples[peak].parts}`;
   const elapsed = Math.max(...samples.map(sample => sample.elapsed));
-  const line = `the hall's heroes let go and wanted at once: ${stood} of ${wanted} stood within ${STOOD_WITHIN} frames, `
-    + `${Player.built - built - extra - 2} heroes built for it, no frame's CPU time over ${MOST_OF_WHOLE} of a hero `
-    + 'built whole';
+  const line =
+    `the hall's heroes let go and wanted at once: ${stood} of ${wanted} stood within ${STOOD_WITHIN} frames, ` +
+    `${Player.built - built - extra - 2} heroes built for it, no frame's CPU time over ${MOST_OF_WHOLE} of a hero ` +
+    'built whole';
   const held = longest > whole * MOST_OF_WHOLE;
   // (a line of its own, the times differing from run to run: an S25 held a frame of 520 ms here, trace AT6X-8WER)
   const timed = `peak CPU ${longest.toFixed(1)} ms, peak elapsed ${elapsed.toFixed(1)} ms, `

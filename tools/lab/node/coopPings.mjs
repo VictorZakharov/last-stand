@@ -1,5 +1,6 @@
 // `lab coop`'s `ping` scenario judged (page/coopPing.ts plays it): every ping the scenario means must be made by its
-// sender's game as meant (its kind, where, one size, a foe's centred on it), and shown on both screens, the sender's and its
+// sender's game as meant (its kind, where, one size, a foe's centred on it),
+// and shown on both screens, the sender's and its
 // partner's, in the world (its pin and its ring on the floor) and on the minimap where it points; on the partner's
 // within a second of the sender's.
 
@@ -46,7 +47,16 @@ export function pingsShown(samples) {
       seen.add(ping.slot);
       let one = current.get(ping.slot);
       if (!one || ping.age < one.lastAge) {
-        one = { slot: ping.slot, kind: ping.kind, x: ping.x, z: ping.z, r: ping.r, foe: ping.foe, from: frame, frames: [] };
+        one = {
+          slot: ping.slot,
+          kind: ping.kind,
+          x: ping.x,
+          z: ping.z,
+          r: ping.r,
+          foe: ping.foe,
+          from: frame,
+          frames: [],
+        };
         shown.push(one);
         current.set(ping.slot, one);
       }
@@ -67,7 +77,8 @@ export function previewMoved(samples, made, p) {
   for (let frame = Math.max(0, made.from - 60); frame < made.from; frame++) {
     const preview = samples[frame]?.preview;
     if (!preview) continue;
-    if (preview.kind === 'spot' && Math.hypot(preview.x - p.from[0], preview.z - p.from[1]) < APART && onFloor < 0) onFloor = frame;
+    if (preview.kind === 'spot' && Math.hypot(preview.x - p.from[0], preview.z - p.from[1]) < APART && onFloor < 0)
+      onFloor = frame;
     if (preview.kind === 'foe' && onFloor >= 0 && frame > onFloor) onFoe = frame;
   }
   return onFoe > onFloor && onFloor >= 0;
@@ -102,8 +113,10 @@ export function firstPersonEdge(samples, slot) {
 
 /** How one game showed a ping: whether its pin, its ring and its minimap mark showed, and the mark's way off. */
 function howShown(one) {
-  const marks = one.frames.filter((frame) => frame.map);
-  const off = marks.length ? Math.max(...marks.map((frame) => Math.hypot(frame.map[0] - frame.x, frame.map[1] - frame.z))) : null;
+  const marks = one.frames.filter(frame => frame.map);
+  const off = marks.length
+    ? Math.max(...marks.map(frame => Math.hypot(frame.map[0] - frame.x, frame.map[1] - frame.z)))
+    : null;
   return {
     pin: one.frames.some((frame) => frame.pin),
     ring: one.frames.some((frame) => frame.ring),
@@ -143,7 +156,10 @@ export function judgePings({ host, guest, frameMs }) {
       const what = `the ${by}'s ${p.kind} ping (${p.how})`;
       const made = own[index];
       if (!made) {
-        problems.push(`${what}: never made on its own game${p.how.includes('minimap') ? ` (its finger went down on ${pressedOn || 'nothing'})` : ''}`);
+        problems.push(
+          `${what}: never made on its own game` +
+          `${p.how.includes('minimap') ? ` (its finger went down on ${pressedOn || 'nothing'})` : ''}`
+        );
         lines.push(`${what}: never made`);
         return;
       }
@@ -160,10 +176,14 @@ export function judgePings({ host, guest, frameMs }) {
       if (keyed && previewed < PREVIEW_FRAMES) {
         problems.push(`${what}: previewed in ${previewed} of the ${PREVIEW_FRAMES} frames before it was let go`);
       }
-      const early = shown[other].find((one) => one.slot === slots[by] && one.from < made.from && one.from >= made.from - 30);
+      const early = shown[other].find(
+        one => one.slot === slots[by] && one.from < made.from && one.from >= made.from - 30
+      );
       if (early) problems.push(`${what}: on the ${other}'s screen before it was let go`);
       const late = PING_LATE / frameMs;
-      const there = shown[other].find((one) => one.slot === slots[by] && one.from >= made.from && one.from <= made.from + late);
+      const there = shown[other].find(
+        one => one.slot === slots[by] && one.from >= made.from && one.from <= made.from + late
+      );
       if (!there) {
         problems.push(`${what}: never on the ${other}'s screen (within ${PING_LATE} ms)`);
         lines.push(`${what}: made ${cm(off)} from where meant, never on the ${other}'s screen`);
@@ -171,19 +191,28 @@ export function judgePings({ host, guest, frameMs }) {
       }
       const apart = Math.hypot(there.x - made.x, there.z - made.z);
       if (there.kind !== made.kind) problems.push(`${what}: a ${there.kind} ping on the ${other}'s screen`);
-      if (made.kind === 'foe' && there.foe !== made.foe) problems.push(`${what}: on another foe on the ${other}'s screen`);
-      if (apart > (made.kind === 'foe' ? FOE_APART : APART)) problems.push(`${what}: ${cm(apart)} apart on the two screens`);
+      if (made.kind === 'foe' && there.foe !== made.foe)
+        problems.push(`${what}: on another foe on the ${other}'s screen`);
+      if (apart > (made.kind === 'foe' ? FOE_APART : APART))
+        problems.push(`${what}: ${cm(apart)} apart on the two screens`);
       const how = howShown(there);
-      for (const [whose, one] of [[`the ${by}'s own`, made], [`the ${other}'s`, there]]) {
-        const off = Math.max(0, ...one.frames.map((frame) => frame.offFoe ?? 0));
-        if (one.kind === 'foe' && off > OFF_FOE) problems.push(`${what}: its pin ${off.toFixed(1)} px beside the foe on ${whose} screen`);
+      for (const [whose, one] of [
+        [`the ${by}'s own`, made],
+        [`the ${other}'s`, there],
+      ]) {
+        const off = Math.max(0, ...one.frames.map(frame => frame.offFoe ?? 0));
+        if (one.kind === 'foe' && off > OFF_FOE)
+          problems.push(`${what}: its pin ${off.toFixed(1)} px beside the foe on ${whose} screen`);
       }
       problems.push(...shownProblems(what, `the ${other}'s`, how));
       const marks = `pin ${how.pin ? 'shown' : 'missing'}, ring ${how.ring ? 'shown' : 'missing'}, minimap `
         + (how.map ? `${cm(how.off)} off` : 'missing');
       const said = previewed === null ? '' : `previewed ${previewed} of its last ${PREVIEW_FRAMES} held frames, `;
-      lines.push(`${what}: ${said}made ${cm(off)} from where meant; on the ${other}'s screen ${Math.round((there.from - made.from) * frameMs)} ms `
-        + `later, ${cm(apart)} apart (${marks})`);
+      lines.push(
+        `${what}: ${said}made ${cm(off)} from where meant; on the ${other}'s screen ` +
+        `${Math.round((there.from - made.from) * frameMs)} ms ` +
+          `later, ${cm(apart)} apart (${marks})`
+      );
     });
     if (own.length > meant.length) problems.push(`the ${by} made ${own.length} pings, not ${meant.length}`);
   }
@@ -193,11 +222,21 @@ export function judgePings({ host, guest, frameMs }) {
   if (sizes.size > 1) problems.push(`pings in ${sizes.size} sizes (${[...sizes].join(', ')} m), not one`);
   if (guest.some((sample) => sample.view)) {
     const edge = firstPersonEdge(guest, slots.guest);
-    lines.push(`in first person the host's ping held at the guest's screen's edge in ${edge.frames} frames, at most `
-      + `${Math.round(edge.farthest * 100)}% of the screen from it, over the minimap in ${edge.overMap}`);
-    if (edge.frames < FIRST_FRAMES) problems.push(`in first person the host's ping was held at the guest's screen's edge in ${edge.frames} frames, not ${FIRST_FRAMES}`);
-    if (edge.farthest > EDGE_NEAR) problems.push(`in first person a ping at the edge stood ${Math.round(edge.farthest * 100)}% of the screen in from it`);
-    if (edge.overMap) problems.push(`in first person a ping at the edge lay over the minimap in ${edge.overMap} frames`);
+    lines.push(
+      `in first person the host's ping held at the guest's screen's edge in ${edge.frames} frames, at most ` +
+        `${Math.round(edge.farthest * 100)}% of the screen from it, over the minimap in ${edge.overMap}`
+    );
+    if (edge.frames < FIRST_FRAMES)
+      problems.push(
+        `in first person the host's ping was held at the guest's screen's edge in ${edge.frames} frames, not ` +
+        `${FIRST_FRAMES}`
+      );
+    if (edge.farthest > EDGE_NEAR)
+      problems.push(
+        `in first person a ping at the edge stood ${Math.round(edge.farthest * 100)}% of the screen in from it`
+      );
+    if (edge.overMap)
+      problems.push(`in first person a ping at the edge lay over the minimap in ${edge.overMap} frames`);
   }
   return { lines: lines.length ? lines : ['no pings'], problems };
 }

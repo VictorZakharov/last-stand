@@ -10,7 +10,8 @@
 //   him go within a quarter of a second, and the vine withering.
 // - `pods`: her pods flung (as many as she flings, each landing `near`..`far` from her and `clear` of the hero), and
 //   in her second phase as many great pods among them as `great.byPhase` says; for each size, one left alone bursting
-//   into its brood (a small pod's Thornlings, a great pod's Mossback) its `hatch` s after it rose, and one struck by the
+//   into its brood (a small pod's Thornlings, a great pod's Mossback) its
+// `hatch` s after it rose, and one struck by the
 //   hero's basic attack (an arrow, a blow, a bolt) popped in its hits (1, a great pod's `hits`) before it can hatch,
 //   nothing hatching from it.
 // - `heart`: in her second phase, an eruption at the hero standing still: its hurt landing no sooner than its warning
@@ -304,7 +305,12 @@ function podWants(): Record<Pod, PodWants> {
   const s = ROOTMOTHER.seeds;
   return {
     seedpod: { brood: 'thornling', count: s.brood, hatch: s.hatch, hits: 1 },
-    bigpod: { brood: s.great.hatches as EnemyId, count: s.great.brood, hatch: s.great.hatch, hits: ENEMIES.bigpod.hits ?? 1 },
+    bigpod: {
+      brood: s.great.hatches as EnemyId,
+      count: s.great.brood,
+      hatch: s.great.hatch,
+      hits: ENEMIES.bigpod.hits ?? 1,
+    },
   };
 }
 
@@ -346,7 +352,8 @@ async function flung(lab: Lab, options: BossOptions, lines: string[], problems: 
   lines.push(`pods: in her phase ${boss.bossPhase + 1}, flung ${landed.length} (of ${s.count}), ${great} great: `
     + spots.join(', '));
   if (landed.length !== s.count) problems.push(`pods: ${landed.length} pods landed of the ${s.count} she flings`);
-  if (great !== wantGreat) problems.push(`pods: ${great} great pods in her phase ${boss.bossPhase + 1}, not ${wantGreat}`);
+  if (great !== wantGreat)
+    problems.push(`pods: ${great} great pods in her phase ${boss.bossPhase + 1}, not ${wantGreat}`);
   for (const pod of landed) {
     const out = flat(pod.pos, boss.pos);
     if (out < s.near - 0.1 || out > s.far + 0.1) {
@@ -372,7 +379,8 @@ async function hatched(lab: Lab, options: BossOptions, lines: string[], problems
   const out = { thornling: alive('thornling') - before.thornling, mossback: alive('mossback') - before.mossback };
   const brood = alive(want.brood) - before.brood;
   const what = `pods: ${kind === 'bigpod' ? 'a great pod' : 'a pod'} left alone`;
-  const burst = burstAt < 0 ? `never burst in ${want.hatch + 1} s` : `burst ${fixed(secondsOf(burstAt))} s after it rose`;
+  const burst =
+    burstAt < 0 ? `never burst in ${want.hatch + 1} s` : `burst ${fixed(secondsOf(burstAt))} s after it rose`;
   lines.push(`${what}: ${burst}, ${out.thornling} Thornlings and ${out.mossback} Mossbacks out of it`);
   if (burstAt < 0) {
     problems.push(`${what} never burst in ${want.hatch + 1} s`);
@@ -421,9 +429,12 @@ async function popped(lab: Lab, options: BossOptions, lines: string[], problems:
   const brood = alive(want.brood) - before;
   const what = `pods: ${kind === 'bigpod' ? 'a great pod' : 'a pod'}`;
   const fate = poppedAt < 0 ? 'never popped' : `popped ${fixed(secondsOf(poppedAt))} s into the hold`;
-  lines.push(`${what} struck by ${attack.name}: ${fate} in ${hits} hits (its life ${fixed(life, 0)}), ${brood} `
-    + `${ENEMIES[want.brood].name}s`);
-  if (poppedAt < 0) problems.push(`${what}: the ${hero.cls.id}'s ${attack.name} never popped it in ${POP_HOLD * want.hits} s`);
+  lines.push(
+    `${what} struck by ${attack.name}: ${fate} in ${hits} hits (its life ${fixed(life, 0)}), ${brood} ` +
+      `${ENEMIES[want.brood].name}s`
+  );
+  if (poppedAt < 0)
+    problems.push(`${what}: the ${hero.cls.id}'s ${attack.name} never popped it in ${POP_HOLD * want.hits} s`);
   else if (hits !== want.hits) problems.push(`${what} popped in ${hits} hits, not ${want.hits}`);
   if (brood > 0) problems.push(`${what}: ${brood} came out of a pod the hero popped`);
 }
@@ -558,16 +569,21 @@ function spotReadings(boss: Enemy, opened: HeartCase): { text: string; problems:
   const inHeart = spotTaken(boss, onHer(boss, 2, 0, spot.y)), flank = spotTaken(boss, onHer(boss, 1.8, FLANK, spot.y));
   const back = spotTaken(boss, onHer(boss, -2.2, 0, spot.y));
   // (a blow dealt from where a sword reaches her, BLOW m from her middle: before her, off to her side, behind her)
-  const before = spotTaken(boss, undefined, onHer(boss, BLOW, 0, 0)), side = spotTaken(boss, undefined, onHer(boss, 0, BLOW, 0));
-  const behind = spotTaken(boss, undefined, onHer(boss, -BLOW, 0, 0)), nowhere = spotTaken(boss);
+  const before = spotTaken(boss, undefined, onHer(boss, BLOW, 0, 0)),
+    side = spotTaken(boss, undefined, onHer(boss, 0, BLOW, 0));
+  const behind = spotTaken(boss, undefined, onHer(boss, -BLOW, 0, 0)),
+    nowhere = spotTaken(boss);
   boss.weak = 0;
-  const shut = spotTaken(boss, onHer(boss, 2, 0, spot.y)), blowShut = spotTaken(boss, undefined, onHer(boss, BLOW, 0, 0));
+  const shut = spotTaken(boss, onHer(boss, 2, 0, spot.y)),
+    blowShut = spotTaken(boss, undefined, onHer(boss, BLOW, 0, 0));
   boss.weak = weak;
   if (opened.openedAt >= 0 && before !== spot.taken) {
     problems.push(`heart: a blow from before her open heart took ${before}x, not ${spot.taken}`);
   }
   if (side !== 1 || behind !== 1 || nowhere !== 1 || blowShut !== 1) {
-    problems.push(`heart: a blow from her side took ${side}x, from behind ${behind}x, from nowhere ${nowhere}x, shut ${blowShut}x`);
+    problems.push(
+      `heart: a blow from her side took ${side}x, from behind ${behind}x, from nowhere ${nowhere}x, shut ${blowShut}x`
+    );
   }
   if (opened.openedAt >= 0 && inHeart !== spot.taken) {
     problems.push(`heart: a point in her open heart took ${inHeart}x, not ${spot.taken}`);
@@ -577,8 +593,9 @@ function spotReadings(boss: Enemy, opened: HeartCase): { text: string; problems:
   }
   if (shut !== 1) problems.push(`heart: her heart took ${shut}x shut`);
   return {
-    text: `struck in it ${inHeart}x, at her flank ${flank}x, at her back ${back}x, shut ${shut}x; a blow from before her `
-      + `${before}x, from her side ${side}x, from behind ${behind}x, a burn's ${nowhere}x, shut ${blowShut}x`,
+    text:
+      `struck in it ${inHeart}x, at her flank ${flank}x, at her back ${back}x, shut ${shut}x; a blow from before her ` +
+      `${before}x, from her side ${side}x, from behind ${behind}x, a burn's ${nowhere}x, shut ${blowShut}x`,
     problems,
   };
 }
@@ -790,8 +807,10 @@ export async function rootLook(lab: Lab, options: BossOptions, lines: string[],
   boss.weak = 0;
   const own = trianglesOf(boss.model.root);
   const others = `the Thornheart ${modelTriangles('thornheart')}`;
-  lines.push(`rootLook: ${moments.length} moments; her triangles ${own} (${others}; at most ${ROOT_TRIANGLES}); her root `
-    + `cage's own ${pooledTriangles(boss.model.root)} (its roots and great root, at no size till a cage places them)`);
+  lines.push(
+    `rootLook: ${moments.length} moments; her triangles ${own} (${others}; at most ${ROOT_TRIANGLES}); her root ` +
+      `cage's own ${pooledTriangles(boss.model.root)} (its roots and great root, at no size till a cage places them)`
+  );
   if (own > ROOT_TRIANGLES) problems.push(`rootLook: her model draws ${own} triangles, over ${ROOT_TRIANGLES}`);
   return moments;
 }
@@ -837,10 +856,24 @@ export async function rootPictures(lab: Lab, options: BossOptions, lines: string
   nextIs(boss, 'vines');
   await until('vines', 0.4, 'she never drew back for the vines');
   close('2 vines warning (close)', 'her arms drawn back, about to drive her roots into the earth');
-  await lab.step(80, () => ({}), () => { holdHerAfter(boss, 'vines'); quiet(); });
-  await seen('3 vines creeping',
-    'vines crawling along the ground towards the hero: step aside, or cut one with an arrow');
-  await lab.until(() => G.player.rooted, VINE_FRAMES, 'no vine held the hero', () => ({}));
+  await lab.step(
+    80,
+    () => ({}),
+    () => {
+      holdHerAfter(boss, 'vines');
+      quiet();
+    }
+  );
+  await seen(
+    '3 vines creeping',
+    'vines crawling along the ground towards the hero: step aside, or cut one with an arrow'
+  );
+  await lab.until(
+    () => G.player.rooted,
+    VINE_FRAMES,
+    'no vine held the hero',
+    () => ({})
+  );
   await lab.step(20, () => ({}), quiet);
   await seen('4 held', 'a vine reached the hero: held 2 s, coils round his legs');
   close('4 held (close)', 'coils round his legs', ['back', 'left'], G.player.pos.clone().setY(1), 5);
@@ -848,7 +881,14 @@ export async function rootPictures(lab: Lab, options: BossOptions, lines: string
   await lab.step(150, () => ({}), quiet);
   nextIs(boss, 'seeds');
   await until('seeds', 0.6, 'she never flung seeds');
-  await lab.step(25, () => ({}), () => { holdHerAfter(boss, 'seeds'); quiet(); });
+  await lab.step(
+    25,
+    () => ({}),
+    () => {
+      holdHerAfter(boss, 'seeds');
+      quiet();
+    }
+  );
   await seen('5 seeds flung', 'three seed pods flung round the arena, a ring where each will land');
   await lab.step(120, () => ({}), quiet);
   const pod = podsAlive()[0];
@@ -869,12 +909,26 @@ export async function rootPictures(lab: Lab, options: BossOptions, lines: string
   await until('thorns', 0.5, 'she never raised the thorns');
   await seen('8 thorns warning', 'her arms raised, a green ring round her trunk: melee heroes step out');
   await until('thorns', 0.78, 'the thorns never rose');
-  await lab.step(15, () => ({}), () => { holdHerAfter(boss, 'thorns'); quiet(); });
+  await lab.step(
+    15,
+    () => ({}),
+    () => {
+      holdHerAfter(boss, 'thorns');
+      quiet();
+    }
+  );
   close('9 thorns', 'thorns risen round her trunk for 3 s, hurting whoever stands in them', ['back', 'above']);
   // phase 2
   await lab.step(150, () => ({}), quiet);
   boss.takeDamage(boss.life - 0.48 * boss.maxLife, {});
-  await lab.step(40, () => ({}), () => { boss.cd = 99; quiet(); });
+  await lab.step(
+    40,
+    () => ({}),
+    () => {
+      boss.cd = 99;
+      quiet();
+    }
+  );
   await seen('10 phase 2', 'under half her life: the canopy closes and the Thornwood darkens');
   boss.brain.sporeT = 0;
   await lab.step(4 * FPS, () => ({}), () => { boss.cd = 99; });

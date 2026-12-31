@@ -199,7 +199,9 @@ async function wayRead(lab: Lab, f: Findings, touch: boolean, plant: HeroPlant |
   found.close = cameraRead(f, `the card's close ${by}`, closing);
   const first = closing[1]!;
   const gone = closing.findIndex((frame, i) => i > 0 && frame.card <= 0);
-  f.lines.push(`the card's close ${by}: its opacity ${first.card.toFixed(2)} in the first frame, gone by frame ${gone}`);
+  f.lines.push(
+    `the card's close ${by}: its opacity ${first.card.toFixed(2)} in the first frame, gone by frame ${gone}`
+  );
   if (first.card < CARD_STAYS) found.card.push(`the card's close ${by}: the card went at once`);
   if (gone < 0) found.card.push(`the card's close ${by}: the card never went`);
   found.hero.push(...heroRead(f, `the card's close ${by}`, closing, true));

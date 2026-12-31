@@ -8,7 +8,11 @@ export default {
   summary: 'play Wordwatch at the tavern, checking private four-seat deals and a reader’s turn (--film records it)',
   options: {
     service: { kind: 'switch', help: 'follow a mug from Bertram through two lifts to collection' },
-    late: { kind: 'number', usage: 'frames', help: 'with --service, the cider ordered so many frames later in his day' },
+    late: {
+      kind: 'number',
+      usage: 'frames',
+      help: 'with --service, the cider ordered so many frames later in his day',
+    },
     film: { kind: 'switch', help: 'record a practice game as an MP4' },
     canary: { kind: 'switch', help: 'send a hidden seal to a reader, which the check must catch' },
     ...COMMON_OPTIONS,

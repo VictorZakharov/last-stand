@@ -24,6 +24,7 @@ function drawParticles(): void {
   }
 }
 
+/** Check the audio graph under load. */
 export async function checkAudioLoad(lab: Lab): Promise<Report> {
   const ctx = audioContext();
   if (!ctx) throw new Error('lab: the game has no audio context');
@@ -51,7 +52,10 @@ export async function checkAudioLoad(lab: Lab): Promise<Report> {
     if (!endLance) throw new Error('lab: the held Void Lance did not start');
     // Keep the same drone alive across Escape. Read the effects mix after
     // the hall, leaving time for the fade and a fresh analyser window.
-    effects.follow([{ id: 'combat', output: effectsOutput('combat') }, { id: 'effects', output: effectsOutput('effects') }]);
+    effects.follow([
+      { id: 'combat', output: effectsOutput('combat') },
+      { id: 'effects', output: effectsOutput('effects') },
+    ]);
     const level = (id = 'combat') => effects.levels().get(id) ?? -200;
     await realWait(350);
     const before = level();
@@ -113,7 +117,13 @@ export async function checkAudioLoad(lab: Lab): Promise<Report> {
     if (!recovered) problems.push('an impact did not play after the overlapping sounds ended');
     return {
       text: [
-        `held lance before / paused / resumed: ${[before, paused, resumed].map((db) => db.toFixed(1)).join(' / ')} dB, mix ${menu.toFixed(1)}, click ${click.toFixed(1)} dB`,
+        `held lance before / paused / resumed: ${
+          [before, paused, resumed].map(db => db.toFixed(1)).join(' / ')
+        } dB, mix ${
+          menu.toFixed(1)
+        }, click ${
+          click.toFixed(1)
+        } dB`,
         `20 FPS fixture, ${peakParticles} peak particles, ${tap.peak} peak overlapping audio sources`,
         `${skippedImpacts}/${STRESS_FRAMES} redundant bursts skipped, hurt cue kept ${hurtSources}/2 sources`,
         `music output active on ${heardFrames}/${STRESS_FRAMES} samples, ${feedback} flangers left after release`,

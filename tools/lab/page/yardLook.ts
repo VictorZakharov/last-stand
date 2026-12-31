@@ -19,6 +19,7 @@ import { tileOf } from './hallGlow';
 import { canvasOf, readOpaque } from './pixels';
 import { countedFrame, viewBy } from './villageHallCull';
 
+/** Fixed viewpoints and lighting for inspecting the training yard. */
 export interface YardLookOptions {
   /** only these cameras; all of them when empty */
   views: string[];
@@ -123,8 +124,11 @@ function piecesMet(): { line: string; problems: string[] } {
   }
   const shots = [...butts.map(({ at }) => ({ at, high: 1.1 })), { at: bales[2].at, high: 0.3 }];
   for (const { at, high } of shots) {
-    const [x, z] = yardToWorld(...at), [fx, fz] = yardToWorld(at[0] - Math.sign(at[0]) * 4, at[1]), hit = wallHit();
-    if (!G.arena.wall.cast(new Vec3(fx, high, fz), new Vec3(x, high, z), hit)) problems.push(`yardlook: an arrow passes the piece at ${at.join(', ')}`);
+    const [x, z] = yardToWorld(...at),
+      [fx, fz] = yardToWorld(at[0] - Math.sign(at[0]) * 4, at[1]),
+      hit = wallHit();
+    if (!G.arena.wall.cast(new Vec3(fx, high, fz), new Vec3(x, high, z), hit))
+      problems.push(`yardlook: an arrow passes the piece at ${at.join(', ')}`);
     else if (hit.stone) problems.push(`yardlook: an arrow glances off the piece at ${at.join(', ')}`);
   }
   let open = 0;
@@ -133,10 +137,15 @@ function piecesMet(): { line: string; problems: string[] } {
       const [wx, wz] = yardToWorld(x, z), body = { x: wx, z: wz };
       resolveWorld(body, BODY);
       open++;
-      if (Math.hypot(body.x - wx, body.z - wz) > 0.001) problems.push(`yardlook: something in the open ground at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      if (Math.hypot(body.x - wx, body.z - wz) > 0.001)
+        problems.push(`yardlook: something in the open ground at ${x.toFixed(1)}, ${z.toFixed(1)}`);
     }
   }
-  return { line: `${all.length} pieces walked at, ${shots.length} shot at, ${open} places in the open ground stood on: ${problems.length} wrong`, problems };
+  return {
+    line: `${all.length} pieces walked at, ${shots.length} shot at, ${open} places in the open ground stood on: ` +
+      `${problems.length} wrong`,
+    problems,
+  };
 }
 
 /** The view from `camera` as the game runs on, a picture every other frame: the flags in the wind. */
@@ -145,25 +154,36 @@ async function filmed(lab: Lab, camera: YardCamera): Promise<Pictured[]> {
   for (let frame = 0; frame < FILM_SECONDS * 30; frame++) {
     await lab.step(2);
     frameFrom(lab, camera);
-    const png = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight })).toDataURL('image/jpeg', 0.92);
-    pictures.push({ label: `${camera.name}-${frame}`, tiles: [{ view: camera.name, png, width: innerWidth, height: innerHeight }], notes: [] });
+    const png = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight })).toDataURL(
+      'image/jpeg',
+      0.92
+    );
+    pictures.push({
+      label: `${camera.name}-${frame}`,
+      tiles: [{ view: camera.name, png, width: innerWidth, height: innerHeight }],
+      notes: [],
+    });
   }
   return pictures;
 }
 
 /** A cost in words: what it takes, how sure, and the frame with it. */
-const costSaid = (cost: TurnsCost | null): string => (cost
-  ? `${cost.takes.toFixed(2)} ms (±${cost.error.toFixed(2)}${sure(cost) ? '' : ', not told from nothing'}) of ${cost.on.toFixed(2)}`
-  : 'not timed (the browser gives no GPU times)');
+const costSaid = (cost: TurnsCost | null): string =>
+  cost
+    ? `${cost.takes.toFixed(2)} ms (±${cost.error.toFixed(2)}${sure(cost) ? '' : ', not told from nothing'}) of ` +
+      `${cost.on.toFixed(2)}`
+    : 'not timed (the browser gives no GPU times)';
 
-/** What the dressing, and by night the yard's two lamps, take of the GPU's frame as it stands, each on and off in turns. */
+/** What the dressing, and by night the yard's two lamps, take of the GPU's
+ * frame as it stands, each on and off in turns. */
 async function gpuCost(dressing: Node): Promise<string> {
   const village = G.arena.village, color = new Color(LAMPLIGHT.color), count = YARD_DRESSING.lamps.length;
   const pieces = await costInTurns((on) => { dressing.visible = on; });
   if (village.night === 0) return `the GPU: the dressing ${costSaid(pieces)}`;
   const lamps = await costInTurns((on) => {
     // (the last placed of the street lamps: `buildYardLamps`)
-    for (let k = 1; k <= count; k++) lightLamp(village.lanterns.length - k, color, on ? LAMPLIGHT.intensity * village.night : 0);
+    for (let k = 1; k <= count; k++)
+      lightLamp(village.lanterns.length - k, color, on ? LAMPLIGHT.intensity * village.night : 0);
   });
   return `the GPU: the dressing ${costSaid(pieces)}; its lamps ${costSaid(lamps)}`;
 }
@@ -210,7 +230,9 @@ export async function lookAtYard(lab: Lab, options: YardLookOptions): Promise<Re
           const triangles = whole.triangles - bare.triangles;
           mostAdded = Math.max(mostAdded, triangles);
           if (options.cost) lines.push(`${label}: ${await gpuCost(dressing)}`);
-          lines.push(`${label}: ${shown.draws} draws, ${shown.triangles} triangles; the dressing ${draws} and ${triangles}`);
+          lines.push(
+            `${label}: ${shown.draws} draws, ${shown.triangles} triangles; the dressing ${draws} and ${triangles}`
+          );
         } else lines.push(`${label}: ${shown.draws} draws, ${shown.triangles} triangles; no dressing`);
         holdAdaptation(false);
       }
@@ -221,7 +243,9 @@ export async function lookAtYard(lab: Lab, options: YardLookOptions): Promise<Re
   }
   if (dressing && options.canary) lines.push(`canary: the dressing taken out ${mostAdded === 0 ? 'caught' : 'missed'}`);
   if (dressing && !options.film && (mostAdded === 0) !== options.canary) {
-    problems.push(options.canary ? 'yardlook: the canary was missed' : 'yardlook: the dressing draws nothing in any picture');
+    problems.push(
+      options.canary ? 'yardlook: the canary was missed' : 'yardlook: the dressing draws nothing in any picture'
+    );
   }
   return { text: lines.join('\n'), problems, moments };
 }

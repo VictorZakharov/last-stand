@@ -11,6 +11,7 @@ import type { Fought } from './aiHeroFight';
 import { castsSaid, gainOf, gainSaid, partsBetween, together, tradeOf } from './aiHeroRank';
 import { undrawn } from './unposed';
 
+/** AI level settings to isolate in the fight comparison. */
 export interface PartsOptions extends AiHeroesOptions {
   /** the level taken apart, against the one under it */
   parts: AiLevelId;

@@ -130,7 +130,9 @@ export async function bloodAtLowHealth(lab: Lab): Promise<Checked> {
     lab.lifeShare = held;
     await lab.step(SETTLE_FRAMES);
   }
-  const said = `the top edge's red over its green: ${well.toFixed(1)} of 255 at full Health, ${low.toFixed(1)} at next to none`;
+  const said = `the top edge's red over its green: ${well.toFixed(1)} of 255 at full Health, ${
+    low.toFixed(1)
+  } at next to none`;
   if (low - well < BLOOD_REDDER) return failed(`no blood round the screen's edges at low Health: ${said}`);
   return passed(said);
 }

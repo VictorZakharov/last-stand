@@ -66,12 +66,15 @@ function markersOf(group: Node, ways: readonly [number, number][][]): Node {
 export function placesReached(lab: Lab, f: Findings, room: RoomId, places: readonly Place[], canary: boolean,
   label: string): void {
   const walked = walkedIn(room, canary ? places[0] : null);
-  const cut = places.filter((place) => !walked.reaches(place.at[0], place.at[1]));
-  const lengths = places.map((place) => walked.wayTo(place.at[0], place.at[1])?.length ?? 0);
-  f.lines.push(`${HOUSES[room].name}: ${places.length - cut.length} of ${places.length} buying places reached on foot `
-    + `from the door (${(walked.share * 100).toFixed(0)}% of the open floor reached; longest way `
-    + `${(Math.max(...lengths) * 0.05).toFixed(1)} m in cells)`);
-  if (cut.length) f.problems.push(`walled off from the door in ${HOUSES[room].name}: ${cut.map((p) => p.name).join(', ')}`);
+  const cut = places.filter(place => !walked.reaches(place.at[0], place.at[1]));
+  const lengths = places.map(place => walked.wayTo(place.at[0], place.at[1])?.length ?? 0);
+  f.lines.push(
+    `${HOUSES[room].name}: ${places.length - cut.length} of ${places.length} buying places reached on foot ` +
+      `from the door (${(walked.share * 100).toFixed(0)}% of the open floor reached; longest way ` +
+      `${(Math.max(...lengths) * 0.05).toFixed(1)} m in cells)`
+  );
+  if (cut.length)
+    f.problems.push(`walled off from the door in ${HOUSES[room].name}: ${cut.map(p => p.name).join(', ')}`);
   if (canary) return;
   const ways = places.flatMap((place) => {
     const way = walked.wayTo(place.at[0], place.at[1]);
@@ -82,9 +85,11 @@ export function placesReached(lab: Lab, f: Findings, room: RoomId, places: reado
   try {
     group.updateMatrixWorld(true);
     const middle = group.localToWorld(new Vec3(0, 0, 0));
-    f.moments.push(shot(lab, label, [`${HOUSES[room].name}: the way from the door to each buying place, a dot a 30 cm`], {
-      'from above': { at: middle, from: new Vec3(0, 1, 0.08), distance: ABOVE.high, fov: ABOVE.fov },
-    }));
+    f.moments.push(
+      shot(lab, label, [`${HOUSES[room].name}: the way from the door to each buying place, a dot a 30 cm`], {
+        'from above': { at: middle, from: new Vec3(0, 1, 0.08), distance: ABOVE.high, fov: ABOVE.fov },
+      })
+    );
   } finally {
     group.remove(markers);
   }

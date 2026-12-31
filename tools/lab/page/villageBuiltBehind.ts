@@ -49,7 +49,16 @@ interface Building {
  *  `perfClock` timed it. The game queues a hero as the one before is done (`queueLobbyWork` in main.ts), so the
  *  queue stands empty between two: ended at the first empty one, it read 1 hero built for 5. */
 async function frameByFrame(lab: Lab): Promise<Building> {
-  const building: Building = { frames: 0, pieces: 0, longest: 0, piece: 0, slowest: [], done: false, made: [], left: '' };
+  const building: Building = {
+    frames: 0,
+    pieces: 0,
+    longest: 0,
+    piece: 0,
+    slowest: [],
+    done: false,
+    made: [],
+    left: '',
+  };
   const wait = new BuildingWait(MOST_FRAMES, realNow);
   const before = Player.built;
   const heroesLeft = (): boolean => Player.built - before < HEROES && building.frames < MOST_FRAMES;

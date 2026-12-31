@@ -206,7 +206,9 @@ export const WEIGHED_PARTS = Object.keys(PART_BOUNDS);
 export async function weighFight(options, part) {
   // (the code weighed as the server runs it; the other parts by a build that keeps its names, which they don't hold)
   const readable = part !== 'code';
-  const lines = [`built the fight for Node${readable ? ', unminified,' : ''} in ${(await buildFight(readable)).toFixed(1)} s`];
+  const lines = [
+    `built the fight for Node${readable ? ', unminified,' : ''} in ${(await buildFight(readable)).toFixed(1)} s`,
+  ];
   mkdirSync(WEIGH_DIR, { recursive: true });
   const { fought } = roomsOf({ ...options, rooms: 1 });
   const { report, worker } = await openWorker(fought, { part, dir: WEIGH_DIR });

@@ -11,7 +11,14 @@ import type { Lab, Pictured, Report } from './lab';
 import { intoChamber } from './intoChamber';
 import type { Node } from './sceneApi.ts';
 import { G } from '../../../src/state';
-import { cameraTargetZoom, faceCamera, holdAdaptation, setView, setZoom, settleCamera } from '../../../src/core/renderer';
+import {
+  cameraTargetZoom,
+  faceCamera,
+  holdAdaptation,
+  setView,
+  setZoom,
+  settleCamera,
+} from '../../../src/core/renderer';
 import * as islandLive from '../../../src/world/trials/islandLive';
 import { stand } from './houses';
 import { Raycaster, Vec3, type Mesh } from './sceneApi.ts';

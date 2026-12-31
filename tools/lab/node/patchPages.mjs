@@ -9,6 +9,7 @@ import { OUT, REPO } from './paths.mjs';
 import { StaticHost } from './staticHost.mjs';
 
 const CODE = 'ROOM42';
+/** Output directory for the Patch player’s screenshots. */
 export const PICTURES = join(OUT, 'patch-player');
 const NAMES = { host: 'Willow', guest: 'Rowan' };
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
@@ -293,7 +294,8 @@ export class PatchPages {
   /**
    * Each portal party of `parties` asked for at the wire boundary. The room's host must send the server its actual
    * fight command, not let the leader's page simulate it. Ticks are held until every page has reported in. A party led
-   * by the room's host has the room handed to the other page first, out fighting itself by then. A Versus party's `mobs`
+   * by the room's host has the room handed to the other page first, out
+   * fighting itself by then. A Versus party's `mobs`
    * go along, their first its leader where the heroes are all AI ones. The servers' names.
    */
   async depart(parties) {

@@ -42,9 +42,11 @@ export function describeSlow(host, guest, frameMs) {
     problems.push(`${SLOW_CANARY} the guest at his newest report ${(held * 100).toFixed(1)}% of frames `
       + `(at most ${HELD_MOST * 100}%)`);
   }
-  const heldLine = held === null ? 'never played out' : `held at his newest report ${(held * 100).toFixed(1)}% of frames`;
-  const line = `the guest drawing a frame a second: his game stepped ${(kept * 100).toFixed(0)}% of the page's time, `
-    + `the host's screen ${heldLine}`;
+  const heldLine =
+    held === null ? 'never played out' : `held at his newest report ${(held * 100).toFixed(1)}% of frames`;
+  const line =
+    `the guest drawing a frame a second: his game stepped ${(kept * 100).toFixed(0)}% of the page's time, ` +
+    `the host's screen ${heldLine}`;
   return { line, problems };
 }
 

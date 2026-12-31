@@ -16,7 +16,8 @@ import type { Lab, Pictured } from './lab';
 import { viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
 
-/** how near two faces lie to fight for the same pixels from across the square (m), and the least area that shows (m²) */
+/** how near two faces lie to fight for the same pixels from across the
+ * square (m), and the least area that shows (m²) */
 const NEAR = 0.005;
 const SEEN_AREA = 0.0005;
 /** how far down a face looks to be a foot's (its normal's drop, 1 straight down) */
@@ -41,7 +42,8 @@ function namedMats(): WayMats {
   return Object.fromEntries(mats) as unknown as WayMats;
 }
 
-/** The faces of `drawn` that don't look straight down: what stands on the ground or a step meets it by those, unseen. */
+/** The faces of `drawn` that don't look straight down: what stands on the
+ * ground or a step meets it by those, unseen. */
 function seenFaces({ triangles, owners }: Drawn): Pick<Drawn, 'triangles' | 'owners'> {
   const seen: Pick<Drawn, 'triangles' | 'owners'> = { triangles: [], owners: [] };
   owners.forEach((owner, t) => {
@@ -110,6 +112,7 @@ async function pictured(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
+/** Inspect the visible faces along the path to the Crypt. */
 export async function cryptFaces(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const found = overlapsIn(canary);
   const lines = [`the crypt's way: ${found.length} pairs of parts on each other`, ...found.map((each) => `  ${each}`)];

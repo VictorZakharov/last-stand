@@ -458,7 +458,12 @@ async function pictureLobby(pair, call, lines, when) {
  * The lobby's camera turned by a middle drag on every game, as a player turns it in a co-op lobby's top-down view
  * (from play, four in a lobby: a player couldn't turn it). Returns the problems.
  */
-export async function lobbyTurns(pair, call, lines, { tags, when, onName = false, pages = pair.pages, pictures = false }) {
+export async function lobbyTurns(
+  pair,
+  call,
+  lines,
+  { tags, when, onName = false, pages = pair.pages, pictures = false }
+) {
   const turns = [];
   for (const page of pages) {
     const pictured = pictures && page === pair.pages[1];

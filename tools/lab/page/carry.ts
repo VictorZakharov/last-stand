@@ -83,6 +83,7 @@ export interface PhaseSummary {
   pastRange: Record<string, number>;
 }
 
+/** Bow clearance readings collected through the ranger’s motion. */
 export interface CarryReport {
   phases: Record<string, PhaseSummary>;
   /** with `frames`: a line for every frame with a clip, in order */
@@ -95,6 +96,7 @@ export interface CarryReport {
   canary?: [number, number];
 }
 
+/** Ranger setup and movements to check for bow contact. */
 export interface CarryOptions {
   canary?: boolean;
   /** list every frame with a clip */

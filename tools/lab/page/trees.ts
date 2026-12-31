@@ -16,6 +16,7 @@ import type { Obstacle } from '../../../src/types';
 import { SINK, spentPoints, spentStats, stickAt } from '../../../src/fx/stuckArrows';
 import { drawAt, letGo } from './shots';
 
+/** Trees and arrow paths for checking collisions in the play area. */
 export interface TreesOptions {
   /** the biomes whose trees are shot (every one by default) */
   biomes?: BiomeId[];
@@ -189,7 +190,8 @@ async function afterWaveWon(lab: Lab, canary: boolean): Promise<{ line: string; 
   return { line, problems };
 }
 
-/** `lab trees`: each in-arena tree is a wooden prop an arrow stands in; a biome switch clears arrows and a won wave dissolves them. */
+/** `lab trees`: each in-arena tree is a wooden prop an arrow stands in; a biome
+ * switch clears arrows and a won wave dissolves them. */
 export async function trees(lab: Lab, options: TreesOptions): Promise<Report> {
   if (!G.player.cls.quiver) {
     const why = `the ${G.player.cls.id} shoots no arrows: run it with --class ranger`;

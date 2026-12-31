@@ -70,6 +70,10 @@ test('two commands beside each other share one service, each reading back with i
 });
 
 test('a report never sent is a problem', async () => {
-  const checked = await checkReportSent({ text: '  sent to the reports service: nothing', problems: [] }, service, false);
+  const checked = await checkReportSent(
+    { text: '  sent to the reports service: nothing', problems: [] },
+    service,
+    false
+  );
   assert.deepEqual(checked.problems, ['the bug report was never sent to the reports service']);
 });

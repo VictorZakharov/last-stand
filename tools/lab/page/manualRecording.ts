@@ -24,10 +24,14 @@ function manualProblems(trace: Trace): string[] {
 
 /** Compression and HTTP use real tasks, not the lab's parked clock. */
 async function waited(lab: Lab, done: () => boolean, what: string): Promise<void> {
-  for (let tick = 0; tick < 1000 && !done(); tick++) { await lab.step(1); await realWait(5); }
+  for (let tick = 0; tick < 1000 && !done(); tick++) {
+    await lab.step(1);
+    await realWait(5);
+  }
   if (!done()) throw new Error(`lab: manual recording: ${what}`);
 }
 
+/** Exercise recording, submission and retry through the actual controls. */
 export async function manualRecording(lab: Lab, server: string, canary: boolean): Promise<Report> {
   const problems: string[] = [], lines: string[] = [];
   const preference = traceConsent(), fetch = window.fetch, qualityWas = qualitySetting();
@@ -37,7 +41,10 @@ export async function manualRecording(lab: Lab, server: string, canary: boolean)
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (init?.method !== 'POST' || !url.endsWith('/traces')) return fetch.call(window, input, init);
-    if (!permitted) { automaticPosts++; return new Response('', { status: 503 }); }
+    if (!permitted) {
+      automaticPosts++;
+      return new Response('', { status: 503 });
+    }
     bodies.push(new Uint8Array(init.body as Uint8Array));
     if (bodies.length === 1) return new Response('', { status: 503 });
     return fetch.call(window, `${server}/traces`, init);
@@ -81,7 +88,9 @@ export async function manualRecording(lab: Lab, server: string, canary: boolean)
     if (bodies.length !== 2 || bodies[0].length !== bodies[1].length || bodies[0].some((v, i) => v !== bodies[1][i])) {
       problems.push('retry changed the stopped recording');
     }
-    const raw = await new Response(new Blob([bodies[1] as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const raw = await new Response(
+      new Blob([bodies[1] as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'))
+    ).arrayBuffer();
     const trace = decodeTrace(new Uint8Array(raw));
     const marks = trace.header.marks.map(([, text]) => text);
     problems.push(...manualProblems(trace));
@@ -96,10 +105,13 @@ export async function manualRecording(lab: Lab, server: string, canary: boolean)
     if (automaticPosts || recorder.automaticSuppressed() || traceConsent() !== 'always') {
       problems.push('manual sending changed the saved preference or failed to pause/resume automatic reports');
     }
-    lines.push(`manual Start/Stop: ${trace.header.frames} frames, ${(bodies[1].length / 1024).toFixed(1)} KB; `
-      + 'paused frames, quality-level and delayed-keyboard marks kept; outside frames excluded; failed send retried unchanged',
-    'automatic reports stayed suppressed through capture/review, then resumed the unchanged preference',
-    `manual recording sent to the traces service: ${code}`);
+    lines.push(
+      `manual Start/Stop: ${trace.header.frames} frames, ${(bodies[1].length / 1024).toFixed(1)} KB; ` +
+        'paused frames, quality-level and delayed-keyboard marks kept; outside frames excluded; failed send ' +
+        'retried unchanged',
+      'automatic reports stayed suppressed through capture/review, then resumed the unchanged preference',
+      `manual recording sent to the traces service: ${code}`
+    );
     // Both bounds must stop before the ring can overwrite the selected start, even at uncapped frame rates.
     const maxFrames = recorder.recordingMaxFrames, limitMs = recorder.recordingLimitMs;
     try {
@@ -110,30 +122,41 @@ export async function manualRecording(lab: Lab, server: string, canary: boolean)
       await lab.tap(at);
       if (recorder.recordingSince() === null) {
         const now = middleOf(button('btn-recording'));
-        throw new Error('lab: manual recording did not start from a touch at '
-          + `${Math.round(at.x)},${Math.round(at.y)} (the button is drawn at ${Math.round(now.x)},${Math.round(now.y)} now; `
-          + `the tab says: ${note()})`);
+        throw new Error(
+          'lab: manual recording did not start from a touch at ' +
+            `${Math.round(at.x)},${Math.round(at.y)} (the button is drawn at ${Math.round(now.x)},` +
+            `${Math.round(now.y)} now; ` +
+            `the tab says: ${note()})`
+        );
       }
       await lab.step(8);
       const capped = recorder.stopRecording();
-      if (capped?.snapshot.frames !== 4 || !recorder.automaticSuppressed()) problems.push('the manual frame cap lost its selected interval');
+      if (capped?.snapshot.frames !== 4 || !recorder.automaticSuppressed())
+        problems.push('the manual frame cap lost its selected interval');
       recorder.releaseRecording();
       recorder.recordingMaxFrames = maxFrames;
       recorder.recordingLimitMs = 30;
       recorder.startRecording();
       await lab.step(8);
       const timed = recorder.stopRecording();
-      if (!timed || timed.tookMs > 60 || timed.snapshot.frames > 4) problems.push('the manual time cap did not stop capture');
+      if (!timed || timed.tookMs > 60 || timed.snapshot.frames > 4)
+        problems.push('the manual time cap did not stop capture');
     } finally {
       recorder.recordingMaxFrames = maxFrames;
       recorder.recordingLimitMs = limitMs;
     }
-    lines.push('touch started capture; frame and time limits stopped it before its selected start was overwritten; automatic client quota did not block manual Send');
+    lines.push(
+      'touch started capture; frame and time limits stopped it before its selected start was overwritten; ' +
+      'automatic client quota did not block manual Send'
+    );
     if (canary) {
       const planted = { ...trace, header: { ...trace.header, reason: { ...trace.header.reason, why: 'stalls' } } };
       if (!manualProblems(planted).length) problems.push('canary: an automatic report passed as a manual recording');
       lines.push('canary: an automatic report cannot satisfy the manual-capture reason');
-      const missing = { ...trace, header: { ...trace.header, marks: trace.header.marks.filter(([, text]) => !text.startsWith('input ')) } };
+      const missing = {
+        ...trace,
+        header: { ...trace.header, marks: trace.header.marks.filter(([, text]) => !text.startsWith('input ')) },
+      };
       if (!manualProblems(missing).length) problems.push('canary: losing input arrival diagnostics passed');
       lines.push('canary: lost input-arrival diagnostics cannot pass the stopped recording');
     }

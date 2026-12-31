@@ -58,7 +58,8 @@ import { unread } from './unposed';
 import type { RoomId } from '../../../src/data/houses';
 import { coopOpen } from '../../../src/ui/coop';
 
-/** Whether E is the object's he sits by (`usedWhileSat`, #721), none in a commit from before it (an A/B's other side). */
+/** Whether E is the object's he sits by (`usedWhileSat`, #721), none in a
+ * commit from before it (an A/B's other side). */
 const usedWhileSat = (): boolean => (village as { usedWhileSat?: () => boolean }).usedWhileSat?.() ?? false;
 
 /** What `lab sit` takes. */
@@ -73,7 +74,8 @@ export interface SitOptions {
   seats?: string[];
   /** list every frame his skirts jerked as he sat */
   frames?: boolean;
-  /** no pictures: these ways of holding his weapons (`all`, or names) on each seat, `shard` of them (`sitHoldings.ts`) */
+  /** no pictures: these ways of holding his weapons (`all`, or names) on
+   * each seat, `shard` of them (`sitHoldings.ts`) */
   holdings?: string[];
   shard?: string;
   /** with `holdings`, each sit once with each of these tunable values set */
@@ -228,6 +230,7 @@ const FIRE_VIEWS: ViewName[] = ['right', 'back', 'above', 'front', 'top', 'third
 
 const lengthOf = (s: Seat) => Math.hypot(s.bx - s.ax, s.bz - s.az);
 
+/** Seats and approaches exercised by the sitting checks. */
 export const CASES: SeatCase[] = [
   {
     name: 'log', place: 'forest', pick: (seats) => seats.find((s) => lengthOf(s) > 2), hangs: true,
@@ -302,7 +305,11 @@ function stoolOf(seats: readonly Seat[]): Seat | undefined {
 
 /** Whether `seat` is one of the tavern's bar stools (their middles a line along the bar). */
 function isBarStool(seat: Seat): boolean {
-  return lengthOf(seat) < 1e-3 && Math.abs(seat.ax - BAR_STOOL_X) < 0.01 && BAR_STOOLS.some((z) => Math.abs(seat.az - z) < 0.01);
+  return (
+    lengthOf(seat) < 1e-3 &&
+    Math.abs(seat.ax - BAR_STOOL_X) < 0.01 &&
+    BAR_STOOLS.some(z => Math.abs(seat.az - z) < 0.01)
+  );
 }
 
 /** The forest's stone seat with the lowest top. */
@@ -321,7 +328,14 @@ interface Out {
    *  turned in his hand read as held otherwise (each on its own, so a real fault can't pass for it) */
   /** what each canary read; `gripped`: whether a palm gripped anything to turn, sat */
   canary?: {
-    pushed: number; turned: boolean; twisted: number; gripped: boolean; pinned: boolean; askew: boolean; fistOff: boolean; unheld: boolean;
+    pushed: number;
+    turned: boolean;
+    twisted: number;
+    gripped: boolean;
+    pinned: boolean;
+    askew: boolean;
+    fistOff: boolean;
+    unheld: boolean;
   };
 }
 
@@ -397,6 +411,7 @@ interface Read {
  *  for the browser's own clock, and two runs minutes apart pictured the moon's shadows elsewhere on the paving */
 const SIT_HOUR = 16;
 
+/** Follow the hero through sitting down and standing up. */
 export async function sit(lab: Lab, options: SitOptions): Promise<Report> {
   const before = heldHour();
   holdHour(SIT_HOUR);
@@ -414,7 +429,8 @@ async function sitAtHour(lab: Lab, options: SitOptions): Promise<Report> {
   const cases = CASES.filter((c) => !options.seats?.length || options.seats.includes(c.name));
   const unknown = options.seats?.filter((name) => !CASES.some((c) => c.name === name)) ?? [];
   // (asked for a seat it hadn't, it sat nowhere and passed)
-  if (unknown.length) throw new Error(`lab: sit: no seat named ${unknown.join(', ')}: ${CASES.map((c) => c.name).join(', ')}`);
+  if (unknown.length)
+    throw new Error(`lab: sit: no seat named ${unknown.join(', ')}: ${CASES.map(c => c.name).join(', ')}`);
   const fixture = options.fixture ?? {};
   if (options.reach) return (await import('./sitReach')).sitReach(lab, cases, fixture, !!options.canary);
   if (options.round) return (await import('./sitRound')).sitRound(lab, cases, fixture, !!options.canary);
@@ -428,7 +444,13 @@ async function sitAtHour(lab: Lab, options: SitOptions): Promise<Report> {
 /** `--holdings`: each way of holding his weapons on each seat, nothing pictured. */
 async function holdingsOn(lab: Lab, cases: SeatCase[], fixture: Fixture, options: SitOptions): Promise<Report> {
   const { sitHoldings } = await import('./sitHoldings');
-  const asked = { asked: options.holdings!, seats: cases.map((c) => c.name), shard: options.shard, tries: options.tries, fixture };
+  const asked = {
+    asked: options.holdings!,
+    seats: cases.map(c => c.name),
+    shard: options.shard,
+    tries: options.tries,
+    fixture,
+  };
   return sitHoldings(lab, asked, async (seat, held) => {
     const out: Out = { text: [], problems: [], moments: [] };
     await trySeat(lab, cases.find((c) => c.name === seat)!, held, { holdings: options.holdings }, out);
@@ -445,7 +467,16 @@ function whereHeSits(lab: Lab, spot: SeatSpot): SeatSpot {
 
 /** The canary on one seat: his body raised off it as he sits must be caught as sitting on air. */
 async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Promise<Report> {
-  out.canary = { pushed: 0, turned: false, twisted: 0, gripped: false, pinned: false, askew: false, fistOff: false, unheld: false };
+  out.canary = {
+    pushed: 0,
+    turned: false,
+    twisted: 0,
+    gripped: false,
+    pinned: false,
+    askew: false,
+    fistOff: false,
+    unheld: false,
+  };
   // (and his legs let go of in a frame, as the leg IK had them before its blend was mended)
   const mend = legsLetGo(lab);
   try {
@@ -464,7 +495,10 @@ async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Prom
       what: `his body raised ${CANARY_RAISE} m off the seat`,
       caught: out.problems.some((problem) => problem.includes('sat on air')),
     },
-    { what: 'his legs jumping as the sit takes them', caught: out.problems.some((problem) => problem.includes('or a leg')) },
+    {
+      what: 'his legs jumping as the sit takes them',
+      caught: out.problems.some(problem => problem.includes('or a leg')),
+    },
     { what: 'what he holds turned in his hand as he gets up', caught: out.canary.turned },
     { what: 'his right arm held at its stops', caught: out.canary.pinned },
     { what: 'a right hand let go with no left on the handle', caught: out.canary.unheld },
@@ -484,7 +518,10 @@ async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Prom
       what: `what he holds turned slowly in his hand, sat (${out.canary.twisted.toFixed(0)}° read)`,
       caught: out.canary.twisted > IN_HAND_MOST,
     });
-  } else out.text.push('  canaries of what he grips, sat (turned in his hand, off its handle): not run, nothing gripped sat');
+  } else
+    out.text.push(
+      '  canaries of what he grips, sat (turned in his hand, off its handle): not run, nothing gripped sat'
+    );
   for (const canary of canaries) {
     out.text.push(`  canary, ${canary.what}: ${canary.caught ? 'caught' : 'MISSED'}`);
     if (!canary.caught) problems.push(`sit: the canary (${canary.what}) was missed`);
@@ -498,7 +535,9 @@ async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Prom
   }
   const fingers = fingersCanary(lab);
   const fingersCaught = fingers >= FINGERS_UNDER_FROM;
-  out.text.push(`  canary, his left hand under the floor: ${fingersCaught ? 'caught' : 'MISSED'} (${cmOf(fingers)} cm)`);
+  out.text.push(
+    `  canary, his left hand under the floor: ${fingersCaught ? 'caught' : 'MISSED'} (${cmOf(fingers)} cm)`
+  );
   if (!fingersCaught) problems.push('sit: the canary (his fingers in the floor) was missed');
   const sunk = sunkCanary(lab);
   out.text.push(`  canary, him sunk ${cmOf(SUNK_CANARY)} cm in the floor: ${sunk ? 'caught' : 'MISSED'}`);
@@ -565,16 +604,26 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
   const meant = whereHeSits(lab, spot);
   const label = `${c.name} (top ${seatTopAt(seat, spot.x, spot.z).toFixed(2)} m)`;
   const watch: Watch = {
-    carried: new Carried(lab, options.trace), film: new SitFilm(c.name, c.name in LAID_ON ? [c.views[0], 'back', 'third'] : [c.views[0], 'third']), through: null,
-    seat: [new WeaponSeat(seat, (each) => each.model.tip?.parent), new WeaponSeat(seat, bowApart)],
-    shown: 0, pinned: new ArmsPinned(c.name, ARM_LIMITS), fingers: new FingersUnder(), open: { shots: 0, since: OPEN_SHOTS.every },
+    carried: new Carried(lab, options.trace),
+    film: new SitFilm(c.name, c.name in LAID_ON ? [c.views[0], 'back', 'third'] : [c.views[0], 'third']),
+    through: null,
+    seat: [new WeaponSeat(seat, each => each.model.tip?.parent), new WeaponSeat(seat, bowApart)],
+    shown: 0,
+    pinned: new ArmsPinned(c.name, ARM_LIMITS),
+    fingers: new FingersUnder(),
+    open: { shots: 0, since: OPEN_SHOTS.every },
     askew: { frames: 0, most: 0, at: '' },
     fistOff: { frames: 0, most: 0, at: '' },
     regrip: { open: 0, unheld: 0, at: '' },
     fire: new FireClear(seat),
     laid: new LaidStill(),
     aloft: new HeldAloft(),
-    blades: new BladesApart(), clipping: new SitClipping(seat), clipFrame: 0, clipCaught: true, seen: new GearSeen(lab, false), seenCaught: true,
+    blades: new BladesApart(),
+    clipping: new SitClipping(seat),
+    clipFrame: 0,
+    clipCaught: true,
+    seen: new GearSeen(lab, false),
+    seenCaught: true,
     slide: new HaftSlide(),
     jerks: new SitJerks(),
     face: new FaceClear(),
@@ -652,7 +701,11 @@ export function whyUnlit(player: Lab['player'], pointed: Seat): string {
   const seat = sitting.pointedSeat ? 'a seat' : 'no seat';
   const broken = seatStands(pointed) ? '' : ', the seat broken';
   const off = seatMiddle(pointed).setY(player.pos.y).distanceTo(player.pos);
-  return `his sit ${sitting.phase ?? 'over'}, ${seat} under the cursor for ${sitting.pointedFor.toFixed(2)} s, he's ${off.toFixed(1)} m off it${broken}`;
+  return `his sit ${sitting.phase ?? 'over'}, ${seat} under the cursor for ${sitting.pointedFor.toFixed(2)} s, he's ${
+    off.toFixed(1)
+  } m off it${
+    broken
+  }`;
 }
 
 /** Whether the seat is outlined white round its first target. */
@@ -671,12 +724,15 @@ async function sitKey(lab: Lab, c: SeatCase, seat: Seat, out: Out): Promise<void
   lab.aim = seatMiddle(seat);
   const lit = await within(lab, () => seatLit(seat), Math.round(SIT.look * RATE) + LIT_TAKES);
   if (!lit) {
-    out.problems.push(`sit: the ${name} wasn't outlined white ${LIT_TAKES} frames pointed at (${whyUnlit(player, seat)})`);
+    out.problems.push(
+      `sit: the ${name} wasn't outlined white ${LIT_TAKES} frames pointed at (${whyUnlit(player, seat)})`
+    );
     return;
   }
   out.moments.push(await lab.screen(`${name}: pointed at, outlined`));
   await lab.step(1, () => ({ keys: ['e'] }));
-  // (as long as the game holds the press, `SIT.asked`: outlined at once, E came as he settled from the set-up, before he
+  // (as long as the game holds the press, `SIT.asked`: outlined at once, E
+  // came as he settled from the set-up, before he
   // was free to sit)
   const going = await within(lab, () => player.sitting.walking || player.sitting.placed, Math.round(SIT.asked * RATE));
   if (!going) {
@@ -696,7 +752,9 @@ async function sitKey(lab: Lab, c: SeatCase, seat: Seat, out: Out): Promise<void
   if (!rising) out.problems.push(`sit: by the ${name}, E pressed sat didn't get him up`);
   // (no used object in reach leaves E to the sit now: the campfire's floor is left to Play together, #902)
   if (coopOpen()) out.problems.push(`sit: by the ${name}, E to sit or get up opened Play together too`);
-  out.text.push(`    E: sat in ${(sat / RATE).toFixed(1)} s, ${rising ? 'and up again by it' : 'never up again by it'}`);
+  out.text.push(
+    `    E: sat in ${(sat / RATE).toFixed(1)} s, ${rising ? 'and up again by it' : 'never up again by it'}`
+  );
 }
 
 /** Sat within reach of something E uses (`usedWhileSat`, the campfire's Play together, #721: "No way to interact with
@@ -725,8 +783,10 @@ async function usedSat(lab: Lab, name: string, sat: number, out: Out): Promise<v
   const rising = sitLeft(player.sitting.pose) < left;
   if (!rising) out.problems.push(`sit: by the ${name}, a step sat didn't get him up`);
   const used = opened ? 'opened Play together' : 'used what he sits by';
-  out.text.push(`    E: sat in ${(sat / RATE).toFixed(1)} s; sat, E ${used} ${stillSat ? 'and left him sat' : 'and got him up'}, `
-    + `a step ${rising ? 'got him up' : 'never got him up'}`);
+  out.text.push(
+    `    E: sat in ${(sat / RATE).toFixed(1)} s; sat, E ${used} ${stillSat ? 'and left him sat' : 'and got him up'}, ` +
+      `a step ${rising ? 'got him up' : 'never got him up'}`
+  );
 }
 
 /** The over-the-shoulder camera zoomed in all the way: his neck as high on the screen sat as standing. */
@@ -858,7 +918,8 @@ function letGoUnheld(fists: readonly Fist[]): boolean {
   return !left || left.curl < FIST_OPEN || left.off > FIST_OFF_MOST;
 }
 
-/** A hand over hand must have the left on the handle while the right goes round it: planted fists, the read must see it. */
+/** A hand over hand must have the left on the handle while the right goes
+ * round it: planted fists, the read must see it. */
 function unheldCanary(): boolean {
   const right: Fist = { hand: 'right', off: 0, curl: 0 };
   const onIt: Fist = { hand: 'left', off: 0, curl: FIST_OPEN };
@@ -927,7 +988,9 @@ function farEndClose(lab: Lab, name: string): Pictured | null {
   const end = lowest as Vec3;
   end.y = Math.max(end.y, groundHeight(end.x, end.z)) + 0.12;
   const options = { at: end, distance: FAR_END_CLOSE, aboveGround: 0.1, look: 'lit' as const };
-  return withHidden(standsRound, () => lab.picture(`${name}: sat, the far end on the floor`, DEEPEST_VIEWS, [], options));
+  return withHidden(standsRound, () =>
+    lab.picture(`${name}: sat, the far end on the floor`, DEEPEST_VIEWS, [], options)
+  );
 }
 
 /** Whether `object` is part of what's marked as stood on the floor (`userData.stoodOn`). */
@@ -965,12 +1028,14 @@ function judgeWatch(name: string, watch: Watch, out: Out): void {
   if (ringRead) out.text.push(ringRead);
   const byRing = watch.fire.describeRing(name);
   if (byRing) out.problems.push(byRing);
-  if (!watch.fire.caughtRing()) out.problems.push('sit: the canary (what he laid down on the fire\'s stones) was missed');
+  if (!watch.fire.caughtRing())
+    out.problems.push("sit: the canary (what he laid down on the fire's stones) was missed");
   const touchRead = watch.fire.summaryTouch(name);
   if (touchRead) out.text.push(touchRead);
   const touched = watch.fire.describeTouch(name);
   if (touched) out.problems.push(touched);
-  if (!watch.fire.caughtTouch()) out.problems.push('sit: the canary (his weapon low over the fire\'s stones) was missed');
+  if (!watch.fire.caughtTouch())
+    out.problems.push("sit: the canary (his weapon low over the fire's stones) was missed");
   if (!watch.laid.caught()) out.problems.push('sit: the canary (what he laid down stirred) was missed');
   const stirred = watch.laid.describe(name, false);
   if (stirred) out.problems.push(stirred);
@@ -1012,7 +1077,9 @@ function judgeWatch(name: string, watch: Watch, out: Out): void {
   if (beforeFace) out.problems.push(beforeFace);
   if (!watch.face.caughtBefore()) out.problems.push('sit: the canary (a weapon upright before his face) was missed');
   if (regrip.open > 0) {
-    out.text.push(`  by the ${name}, his right hand open on ${regrip.open} frames, ${regrip.unheld} with no left hand on it`);
+    out.text.push(
+      `  by the ${name}, his right hand open on ${regrip.open} frames, ${regrip.unheld} with no left hand on it`
+    );
   }
   if (regrip.unheld > 0) {
     const frames = `${regrip.unheld} frames (${regrip.at})`;
@@ -1020,16 +1087,23 @@ function judgeWatch(name: string, watch: Watch, out: Out): void {
   }
   if (fistOff.frames > 0) {
     const most = cmOf(fistOff.most);
-    out.problems.push(`sit: by the ${name}, a closed fist ${most} cm off its handle on ${fistOff.frames} frames (${fistOff.at})`);
+    out.problems.push(
+      `sit: by the ${name}, a closed fist ${most} cm off its handle on ${fistOff.frames} frames (${fistOff.at})`
+    );
   }
   if (fistPast.frames > 0) {
     const most = cmOf(fistPast.most);
-    out.problems.push(`sit: by the ${name}, a closed fist ${most} cm past its handle's end on ${fistPast.frames} frames (${fistPast.at})`);
+    out.problems.push(
+      `sit: by the ${name}, a closed fist ${most} cm past its handle's end on ${fistPast.frames} frames (` +
+      `${fistPast.at})`
+    );
   }
   const { askew } = watch;
   if (askew.frames > 0) {
     const most = askew.most.toFixed(0);
-    out.problems.push(`sit: by the ${name}, a closed fist off its handle by ${most}° on ${askew.frames} frames (${askew.at})`);
+    out.problems.push(
+      `sit: by the ${name}, a closed fist off its handle by ${most}° on ${askew.frames} frames (${askew.at})`
+    );
   }
   for (const piece of watch.seat) if (piece.depth > 0) out.problems.push(`sit: by the ${name}, ${piece.describe()}`);
   for (const found of watch.carried.findings()) {
@@ -1293,6 +1367,7 @@ async function built(lab: Lab, name: string, done: () => boolean, build: () => u
   }
 }
 
+/** Stage the selected seat for inspection. */
 export async function showPlace(lab: Lab, c: SeatCase, fixture: Fixture): Promise<void> {
   await motionsFetched();
   if (c.place === 'village') {
@@ -1407,7 +1482,10 @@ async function untilSat(lab: Lab, label: string, views: ViewName[], out: Out, wa
       return true;
     }
   }
-  out.problems.push(`sit: idle ${SAT_BY} s by the ${label}, he never sat (${walked ? stageOf(sitting.pose) || 'on his feet' : 'never walked there'})`);
+  out.problems.push(
+    `sit: idle ${SAT_BY} s by the ${label}, he never sat (` +
+    `${walked ? stageOf(sitting.pose) || 'on his feet' : 'never walked there'})`
+  );
   return false;
 }
 

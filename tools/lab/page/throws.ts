@@ -21,6 +21,7 @@ import * as thrownModule from '../../../src/entities/throws';
 import { THROWN, type Thrown } from '../../../src/entities/throws';
 import { holdFor, pressing, skillNamed, type BoundSkill } from './cast';
 
+/** Hero positions for testing throws beyond melee range. */
 export interface ThrowsOptions {
   fixture: Fixture;
   /** plant the faults the checks must catch: a splash far wider than its ring, a vine catching far off its line, and

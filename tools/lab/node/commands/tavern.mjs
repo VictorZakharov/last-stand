@@ -8,49 +8,76 @@ import { labError } from '../errors.mjs';
 
 /** `lab tavern`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the tavern\'s keeper and his ale (`--class`: his tasks run and pictured; talked to by E, the card within '
-    + 'the window and a free beer its first reply; the beer poured and slid across, waiting on the bar, taken up by E and '
-    + 'put down or drunk by its choice, standing still with W held or sat on a bar stool, the mug in his hand and its rim '
-    + 'at his lips at each swallow; the ale\'s health boost through a run; his shirt\'s stripes across its seams; every '
-    + 'mug accounted for every '
-    + 'frame, taken empty, set down, collected, washed, dried and shelved, running out of clean mugs and of all of them; '
-    + 'his planted feet never sliding, his hands never jumping, his body never in a counter, no mug in the air; the '
-    + 'drink through the eyes, the mug in view at every beat; engine pipeline requests on the frames drawn; '
-    + '`--parts eyes,seated,talke,touch,cost,boost,ways,turnback,pickups,broomback,hops,sweepoff,tasks` for focused checks; `--canary` plants regressions; '
-    + 'in co-op `coop --scenarios tavern`; in full in `commands/tavern.md`)',
-  help: "the tavern's keeper and his ale: his tasks, the beer poured, slid across and drunk standing still, every mug "
-    + 'accounted for every frame, his feet, hands and body against the counters, and the drink through the eyes',
+  summary:
+    "the tavern's keeper and his ale (`--class`: his tasks run and pictured; talked to by E, the card within " +
+    'the window and a free beer its first reply; the beer poured and slid across, waiting on the bar, taken up ' +
+    'by E and ' +
+    'put down or drunk by its choice, standing still with W held or sat on a bar stool, the mug in his hand and ' +
+    'its rim ' +
+    "at his lips at each swallow; the ale's health boost through a run; his shirt's stripes across its seams; every " +
+    'mug accounted for every ' +
+    'frame, taken empty, set down, collected, washed, dried and shelved, running out of clean mugs and of all ' +
+    'of them; ' +
+    'his planted feet never sliding, his hands never jumping, his body never in a counter, no mug in the air; the ' +
+    'drink through the eyes, the mug in view at every beat; engine pipeline requests on the frames drawn; ' +
+    '`--parts eyes,seated,talke,touch,cost,boost,ways,turnback,pickups,broomback,hops,sweepoff,tasks` for ' +
+    'focused checks; `--canary` plants regressions; ' +
+    'in co-op `coop --scenarios tavern`; in full in `commands/tavern.md`)',
+  help:
+    "the tavern's keeper and his ale: his tasks, the beer poured, slid across and drunk standing still, every mug " +
+    'accounted for every frame, his feet, hands and body against the counters, and the drink through the eyes',
   options: {
     film: {
       kind: 'list',
       choices: ['aisle', 'barWipe', 'carry', 'chores', 'turn', 'sweepOff', 'sidle', 'bottles', 'setOff',
         'poker', 'takeBroom', 'putBroom', 'takeMug', 'shelveMug', 'slideMug', 'tableMug', 'gap', 'eyesDrink'],
       usage: 'a,b',
-      help: 'record each named move as a normal-speed MP4 (ffmpeg): a wipe, a long-table pickup, turns, his sweep broken '
-        + 'off, his step along the bar, the bottles looked over, a walk begun, the poker put back, and the hero\'s ale '
-        + 'through his eyes. chores shows the spills, broom and poker close up',
+      help:
+        'record each named move as a normal-speed MP4 (ffmpeg): a wipe, a long-table pickup, turns, his sweep broken ' +
+        "off, his step along the bar, the bottles looked over, a walk begun, the poker put back, and the hero's ale " +
+        'through his eyes. chores shows the spills, broom and poker close up',
     },
     finest: { kind: 'switch', help: 'with --film: him in his finest, as close to on High' },
     canary: { kind: 'switch', help: 'the ale made a cast he may walk through, which must be caught' },
-    looks: { kind: 'switch', help: 'the keeper pictured from the angles of Kenneth\'s round 3 alone (page/keeperLooks.ts)' },
+    looks: {
+      kind: 'switch',
+      help: "the keeper pictured from the angles of Kenneth's round 3 alone (page/keeperLooks.ts)",
+    },
     moments: {
       kind: 'list',
       usage: 'a,b',
       choices: ['chores', 'barWipe', 'furniture', 'carry', 'quiet', 'barCall', 'turn', 'barWipeAbove', 'heroDrink'],
-      help: 'with --looks: only these moments, as the player sees them (page/keeperMoments.ts): his broom, rag, cask and '
-        + 'mugs and the hero\'s put-down (chores; with --canary, as they were before Kenneth\'s notes), the bar wiped '
-        + 'with the hero at it and from above, by the furniture, a mug carried, his quiet tasks, the bar\'s call, his '
-        + 'turn beside the old one, the hero sat with a mug and walking as he drinks',
+      help:
+        'with --looks: only these moments, as the player sees them (page/keeperMoments.ts): his broom, rag, cask and ' +
+        "mugs and the hero's put-down (chores; with --canary, as they were before Kenneth's notes), the bar wiped " +
+        "with the hero at it and from above, by the furniture, a mug carried, his quiet tasks, the bar's call, his " +
+        'turn beside the old one, the hero sat with a mug and walking as he drinks',
     },
     parts: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['eyes', 'seated', 'talke', 'touch', 'cost', 'boost', 'ways', 'turnback', 'pickups', 'broomback', 'hops', 'sweepoff', 'tasks'],
-      help: 'run only the named checks: first-person or seated drinking, touch buttons, room costs, ale in a run, or '
-        + 'his walks with a hero in his way (his gait, hands and the furniture read as in his day), or him called back '
-        + 'as he walks, or a dirty mug taken up at every spot round every table, his body read against every bench and '
-        + 'stool, or short walks and pivots (hops), or his sweep called off at six moments (sweepoff), or E on him with '
-        + 'a mug in hand (talke)',
+      choices: [
+        'eyes',
+        'seated',
+        'talke',
+        'touch',
+        'cost',
+        'boost',
+        'ways',
+        'turnback',
+        'pickups',
+        'broomback',
+        'hops',
+        'sweepoff',
+        'tasks',
+      ],
+      help:
+        'run only the named checks: first-person or seated drinking, touch buttons, room costs, ale in a run, or ' +
+        'his walks with a hero in his way (his gait, hands and the furniture read as in his day), or him called back ' +
+        'as he walks, or a dirty mug taken up at every spot round every table, his body read against every bench and ' +
+        'stool, or short walks and pivots (hops), or his sweep called off at six moments (sweepoff), or E on ' +
+        'him with ' +
+        'a mug in hand (talke)',
     },
     scenarios: {
       kind: 'list',
@@ -68,7 +95,8 @@ export default {
   check({ parts, looks, moments, canary, scenarios, film, finest }) {
     if (finest && !film) throw labError('tavern: --finest is how he is filmed: give --film');
     if (film && (parts || looks || canary)) throw labError('tavern: --film runs on its own');
-    if (scenarios && !parts?.includes('pickups')) throw labError('tavern: --scenarios names pickups\' spots: give --parts pickups');
+    if (scenarios && !parts?.includes('pickups'))
+      throw labError("tavern: --scenarios names pickups' spots: give --parts pickups");
     if (parts && (looks || moments)) throw labError('tavern: --parts cannot be combined with --looks or --moments');
     if (moments && !looks) throw labError('tavern: --moments names moments to picture: give --looks');
     if (parts?.includes('cost') && canary) throw labError('tavern: the cost check has no separate canary');
@@ -83,7 +111,9 @@ export default {
     if (options.film) {
       const dir = session.outFor('tavern');
       mkdirSync(dir, { recursive: true });
-      return results.flatMap(([side, report]) => report.films.map((film) => `${side.name}: ${written(side, film, dir)}`)).join('\n');
+      return results
+        .flatMap(([side, report]) => report.films.map(film => `${side.name}: ${written(side, film, dir)}`))
+        .join('\n');
     }
     return textWithMoments(results, session.outFor('tavern'), session.browser);
   },

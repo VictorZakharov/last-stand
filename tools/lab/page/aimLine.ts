@@ -13,6 +13,7 @@ import { G } from '../../../src/state';
 import { distanceToSegment, litBetween, type Point } from './sweptArea';
 import { drawnBytes, withoutBloom, type Screen } from './trail';
 
+/** Shot setup for checking the visible aim line. */
 export interface AimLineOptions {
   fixture: Fixture;
   views: ViewMode[];

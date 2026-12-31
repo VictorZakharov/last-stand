@@ -1,6 +1,9 @@
-// `lab decor`'s new furniture of the house of records (Kenneth's: "a round table", "a bookshelf with no books to put items
-// on", "items placeable on top of stacks of books"): the open shelf's books stand on every half-board with nothing on it and
-// are cleared from each with a piece (never reaching into it); the small round table under the board of bests is reached
+// `lab decor`'s new furniture of the house of records (Kenneth's: "a round
+// table", "a bookshelf with no books to put items
+// on", "items placeable on top of stacks of books"): the open shelf's books
+// stand on every half-board with nothing on it and
+// are cleared from each with a piece (never reaching into it); the small
+// round table under the board of bests is reached
 // on foot from the door (`decorWalk.ts`); and the table, the shelf and the stacks are dressed with pieces and pictured,
 // bare and dressed. `--canary` leaves the books standing under a piece and rings the table's place round with posts.
 import { Box3, Mesh, Node, boundsOf } from './sceneApi.ts';
@@ -11,7 +14,8 @@ import { shelfBooks } from '../../../src/world/homeFurniture';
 import { SETTLE, type Findings } from './decorStand';
 import { placesReached } from './decorWalk';
 
-/** pieces put out on the new furniture: a grand one on the round table, on three of the shelf's six half-boards, on each
+/** pieces put out on the new furniture: a grand one on the round table, on
+ * three of the shelf's six half-boards, on each
  *  stack of ledgers */
 export const OUT: ReadonlyMap<SpotId, DecorId> = new Map<SpotId, DecorId>([
   ['table-centre', 'globe'], ['shelf-1', 'inkwellSet'], ['shelf-3', 'ring'], ['shelf-4', 'sapphireRing'],
@@ -55,7 +59,9 @@ export function shelfRead(f: Findings, canary: boolean): void {
     }
   }
   if (canary) shelfBooks('shelf-1')!.visible = false;
-  f.lines.push(`the open shelf: ${bare} half-boards bare with books standing, ${cleared} with a piece and the books cleared`);
+  f.lines.push(
+    `the open shelf: ${bare} half-boards bare with books standing, ${cleared} with a piece and the books cleared`
+  );
   showHomeDecor(new Map());
   const stripped = spots.filter((spot) => !shelfBooks(spot)?.visible).length;
   if (stripped) f.problems.push(`${stripped} half-boards have no books with nothing on them`);

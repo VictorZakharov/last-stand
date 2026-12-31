@@ -84,7 +84,8 @@ function problemsOf(canary: boolean, agree: boolean): string[] {
   const hung = [...POSE_APART_CHECK.hangs].sort((a, b) => a - b)[POSE_APART_CHECK.hangs.length >> 1] ?? 0;
   if (hung > HANGS_MOST) problems.push(`what hangs of his clothes is ${hung.toFixed(0)} mm apart at the middle pose`);
   if (canary && agree) problems.push('the canary went unseen');
-  if (!canary && !agree) problems.push(`the worker's poses differ from the page's by ${worst.toExponential(2)} (${where})`);
+  if (!canary && !agree)
+    problems.push(`the worker's poses differ from the page's by ${worst.toExponential(2)} (${where})`);
   return problems;
 }
 
@@ -121,6 +122,7 @@ export async function poseCheck(lab: Lab, options: PoseCheckOptions): Promise<Re
   }
   lines.push(`posing: ${(workerMs / Math.max(1, compared)).toFixed(3)} ms a pose in the worker (its own clock)`);
   if (errors.length) lines.push(`worker errors: ${errors.length}, the first: ${errors[0]}`);
-  if (options.canary) lines.push(`canary, frame ${CANARY_FRAME}'s pose back moved by 0.01: ${agree ? 'MISSED' : 'caught'}`);
+  if (options.canary)
+    lines.push(`canary, frame ${CANARY_FRAME}'s pose back moved by 0.01: ${agree ? 'MISSED' : 'caught'}`);
   return { text: lines.join('\n'), problems: problemsOf(Boolean(options.canary), agree) };
 }

@@ -18,6 +18,7 @@ const AMONG: [number, number] = [ARRIVE.x, FIRST_ROW + 2.2];
 /** the most frames walked */
 const MOST_FRAMES = 1200;
 
+/** Targets reached and frames spent walking the chair field. */
 export interface Walked { reached: number; frames: number; by: string }
 
 /** The hero walked from where he arrives with `key` held (w: into the field, s: away), till he's past

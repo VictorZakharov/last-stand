@@ -2,7 +2,8 @@
 // From play: "move training checklist to the right below minimap, and yes, we need a minimap in wardenhollow too".
 // It reads what the page shows: the minimap's canvas (the hero's arrow where the hero is, as the camera has it turned,
 // at two spots) and the boxes of the minimap and the tracker; out on the square and in the yard, with the bottom bar in
-// the yard alone, and beside the inventory's panel or put away with it, never over it; the camera turned, each house walked into drawn upright on the
+// the yard alone, and beside the inventory's panel or put away with it, never over it; the
+// camera turned, each house walked into drawn upright on the
 // canvas, its roof to the top (from play: "lets always orient icons north, house icons I mean"). Its canary reads the
 // arrow half a turn off, sets the tracker over the minimap (where the engine draws it: `kitPlant.ts`) and reads the
 // houses as turned with the camera, and names each of the three that went unseen.

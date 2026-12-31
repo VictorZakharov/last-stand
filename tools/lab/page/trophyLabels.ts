@@ -265,7 +265,9 @@ type QuestDataModule = {
   PARCHMENTS: readonly { id: string }[];
   HOLLIS_QUEST: { rewardItem: string };
 };
-const QUESTDATA = Object.values(import.meta.glob<QuestDataModule>('../../../src/data/quests/hollis.ts', { eager: true }))[0];
+const QUESTDATA = Object.values(
+  import.meta.glob<QuestDataModule>('../../../src/data/quests/hollis.ts', { eager: true })
+)[0];
 
 /** the hunt's keeping as the profile keeps it */
 interface HuntKept { started: boolean; collected: string[]; done: boolean }
@@ -354,10 +356,12 @@ function cardTextProblems(boss: string, html: string): string[] {
   const own = [def.name, ...(def.shares ? [ENEMIES[def.shares as keyof typeof ENEMIES].name] : [])];
   if (card.boss !== boss) problems.push(`${boss}'s card is marked for "${card.boss}"`);
   if (card.name !== (def.pair ?? def.name)) problems.push(`${boss}'s card is titled "${card.name}"`);
-  if (!card.foot.includes(trophy?.name ?? '?')) problems.push(`${boss}'s card's foot doesn't name its trophy: "${card.foot}"`);
+  if (!card.foot.includes(trophy?.name ?? '?'))
+    problems.push(`${boss}'s card's foot doesn't name its trophy: "${card.foot}"`);
   // (a pair's card names each of the pair: Slab's note alone is of Slab alone)
   if (def.pair) {
-    for (const name of own) if (!card.text.includes(name)) problems.push(`${boss}'s card's words never name ${name}: "${card.text}"`);
+    for (const name of own)
+      if (!card.text.includes(name)) problems.push(`${boss}'s card's words never name ${name}: "${card.text}"`);
   }
   // (its description is its own foe's words: its note's, or the trophy's own card's, never another's)
   const note = FOE_NOTES[boss as keyof typeof FOE_NOTES];

@@ -36,18 +36,22 @@ import * as scrolledOut from '../../../src/ui/kit/scrolledOut';
 
 /** the problems its canaries must raise */
 export const AHEAD_CANARY = { name: 'after it was opened', what: "What's new worked out only once its tab showed" };
+/** Fault that makes a tab change invalidate the entire menu. */
 export const FOLLOWS_CANARY = {
   name: 'nodes followed as its tab',
   what: "a class of the menu's own that no rule switches put on with the tab, the menu followed whole",
 };
+/** Fault that defers news layout until the menu opens on that tab. */
 export const OPENED_CANARY = {
   name: 'after the menu opened on it',
   what: "What's new worked out only once the menu showed, closed on its tab",
 };
+/** Fault that keeps distant news entries painted. */
 export const HOLDS_CANARY = {
   name: 'lines held far out of its view',
   what: "every line of What's new kept painted, however far out of its view",
 };
+/** Fault that retains line breaks from an earlier width. */
 export const BROKEN_CANARY = {
   name: 'broken for another width',
   what: "What's new's far lines left as they were first broken",

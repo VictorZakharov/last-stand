@@ -6,6 +6,7 @@ const BOOT_WAIT = 240_000;
 /** how often a wait looks again (ms) */
 export const POLL = 250;
 
+/** Yield for the given milliseconds while the service worker runs. */
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The cache the page's worker serves (run in the page): its answer to 'cache', null with no worker. */

@@ -137,7 +137,10 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
         cpu.push(timed.upd + timed.rnd);
         village.push(timed.stages.village ?? 0);
       }
-      if (row < 0 && elapsed > longest) { longest = elapsed; slowFrame = frame; }
+      if (row < 0 && elapsed > longest) {
+        longest = elapsed;
+        slowFrame = frame;
+      }
       const seen = heroesStanding().filter(p => p.obj.visible && p.obj.parent);
       for (const hero of seen) {
         const id = hero.cls.id;
@@ -167,7 +170,12 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
       const arrival = first.get(expected[0]);
       if (options.film && arrival !== undefined && (frame - arrival) % 2 === 0) {
         const shot = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
-        const tile = { view: 'screen', png: shot.toDataURL('image/jpeg', 0.93), width: shot.width, height: shot.height };
+        const tile = {
+          view: 'screen',
+          png: shot.toDataURL('image/jpeg', 0.93),
+          width: shot.width,
+          height: shot.height,
+        };
         moments.push({ label: `dais-${frame}`, tiles: [tile], notes: [] });
       }
       if (row >= 0) {
@@ -191,8 +199,11 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
       if ((high - low > 0.03) !== options.canary) problems.push(`${key} ankle travel`);
     }
     for (const [id, up] of highest) {
-      lines.push(`${id} first visible frame ${first.get(id)}, highest ankle above rest ${(up * 100).toFixed(1)} cm`);
-      if ((up > 0.1) !== options.canary) problems.push(`${id}: ${options.canary ? 'missed the lift' : 'lifted a foot'}`);
+      lines.push(
+        `${id} first visible frame ${first.get(id)}, highest ankle above rest ${(up * 100).toFixed(1)} cm`
+      );
+      if (up > 0.1 !== options.canary)
+        problems.push(`${id}: ${options.canary ? 'missed the lift' : 'lifted a foot'}`);
     }
     return { text: lines.join('\n'), moments, problems };
   } finally {

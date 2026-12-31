@@ -13,13 +13,18 @@ function node(name, parent = null, mesh = null) {
 }
 
 /** A geometry of `triangles` triangles, indexed. */
-const geometry = (triangles) => ({ index: { count: triangles * 3 }, attributes: { position: { count: triangles * 3 } } });
+const geometry = triangles => ({
+  index: { count: triangles * 3 },
+  attributes: { position: { count: triangles * 3 } },
+});
 
 function scene() {
   const world = node('world');
   const village = node('village', world);
   const roof = node('roof', village, { geometry: geometry(100), castShadow: true });
-  const grass = node('meadow grass 1', village, { geometry: { ...geometry(2), isInstancedGeometry: true, instanceCount: 50 } });
+  const grass = node('meadow grass 1', village, {
+    geometry: { ...geometry(2), isInstancedGeometry: true, instanceCount: 50 },
+  });
   const trees = node('trees', village, { geometry: geometry(10), isInstancedMesh: true, count: 4 });
   const arms = node('arms', world, { geometry: geometry(7), layers: { mask: 2 } });
   return { world, village, roof, grass, trees, arms };

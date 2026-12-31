@@ -80,7 +80,8 @@ function heroProblems(before: ListedSkill[]): string[] {
       hero.bind(key as SkillKey, own.impl);
       reloadSaved();
       const loaded = hero.skillAt(key as SkillKey)?.def.impl;
-      if (loaded !== own.impl) problems.push(`${hero.cls.id}: ${own.impl} bound to ${key} loaded ${loaded ?? 'nothing'}`);
+      if (loaded !== own.impl)
+        problems.push(`${hero.cls.id}: ${own.impl} bound to ${key} loaded ${loaded ?? 'nothing'}`);
     }
   } finally {
     hero.loadout = kept;
@@ -133,8 +134,13 @@ export function skillsKept(options: SkillsKeptOptions): Report {
   } finally {
     planted?.putBack();
   }
-  const counts = Object.entries(options.classes).map(([id, skills]) => `${id} ${skills.length}`).join(', ');
-  const lines = [`skills at ${options.against}: ${counts}; ${G.player.cls.id}'s bound, saved and loaded again`, ...said];
+  const counts = Object.entries(options.classes)
+    .map(([id, skills]) => `${id} ${skills.length}`)
+    .join(', ');
+  const lines = [
+    `skills at ${options.against}: ${counts}; ${G.player.cls.id}'s bound, saved and loaded again`,
+    ...said,
+  ];
   if (!planted) return { text: lines.join('\n'), problems };
   const caught = problems.some((problem) => problem.includes(`${planted.impl} is gone`));
   lines.push(`canary: ${planted.impl} taken out ${caught ? 'caught' : 'missed'}`);

@@ -41,7 +41,8 @@ const STATE: Steps = {
       await lab.step(18);
       const back = sealSize(first);
       found.lines.push('  Guide seal width on hover, px: ' + [rest, rising, lit, back].join(' → '));
-      if (!rest || lit <= rest || Math.abs(back - rest) > .5) found.problems.push('Guide hover did not lift and return');
+      if (!rest || lit <= rest || Math.abs(back - rest) > 0.5)
+        found.problems.push('Guide hover did not lift and return');
       if (!(rest < rising && rising < lit)) found.problems.push(skipped.name);
     } finally {
       await lab.reduceMotion(true);

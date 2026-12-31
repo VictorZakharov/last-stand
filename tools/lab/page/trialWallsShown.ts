@@ -140,7 +140,8 @@ export function wallsLine(shown: WallsShown): string {
     ? `, the first at (${[first.at.x, first.at.y, first.at.z].map((v) => v.toFixed(1)).join(', ')}), `
       + `${first.screen.join(', ')} on screen`
     : '';
-  return `the tunnel's walls within ${NEAR} m of him: ${shown.black} of ${shown.read} pixels read black (${share}%)${where}`;
+  return `the tunnel's walls within ${NEAR} m of him: ${shown.black} of ${shown.read} pixels read black (${share}%)` +
+    `${where}`;
 }
 
 /** What's wrong in it, or null. */

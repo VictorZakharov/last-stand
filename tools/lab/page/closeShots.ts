@@ -89,7 +89,11 @@ export async function closeShots(lab: Lab, canary: boolean): Promise<Report> {
 }
 
 /** Read the laser's biggest one-frame jumps during a slow sweep across the nocked arrow. */
-async function sweepCloseGround(lab: Lab, ground: Vec3, view: ViewMode): Promise<{ start: number; end: number; target: number }> {
+async function sweepCloseGround(
+  lab: Lab,
+  ground: Vec3,
+  view: ViewMode
+): Promise<{ start: number; end: number; target: number }> {
   const held = (frame: number) => {
     if (view !== 'top') return { aim: ground, look: [0, 1] as [number, number], m0: true };
     const point = ground.clone();
@@ -105,8 +109,10 @@ async function sweepCloseGround(lab: Lab, ground: Vec3, view: ViewMode): Promise
   });
   let start = 0, end = 0, target = 0;
   for (let i = 1; i < trace.length; i++) {
-    const prev = trace[i - 1], now = trace[i];
-    if (!prev.start || !now.start || !prev.end || !now.end) throw new Error('the laser did not stay visible during the sweep');
+    const prev = trace[i - 1],
+      now = trace[i];
+    if (!prev.start || !now.start || !prev.end || !now.end)
+      throw new Error('the laser did not stay visible during the sweep');
     start = Math.max(start, prev.start.distanceTo(now.start));
     end = Math.max(end, prev.end.distanceTo(now.end));
     target = Math.max(target, prev.target.distanceTo(now.target));
@@ -136,13 +142,28 @@ async function sweepOffFoe(lab: Lab, fixture: ShotsOptions['fixture'], view: Vie
     hit: laserPaths()[0]?.end ?? null,
     easing: hero.bowAimHandoff,
   });
-  const trace = [read(), ...await lab.step(145, (frame) => ({
-    aim: body, look: frame < 115 ? [1.8, 0.25] : [0, 0], m0: true,
-  }), read)];
-  const slip = trace.findIndex((sample, i) => i > 0 && trace[i - 1].acquired && !sample.acquired && sample.raw.y < 0.02);
+  const trace = [
+    read(),
+    ...(await lab.step(
+      145,
+      frame => ({
+        aim: body,
+        look: frame < 115 ? [1.8, 0.25] : [0, 0],
+        m0: true,
+      }),
+      read
+    )),
+  ];
+  const slip = trace.findIndex(
+    (sample, i) => i > 0 && trace[i - 1].acquired && !sample.acquired && sample.raw.y < 0.02
+  );
   const last = trace.at(-1)!;
-  if (slip < 0 || last.acquired) throw new Error(`${view}: the transition fixture never moved from the Voidling to the floor`);
-  let aimJump = 0, endJump = 0, rawJump = 0, endFrame = 0;
+  if (slip < 0 || last.acquired)
+    throw new Error(`${view}: the transition fixture never moved from the Voidling to the floor`);
+  let aimJump = 0,
+    endJump = 0,
+    rawJump = 0,
+    endFrame = 0;
   for (let i = slip; i < trace.length; i++) {
     const prev = trace[i - 1], now = trace[i];
     aimJump = Math.max(aimJump, prev.aim.distanceTo(now.aim));
@@ -150,7 +171,10 @@ async function sweepOffFoe(lab: Lab, fixture: ShotsOptions['fixture'], view: Vie
     // Re-entering the silhouette can hide a section immediately. This check follows the beam as it leaves.
     if (!now.acquired) {
       const endStep = prev.end && now.end ? prev.end.distanceTo(now.end) : Infinity;
-      if (endStep > endJump) { endJump = endStep; endFrame = i; }
+      if (endStep > endJump) {
+        endJump = endStep;
+        endFrame = i;
+      }
     }
   }
   const problems: string[] = [];
@@ -158,15 +182,22 @@ async function sweepOffFoe(lab: Lab, fixture: ShotsOptions['fixture'], view: Vie
   if (rawJump < 0.25) problems.push(`${view}: the transition never exercised a substantial raw aim jump`);
   if (aimJump > 0.16) problems.push(`${view}: the bow aim jumped across the Voidling's silhouette`);
   if (endJump > 0.16) {
-    const a = trace[endFrame - 1], b = trace[endFrame];
-    const m = (sample: typeof a) => `${sample.acquired ? 'foe' : 'floor'}/${sample.easing ? 'easing' : 'live'}/${sample.hit ? 'hit' : 'growing'}/${sample.origin && sample.end ? sample.origin.distanceTo(sample.end).toFixed(3) : '-'} m`;
-    problems.push(`${view}: the laser endpoint jumped at frame ${endFrame}: ${m(a)} to ${m(b)}, start moved ${a.origin && b.origin ? a.origin.distanceTo(b.origin).toFixed(3) : '-'} m`);
+    const a = trace[endFrame - 1],
+      b = trace[endFrame];
+    const m = (sample: typeof a) =>
+      `${sample.acquired ? 'foe' : 'floor'}/${sample.easing ? 'easing' : 'live'}/${sample.hit ? 'hit' : 'growing'}/` +
+      `${sample.origin && sample.end ? sample.origin.distanceTo(sample.end).toFixed(3) : '-'} m`;
+    problems.push(
+      `${view}: the laser endpoint jumped at frame ${endFrame}: ${m(a)} to ${m(b)}, start moved ` +
+      `${a.origin && b.origin ? a.origin.distanceTo(b.origin).toFixed(3) : '-'} m`
+    );
   }
   // Even with the crosshair on the floor, parallax can put the Voidling in the arrow's way.
   if (settled > 0.025 || !last.hit) problems.push(`${view}: the aim or hit dot did not settle`);
   await lab.step(1, () => ({ aim: body }));
   return {
-    text: `${view} Voidling to floor (frame ${slip}): largest raw aim ${rawJump.toFixed(3)}, bow aim ${aimJump.toFixed(3)}, laser end ${endJump.toFixed(3)} m/frame, settled ${settled.toFixed(3)} m off`,
+    text: `${view} Voidling to floor (frame ${slip}): largest raw aim ${rawJump.toFixed(3)}, bow aim ` +
+      `${aimJump.toFixed(3)}, laser end ${endJump.toFixed(3)} m/frame, settled ${settled.toFixed(3)} m off`,
     problems,
   };
 }
@@ -200,14 +231,18 @@ async function holdThroughAttack(lab: Lab, fixture: ShotsOptions['fixture'], vie
     };
   };
   try {
-    const trace = [read(), ...await lab.step(150, () => ({ m0: true }), read)];
-    if (!strikes || !trace.some((sample) => sample.attack)) throw new Error(view + ': the Voidling never landed an attack');
+    const trace = [read(), ...(await lab.step(150, () => ({ m0: true }), read))];
+    if (!strikes || !trace.some(sample => sample.attack))
+      throw new Error(view + ': the Voidling never landed an attack');
     const peak = (key: 'raw' | 'aim' | 'origin' | 'end') => {
       let distance = 0, frame = 0;
       for (let i = 1; i < trace.length; i++) {
         const from = trace[i - 1][key], to = trace[i][key];
         const step = from && to ? from.distanceTo(to) : Infinity;
-        if (step > distance) { distance = step; frame = i; }
+        if (step > distance) {
+          distance = step;
+          frame = i;
+        }
       }
       return { distance, frame };
     };
@@ -228,10 +263,30 @@ async function holdThroughAttack(lab: Lab, fixture: ShotsOptions['fixture'], vie
     const damage = life - foe.life;
     if (damage <= 0) problems.push(view + ': the arrow loosed after the attacks missed the Voidling');
     return {
-      text: view + ' Voidling attack: ' + strikes + ' hits, reticle on foe ' + trace.filter((sample) => sample.seen).length + '/' + trace.length
-        + ', raw aim ' + peak('raw').distance.toFixed(3) + ', bow aim ' + aim.distance.toFixed(3)
-        + ', laser start ' + start.distance.toFixed(3) + ', end ' + end.distance.toFixed(3) + ' m/frame at ' + end.frame
-        + ' (' + describe(a) + ' → ' + describe(b) + '), damage ' + Math.round(damage),
+      text:
+        view +
+        ' Voidling attack: ' +
+        strikes +
+        ' hits, reticle on foe ' +
+        trace.filter(sample => sample.seen).length +
+        '/' +
+        trace.length +
+        ', raw aim ' +
+        peak('raw').distance.toFixed(3) +
+        ', bow aim ' +
+        aim.distance.toFixed(3) +
+        ', laser start ' +
+        start.distance.toFixed(3) +
+        ', end ' +
+        end.distance.toFixed(3) +
+        ' m/frame at ' +
+        end.frame +
+        ' (' +
+        describe(a) +
+        ' → ' +
+        describe(b) +
+        '), damage ' +
+        Math.round(damage),
       problems,
     };
   } finally {
@@ -274,14 +329,18 @@ export async function pointBlankShots(lab: Lab, options: ShotsOptions): Promise<
       lines.push(`${view} ${kind} hold: start ${startJump.toFixed(3)}, end ${endJump.toFixed(3)}, `
         + `aim ${aimJump.toFixed(3)} m/frame, ${acquired}/${bodyTrace.length} ray on foe`);
       if (acquired !== bodyTrace.length) problems.push(`${view} ${kind}: aim left the foe during the steady hold`);
-      if (startJump > 0.12 || endJump > 0.12) problems.push(`${view} ${kind}: the laser jumped while held on the same foe`);
+      if (startJump > 0.12 || endJump > 0.12)
+        problems.push(`${view} ${kind}: the laser jumped while held on the same foe`);
       const aimed = input.foe === foe;
       const endpoint = laserPaths()[0]?.end?.distanceTo(body) ?? Infinity;
       if (options.canary) foe.invulnerable = true;
       await lab.step(LAND_FRAMES, () => letGo(body));
       const damage = LIFE - foe.life;
       const scene = `${view} ${kind} at ${distance.toFixed(2)} m`;
-      lines.push(`${scene}: ray ${aimed ? 'acquired' : 'missed'}, preview ${endpoint.toFixed(2)} m off, damage ${damage.toFixed(0)}`);
+      lines.push(
+        `${scene}: ray ${aimed ? 'acquired' : 'missed'}, preview ${endpoint.toFixed(2)} m off, damage ` +
+        `${damage.toFixed(0)}`
+      );
       if (!aimed) problems.push(`${scene}: the real aim ray never acquired the small foe`);
       if (endpoint > 0.45) problems.push(`${scene}: the bow preview passed the small foe`);
       if (damage <= 0 && !options.canary) problems.push(`${scene}: the released arrow missed`);
@@ -302,12 +361,20 @@ export async function pointBlankShots(lab: Lab, options: ShotsOptions): Promise<
     const endpoint = path?.end?.distanceTo(ground) ?? Infinity;
     const far = Math.hypot(input.ground.x - ground.x, input.ground.z - ground.z);
     const rise = path?.end && path.pts.length ? path.pts[0].y - path.end.y : 0;
-    lines.push(`${view} ground at 0.85 m: ray ${far.toFixed(2)} m off, preview ${endpoint.toFixed(2)} m off, ${rise.toFixed(2)} m down`);
+    lines.push(
+      `${view} ground at 0.85 m: ray ${far.toFixed(2)} m off, preview ${endpoint.toFixed(2)} m off, ` +
+      `${rise.toFixed(2)} m down`
+    );
     if (input.foe || far > 0.07) problems.push(`${view}: the real aim ray did not reach the nearby ground`);
-    if (endpoint > 0.2 || rise < 0.65) problems.push(`${view}: the bow preview could not shoot down to the nearby ground`);
+    if (endpoint > 0.2 || rise < 0.65)
+      problems.push(`${view}: the bow preview could not shoot down to the nearby ground`);
     const sweep = await sweepCloseGround(lab, ground, view);
-    lines.push(`${view} slow ground sweep: laser start ${sweep.start.toFixed(3)}, end ${sweep.end.toFixed(3)}, aim ${sweep.target.toFixed(3)} m/frame`);
-    if (sweep.start > 0.12 || sweep.end > 0.12) problems.push(`${view}: the laser jumped during the slow ground sweep`);
+    lines.push(
+      `${view} slow ground sweep: laser start ${sweep.start.toFixed(3)}, end ${sweep.end.toFixed(3)}, aim ` +
+      `${sweep.target.toFixed(3)} m/frame`
+    );
+    if (sweep.start > 0.12 || sweep.end > 0.12)
+      problems.push(`${view}: the laser jumped during the slow ground sweep`);
     await lab.step(LAND_FRAMES, () => letGo(ground));
   }
   for (const view of options.views) {

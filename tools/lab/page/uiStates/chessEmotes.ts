@@ -152,7 +152,10 @@ const STATE: Steps = {
       for (let i = 0; i < (preview ? 110 : 65); i++) {
         await lab.step(4);
         const gliding = cameraGliding(performance.now());
-        if (!preview && (gliding || G.camera.position.distanceTo(seat) > .001 || G.camera.quaternion.angleTo(facing) > .001)) {
+        if (
+          !preview &&
+          (gliding || G.camera.position.distanceTo(seat) > 0.001 || G.camera.quaternion.angleTo(facing) > 0.001)
+        ) {
           throw new Error(id + ' moved the camera');
         }
         if (preview && i === 16 && !gliding) throw new Error(id + ' rushed the preview');
@@ -172,11 +175,23 @@ const STATE: Steps = {
           min = Math.min(min, angle());
           max = Math.max(max, angle());
         }
-        const pose = id === 'think' ? r.distanceTo(joints.head.getWorldPosition(new Vec3())) < 0.24 && l.y < neck.y
-          : id === 'nod' ? max - min > 0.3
-          : id === 'shake' ? max - min > 0.85
-          : id === 'clap' ? l.distanceTo(r) < 0.14 : r.y > neck.y && (id === 'wave' || l.y > neck.y);
-        if (!seen && (preview || i > 3) && pose && emotePlaying() === id && el(preview ? '[data-view="room"]' : '[data-view="seat"]').classList.contains('on')) {
+        const pose =
+          id === 'think'
+            ? r.distanceTo(joints.head.getWorldPosition(new Vec3())) < 0.24 && l.y < neck.y
+            : id === 'nod'
+              ? max - min > 0.3
+              : id === 'shake'
+                ? max - min > 0.85
+                : id === 'clap'
+                  ? l.distanceTo(r) < 0.14
+                  : r.y > neck.y && (id === 'wave' || l.y > neck.y);
+        if (
+          !seen &&
+          (preview || i > 3) &&
+          pose &&
+          emotePlaying() === id &&
+          el(preview ? '[data-view="room"]' : '[data-view="seat"]').classList.contains('on')
+        ) {
           if (preview) {
             if (innerWidth / innerHeight > 1.6 && G.camera.fov > 62) throw Error('Wide reaction lens ' + G.camera.fov);
             const board = boardWorld(), far = board.clone().multiplyScalar(2).sub(neck).setY(neck.y);
@@ -185,8 +200,10 @@ const STATE: Steps = {
             const height = innerWidth > innerHeight ? innerHeight : box.top;
             for (const [p, lo, hi] of [[neck, .04, .36], [board, .35, .65], [far, .64, .96]] as const) {
               const q = p.clone().project(G.camera);
-              const x = (1 + q.x) * innerWidth / (2 * width), y = (1 - q.y) * innerHeight / (2 * height);
-              if (x < lo || x > hi || y < 0 || y > 1) throw Error(id + ' framing at ' + x + ', ' + y + ' expected ' + lo + '–' + hi);
+              const x = ((1 + q.x) * innerWidth) / (2 * width),
+                y = ((1 - q.y) * innerHeight) / (2 * height);
+              if (x < lo || x > hi || y < 0 || y > 1)
+                throw Error(id + ' framing at ' + x + ', ' + y + ' expected ' + lo + '–' + hi);
             }
           }
           seen = true;
@@ -195,7 +212,12 @@ const STATE: Steps = {
         await record();
       }
       if (id === 'think' && held < 35) throw new Error('Think ended before the sustained hold');
-      if (!seen || emotePlaying() || cameraGliding(performance.now()) || !el('[data-view="seat"]').classList.contains('on')) {
+      if (
+        !seen ||
+        emotePlaying() ||
+        cameraGliding(performance.now()) ||
+        !el('[data-view="seat"]').classList.contains('on')
+      ) {
         throw new Error('Missed ' + id + ' or Seat return');
       }
     }

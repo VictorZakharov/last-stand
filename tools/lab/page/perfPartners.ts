@@ -45,7 +45,12 @@ export interface Partners {
 }
 
 /** where a copy walks at time `t` (s): its place, its way (m/s) and its facing, on the ring round the hero */
-function onRing(hero: Player, index: number, count: number, t: number): { x: number; z: number; vx: number; vz: number } {
+function onRing(
+  hero: Player,
+  index: number,
+  count: number,
+  t: number
+): { x: number; z: number; vx: number; vz: number } {
   const ring = ringOf(index, count);
   const start = (ring.slot / ring.slots) * Math.PI * 2;
   const turn = start + (t * RING.pace) / ring.reach;

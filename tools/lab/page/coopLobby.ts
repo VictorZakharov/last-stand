@@ -1,6 +1,7 @@
 // `lab coop`'s way back to the lobby after the scenarios, as players take it: each leaves the run from the pause menu
 // (Leave the run held, as a player holds it), returns to the lobby from the summary once the run is over, and
-// practises there (its panels stowed, in the village's training yard). The lobby's skill bar must then show on every game: after a co-op run, the
+// practises there (its panels stowed, in the village's training yard). The lobby's skill
+// bar must then show on every game: after a co-op run, the
 // HUD kept the run's "watching" look (its bars and skills hidden) through the lobby, and through the hero selection
 // screen after it. Then the host opens the hall of heroes (Change hero) as the others cast in their lobbies: no partner
 // may show in it, nor cast there (four in a room stood among the hall's heroes, a warrior's ward glowing over a

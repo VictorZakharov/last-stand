@@ -134,7 +134,12 @@ export const RUSH_PARTS = [
  * the commands a check runs only when `--commands` names them, and the heroes each is for: the village's checks, the
  * hero `lab village` boots by default (the ranger: the fountain's arrows need his bow)
  */
-export const CHECK_NAMED = { sit: ['warrior', 'mage', 'ranger'], village: ['ranger'], trialzoom: ['ranger'], trialtunnel: ['ranger'] };
+export const CHECK_NAMED = {
+  sit: ['warrior', 'mage', 'ranger'],
+  village: ['ranger'],
+  trialzoom: ['ranger'],
+  trialtunnel: ['ranger'],
+};
 /**
  * the Trials' checks' parts, a job each: `trialzoom`'s spots in shares (`--share`, dealt by their turns) beside its
  * cover, rock and both ends of the zoom, and `trialtunnel`'s eyes along the tunnel beside its fog at the steps'
@@ -648,7 +653,9 @@ function logPlan(tasks, workers, durations) {
   });
   const work = plan.sessions.reduce((sum, session) => sum + session.end, 0);
   const boots = plan.sessions.reduce((sum, session) => sum + session.boots, 0);
-  console.log(`projected: ${clock(plan.end)} (${Math.round(work)} s of sessions' time, ${boots} boots of ${plan.boot} s)`);
+  console.log(
+    `projected: ${clock(plan.end)} (${Math.round(work)} s of sessions' time, ${boots} boots of ${plan.boot} s)`
+  );
   if (plan.estimated) console.log(`uses estimated work for ${plan.estimated} untimed village shard(s)`);
 }
 

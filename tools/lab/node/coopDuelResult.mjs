@@ -75,8 +75,9 @@ async function readAll(pair, callPage, games, track) {
       seen.back = true;
     }
   });
-  const counting = readings.filter((reading) => reading.phase === 'done').map((reading) => reading.timer);
-  if (counting.length === games.length) track.spread = Math.max(track.spread, Math.max(...counting) - Math.min(...counting));
+  const counting = readings.filter(reading => reading.phase === 'done').map(reading => reading.timer);
+  if (counting.length === games.length)
+    track.spread = Math.max(track.spread, Math.max(...counting) - Math.min(...counting));
   return readings;
 }
 

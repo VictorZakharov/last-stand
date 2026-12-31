@@ -111,7 +111,8 @@ test('his thumb never turns further than a thumb does, open or closed', () => {
           open: thumbTurned(hand, () => openForStick(hand, slant, r)),
         };
         for (const [how, by] of Object.entries(turned)) {
-          const at = `${side > 0 ? 'left' : 'right'} hand, ${thing}, ${(slant * 180 / Math.PI).toFixed(0)} degrees, ${how}`;
+          const at = `${side > 0 ? 'left' : 'right'} hand, ${thing}, ${((slant * 180) / Math.PI).toFixed(0)}` +
+            ` degrees, ${how}`;
           if (by > THUMB_TURNS_MOST) wrong.push(`${at}: turned ${by.toFixed(0)} degrees`);
         }
       }

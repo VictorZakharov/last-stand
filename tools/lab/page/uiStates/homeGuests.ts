@@ -34,7 +34,12 @@ const STATE: Steps = {
     } else {
       await lab.tap(middleOf(row.querySelector('.home-action')!));
       await lab.step(5);
-      if (!homesteadOpen() || guests.size || !row.isConnected || row.querySelector('.home-action')?.textContent !== 'Invite') {
+      if (
+        !homesteadOpen() ||
+        guests.size ||
+        !row.isConnected ||
+        row.querySelector('.home-action')?.textContent !== 'Invite'
+      ) {
         found.problems.push('homeGuests: tapping Revoke did not release the key in place');
       }
     }

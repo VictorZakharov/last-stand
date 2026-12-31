@@ -66,7 +66,8 @@ export async function cardLaidOut(lab: Lab, where: string, canary: boolean): Pro
   await painted(lab);
   const card = questCardDrawn();
   const wrong = card ? layoutProblems(card, where) : [`quest: no card drawn ${where}`];
-  if (card) out.lines.push(`card ${where} laid out: ${boxText(card)}, ${wrong.length ? 'WRONG' : 'every part inside it'}`);
+  if (card)
+    out.lines.push(`card ${where} laid out: ${boxText(card)}, ${wrong.length ? 'WRONG' : 'every part inside it'}`);
   if (!canary) {
     out.problems.push(...wrong);
     return out;

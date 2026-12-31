@@ -32,7 +32,8 @@ const TIMES = 3;
 const LEAST = 0.012;
 /** the most the mean of a leaf's brightest pixels may be (of white; `TOP_SHARE` of them, thinBright.ts). With its
  *  iron polished (0.75 metal, 0.55 rough), three of the four doors read 0.16 to 0.33 at their worst hour (the fourth,
- *  sunlit most of the day, 0.04); wrought (0.4, 0.9), 0.01 to 0.05; rough alone (0.75, 0.9), up to 0.07. The share of pixels standing
+ *  sunlit most of the day, 0.04); wrought (0.4, 0.9), 0.01 to 0.05; rough alone
+ * (0.75, 0.9), up to 0.07. The share of pixels standing
  *  out says little: a sliver under a pixel wide lights few, 0.4 to 0.7% of the leaf either way. */
 const TOP_MOST = 0.07;
 const SETTLE = 3;
@@ -50,7 +51,12 @@ function leafOf(id: RoomId): { corners: Vec3[]; middle: Vec3; out: Vec3 } {
   const ground = groundHeight(door.x, door.z);
   const corner = (side: number, up: number): Vec3 =>
     new Vec3(door.x, ground + up, door.z).addScaledVector(along, side * LEAF.half);
-  const corners = [corner(-1, LEAF.foot), corner(1, LEAF.foot), corner(1, LEAF.foot + LEAF.high), corner(-1, LEAF.foot + LEAF.high)];
+  const corners = [
+    corner(-1, LEAF.foot),
+    corner(1, LEAF.foot),
+    corner(1, LEAF.foot + LEAF.high),
+    corner(-1, LEAF.foot + LEAF.high),
+  ];
   const middle = new Vec3(door.x, ground + LEAF.foot + LEAF.high / 2, door.z);
   return { corners, middle, out };
 }
@@ -115,7 +121,8 @@ async function readDoor(lab: Lab, id: RoomId, hour: number, aside: number): Prom
     frame = drawFrame(lab);
   });
   const lights = patchLights(frame!, leafOf(id).corners);
-  if (lights.length < 300) throw new Error(`lab: village: doors: the ${id}'s leaf is ${lights.length} pixels of the frame`);
+  if (lights.length < 300)
+    throw new Error(`lab: village: doors: the ${id}'s leaf is ${lights.length} pixels of the frame`);
   return { id, hour, aside, flown, found: standsOut(lights, TIMES, LEAST) };
 }
 
@@ -148,7 +155,8 @@ const readText = (read: Read): string =>
 
 /** The rooms with a door of their own in the village: a cottage's (`door`), not one `within` another (walked into
  *  through its back wall) nor one under no cottage (the chair field's way on the square, the stone chamber's crack
- *  and the deep under it: read as doors, their patches of the square and the rock failed the check, #1537 and #1286). */
+ *  and the deep under it: read as doors, their patches of the square and
+ * the rock failed the check, #1537 and #1286). */
 const DOORED = ROOM_IDS.filter((id) => HOUSES[id].door && !HOUSES[id].within);
 
 /** Each house's door read from afar at each hour and side; its worst pictured. */
@@ -167,9 +175,10 @@ export async function doorsPlainFromAfar(lab: Lab, canary: boolean): Promise<Lig
         for (const aside of FROM.aside) reads.push(await readDoor(lab, id, hour, aside));
       }
       const worst = reads.reduce((a, b) => (b.found.top > a.found.top ? b : a));
-      const line = `${HOUSES[id].name}'s door from ${FROM.out} m: its brightest pixels ${worst.found.top.toFixed(3)} of `
-        + `white at most (at ${worst.hour} h ${sideOf(worst.aside)}, its median ${worst.found.median.toFixed(3)}; at `
-        + `most ${TOP_MOST})`;
+      const line =
+        `${HOUSES[id].name}'s door from ${FROM.out} m: its brightest pixels ${worst.found.top.toFixed(3)} of ` +
+        `white at most (at ${worst.hour} h ${sideOf(worst.aside)}, its median ${worst.found.median.toFixed(3)}; at ` +
+        `most ${TOP_MOST})`;
       lines.push(line);
       lines.push(`  each read: ${reads.map(readText).join(', ')}`);
       if (worst.found.top > TOP_MOST) problems.push(`${line}: bright lines on the door`);
@@ -177,8 +186,13 @@ export async function doorsPlainFromAfar(lab: Lab, canary: boolean): Promise<Lig
       flyTo(worst.flown);
       await lab.step(SETTLE);
       const { corners } = leafOf(id);
-      moments.push(await lab.screen(`${id} door, ${worst.hour} h ${sideOf(worst.aside)}`, [`its brightest pixels ${worst.found.top.toFixed(3)} of white`],
-        screenArea(corners, 120)));
+      moments.push(
+        await lab.screen(
+          `${id} door, ${worst.hour} h ${sideOf(worst.aside)}`,
+          [`its brightest pixels ${worst.found.top.toFixed(3)} of white`],
+          screenArea(corners, 120)
+        )
+      );
     }
   } finally {
     takeDown();

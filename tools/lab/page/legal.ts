@@ -9,7 +9,8 @@
 // deal of it (`hitMost` without its headroom: what the skills' fields account for). Each class's honest rolls are
 // judged too as another game sends them (a co-op host's loot, `legalFrom`) and as another class's hero keeps them
 // (picked off the floor, traded): a ring is every class's base, and judged as the mage's, a warrior's honest Health
-// on it (1.6 times a mage's) was cut and named a cheater's (from play: a guest's co-op loot full of "Cheater's" rings). `--canary` leaves the save's
+// on it (1.6 times a mage's) was cut and named a cheater's (from play: a guest's co-op loot
+// full of "Cheater's" rings). `--canary` leaves the save's
 // edited item as it was typed, which must be caught.
 import type { Fixture, Lab, Report } from './lab';
 import { G } from '../../../src/state';
@@ -25,6 +26,7 @@ import { castAt } from './hits';
 import { holdFor } from './cast';
 import type { ClassDef, Item, Profile, Slot, StatKey } from '../../../src/types';
 
+/** Equipment and hit cases for checking game rules. */
 export interface LegalOptions {
   fixture: Fixture;
   /** leave the save's edited item as it was typed, which must be caught */
@@ -91,7 +93,8 @@ function judgedElsewhere(cls: ClassDef, item: Item): string[] {
     if (other === cls) continue;
     const kept = structuredClone(item);
     legalItem(kept, other, { margin: LEGAL.margin, ilvlMost: LEGAL.ilvlMost });
-    if (JSON.stringify(kept) !== before) cut.push(`${cls.id}'s, kept by a ${other.id}: ${before} -> ${JSON.stringify(kept)}`);
+    if (JSON.stringify(kept) !== before)
+      cut.push(`${cls.id}'s, kept by a ${other.id}: ${before} -> ${JSON.stringify(kept)}`);
   }
   return cut;
 }

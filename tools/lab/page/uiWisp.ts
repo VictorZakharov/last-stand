@@ -3,6 +3,7 @@ import { Mesh, Vec3, type Node } from '../../../src/engine/api/index.ts';
 import { G } from '../../../src/state';
 import type { Lab, Pictured } from './lab';
 
+/** Find the Wisp’s hand in the scene. */
 export const wispHand = () => G.scene.children.find(n => n.name === 'ghost hand');
 
 // A closed surface has no single-use edges. A pulled knuckle can be
@@ -25,9 +26,14 @@ export function checkWisp(lifted: Node, lines: string[], problems: string[]) {
   if (edges.size || longest > .01) problems.push(report);
 }
 
+/** Frame the grip on the lifted piece for inspection. */
 export async function gripView(lab: Lab, lifted: Node, room: string, shots: Pictured[]) {
   const camera = G.camera;
-  const previous = { pos: camera.position.clone(), look: camera.getWorldDirection(new Vec3()).add(camera.position), fov: camera.fov };
+  const previous = {
+    pos: camera.position.clone(),
+    look: camera.getWorldDirection(new Vec3()).add(camera.position),
+    fov: camera.fov,
+  };
   const turned = camera.quaternion.clone();
   const pos = lifted.localToWorld(new Vec3(.16, .035, .102));
   const look = lifted.localToWorld(new Vec3(.019, -.045, .046));

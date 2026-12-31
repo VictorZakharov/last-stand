@@ -189,7 +189,9 @@ export function censusLines(census: BodyCensus): string[] {
   for (const [name, count] of sorted) {
     const each = (count.meshes / count.bodies).toFixed(0);
     const materials = (count.materials.size / count.bodies).toFixed(0);
-    lines.push(`  ${name}: ${count.bodies} bodies, ${count.meshes} meshes (${each} a body, ${materials} materials a body)`);
+    lines.push(
+      `  ${name}: ${count.bodies} bodies, ${count.meshes} meshes (${each} a body, ${materials} materials a body)`
+    );
   }
   return lines;
 }

@@ -12,6 +12,7 @@ import type { BiomeId } from '../../../src/data/biomes';
 import { gearFor, holdFor } from './cast';
 import { castAt, type Cast } from './hits';
 
+/** Skill setup for listening to a held attack. */
 export interface HeardOptions {
   fixture: Fixture;
   /** the skills: their keys, behaviours or names */

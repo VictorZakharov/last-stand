@@ -2,7 +2,8 @@
 // village): its mantel's cups, the herbs hung over the bar, the bar's bottles, its counter, its barrels, its stools,
 // its lanterns, and its shelves against the wall's posts, pictured close up and as the player stands in the room.
 // Read: each shelf's board clear of the wall's posts, what stands on the mantel standing on its top, the candles'
-// flames moving, and each table candle in its chamberstick (`candleHolders.ts`). `--canary` slides a board onto a post, lifts a thing off the mantel and reads the flames from one
+// flames moving, and each table candle in its chamberstick (`candleHolders.ts`). `--canary` slides a board onto
+// a post, lifts a thing off the mantel and reads the flames from one
 // frame twice, each of which must be found.
 import { type InstancedMesh, type Node, Vec3, Vec3Tuple } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
@@ -15,6 +16,7 @@ import { heldCandles, pictureHeld, plantHeld, readHeld } from './candleHolders';
 import { boardsIn, flamesNow, mantelIn, onMantel, postsIn, readFlames, readMantel, readPosts } from './dressingReads';
 import { builtRoom } from './roomFrame';
 
+/** View settings for inspecting the tavern’s walls and beams. */
 export interface DressingOptions {
   candles?: boolean;
   canary: boolean;
@@ -115,7 +117,11 @@ async function pictureFinch(lab: Lab, room: Node, moments: Pictured[]): Promise<
   try {
     await lab.until(() => bill.rotation.x > 0.32, 250, 'finch never opened its bill');
     moments.push(close('sing'));
-    await lab.until(() => pip.position.y > rest.y + 0.04 && Math.abs(wing.rotation.z) > 0.9, 120, 'finch never spread its wings');
+    await lab.until(
+      () => pip.position.y > rest.y + 0.04 && Math.abs(wing.rotation.z) > 0.9,
+      120,
+      'finch never spread its wings'
+    );
     moments.push(close('hop'));
     await lab.until(() => Math.abs(pip.position.x - rest.x) > 0.2 && Math.abs(pip.position.y - rest.y) < 0.001
       && Math.abs(wing.rotation.z) < 0.01, 40, 'finch never settled on the other side of the perch');
@@ -138,6 +144,7 @@ function geometryOf(root: Node): string {
   return `${meshes} visible meshes, ${Math.round(triangles)} triangles before culling`;
 }
 
+/** Inspect the tavern decorations from the hero’s position. */
 export async function dressing(lab: Lab, options: DressingOptions): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;

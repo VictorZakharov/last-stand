@@ -1,6 +1,9 @@
-// A hero sat, every way he can hold his gear on every seat (tools/lab `sit --poses`): a numbered picture from each of three
-// sides, for the owner to name what's wrong by its number without playing his way to each. From the owner: "send me each
-// sitting combination pose of warrior, as screenshot, with each weapon type, from 3 different angles", "label each image
+// A hero sat, every way he can hold his gear on every seat (tools/lab `sit
+// --poses`): a numbered picture from each of three
+// sides, for the owner to name what's wrong by its number without playing
+// his way to each. From the owner: "send me each
+// sitting combination pose of warrior, as screenshot, with each weapon
+// type, from 3 different angles", "label each image
 // with a unique number so its easier to reference".
 
 import type { Fixture, Lab, Pictured, Report, ViewName } from './lab';
@@ -30,7 +33,8 @@ const WARRIOR: Holding[] = [
   { gear: 'dual', weapon: 'Mace', name: 'Two maces' },
 ];
 
-// (each named with a `gear`: with none the set-up leaves him what he rolled, and a mage's two pictures were one staff's)
+// (each named with a `gear`: with none the set-up leaves him what he
+// rolled, and a mage's two pictures were one staff's)
 const MAGE: Holding[] = [
   { gear: 'arcane', weapon: 'Rod', name: 'Rod' },
   { gear: 'arcane', weapon: 'Spire', name: 'Spire' },

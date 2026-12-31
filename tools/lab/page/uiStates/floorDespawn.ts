@@ -64,7 +64,8 @@ const STATE: Steps = {
     if (Math.abs(afterMinute - (thrownLeft - 60)) > SLACK && !asked.canary) {
       problems.push(`floorDespawn: after a minute ${afterMinute.toFixed(1)} s left`);
     }
-    if (afterTwo >= 0) problems.push(`floorDespawn: still on the floor after two minutes${asked.canary ? ` (${PLANT})` : ''}`);
+    if (afterTwo >= 0)
+      problems.push(`floorDespawn: still on the floor after two minutes${asked.canary ? ` (${PLANT})` : ''}`);
     return { lines, problems };
   },
   canary: (found, state) => plantsCaught(found, state, [{ name: PLANT, what: PLANT }]),

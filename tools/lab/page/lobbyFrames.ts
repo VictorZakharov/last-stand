@@ -56,7 +56,9 @@ function stretchLine(name: string, frames: FrameRead[]): string {
   const behind = frames.map(behindOf);
   const at = (values: number[]): string =>
     `${quantile(values, 0.5).toFixed(1)} / ${quantile(values, 0.9).toFixed(1)} / ${Math.max(0, ...values).toFixed(1)}`;
-  return `${name} (${frames.length} frames): the frame ${at(own)} ms, behind it ${at(behind)} ms (median / 90th / most)`;
+  return `${name} (${frames.length} frames): the frame ${at(own)} ms, behind it ${
+    at(behind)
+  } ms (median / 90th / most)`;
 }
 
 /** The lobby's frames read one by one, summed as `lab lobbystart` says them. */
@@ -103,10 +105,16 @@ export class FrameWork {
       stretchLine('its first 2 s', this.reads.slice(0, this.first)),
       stretchLine('2 to 10 s', this.reads.slice(this.first, this.early)),
       stretchLine('after', this.reads.slice(this.early)),
-    ].filter((line) => !line.includes('(0 frames)'));
-    const longest = `the most work behind the lobby a frame: ${this.longest.behind.toFixed(1)} ms (at most ${most}), `
-      + `frame ${this.longest.at}: ${this.longest.what}`;
-    return [`${this.frames} frames until nothing was left to do behind the lobby`, ...stretches, ...this.byNeed(), longest];
+    ].filter(line => !line.includes('(0 frames)'));
+    const longest =
+      `the most work behind the lobby a frame: ${this.longest.behind.toFixed(1)} ms (at most ${most}), ` +
+      `frame ${this.longest.at}: ${this.longest.what}`;
+    return [
+      `${this.frames} frames until nothing was left to do behind the lobby`,
+      ...stretches,
+      ...this.byNeed(),
+      longest,
+    ];
   }
 }
 

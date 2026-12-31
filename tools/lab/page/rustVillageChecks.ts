@@ -45,7 +45,8 @@ export async function lampShadows(lab: Lab, bridge: Bridge): Promise<Checked> {
   }
   const { drawn, waiting } = bridge.lampShadowsNow();
   if (waiting) return failed(`the lamps' shadows: ${waiting} lamps still wait after ${LAMP_FRAMES} frames`);
-  if (drawn < LAMPS_SHADOWED_LEAST) return failed(`the lamps' shadows: ${drawn} lamps' drawn: they shine through walls`);
+  if (drawn < LAMPS_SHADOWED_LEAST)
+    return failed(`the lamps' shadows: ${drawn} lamps' drawn: they shine through walls`);
   return passed(`the lamps' shadows drawn for ${drawn} lamps`);
 }
 
@@ -55,18 +56,25 @@ export function lightCache(bridge: Bridge): Checked {
   const cache = bridge.lightCacheNow();
   const megabytes = cache.cells * CACHE_CELL_BYTES / 1e6;
   if (cache.lamps < LAMPS_SHADOWED_LEAST) return failed(`the light cache: ${cache.lamps} lamps baked`);
-  if (megabytes > CACHE_MOST_MB) return failed(`the light cache: ${megabytes.toFixed(1)} MB, ${CACHE_MOST_MB} at the most`);
+  if (megabytes > CACHE_MOST_MB)
+    return failed(`the light cache: ${megabytes.toFixed(1)} MB, ${CACHE_MOST_MB} at the most`);
   // (and the scene's own still lights with them, the hall's braziers and the portals: left to the frame's loop each
   // reached its whole place at every pixel, 5.8 ms of a phone's 25 ms frame in the hall)
   if (cache.own < OWN_BAKED_LEAST) {
-    return failed(`the light cache: ${cache.own} of the scene's own still lights baked, ${OWN_BAKED_LEAST} at the least`);
+    return failed(
+      `the light cache: ${cache.own} of the scene's own still lights baked, ${OWN_BAKED_LEAST} at the least`
+    );
   }
-  const wide = bridge.pointLines().filter((line) => /the scene's own/.test(line) && Number(/reaching ([\d.]+)/.exec(line)?.[1]) > OWN_NEAR);
+  const wide = bridge
+    .pointLines()
+    .filter(line => /the scene's own/.test(line) && Number(/reaching ([\d.]+)/.exec(line)?.[1]) > OWN_NEAR);
   // (the hero's own two move with him and are never baked: a mage's staff and hand are lit as he stands)
   const heros = Object.values(heroLights()).filter((light) => light.visible && light.intensity > 0).length;
   if (wide.length > OWN_WIDE_MOST + heros) {
-    return failed(`the frame's loop: ${wide.length} lights of the scene's own reach past ${OWN_NEAR} m, ${heros} of them `
-      + `the hero's (${wide.join('; ')})`);
+    return failed(
+      `the frame's loop: ${wide.length} lights of the scene's own reach past ${OWN_NEAR} m, ${heros} of them ` +
+        `the hero's (${wide.join('; ')})`
+    );
   }
   return passed(`the light cache: ${cache.lamps} lamps and ${cache.own} of the scene's own lights baked in `
     + `${megabytes.toFixed(1)} MB (cells of ${cache.cell.toFixed(2)} m)`);
@@ -76,13 +84,16 @@ export function lightCache(bridge: Bridge): Checked {
 export function shelter(bridge: Bridge, where: string, wanted: boolean): Checked {
   const [minX, minZ, maxX, , , top] = bridge.shelterNow();
   const set = maxX > minX;
-  if (set !== wanted) return failed(`${where}: the hall's shelter is ${set ? 'set' : 'not set'} (a sunless box on the floor)`);
+  if (set !== wanted)
+    return failed(`${where}: the hall's shelter is ${set ? 'set' : 'not set'} (a sunless box on the floor)`);
   if (!wanted) return passed(`${where}: no shelter left over from the village`);
   const high = TERRACE.high + HALL.wallHigh;
-  if (Math.abs(top - high) > 0.01) return failed(`${where}: the shelter reaches ${top.toFixed(1)} m up, over the hall's roof`);
+  if (Math.abs(top - high) > 0.01)
+    return failed(`${where}: the shelter reaches ${top.toFixed(1)} m up, over the hall's roof`);
   // (its walls' inner faces well inside it: on its edge, a face was lit as the inside and as the square in stripes)
   const clear = Math.min(TERRACE.x - HALL.inHalf - minX, maxX - (TERRACE.x + HALL.inHalf), HALL.wall - minZ);
-  if (clear < 0.1) return failed(`${where}: the hall's inner walls lie ${clear.toFixed(2)} m inside the shelter's edge: striped`);
+  if (clear < 0.1)
+    return failed(`${where}: the hall's inner walls lie ${clear.toFixed(2)} m inside the shelter's edge: striped`);
   return passed(`${where}: the hall's inside sheltered up to its walls' tops (${high.toFixed(1)} m)`);
 }
 
@@ -116,11 +127,15 @@ export async function hallFromAbove(lab: Lab, bridge: Bridge): Promise<Checked> 
   await lab.step(90);
   const { held, thinning } = bridge.seeKindsNow();
   const past = [...bridge.skipped].filter(([kind]) => kind.startsWith('see-through'));
-  if (past.length) return failed(`in the hall from above: ${past[0][1]} things of a see-through kind the engine has no room for`);
-  if (!thinning) return failed(`in the hall from above nothing thins over him (${held} kinds held): its roof hides him`);
+  if (past.length)
+    return failed(`in the hall from above: ${past[0][1]} things of a see-through kind the engine has no room for`);
+  if (!thinning)
+    return failed(`in the hall from above nothing thins over him (${held} kinds held): its roof hides him`);
   const unseen = hiddenInHall();
   if (unseen.length) {
-    return failed(`in the hall from above ${unseen.length} of its own things are hidden: ${unseen.slice(0, 4).join('; ')}`);
+    return failed(
+      `in the hall from above ${unseen.length} of its own things are hidden: ${unseen.slice(0, 4).join('; ')}`
+    );
   }
   return passed(`in the hall from above ${thinning} of the engine's ${held} kinds of see-through thin over him`);
 }
@@ -154,10 +169,14 @@ export async function sunShadowInTurns(lab: Lab, bridge: Bridge): Promise<Checke
     const turns = await shadowTurns(lab, bridge, TURN_FRAMES);
     RUST.tune.shadowTurns = 0;
     const every = await shadowTurns(lab, bridge, TURN_CANARY_FRAMES);
-    if (!turns.held) return failed('drawn in turns, the game left the sun\'s shadow out of no frame');
-    if (turns.drawn) return failed(`the sun's shadow was drawn again in ${turns.drawn} of the ${turns.held} frames left out`);
-    if (every.held && !every.drawn) return failed('with the switch off the sun\'s shadow is still kept in its turns');
-    return passed(`in turns, the sun's shadow kept in ${turns.held} of ${TURN_FRAMES} frames, no caster drawn in them`);
+    if (!turns.held) return failed("drawn in turns, the game left the sun's shadow out of no frame");
+    if (turns.drawn)
+      return failed(`the sun's shadow was drawn again in ${turns.drawn} of the ${turns.held} frames left out`);
+    if (every.held && !every.drawn)
+      return failed("with the switch off the sun's shadow is still kept in its turns");
+    return passed(
+      `in turns, the sun's shadow kept in ${turns.held} of ${TURN_FRAMES} frames, no caster drawn in them`
+    );
   } finally {
     RUST.tune.shadowTurns = 1;
     setShadowInTurns(asked);
@@ -171,7 +190,11 @@ export async function sunShadowInTurns(lab: Lab, bridge: Bridge): Promise<Checke
 export async function house(lab: Lab, bridge: Bridge, room: RoomId): Promise<Checked> {
   const drawing = lab.drawing;
   lab.drawing = true;
-  const steps: [string, () => void][] = [['in', () => enterRoom(room)], ['out', () => leaveRoom()], ['in again', () => enterRoom(room)]];
+  const steps: [string, () => void][] = [
+    ['in', () => enterRoom(room)],
+    ['out', () => leaveRoom()],
+    ['in again', () => enterRoom(room)],
+  ];
   const took: string[] = [];
   const wrong: string[] = [];
   let lights = 0;
@@ -185,7 +208,8 @@ export async function house(lab: Lab, bridge: Bridge, room: RoomId): Promise<Che
     }
     if (roomHere() !== room) wrong.push(`he never went into the ${room}`);
     lights = bridge.pointsNow();
-    if (lights < ROOM_LIGHTS_LEAST) wrong.push(`inside, the engine is lit by ${lights} point lights: its own are missing`);
+    if (lights < ROOM_LIGHTS_LEAST)
+      wrong.push(`inside, the engine is lit by ${lights} point lights: its own are missing`);
   } finally {
     leaveRoom();
     lab.drawing = drawing;

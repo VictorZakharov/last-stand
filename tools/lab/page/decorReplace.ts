@@ -21,7 +21,8 @@ const warned = (): boolean => !warning().classList.contains('hidden');
 const said = (): string => warning().querySelector('.cu-confirm-words')?.textContent ?? '';
 const arranged = (): string => JSON.stringify([...arrangementOf(G.profile)]);
 
-/** The replace warning answered where it's up (`yes`: Replace, else Cancel): what it said, or null where none was up. */
+/** The replace warning answered where it's up (`yes`: Replace, else
+ * Cancel): what it said, or null where none was up. */
 export async function answerReplace(lab: Lab, yes = true): Promise<string | null> {
   if (!warned()) return null;
   const words = said();
@@ -32,9 +33,12 @@ export async function answerReplace(lab: Lab, yes = true): Promise<string | null
 
 /** Whether the warning's card and its buttons lie inside the window. */
 function warningWithin(): boolean {
-  const boxes = [warning().querySelector('.cu-confirm-card')!, ...warning().querySelectorAll('.btn')]
-    .map((element) => boxOf(element));
-  return boxes.every((box) => box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1);
+  const boxes = [warning().querySelector('.cu-confirm-card')!, ...warning().querySelectorAll('.btn')].map(element =>
+    boxOf(element)
+  );
+  return boxes.every(
+    box => box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1
+  );
 }
 
 /** A curio card's button, and a spot's marker, in the menu. */
@@ -89,9 +93,12 @@ export async function replaceRead(lab: Lab, f: Findings, canary: boolean): Promi
     await lab.step(1, () => ({ keys: ['escape'] }));
     await lab.step(SETTLE);
     const menuUp = !menu().classList.contains('hidden');
-    f.lines.push(`Esc: the warning ${warned() ? 'still up' : 'away'}, the menu ${menuUp ? 'up' : 'closed'}, `
-      + `${arranged() === before ? 'nothing moved' : 'moved'}`);
-    if (warned() || !menuUp || arranged() !== before) f.problems.push('Esc on the replace warning didn\'t cancel it alone');
+    f.lines.push(
+      `Esc: the warning ${warned() ? 'still up' : 'away'}, the menu ${menuUp ? 'up' : 'closed'}, ` +
+        `${arranged() === before ? 'nothing moved' : 'moved'}`
+    );
+    if (warned() || !menuUp || arranged() !== before)
+      f.problems.push("Esc on the replace warning didn't cancel it alone");
     await chooseOnto(lab, piece, spot);
     await answerReplace(lab, true);
   }

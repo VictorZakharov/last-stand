@@ -87,9 +87,11 @@ export async function doorConeFromStair(lab: Lab, canary: boolean): Promise<Ligh
     try {
       for (const down of STAIR_DOWN) {
         await standFacing(lab, TERRACE.x, TERRACE.front + down, LOOKING_IN);
-        const marks = STAIR_FLOOR_IN.map((inside) => floorMark(TERRACE.x, HALL.inFront - inside))
-          .filter((mark) => inFrame(mark.position) || (G.scene.remove(mark), false));
-        if (!marks.length) throw new Error(`lab: village: no mark past the hall's door is in the frame, ${down} m down`);
+        const marks = STAIR_FLOOR_IN.map(inside => floorMark(TERRACE.x, HALL.inFront - inside)).filter(
+          mark => inFrame(mark.position) || (G.scene.remove(mark), false)
+        );
+        if (!marks.length)
+          throw new Error(`lab: village: no mark past the hall's door is in the frame, ${down} m down`);
         const shown = shownMarks(lab, marks);
         if (!canary) moments.push(await lab.screen(`${down} m down the stair: doorway bay open, wings solid`, []));
         for (const mark of marks) G.scene.remove(mark);

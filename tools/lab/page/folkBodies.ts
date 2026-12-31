@@ -1,8 +1,10 @@
 // `lab folkheads --bodies`: each of the village's three men whole, from before, both sides and behind: at his work, on
-// his way to his chess board, stood at it before he sits, sat at it, and getting up from it. From play: "wth is this ?",
+// his way to his chess board, stood at it before he sits, sat at it, and
+// getting up from it. From play: "wth is this ?",
 // of Hollis stood by his board, his coat out round his seat like a balloon: every picture of it till then was of him
 // from the front, or sat.
-// Each is put to one job of his first, so two builds picture the same moment (left to pick, Odo dusted on one side of an
+// Each is put to one job of his first, so two builds picture the same
+// moment (left to pick, Odo dusted on one side of an
 // A/B and wrote on the other, and Bertram, called off mid wipe, had left his cloth on the bar).
 // Those who wear a body made for them have their soles read too as they walk: on the floor, never in it.
 import { type Node, type SkinnedMesh, Vec3 } from './sceneApi.ts';
@@ -25,6 +27,7 @@ import { wearGrown } from './wearGrown';
 /** Whoever it is, as his room has him. */
 export interface Him { root: Node; worn: Worn }
 
+/** Villagers included in the full-body views. */
 export const FOLK = {
   bertram: { room: 'tavern', of: 'keeper', head: 'keeper head' },
   odo: { room: 'merchant', of: 'odo', head: 'odo head' },
@@ -34,7 +37,8 @@ export const FOLK = {
 const VIEWS = { front: 0, 'his left': 90, behind: 180, 'his right': -90 };
 /** he's getting up once his head has come up this far from where it was as he sat (m), within so many frames */
 const RISING = { by: 0.15, within: 240 };
-/** the camera: how much of him it holds, how far off it stands, how far over his feet it looks (m); a picture's side (px) */
+/** the camera: how much of him it holds, how far off it stands, how far over
+ * his feet it looks (m); a picture's side (px) */
 const CAMERA = { held: 2.1, away: 3.6, up: 0.95, shown: 460 };
 /** as he walks: this fast (m/s) for so many frames, then this many pictures so many frames apart */
 const WALKING = { pace: 0.35, frames: 25, moments: 3, every: 7 };
@@ -45,7 +49,8 @@ const MOST = 4000;
 /** his lower sole may be this far into the floor, and this far over it (m) */
 const SOLES = { under: 0.012, over: 0.03 };
 
-/** the job each is pictured at, as his day has him begin it; Hollis is found at his desk whenever his room is come into */
+/** the job each is pictured at, as his day has him begin it; Hollis is
+ * found at his desk whenever his room is come into */
 const WORK = { bertram: 'count', odo: 'write' } as const;
 /** how long he may take to come to it, and how long he's left at it before he's pictured (frames) */
 const COMES_IN = 1500, AT_IT = 120;
@@ -58,7 +63,11 @@ export function pictured(lab: Lab, feet: Vec3, facing: number, label: string): P
     camera.fov = (2 * Math.atan(CAMERA.held / 2 / CAMERA.away) * 180) / Math.PI;
     // (through what stands between: his counter, his shelves)
     camera.near = CAMERA.away - CAMERA.held * 0.4;
-    camera.position.set(feet.x + Math.sin(angle) * CAMERA.away, feet.y + CAMERA.up + 0.2, feet.z + Math.cos(angle) * CAMERA.away);
+    camera.position.set(
+      feet.x + Math.sin(angle) * CAMERA.away,
+      feet.y + CAMERA.up + 0.2,
+      feet.z + Math.cos(angle) * CAMERA.away
+    );
     camera.updateProjectionMatrix();
     camera.lookAt(new Vec3(feet.x, feet.y + CAMERA.up, feet.z));
     camera.updateMatrixWorld();
@@ -76,8 +85,9 @@ export function pictured(lab: Lab, feet: Vec3, facing: number, label: string): P
 
 /** The points of what `body` wears on `side`'s foot. */
 function shoeOf(body: DressedBody, side: 'L' | 'R'): [SkinnedMesh, number][] {
-  const foot = body.skeleton.bones.findIndex(({ name }) => name === `dressed foot.${side}`), points: [SkinnedMesh, number][] = [];
-  body.place.parent!.traverse((node) => {
+  const foot = body.skeleton.bones.findIndex(({ name }) => name === `dressed foot.${side}`),
+    points: [SkinnedMesh, number][] = [];
+  body.place.parent!.traverse(node => {
     const mesh = node as SkinnedMesh;
     if (!mesh.isSkinnedMesh || mesh.skeleton !== body.skeleton || !/ dressed /.test(mesh.name)) return;
     const { skinIndex, skinWeight } = mesh.geometry.attributes;
@@ -163,7 +173,9 @@ async function follow(lab: Lab, who: Who, him: Him, moments: Pictured[], problem
   const [low, high] = [Math.min(...lows), Math.max(...lows)];
   if (low < -SOLES.under) problems.push(`${who}'s sole goes ${(-low * 1000).toFixed(0)} mm into the floor as he walks`);
   if (high > SOLES.over) problems.push(`${who} walks ${(high * 1000).toFixed(0)} mm over the floor`);
-  return `${who} whole, in his own body: his lower sole ${(low * 1000).toFixed(0)} to ${(high * 1000).toFixed(0)} mm over the floor as he walks`;
+  return `${who} whole, in his own body: his lower sole ${(low * 1000).toFixed(0)} to ${
+    (high * 1000).toFixed(0)
+  } mm over the floor as he walks`;
 }
 
 /** Each of them, or one. */

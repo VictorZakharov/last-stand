@@ -24,11 +24,17 @@ const STATE: Steps = {
       lab.drawing = true;
       p.furnitureOrders = { trestle: 0, wing: 0, telescope: 0, tideGlobe: Date.now() + 300000 };
       p.furniture = { at: Date.now(), layout: { wing: { turn: 0, x: 1, z: 1 } } };
-      const table = furnitureOffer('trestle'), gift = furnitureOffer('harp');
-      if (readOffers([table, table]) || readOffers([{ id: 'furniture:chess', design: 'chess' }])) throw Error('Invalid furniture offer');
+      const table = furnitureOffer('trestle'),
+        gift = furnitureOffer('harp');
+      if (readOffers([table, table]) || readOffers([{ id: 'furniture:chess', design: 'chess' }]))
+        throw Error('Invalid furniture offer');
       await click('#trade-furniture');
       await lab.step(4);
-      if (document.querySelector('#trade-stash [data-id="furniture:wing"], #trade-stash [data-id="furniture:tideGlobe"]')) {
+      if (
+        document.querySelector(
+          '#trade-stash [data-id="furniture:wing"], #trade-stash [data-id="furniture:tideGlobe"]'
+        )
+      ) {
         throw Error('Placed or pending furniture was tradeable');
       }
       await click('#trade-stash [data-id="furniture:trestle"]');

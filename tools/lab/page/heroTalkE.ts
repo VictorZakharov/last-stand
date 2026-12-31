@@ -35,13 +35,17 @@ export interface TalkECase {
 function eNow(c: TalkECase): string {
   const sitting = G.player.sitting;
   const seat = sitting.pointed ? 'pointed at' : sitting.asking ? 'asked for' : 'not asked for';
-  return `the choice ${drinkChoice.shown ? 'shown' : 'not shown'}, E ${drinkChoice.eDrinks ? '' : 'not '}the drink's, `
-    + `a window ${dialogOpen() ? 'open' : 'shut'}, a seat ${seat}, `
-    + `the pointer on ${objectPointedNow()?.id ?? 'nothing of the village\'s'}, `
-    + `his drink ${(c.drinkShare() * 100).toFixed(0)}%, a mug offered ${c.tv.doing().offered}, Bertram at ${c.tv.doing().where}`;
+  return (
+    `the choice ${drinkChoice.shown ? 'shown' : 'not shown'}, E ${drinkChoice.eDrinks ? '' : 'not '}the drink's, ` +
+    `a window ${dialogOpen() ? 'open' : 'shut'}, a seat ${seat}, ` +
+    `the pointer on ${objectPointedNow()?.id ?? "nothing of the village's"}, ` +
+    `his drink ${(c.drinkShare() * 100).toFixed(0)}%, a mug offered ${c.tv.doing().offered}, Bertram at ` +
+    `${c.tv.doing().where}`
+  );
 }
 
-/** Bertram brought to the bar, as a talk with him brings him: a hero he has served calls him no longer, and on some runs
+/** Bertram brought to the bar, as a talk with him brings him: a hero he
+ * has served calls him no longer, and on some runs
  *  he was off sweeping as the pointer was put on him, out of a talk's reach. */
 async function comesToTheBar(c: TalkECase): Promise<boolean> {
   keeperTalk.toBar = true;
@@ -58,12 +62,16 @@ export async function talkE(c: TalkECase): Promise<Found> {
   const lines: string[] = [], problems: string[] = [];
   const id = c.tv.mugs.mugs.find((mug) => mug.place.at === 'shelf')?.id;
   if (id === undefined) return { lines, problems: ['talk E: no mug on the shelf to put in his hand'] };
-  if (!await comesToTheBar(c)) problems.push(`talk E: he never came to the bar (${c.tv.doing().job}: ${c.tv.doing().step})`);
+  if (!(await comesToTheBar(c)))
+    problems.push(`talk E: he never came to the bar (${c.tv.doing().job}: ${c.tv.doing().step})`);
   const onHim = (): Frame => ({ aim: c.keeper.root.getWorldPosition(new Vec3()).setY(HIS_CHEST) });
   const held = () => c.tv.mugs.get(id).held === true && c.drinkShare() >= 0;
   c.tv.mugs.move(id, { at: 'hero', who: c.myId }, { full: 1, dirty: false, held: true });
   const chosen = await c.frames(IN_HAND_IN, () => drinkChoice.shown && !drinkChoice.eDrinks, onHim);
-  if (chosen < 0) problems.push(`talk E: with a mug in hand and the pointer on Bertram, E still read as the drink's (${eNow(c)})`);
+  if (chosen < 0)
+    problems.push(
+      `talk E: with a mug in hand and the pointer on Bertram, E still read as the drink's (${eNow(c)})`
+    );
   KEEPER_TAKE.behindDialog = c.canary;
   try {
     await c.run(1, () => ({ ...onHim(), keys: ['e'] }));
@@ -84,7 +92,9 @@ export async function talkE(c: TalkECase): Promise<Found> {
   if (mayDrink) await c.run(1, () => ({ keys: ['e'], aim: besideHim() }));
   const drank = await c.frames(DRUNK_IN, () => c.drinkShare() < 0);
   const never = drank < 0;
-  lines.push(`talk E: the talk put away and the pointer off him, E ${never ? 'NEVER drank it' : 'drank it'} (${before})`);
+  lines.push(
+    `talk E: the talk put away and the pointer off him, E ${never ? 'NEVER drank it' : 'drank it'} (${before})`
+  );
   if (never) problems.push(`talk E: the pointer off Bertram, E never drank the ale (${before}; after: ${eNow(c)})`);
   return { lines, problems };
 }

@@ -167,6 +167,7 @@ function warmedUnasked(work: FrameWork): Need[] {
   return LEFT_COLD.filter((need) => !isAsked(need) && (isWarm(need) || begun.has(need)));
 }
 
+/** Track the returning player’s lobby from its first visible frame. */
 export async function lobbyStart(lab: Lab, options: LobbyStartOptions): Promise<LobbyStarted> {
   if (G.mode !== 'menu') throw new Error('lab: lobbystart: the fresh page must begin in the lobby');
   if (options.crypt) {

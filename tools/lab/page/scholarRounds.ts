@@ -394,11 +394,37 @@ export interface Followed {
   tableInto: number; tableAt: string;
   /** how far any of him is in his table's top between sat and stood, his chair out from it by then, and what and when:
    *  sat, his lap in his new clothes is pressed into it from under, where the wood hides it */
-  offCoat: number; offCoatAt: string; underCoat: number; underCoatAt: string; underCoatSeen: Pictured | null; risingInto: number; risingAt: string; chairFloor: number; chairInto: number; chairAt: string; chairMoved: number; chairHand: number; chairHandAt: string;
-  chairOutMost: number; chairOutAtEnd: number;
-  hipsSpeeds: number; hipsAt: string; jointSpeeds: number; jointAt: string;
-  bookFingers: number; bookAt: string; pageAway: number; pageRight: number; pageAt: string;
-  grabSide: number; grabAt: string; grabInto: number; grabIntoAt: string; grabFrames: number; padsOff: number; padsAt: string;
+  offCoat: number;
+  offCoatAt: string;
+  underCoat: number;
+  underCoatAt: string;
+  underCoatSeen: Pictured | null;
+  risingInto: number;
+  risingAt: string;
+  chairFloor: number;
+  chairInto: number;
+  chairAt: string;
+  chairMoved: number;
+  chairHand: number;
+  chairHandAt: string;
+  chairOutMost: number;
+  chairOutAtEnd: number;
+  hipsSpeeds: number;
+  hipsAt: string;
+  jointSpeeds: number;
+  jointAt: string;
+  bookFingers: number;
+  bookAt: string;
+  pageAway: number;
+  pageRight: number;
+  pageAt: string;
+  grabSide: number;
+  grabAt: string;
+  grabInto: number;
+  grabIntoAt: string;
+  grabFrames: number;
+  padsOff: number;
+  padsAt: string;
   pile: PileSeen;
   /** the books that stood out of line on the shelves pushed home, or taken */
   pushed: number;
@@ -711,25 +737,55 @@ export function problemsOf(name: string, r: Followed): string[] {
     0)}° off the way he walked (at most ${HEAD_OFF_MOST})`);
   if (r.notBook) problems.push(`rounds (${name}): the book in his hands isn't the shelf's: ${r.notBook}`);
   problems.push(...jumpsOf(name, r), ...pileProblems(name, r.pile));
-  if (pageWrong(r)) problems.push(`rounds (${name}): the open book reads wrong to him, ${
-    r.pageAt}: its pages' tops ${r.pageAway.toFixed(2)} along his forward (at least ${
-      PAGE_FACING.away}), their lines ${r.pageRight.toFixed(2)} along his right (at least ${
-        PAGE_FACING.right}: "Fix upside down book")`);
-  if (r.bookFingers > INTO_BOOK_MOST) problems.push(`rounds (${name}): his fingers ${(r.bookFingers
-    * 1000).toFixed(1)} mm into the open book, ${r.bookAt} (at most ${INTO_BOOK_MOST * 1000}: "fingers go through the book")`);
-  if (r.grabFrames
-    && r.grabSide < GRAB.spine) problems.push(`rounds (${name}): his right hand ${r.grabSide.toFixed(
-      2)} of the way to the spine of the book he grips, ${r.grabAt} (at least ${
-        GRAB.spine}: "have him grab from other side of book")`);
-  if (r.padsOff > PADS_MOST) problems.push(`rounds (${name}): his pad ${(r.padsOff
-    * 1000).toFixed(1)} mm off the book he holds, ${r.padsAt} (at most ${PADS_MOST * 1000}: the book a thing in his hand)`);
-  if (r.grabInto > GRAB.into) problems.push(`rounds (${name}): his fingers ${(r.grabInto
-    * 1000).toFixed(1)} mm into the book he grips, ${r.grabIntoAt} (at most ${GRAB.into * 1000})`);
+  if (pageWrong(r))
+    problems.push(
+      `rounds (${name}): the open book reads wrong to him, ${
+        r.pageAt
+      }: its pages' tops ${r.pageAway.toFixed(2)} along his forward (at least ${
+        PAGE_FACING.away
+      }), their lines ${r.pageRight.toFixed(2)} along his right (at least ${
+        PAGE_FACING.right
+      }: "Fix upside down book")`
+    );
+  if (r.bookFingers > INTO_BOOK_MOST)
+    problems.push(
+      `rounds (${name}): his fingers ${(r.bookFingers * 1000).toFixed(
+        1
+      )} mm into the open book, ${r.bookAt} (at most ${INTO_BOOK_MOST * 1000}: "fingers go through the book")`
+    );
+  if (r.grabFrames && r.grabSide < GRAB.spine)
+    problems.push(
+      `rounds (${name}): his right hand ${r.grabSide.toFixed(
+        2
+      )} of the way to the spine of the book he grips, ${r.grabAt} (at least ${
+        GRAB.spine
+      }: "have him grab from other side of book")`
+    );
+  if (r.padsOff > PADS_MOST)
+    problems.push(
+      `rounds (${name}): his pad ${(r.padsOff * 1000).toFixed(
+        1
+      )} mm off the book he holds, ${r.padsAt} (at most ${PADS_MOST * 1000}: the book a thing in his hand)`
+    );
+  if (r.grabInto > GRAB.into)
+    problems.push(
+      `rounds (${name}): his fingers ${(r.grabInto * 1000).toFixed(
+        1
+      )} mm into the book he grips, ${r.grabIntoAt} (at most ${GRAB.into * 1000})`
+    );
   if (!r.backInPlace) problems.push(`rounds (${name}): the shelf's book not back in its place as it stood`);
-  if (r.ladderInto > LADDER_INTO_MOST) problems.push(`rounds (${name}): he comes ${(r.ladderInto
-    * 100).toFixed(1)} cm inside ${LADDER_MARGIN * 100} cm of the ladder, ${r.ladderAt} (at most ${LADDER_INTO_MOST * 100})`);
-  if (r.tableOut) problems.push(`rounds (${name}): he comes out through his table's upper face in ${
-    r.tableOutReads} of its readings: ${r.tableOut} ("he overlaps the table lots")`);
+  if (r.ladderInto > LADDER_INTO_MOST)
+    problems.push(
+      `rounds (${name}): he comes ${(r.ladderInto * 100).toFixed(
+        1
+      )} cm inside ${LADDER_MARGIN * 100} cm of the ladder, ${r.ladderAt} (at most ${LADDER_INTO_MOST * 100})`
+    );
+  if (r.tableOut)
+    problems.push(
+      `rounds (${name}): he comes out through his table's upper face in ${
+        r.tableOutReads
+      } of its readings: ${r.tableOut} ("he overlaps the table lots")`
+    );
   if (r.offCoat > OFF_COAT_MOST) {
     problems.push(`rounds (${name}): ${r.offCoatAt} ${(r.offCoat
       * 100).toFixed(1)} cm over his coat (at most ${OFF_COAT_MOST * 100})`);
@@ -739,8 +795,11 @@ export function problemsOf(name: string, r: Followed): string[] {
       percent(UNDER_COAT_MOST)})`);
   }
   if (r.risingInto > TABLE_INTO_MOST) {
-    problems.push(`rounds (${name}): ${(r.risingInto
-      * 1000).toFixed(0)} mm of him into his table's top as he gets up or sits down, ${r.risingAt} (at most ${TABLE_INTO_MOST * 1000})`);
+    problems.push(
+      `rounds (${name}): ${(r.risingInto * 1000).toFixed(
+        0
+      )} mm of him into his table's top as he gets up or sits down, ${r.risingAt} (at most ${TABLE_INTO_MOST * 1000})`
+    );
   }
   if (r.chairFloor > CHAIR.floor) problems.push(`rounds (${name}): his chair's feet ${(r.chairFloor
     * 1000).toFixed(0)} mm off the floor or into it (at most ${CHAIR.floor * 1000})`);
@@ -771,25 +830,39 @@ const percent = (share: number): string => `${(share * 100).toFixed(0)}%`;
 /** how often what comes out through his table is read (frames) */
 const OUT_READ = 12;
 
-export const lineOf = (name: string,
-  r: Followed) => `his rounds, ${name}: ${r.beats.join(' > ')}; ${r.frames} frames; a held book at most `
-  + `${name === 'tidy' ? `${pushedLine(r.pushed)}; ` : ''}a held book at most `
-  + `${r.farthest.toFixed(2)} m from his nearer hand; his middle at least ${r.tightest.toFixed(
-    2)} m clear of what stands in the room; `
-  + `a joint at most ${r.turned.toFixed(1)}° in a frame (${r.turnedAt}); his head at most ${r.headOff.toFixed(
-    0)}° off his way walking; `
-  + `the shelf's own book in his hands ${r.bookFrames} frames${r.notBook ? ` (not: ${r.notBook})` : ''}; `
-  + `at most ${(r.ladderInto * 100).toFixed(1)} cm inside ${LADDER_MARGIN
-    * 100} cm of the ladder, his hands and book ${(r.furnitureInto * 100).toFixed(1)} cm into the other furniture; `
-  + `${percent(r.underCoat)} of a hand on his thigh under his coat at most${r.underCoatAt
-    ? ` (${r.underCoatAt})` : ''}, ${(r.offCoat * 100).toFixed(1)} cm over it at most${r.offCoatAt
-      ? ` (${r.offCoatAt})` : ''}; `
-  + `${(r.tableInto * 1000).toFixed(0)} mm of him into his table's top at most${r.tableAt ? ` (${r.tableAt})`
-    : ''}, ${r.tableOut || 'nothing of him'} out through its upper face, ${(r.risingInto
-      * 1000).toFixed(0)} mm in it as he gets up or sits down; his chair drawn out ${(r.chairOutMost * 100).toFixed(0)} cm (moved ${r.chairMoved} frames, his hand at most ${r.chairMoved ? (r.chairHand * 100).toFixed(1) : '-'} cm off it), its feet ${(r.chairFloor * 1000).toFixed(0)} mm off the floor, ${(r.chairInto * 1000).toFixed(0)} mm into what stands by it; `
-  + `${continuity(r)}; his fingers at most ${(r.bookFingers
-    * 1000).toFixed(1)} mm into the open book; gripping a shut book (${r.grabFrames} frames) his right palm at least ${r.grabFrames ? r.grabSide.toFixed(2) : '-'} of the way to its spine, his fingers ${(r.grabInto * 1000).toFixed(1)} mm into it and his pads at most ${(r.padsOff * 1000).toFixed(1)} mm off it`
-  + pileLine(r.pile);
+/** Summarise one round of Hollis’s movements around the library. */
+export const lineOf = (name: string, r: Followed) =>
+  `his rounds, ${name}: ${r.beats.join(' > ')}; ${r.frames} frames; a held book at most ` +
+  `${name === 'tidy' ? `${pushedLine(r.pushed)}; ` : ''}a held book at most ` +
+  `${r.farthest.toFixed(2)} m from his nearer hand; his middle at least ${r.tightest.toFixed(
+    2
+  )} m clear of what stands in the room; ` +
+  `a joint at most ${r.turned.toFixed(1)}° in a frame (${r.turnedAt}); his head at most ${r.headOff.toFixed(
+    0
+  )}° off his way walking; ` +
+  `the shelf's own book in his hands ${r.bookFrames} frames${r.notBook ? ` (not: ${r.notBook})` : ''}; ` +
+  `at most ${(r.ladderInto * 100).toFixed(1)} cm inside ${
+    LADDER_MARGIN * 100
+  } cm of the ladder, his hands and book ${(r.furnitureInto * 100).toFixed(1)} cm into the other furniture; ` +
+  `${percent(r.underCoat)} of a hand on his thigh under his coat at most${
+    r.underCoatAt ? ` (${r.underCoatAt})` : ''
+  }, ${(r.offCoat * 100).toFixed(1)} cm over it at most${r.offCoatAt ? ` (${r.offCoatAt})` : ''}; ` +
+  `${(r.tableInto * 1000).toFixed(0)} mm of him into his table's top at most${
+    r.tableAt ? ` (${r.tableAt})` : ''
+  }, ${r.tableOut || 'nothing of him'} out through its upper face, ${(r.risingInto * 1000).toFixed(
+    0
+  )} mm in it as he gets up or sits down; his chair drawn out ${(r.chairOutMost * 100).toFixed(0)} cm ` +
+  `(moved ${r.chairMoved} frames, ` +
+  `his hand at most ${r.chairMoved ? (r.chairHand * 100).toFixed(1) : '-'} cm off it), ` +
+  `its feet ${(r.chairFloor * 1000).toFixed(0)} mm off the floor, ${(r.chairInto * 1000).toFixed(0)} ` +
+  `mm into what stands by it; ` +
+  `${continuity(r)}; his fingers at most ${(r.bookFingers * 1000).toFixed(
+    1
+  )} mm into the open book; gripping a shut book (${r.grabFrames} frames) ` +
+  `his right palm at least ${r.grabFrames ? r.grabSide.toFixed(2) : '-'} of the way to its spine, ` +
+  `his fingers ${(r.grabInto * 1000).toFixed(1)} mm into it ` +
+  `and his pads at most ${(r.padsOff * 1000).toFixed(1)} mm off it` +
+  pileLine(r.pile);
 /** the tasks `tasksFollowed` takes: a restock needs a book left on a stack, by a keep before it */
 const FOLLOWED_TASKS: readonly Task[] = ['browse', 'keep', 'restock', 'dust', 'tidy', 'globe'];
 
@@ -1068,27 +1141,49 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds,
   if (talkOpen()) closeTalk();
   lines.push(lineOf('browse', browse));
   problems.push(...problemsOf('browse', browse));
-  lines.push(`the open book as he read it (${readFrames} frames): ${readTilt[0].toFixed(0)} to ${readTilt[
-    1].toFixed(0)}° back from upright, its pages at most `
-    + `${readOff.toFixed(0)}° off his eyes, a palm at most ${(palmPast
-      * 100).toFixed(1)} cm past its boards, a fingertip at most `
-    + `${(tipsPast * 100).toFixed(1)} cm out past its edges and ${(tipsOff
-      * 100).toFixed(1)} cm out behind its boards`);
-  if (tipsOff > TIPS_OFF) problems.push(`rounds: a fingertip ${(tipsOff
-    * 100).toFixed(1)} cm out behind the open book's boards (at most ${TIPS_OFF * 100}: his fingers standing up off it like claws)`);
-  if (tipsPast > TIPS_PAST) problems.push(`rounds: a fingertip ${(tipsPast
-    * 100).toFixed(1)} cm out past the open book's edges (at most ${TIPS_PAST * 100}: his fingers up past it like claws)`);
+  lines.push(
+    `the open book as he read it (${readFrames} frames): ${readTilt[0].toFixed(0)} to ${readTilt[1].toFixed(
+      0
+    )}° back from upright, its pages at most ` +
+      `${readOff.toFixed(0)}° off his eyes, a palm at most ${(palmPast * 100).toFixed(
+        1
+      )} cm past its boards, a fingertip at most ` +
+      `${(tipsPast * 100).toFixed(1)} cm out past its edges and ${(tipsOff * 100).toFixed(
+        1
+      )} cm out behind its boards`
+  );
+  if (tipsOff > TIPS_OFF)
+    problems.push(
+      `rounds: a fingertip ${(tipsOff * 100).toFixed(
+        1
+      )} cm out behind the open book's boards (at most ${TIPS_OFF * 100}: his fingers standing up off it like claws)`
+    );
+  if (tipsPast > TIPS_PAST)
+    problems.push(
+      `rounds: a fingertip ${(tipsPast * 100).toFixed(
+        1
+      )} cm out past the open book's edges (at most ${TIPS_PAST * 100}: his fingers up past it like claws)`
+    );
   if (!readFrames) problems.push('rounds: he never read a book standing (nothing measured)');
-  if (readTilt[0] < READ_TILT.least
-    || readTilt[1] > READ_TILT.most) problems.push(`rounds: the open book held ${readTilt[0].toFixed(0)} to ${
-      readTilt[1].toFixed(0)}° from upright (a reader's ${READ_TILT.least} to ${READ_TILT.most})`);
-  if (readOff > PAGES_OFF) problems.push(`rounds: the open book's pages ${readOff.toFixed(
-    0)}° off his eyes (at most ${PAGES_OFF})`);
-  if (palmPast > PAST_BOARDS) problems.push(`rounds: a palm ${(palmPast
-    * 100).toFixed(1)} cm past the open book's boards (in front of its pages or out past an edge; at most ${PAST_BOARDS * 100})`);
-  lines.push(`a hero stood ${heroStood} as he looked for a book: ${continued ? 'he went on to take one'
-    : 'he never went on'}, his face at least `
-    + `${glance.toFixed(0)}° off the hero meanwhile`);
+  if (readTilt[0] < READ_TILT.least || readTilt[1] > READ_TILT.most)
+    problems.push(
+      `rounds: the open book held ${readTilt[0].toFixed(0)} to ${readTilt[1].toFixed(
+        0
+      )}° from upright (a reader's ${READ_TILT.least} to ${READ_TILT.most})`
+    );
+  if (readOff > PAGES_OFF)
+    problems.push(`rounds: the open book's pages ${readOff.toFixed(0)}° off his eyes (at most ${PAGES_OFF})`);
+  if (palmPast > PAST_BOARDS)
+    problems.push(
+      `rounds: a palm ${(palmPast * 100).toFixed(
+        1
+      )} cm past the open book's boards (in front of its pages or out past an edge; at most ${PAST_BOARDS * 100})`
+    );
+  lines.push(
+    `a hero stood ${heroStood} as he looked for a book: ${
+      continued ? 'he went on to take one' : 'he never went on'
+    }, his face at least ` + `${glance.toFixed(0)}° off the hero meanwhile`
+  );
   if (!continued) problems.push('rounds: a hero stood close as he looked for a book, and he never went on');
   if (glance > GLANCED) problems.push(`rounds: a hero stood close and he never looked up at him (${
     glance.toFixed(0)}° off, the hero ${heroStood})`);
@@ -1208,11 +1303,16 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds,
   if (near.into > LADDER_INTO_MOST) problems.push(`rounds: standing at ${near.at}, he'd come ${(near.into
     * 100).toFixed(1)} cm inside ${LADDER_MARGIN * 100} cm of the ladder ("he should not stand there")`);
   const compiled = G.renderer.info.programs!.length - programs;
-  lines.push(`programs the game's renderer compiled over his rounds (pictured as he walks, takes and reads a book): ${compiled}`);
-  if (compiled) problems.push(`rounds: the game's renderer compiled ${
-    compiled} programs over his rounds (none may be)`);
-  lines.push(`the frame (drawn, and the browser's): ${sat.toFixed(1)} ms as he sits reading, ${walking
-    ? walking.toFixed(1) : '?'} ms as he walks`);
+  lines.push(
+    `programs the game's renderer compiled over his rounds (pictured as he walks, takes and reads a book): ${compiled}`
+  );
+  if (compiled)
+    problems.push(`rounds: the game's renderer compiled ${compiled} programs over his rounds (none may be)`);
+  lines.push(
+    `the frame (drawn, and the browser's): ${sat.toFixed(1)} ms as he sits reading, ${
+      walking ? walking.toFixed(1) : '?'
+    } ms as he walks`
+  );
   if (gaps < 1) problems.push('rounds: he kept a book, and no shelf had a gap for it');
   if (rounds.gaps >= gaps) problems.push('rounds: he restocked, and no gap was filled');
   rounds.hold = true;

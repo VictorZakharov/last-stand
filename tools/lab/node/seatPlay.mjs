@@ -7,6 +7,7 @@ import { hearersOf } from '../../../src/net/villageReports.ts';
 
 /** the game's reports a second (COOP.sendRate; a foe's steering goes as often, `CONTROL.every`) */
 export const REPORT_MS = 50;
+/** State reports sent by one seat per second. */
 export const REPORTS = 1000 / REPORT_MS;
 /** the phases a snapshot's run says by number (src/net/sync.ts `PHASES`), and where its run says what */
 const PHASE = { fighting: 1, cleared: 2 };
@@ -45,6 +46,7 @@ function placeOf(kind, phase) {
 /** A player's phase, from his id: every process knows where every player is. */
 export const phaseOf = (id) => rollsOf(id)() * 7;
 
+/** Produce a simulated player’s actions and reports for the relay. */
 export class Play {
   blows = 0;
   held = null;

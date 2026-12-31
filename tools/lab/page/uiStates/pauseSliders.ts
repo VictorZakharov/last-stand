@@ -25,7 +25,8 @@ const STATE: Steps = {
         await lab.mouseDown(a);
         await lab.mouseTo({ x: (a.x + b.x) / 2, y: a.y });
         await lab.step(3);
-        if (!track.hasAttribute('data-slide') || !from.classList.contains('active')) problems.push(id + ' applied early or stayed still');
+        if (!track.hasAttribute('data-slide') || !from.classList.contains('active'))
+          problems.push(id + ' applied early or stayed still');
         const mark = drawnFor(track)?.inside.find(p => p.said.startsWith('painted switch-track-'));
         if (!mark || mark.said.includes('track-null')) problems.push(id + ' brass face missing during drag');
         await lab.mouseTo(canary ? a : b);

@@ -48,7 +48,8 @@ function startsRound(): [number, number][] {
   for (let x = -STARTS.half; x <= STARTS.half; x += STARTS.apart) {
     for (let z = -STARTS.half; z <= STARTS.half; z += STARTS.apart) {
       const { x: homeX, z: homeZ } = G.player.pos;
-      if (walks.stands(x, z, G.player.radius) && walks.reaches(homeX, homeZ, x, z, G.player.radius)) starts.push([x, z]);
+      if (walks.stands(x, z, G.player.radius) && walks.reaches(homeX, homeZ, x, z, G.player.radius))
+        starts.push([x, z]);
     }
   }
   return starts;

@@ -5,6 +5,7 @@ import type { Lab, Pictured, Report, Screen } from './lab';
 
 // 1920 by 1080 fullscreen and the reported 1920 by 912 window, both at 125% display scaling.
 export const FULL: Screen = { width: 1536, height: 864, ratio: 1.25 };
+/** Window dimensions for the bottom bar checks. */
 export const WINDOW: Screen = { ...FULL, height: 730 };
 /** the frames stepped for the bar to settle before an event */
 export const SETTLE = 6;

@@ -18,6 +18,7 @@ import { HERO_RADIUS } from '../../../src/entities/player';
 import { bindKnown, pressing, skillNamed, type BoundSkill } from './cast';
 import { element, showTouchControls } from './touchStick';
 
+/** Target positions for checking the reach of Hailfletch. */
 export interface RainReachOptions {
   /** the views tried (all three by default) */
   views: ViewMode[];

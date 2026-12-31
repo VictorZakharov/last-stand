@@ -5,7 +5,13 @@ import { fightRole } from '../../../src/net/role';
 import { G } from '../../../src/state';
 import { BIOME_IDS } from '../../../src/data/biomes';
 import { saveProfile } from '../../../src/loot/profile';
-import { lobbyChoiceChanged, renderMenu, selectedTrainingOpts, selectTraining, pickTrainingOpts } from '../../../src/ui/menus';
+import {
+  lobbyChoiceChanged,
+  renderMenu,
+  selectedTrainingOpts,
+  selectTraining,
+  pickTrainingOpts,
+} from '../../../src/ui/menus';
 import { hurtPlayer, hitEnemy } from '../../../src/combat/damage';
 import { gainLoot } from '../../../src/game/run';
 import { chooseWarTable, setWarChallenge, setWarMode } from '../../../src/game/warTable';
@@ -45,15 +51,27 @@ export async function trainingCoop(lab: Lab, command: TrainingStep): Promise<Rep
     equipped = carriedParts(G.player);
     check(G.arena.room === 'records' && equipped > 0, 'expected a hero carrying gear beside the table');
     if (command.host) useOf('warTable').use(HOUSE_OBJECTS.find(o => o.id === 'warTable')!);
-  } else if (command.step === 'guest-plan' || command.step === 'host-close' || command.step === 'guest-close' || command.step === 'restored') {
-    const using = command.step === 'host-close' || (command.host ? command.step === 'guest-plan' : command.step === 'guest-close');
+  } else if (
+    command.step === 'guest-plan' ||
+    command.step === 'host-close' ||
+    command.step === 'guest-close' ||
+    command.step === 'restored'
+  ) {
+    const using =
+      command.step === 'host-close' ||
+      (command.host ? command.step === 'guest-plan' : command.step === 'guest-close');
     check((villageCardOf()?.use === 'warTable') === using, 'a partner changed our table');
-    check(G.player.obj.visible && carriedParts(G.player) === (using ? 0 : equipped), 'wrong hero put gear away or kept it away');
+    check(
+      G.player.obj.visible && carriedParts(G.player) === (using ? 0 : equipped),
+      'wrong hero put gear away or kept it away'
+    );
     const partner = G.players.find(p => !p.local);
     check(!!partner && !partner.obj.visible && partner.away, 'private Homesteads became shared');
     check(!!partner && carriedParts(partner) > 0, 'table changed the partner model');
-    if (command.step === 'guest-plan' && !command.host) useOf('warTable').use(HOUSE_OBJECTS.find(o => o.id === 'warTable')!);
-    if ((command.step === 'host-close' && command.host) || (command.step === 'guest-close' && !command.host)) showVillageCard(null);
+    if (command.step === 'guest-plan' && !command.host)
+      useOf('warTable').use(HOUSE_OBJECTS.find(o => o.id === 'warTable')!);
+    if ((command.step === 'host-close' && command.host) || (command.step === 'guest-close' && !command.host))
+      showVillageCard(null);
   } else if (command.step === 'plan-solo') {
     useOf('warTable').use(HOUSE_OBJECTS.find(o => o.id === 'warTable')!);
     if (!command.host) {
@@ -64,7 +82,10 @@ export async function trainingCoop(lab: Lab, command: TrainingStep): Promise<Rep
     }
   } else if (command.step === 'start-guest') {
     const start = element('#btn-start');
-    check(start.textContent === (command.host ? 'Start party' : 'Start solo') && !start.matches(':disabled'), 'wrong start action');
+    check(
+      start.textContent === (command.host ? 'Start party' : 'Start solo') && !start.matches(':disabled'),
+      'wrong start action'
+    );
     check(element('#war-solo').classList.contains('hidden') !== command.host, 'wrong solo choice');
     if (!command.host) start.click();
   } else if (command.step === 'start-host') {

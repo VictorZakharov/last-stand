@@ -73,11 +73,17 @@ function eyesAtBook(p: Player, at: Vec3, look: Vec3): boolean {
   // (as it stood before k8, unchanged but for its reads of the study through its exports)
   const s = studying(), reader = s && s.phase !== 'walk' ? readerOf(p) : null;
   const j = p.model.joints;
-  if (!reader || !j) { eyesOff.pitch = eyesOff.yaw = 0; eyesWas = null; return false; }
+  if (!reader || !j) {
+    eyesOff.pitch = eyesOff.yaw = 0;
+    eyesWas = null;
+    return false;
+  }
   const eyes = eyesOf(j.head);
   at.set(0, 0, 0);
-  if (eyes.length) { for (const e of eyes) at.add(e.getWorldPosition(_eyeAt)); at.divideScalar(eyes.length); }
-  else j.head.getWorldPosition(at);
+  if (eyes.length) {
+    for (const e of eyes) at.add(e.getWorldPosition(_eyeAt));
+    at.divideScalar(eyes.length);
+  } else j.head.getWorldPosition(at);
   look.set(0, 0, 1).applyQuaternion(j.head.getWorldQuaternion(_eyeQ)).normalize();
   at.addScaledVector(look, EYES_AHEAD);
   const level = Math.asin(Math.max(-1, Math.min(1, look.y))), heading = Math.atan2(look.x, look.z);

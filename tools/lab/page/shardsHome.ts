@@ -36,7 +36,8 @@ function judderOf(reads: readonly ShardRead[]): { place: number; turn: number } 
   for (let i = 1; i < steps.length; i++) place = Math.max(place, steps[i].clone().sub(steps[i - 1]).length());
   for (let i = 2; i < reads.length; i++) {
     for (let axis = 0; axis < 3; axis++) {
-      const was = reads[i - 1].turn[axis] - reads[i - 2].turn[axis], now = reads[i].turn[axis] - reads[i - 1].turn[axis];
+      const was = reads[i - 1].turn[axis] - reads[i - 2].turn[axis],
+        now = reads[i].turn[axis] - reads[i - 1].turn[axis];
       turn = Math.max(turn, angleApart(now, was));
     }
   }
@@ -71,11 +72,14 @@ export async function homeRead(lab: Lab, shard: (k: number) => Node): Promise<Ho
 /** What went wrong with the shards coming home (none: smooth). */
 export function homeWrong(read: HomeRead): string[] {
   const wrong: string[] = [];
-  if (read.judder > JUDDER_MOST) wrong.push(`a shard jumps coming home (${(read.judder * 100).toFixed(0)}% of its step)`);
-  if (read.turn > TURN_JUDDER_MOST) wrong.push(`a shard's spin snaps coming home (${read.turn.toFixed(2)} rad in a frame)`);
+  if (read.judder > JUDDER_MOST)
+    wrong.push(`a shard jumps coming home (${(read.judder * 100).toFixed(0)}% of its step)`);
+  if (read.turn > TURN_JUDDER_MOST)
+    wrong.push(`a shard's spin snaps coming home (${read.turn.toFixed(2)} rad in a frame)`);
   return wrong;
 }
 
+/** Summarise the stone shards’ return during the chamber scene. */
 export const homeSaid = (read: HomeRead): string =>
   `the shards coming home over ${read.frames} frames from ${HOME.from} s: worst place judder `
   + `${(read.judder * 100).toFixed(0)}% of its step (at most ${JUDDER_MOST * 100}%), worst turn judder `

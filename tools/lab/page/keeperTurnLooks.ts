@@ -14,7 +14,8 @@ const TURN_AT: Spot = { x: 1.8, z: 1.2, facing: 0 };
 /** a strip's frames: one every `EVERY` frames, at most `MOST` of them */
 const EVERY = 5, MOST = 24;
 
-/** His half turn on the spot from rest, a strip of frames from beside him, as it is and as he turned before the pivot. */
+/** His half turn on the spot from rest, a strip of frames from beside him,
+ * as it is and as he turned before the pivot. */
 export async function turnLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper, problems: string[]): Promise<Pictured[]> {
   const out: Pictured[] = [];
   const on = KEEPER_PIVOT.on;
@@ -38,9 +39,15 @@ export async function turnLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper, prob
         if (f % EVERY === 0) tiles.push(...frameOf(lab, keeper, `${(f / 60).toFixed(2)} s`));
       }
       const parts = [...began].map(([part, f]) => `${part} from ${(f / 60).toFixed(2)} s`).join('; ');
-      out.push({ label: `40-turn-${pivoting ? 'now' : 'before'}`, tiles,
-        notes: [`a half turn on the spot from rest, ${name}: a frame every ${(EVERY / 60).toFixed(2)} s from his side, `
-          + `his feet in every frame${pivoting ? ` (his pivot ${tv.doing().pivoted || 'not done yet'})` : ''}`, parts] });
+      out.push({
+        label: `40-turn-${pivoting ? 'now' : 'before'}`,
+        tiles,
+        notes: [
+          `a half turn on the spot from rest, ${name}: a frame every ${(EVERY / 60).toFixed(2)} s from his side, ` +
+            `his feet in every frame${pivoting ? ` (his pivot ${tv.doing().pivoted || 'not done yet'})` : ''}`,
+          parts,
+        ],
+      });
       await framesUntil(lab, () => tv.doing().step === 'hop wait');
     }
   } finally {

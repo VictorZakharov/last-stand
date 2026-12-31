@@ -1,7 +1,8 @@
 // `lab village`'s sweep: the village's frame read from stands laid out from its data (the square looking every way,
 // before each cottage's door, at each way out, in the hall of heroes and before it, in each house's room), over the
 // shoulder and from above, at midnight and noon, at the boot's level and at Very low (switched live, as a player
-// switches it, the heroes' detail held at the boot's: what's made at boot for a level stays the boot's). Each reading's draws, triangles and the materials and programs it switched between are held
+// switches it, the heroes' detail held at the boot's: what's made at boot for a level stays the boot's). Each
+// reading's draws, triangles and the materials and programs it switched between are held
 // to a budget (`villageBudgets.ts`), and its pixels with every cull registered (`world/culls.ts`) to those with none.
 // From the owner, after the hall's culls each had a check of their own: "every future change to the village will need
 // to rework everything, its not sustainable". A change that adds draws anywhere, or a cull that hides what's seen,
@@ -90,7 +91,12 @@ export function stands(): Stand[] {
   const list: Stand[] = [];
   for (let k = 0; k < HEADINGS; k++) {
     const degrees = Math.round((360 / HEADINGS) * k);
-    list.push({ name: `square facing ${degrees}`, at: VILLAGE_SPOT, facing: (k / HEADINGS) * Math.PI * 2, above: k === 0 });
+    list.push({
+      name: `square facing ${degrees}`,
+      at: VILLAGE_SPOT,
+      facing: (k / HEADINGS) * Math.PI * 2,
+      above: k === 0,
+    });
   }
   COTTAGES.forEach((cottage, k) => {
     const out = BEFORE_DOOR + cottage.size * 3;
@@ -192,7 +198,8 @@ function againstBudget(counts: Budget, budget: Budget | undefined): { over: stri
   const under: string[] = [];
   if (!budget) return { over, under };
   counts.forEach((count, k) => {
-    if (count > budget[k] + Math.max(budget[k] * OVER[k], OVER_LEAST[k])) over.push(`${COUNTS[k]} ${count} of ${budget[k]}`);
+    if (count > budget[k] + Math.max(budget[k] * OVER[k], OVER_LEAST[k]))
+      over.push(`${COUNTS[k]} ${count} of ${budget[k]}`);
     else if (count < budget[k] * (1 - UNDER)) under.push(`${COUNTS[k]} ${count} of ${budget[k]}`);
   });
   return { over, under };
@@ -255,6 +262,7 @@ function wholeAgain(lab: Lab): ReturnType<typeof readFrame> {
   return again;
 }
 
+/** Sample the village at the current sweep position. */
 export function readMoment(lab: Lab, canary: boolean): Moment {
   if (canary) setDoorCull('all');
   const first = readFrame(lab);

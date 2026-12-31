@@ -293,14 +293,21 @@ function judge(r: StrideReading, lines: string[], problems: string[]): void {
   lines.push(`${part}: a hoof on the floor moved at most ${fixed(r.slide, 3)} m over its stay (hoof ${r.slideHoof}, `
     + `frames ${r.slideFrom} to ${r.slideTo}), at most ${SLIDE}`);
   const fewest = r.bearingAt < 0 ? '' : ` (frame ${r.bearingAt}: ${r.bearingHow})`;
-  lines.push(`${part}: ${r.bearing === Infinity ? 'no' : r.bearing} hooves on the floor at the fewest${fewest}, ${r.airborne} `
-    + `frames with none (its leaps); its soles ${fixed(r.sunk)} m under the floor at the deepest; ${r.quick} quick `
-    + 'steps (a planted hoof out of its leg\'s reach)');
+  lines.push(
+    `${part}: ${r.bearing === Infinity ? 'no' : r.bearing} hooves on the floor at the fewest${fewest}, ${r.airborne} ` +
+      `frames with none (its leaps); its soles ${fixed(r.sunk)} m under the floor at the deepest; ${r.quick} quick ` +
+      "steps (a planted hoof out of its leg's reach)"
+  );
   if (r.what === 'walk' && r.bearing < BEARING) {
-    lines.push(`${part}: the frames before its fewest (each hoof, its speed, its turn): ${r.bearingBefore.join(' | ')}`);
+    lines.push(
+      `${part}: the frames before its fewest (each hoof, its speed, its turn): ${r.bearingBefore.join(' | ')}`
+    );
   }
   if (r.slideFrames.length) {
-    lines.push(`${part}: that stay frame by frame (mm moved @ mm over the floor ^ mm the body over its floor ~ mm the floor under it over the body's): ${r.slideFrames.join(' ')}`);
+    lines.push(
+      `${part}: that stay frame by frame (mm moved @ mm over the floor ^ mm the body over its floor ` +
+      `~ mm the floor under it over the body's): ${r.slideFrames.join(' ')}`
+    );
   }
   if (r.slide > SLIDE) problems.push(`${part}: a planted hoof slid ${fixed(r.slide, 3)} m, over ${SLIDE}`);
   if (r.steps < STEPS) problems.push(`${part}: ${r.steps} steps, under ${STEPS}`);

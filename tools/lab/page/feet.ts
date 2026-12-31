@@ -25,8 +25,10 @@ type LegFoot = LegIK['feet'][number];
 
 /** the scenarios, by name */
 export const FEET_SCENARIOS = ['edge', 'level', 'strafe', 'cross', 'run'] as const;
+/** Movement sequence used to check foot contact. */
 export type FeetScenario = (typeof FEET_SCENARIOS)[number];
 
+/** Hero and terrain settings for sampling foot placement. */
 export interface FeetOptions {
   /** the scenarios to run (all by default) */
   scenarios?: FeetScenario[];
@@ -530,19 +532,22 @@ function pictureStance(lab: Lab, walk: Walk, frame: number, stance: Stance): Pic
 const fixed = (value: number, digits = 2) => value.toFixed(digits);
 
 /** A foot this frame, for a trace: its state, reach flag, pitch and place against its window, its spot and level, the
- *  ankle, the way the foot points (degrees, as the leg IK's yaw) and how far it is tipped toe down (rad), how deep its sole is in the ground, and how far the
+ *  ankle, the way the foot points (degrees, as the leg IK's yaw) and how far it is tipped toe down (rad), how
+ * deep its sole is in the ground, and how far the
  *  leg IK raises it over a step and moves its landing off a riser (cm). */
 function traceFoot(name: SideName, foot: LegFoot, ankle: Node, shape: FootShape): string {
   const at = ankle.getWorldPosition(new Vec3());
   const ahead = new Vec3(0, 0, 1).transformDirection(ankle.matrixWorld);
   const heading = Math.atan2(ahead.x, ahead.z) * 180 / Math.PI;
   const sunk = soleAgainst(ankle, shape, foot.P.y).deepest;
-  const doing = `${foot.state.padEnd(5)} out ${foot.over ? 1 : 0} pitch ${fixed(foot.pitch)} window ${fixed(foot.window)}`;
+  const doing = `${foot.state.padEnd(5)} out ${foot.over ? 1 : 0} pitch ${fixed(foot.pitch)} window ` +
+    `${fixed(foot.window)}`;
   const where = `on ${fixed(foot.P.y)} at ${fixed(foot.P.x)},${fixed(foot.P.z)}`;
   const tipped = Math.asin(Math.max(-1, Math.min(1, -ahead.y)));
-  const pointing = `heading ${heading.toFixed(0)} tipped ${fixed(tipped)} sunk ${cm(Math.max(0, sunk))} clear ${cm(foot.clear)} `
-    + `shift ${cm(foot.landShift)} target ${fixed(foot.pos.x)},${fixed(foot.pos.y, 3)},${fixed(foot.pos.z)}`
-    + ` landing ${fixed(foot.B.x)},${fixed(foot.B.z)}`;
+  const pointing =
+    `heading ${heading.toFixed(0)} tipped ${fixed(tipped)} sunk ${cm(Math.max(0, sunk))} clear ${cm(foot.clear)} ` +
+    `shift ${cm(foot.landShift)} target ${fixed(foot.pos.x)},${fixed(foot.pos.y, 3)},${fixed(foot.pos.z)}` +
+    ` landing ${fixed(foot.B.x)},${fixed(foot.B.z)}`;
   return `${name} ${doing} ${where} ankle ${fixed(at.x)},${fixed(at.y, 3)},${fixed(at.z)} ${pointing}`;
 }
 
@@ -551,7 +556,8 @@ function traceFoot(name: SideName, foot: LegFoot, ankle: Node, shape: FootShape)
 function describeShapes(legs: Legs): string {
   const feet = legs.shapes.map((shape, side) => {
     const scale = legs.ankles[side].getWorldScale(new Vec3()).x;
-    return `${SIDE_NAMES[side]} heel ${cm(shape.heel * scale)} toe ${cm(shape.toe * scale)} sole ${cm(shape.sole * scale)}`;
+    return `${SIDE_NAMES[side]} heel ${cm(shape.heel * scale)} toe ${cm(shape.toe * scale)} sole ` +
+      `${cm(shape.sole * scale)}`;
   });
   return `  feet: ${feet.join(', ')}`;
 }
@@ -565,7 +571,8 @@ function traceLine(lab: Lab, frame: number, legs: Legs): string {
   const drop = legs.ik.pelvisDrop;
   const pelvis = (legs.ik.pelvisYaw * 180 / Math.PI).toFixed(0);
   const dropped = `dropped ${cm(drop.dropped)} of ${cm(drop.wanted)} pelvis ${pelvis}`;
-  const bodyAt = `body ${fixed(body.x)},${fixed(body.z)} going ${fixed(speed)} (${gait}) hips ${fixed(hips.y, 3)} ${dropped}`;
+  const bodyAt = `body ${fixed(body.x)},${fixed(body.z)} going ${fixed(speed)} (${gait}) hips ${fixed(hips.y, 3)} ` +
+    `${dropped}`;
   const feet = legs.ik.feet.map((foot, side) => {
     return traceFoot(SIDE_NAMES[side], foot, legs.ankles[side], legs.shapes[side]);
   });

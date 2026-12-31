@@ -39,10 +39,14 @@ export async function dummiesSquare(lab: Lab, canary: boolean): Promise<Checked>
   if (canary) dummies[0].facing = dummies[0].targetFacing = Math.atan2(-dummies[0].pos.x, -dummies[0].pos.z);
   await lab.step(SETTLE);
   const way = gateWay();
-  const offs = dummies.map((dummy) => offWay(dummy.model.root, way));
-  const degrees = offs.map((off) => ((off * 180) / Math.PI).toFixed(1));
-  const askew = offs.filter((off) => off > MOST_OFF).length;
-  const lines = [`dummies: ${dummies.length - askew} of ${dummies.length} square to the yard (off by ${degrees.join(', ')} deg)`];
-  const problems = askew ? [`dummies: ${askew} stand more than 3 deg across the yard (${degrees.join(', ')} deg)`] : [];
+  const offs = dummies.map(dummy => offWay(dummy.model.root, way));
+  const degrees = offs.map(off => ((off * 180) / Math.PI).toFixed(1));
+  const askew = offs.filter(off => off > MOST_OFF).length;
+  const lines = [
+    `dummies: ${dummies.length - askew} of ${dummies.length} square to the yard (off by ${degrees.join(', ')} deg)`,
+  ];
+  const problems = askew
+    ? [`dummies: ${askew} stand more than 3 deg across the yard (${degrees.join(', ')} deg)`]
+    : [];
   return { lines, problems: canary ? [] : problems, caught: canary ? askew > 0 : null };
 }

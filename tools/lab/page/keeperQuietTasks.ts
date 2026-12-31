@@ -1,7 +1,8 @@
 // What `lab tavern` reads of the keeper's quiet tasks (Kenneth's notes on him): the bottles tidied with one hand (his
 // hands never crossed before him, his other at his side: "not both hands... his hands are crossed, and they are doing
 // some weird motions"), his rag at a real bottle's side as he wipes (#960: wiped at set points along the shelf, they
-// moved with where he stood, not with the bottles); and his quiet tasks each seen in his day (the bottles looked over, the mugs counted, the
+// moved with where he stood, not with the bottles); and his quiet tasks each seen in
+// his day (the bottles looked over, the mugs counted, the
 // counter's shelf checked, the plates studied). And their moments as the player sees them (`quietTaskLooks`, `lab
 // tavern --looks --moments quiet`).
 import { Vec3 } from './sceneApi.ts';
@@ -24,7 +25,10 @@ export const BOTTLE_HANDS_APART = 0.08, BOTTLE_FREE_HAND_MOST = 0.15;
  *  widest radius; wiped, 2.3 cm out), the nearest and furthest it counts as at its side, and the least share of his
  *  frames it must be there (going from one bottle to the next it's off the shelf a while); and the furthest into any
  *  bottle's glass it may go (m) */
-export const BOTTLE_RAG_NEAREST = -0.02, BOTTLE_RAG_FURTHEST = 0.05, BOTTLE_RAG_SHARE = 0.5, BOTTLE_RAG_INTO_MOST = 0.02;
+export const BOTTLE_RAG_NEAREST = -0.02,
+  BOTTLE_RAG_FURTHEST = 0.05,
+  BOTTLE_RAG_SHARE = 0.5,
+  BOTTLE_RAG_INTO_MOST = 0.02;
 /** how far over a bottle's top his fist may be to wipe it still (m: its bunch hangs 13 to 16 cm under his fist) */
 const OVER_TOP = 0.06;
 /** how long a hand eases from one hold to the next (s: keeper.ts `ARM_BLEND`) */
@@ -44,7 +48,8 @@ export class QuietTasksWatch {
   bottleFrames = 0;
   readonly crossed = new Worst();
   readonly freeHand = new Worst();
-  /** frames read tidying the bottles with his rag at a front-row bottle's side, and the most it went into one's glass */
+  /** frames read tidying the bottles with his rag at a front-row bottle's
+   * side, and the most it went into one's glass */
   ragAtBottle = 0;
   readonly ragInto = new Worst();
   private shelf: ReturnType<TavernKeeper['shelfBottles']> | null = null;
@@ -93,14 +98,21 @@ export class QuietTasksWatch {
   problems(): string[] {
     const out: string[] = [];
     if (!this.bottleFrames) out.push('quiet tasks: his bottles were never read tidied');
-    if (-this.crossed.value < BOTTLE_HANDS_APART) out.push(`quiet tasks: his hands crossed tidying the bottles: ${this.crossed.at}`);
-    if (this.freeHand.value > BOTTLE_FREE_HAND_MOST) out.push(`quiet tasks: both his hands on the bottles: ${this.freeHand.at}`);
+    if (-this.crossed.value < BOTTLE_HANDS_APART)
+      out.push(`quiet tasks: his hands crossed tidying the bottles: ${this.crossed.at}`);
+    if (this.freeHand.value > BOTTLE_FREE_HAND_MOST)
+      out.push(`quiet tasks: both his hands on the bottles: ${this.freeHand.at}`);
     // (of a tidying seen out: broken off as it began, his rag had been at a bottle for few of its frames)
     if (this.bottleFrames >= TIDIED && this.ragAtBottle / this.bottleFrames < BOTTLE_RAG_SHARE) {
-      out.push(`quiet tasks: his rag at a bottle's side ${this.ragAtShare()} of his ${this.bottleFrames} frames tidying them (at least `
-        + `${(BOTTLE_RAG_SHARE * 100).toFixed(0)}%)`);
+      out.push(
+        `quiet tasks: his rag at a bottle's side ${this.ragAtShare()} of his ${
+          this.bottleFrames
+        } frames tidying them (at least ` +
+          `${(BOTTLE_RAG_SHARE * 100).toFixed(0)}%)`
+      );
     }
-    if (this.ragInto.value > BOTTLE_RAG_INTO_MOST) out.push(`quiet tasks: his rag went into a bottle: ${this.ragInto.at}`);
+    if (this.ragInto.value > BOTTLE_RAG_INTO_MOST)
+      out.push(`quiet tasks: his rag went into a bottle: ${this.ragInto.at}`);
     // (each quiet task's own frames are judged in `quietTaskLooks`, where each is set: a day the lab watches ends
     // before the last of them comes round)
     return out;
@@ -108,10 +120,16 @@ export class QuietTasksWatch {
 
   said(): string {
     const cm = (w: Worst, sign = 1) => (w.value === -Infinity ? '-' : `${(sign * w.value * 100).toFixed(0)} cm`);
-    return `quiet tasks: tidying the bottles (${this.bottleFrames} frames) his hands at least ${cm(this.crossed, -1)} apart `
-      + `across him, his free hand at most ${cm(this.freeHand)} over his hips, his rag at a bottle's side `
-      + `${this.ragAtShare()} of them and at most ${cm(this.ragInto)} into one; his quiet tasks seen `
-      + Object.values(QUIET).map((name) => `${name} ${((this.quiet.get(name) ?? 0) / RATE).toFixed(1)} s`).join(', ');
+    return (
+      `quiet tasks: tidying the bottles (${this.bottleFrames} frames) his hands at least ${
+        cm(this.crossed, -1)
+      } apart ` +
+      `across him, his free hand at most ${cm(this.freeHand)} over his hips, his rag at a bottle's side ` +
+      `${this.ragAtShare()} of them and at most ${cm(this.ragInto)} into one; his quiet tasks seen ` +
+      Object.values(QUIET)
+        .map(name => `${name} ${((this.quiet.get(name) ?? 0) / RATE).toFixed(1)} s`)
+        .join(', ')
+    );
   }
 }
 
@@ -120,8 +138,13 @@ const EVERY = 30, MOST = 10;
 
 /** The quiet tasks' moments as the player sees them: a strip of each quiet task and of the bottles tidied, close in the
  *  room's light from beside and behind him, the hero by the door. */
-export async function quietTaskLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper): Promise<{ moments: Pictured[]; problems: string[] }> {
-  const moments: Pictured[] = [], problems: string[] = [];
+export async function quietTaskLooks(
+  lab: Lab,
+  tv: TavernKeeper,
+  keeper: Keeper
+): Promise<{ moments: Pictured[]; problems: string[] }> {
+  const moments: Pictured[] = [],
+    problems: string[] = [];
   const tasks: [string, string, string][] = [
     ['bottles', 'tidy bottles', 'tidying the bottles: one hand, his rag down a bottle\'s side, then the next'],
     ['lookBottles', QUIET.lookBottles, 'looking over the bottles, one straightened on the way'],
@@ -148,8 +171,14 @@ export async function quietTaskLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper)
       if (f % EVERY === 0) tiles.push(...frameOf(lab, keeper, `${(f / RATE).toFixed(1)} s`));
       await lab.step(1);
     }
-    moments.push({ label: `52-${task}`, tiles, notes: [`${note}: a frame every ${(EVERY / RATE).toFixed(1)} s, from behind his `
-      + 'right shoulder and from his left, in the room\'s light'] });
+    moments.push({
+      label: `52-${task}`,
+      tiles,
+      notes: [
+        `${note}: a frame every ${(EVERY / RATE).toFixed(1)} s, from behind his ` +
+          "right shoulder and from his left, in the room's light",
+      ],
+    });
   }
   return { moments, problems };
 }
@@ -160,7 +189,9 @@ function frameOf(lab: Lab, keeper: Keeper, when: string): Tile[] {
   const facing = G.player.facing;
   G.player.facing = keeper.root.rotation.y;
   lab.model.root.visible = false;
-  const tiles = lab.capture(['back', 'left'], { at, distance: 2.2 }).map((tile) => ({ ...tile, view: `${when} ${tile.view}` }));
+  const tiles = lab
+    .capture(['back', 'left'], { at, distance: 2.2 })
+    .map(tile => ({ ...tile, view: `${when} ${tile.view}` }));
   lab.model.root.visible = true;
   G.player.facing = facing;
   return tiles;

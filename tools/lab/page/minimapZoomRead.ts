@@ -35,8 +35,11 @@ const ZOOM = Object.values(import.meta.glob<Zoom>('../../../src/ui/minimapZoom.t
 
 /** the canaries: a problem's words must hold its name */
 export const ZOOM_DEAD_CANARY = { name: 'zoom stood still', what: 'a step of the zoom doing nothing' };
+/** Fault in which the minimap stops following the zoom. */
 export const ZOOM_UNFOLLOWED_CANARY = { name: 'not on the hero', what: 'the zoomed map kept at the place\'s middle' };
+/** Fault in which the minimap forgets the selected zoom. */
 export const ZOOM_FORGETS_CANARY = { name: 'forgot the kept zoom', what: 'the kept zoom ignored' };
+/** Fault that lets the zoomed map extend past its bounds. */
 export const ZOOM_SQUARE_CANARY = { name: 'past its round', what: 'the map clipped square' };
 
 /** how much a step zooms, as the game has it */

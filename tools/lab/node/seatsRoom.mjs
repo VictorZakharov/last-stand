@@ -46,6 +46,7 @@ class Crew {
   }
 }
 
+/** Coordinate the simulated seats and collect their reports. */
 export class SeatsRoom {
   crews = [];
   /** the crew each seat is in */

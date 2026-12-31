@@ -56,9 +56,15 @@ export type ToastKind = 'invite' | 'online';
 /** frames past its time it's given to have faded */
 const FADE_FRAMES = 60;
 /** the problem its canary must raise in the village */
-export const VILLAGE_CANARY: Planted = { name: 'lies over .menu-crest .logo', what: 'the toast moved up onto the village name' };
+export const VILLAGE_CANARY: Planted = {
+  name: 'lies over .menu-crest .logo',
+  what: 'the toast moved up onto the village name',
+};
 /** the problem its canary must raise in a run */
-export const INVITE_CANARY: Planted = { name: 'lies over #wavebadge', what: 'the toast moved up onto the wave\'s badge' };
+export const INVITE_CANARY: Planted = {
+  name: 'lies over #wavebadge',
+  what: "the toast moved up onto the wave's badge",
+};
 
 /** `selector`'s box where it shows, none where it doesn't: where the engine draws it for a page's element it draws in
  *  its place (the wave's badge since #973: its page's element, out of sight, was read and never met the toast). */
@@ -95,7 +101,9 @@ export async function openInvite(lab: Lab, { touch, kind = 'invite' }: { touch: 
     for (const name of PARTNERS) {
       const frame = document.createElement('div');
       frame.className = 'pf lab-invite-party';
-      frame.innerHTML = `<div class="pf-name">${name}</div><div class="pf-bar"><div class="pf-fill" style="width:70%"></div></div><div class="pf-state"></div>`;
+      frame.innerHTML = `<div class="pf-name">${
+        name
+      }</div><div class="pf-bar"><div class="pf-fill" style="width:70%"></div></div><div class="pf-state"></div>`;
       party.appendChild(frame);
     }
     // (the run's banner ended, as its 2.8 s would have: drawn by the engine since #973, its page's element is hidden by
@@ -150,9 +158,13 @@ function toastFound(state: string): Found {
     const { lines: count, box: drawn } = buttonRead(button);
     const height = drawn.height;
     const key = boxOf(`#invite-toast .${button.classList.contains('it-accept') ? 'it-accept' : 'it-decline'} .k`);
-    lines.push(`  ${label}: ${count} line${count === 1 ? '' : 's'}, ${height.toFixed(1)} px tall, key ${key ? 'shown' : 'hidden'}`);
+    lines.push(
+      `  ${label}: ${count} line${count === 1 ? '' : 's'}, ${height.toFixed(1)} px tall, key ` +
+      `${key ? 'shown' : 'hidden'}`
+    );
     if (count > 1) problems.push(`${state}: the button "${label}" runs onto ${count} lines`);
-    if (touch && height < FINGER_PX - 0.5) problems.push(`${state}: "${label}" is ${height.toFixed(1)} px tall (${FINGER_PX} at least)`);
+    if (touch && height < FINGER_PX - 0.5)
+      problems.push(`${state}: "${label}" is ${height.toFixed(1)} px tall (${FINGER_PX} at least)`);
     if (!touch && !key) problems.push(`${state}: "${label}" says no key with a mouse`);
     if (touch && key) problems.push(`${state}: "${label}" shows a key on touch`);
   }
@@ -258,7 +270,10 @@ export async function inviteChecked(lab: Lab, state: string, canary: boolean, ac
   } else if (act === 'accept') {
     await pressed(lab, 'KeyY');
     const after = inviteShown();
-    found.lines.push(`  Y in a run: "${after.text}", the join ${joinWaiting() === INVITE.room.code ? 'kept for the run\'s end' : 'not kept'}`);
+    found.lines.push(
+      `  Y in a run: "${after.text}", the join ` +
+      `${joinWaiting() === INVITE.room.code ? "kept for the run's end" : 'not kept'}`
+    );
     if (!after.afterRun) found.problems.push(`${state}: Y in a run didn't say the join waits for the run's end`);
     if (joinWaiting() !== INVITE.room.code) found.problems.push(`${state}: Y in a run kept no join for its end`);
     if (G.mode !== 'run') found.problems.push(`${state}: Y in a run left the run`);

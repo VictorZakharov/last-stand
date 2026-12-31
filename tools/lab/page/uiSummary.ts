@@ -50,6 +50,7 @@ export async function openSummary(lab: Lab): Promise<void> {
   showTooltipAt(itemTooltip(item)(), { clientX: box.left + box.width / 2, clientY: box.bottom });
 }
 
+/** Dismiss the bank summary. */
 export const closeSummary = hideSummary;
 
 /** The summary's revealed chips, in the order they show. */

@@ -137,12 +137,14 @@ async function heldOnHimself(lab: Lab, def: SkillDef, found: Found): Promise<voi
     + `×${at(HELD_SECONDS - 1.5).toFixed(2)} at ${HELD_SECONDS - 1.5} s, ×${most.toFixed(2)} at most; `
     + `${dry} of ${flowing.length} frames healing nothing`);
   if (!beamSeen) found.problems.push('the beam was never drawn while its key was held');
-  if (G.scene.getObjectByName('Lifethread: beam')) found.problems.push('the beam was still drawn after its key was let go');
+  if (G.scene.getObjectByName('Lifethread: beam'))
+    found.problems.push('the beam was still drawn after its key was let go');
   if (!flowing.length) {
     found.problems.push('the beam never healed him');
     return;
   }
-  if (Math.abs(at(0) - 1) > RAMP_SLACK) found.problems.push(`the beam's first frame healed ×${at(0).toFixed(2)}, not ×1`);
+  if (Math.abs(at(0) - 1) > RAMP_SLACK)
+    found.problems.push(`the beam's first frame healed ×${at(0).toFixed(2)}, not ×1`);
   if (Math.abs(at(mid) - midShould) > RAMP_SLACK) {
     found.problems.push(`the beam held ${mid} s healed ×${at(mid).toFixed(2)}, not ×${midShould.toFixed(2)}`);
   }
@@ -206,7 +208,9 @@ function ramped(lab: Lab, def: SkillDef, found: Found): void {
     + `${read.afterSwitch.toFixed(2)}; off him ${(grace * 0.4).toFixed(2)} s (within its ${grace} s) and back `
     + `×${read.back.toFixed(2)} (×${read.beforeFlick.toFixed(2)} before); let go and held again ×${again.toFixed(2)}`);
   if (Math.abs(read.afterSwitch - 1) > RAMP_SLACK) {
-    found.problems.push(`the ramp was ×${read.afterSwitch.toFixed(2)} after a switch to an ally and back, not begun again`);
+    found.problems.push(
+      `the ramp was ×${read.afterSwitch.toFixed(2)} after a switch to an ally and back, not begun again`
+    );
   }
   if (read.back < read.beforeFlick - RAMP_SLACK) {
     found.problems.push(`the ramp fell from ×${read.beforeFlick.toFixed(2)} to ×${read.back.toFixed(2)} over a `
@@ -298,7 +302,9 @@ function chained(lab: Lab, def: SkillDef, found: Found): void {
     found.lines.push(`  chain, ${chainCase.name}: he took ×${took.toFixed(3)} of a beam on him `
       + `(×${chainCase.should.toFixed(2)} expected)`);
     if (Math.abs(took - chainCase.should) > 0.01) {
-      found.problems.push(`the chain ${chainCase.name} gave him ×${took.toFixed(3)}, not ×${chainCase.should.toFixed(2)}`);
+      found.problems.push(
+        `the chain ${chainCase.name} gave him ×${took.toFixed(3)}, not ×${chainCase.should.toFixed(2)}`
+      );
     }
   }
 }
@@ -338,7 +344,8 @@ function linkedStep(lab: Lab, def: SkillDef, feeders: Player[], onFeeder = false
   }));
 }
 
-/** A beam carrying another's on (his full, a partner's on him): thicker, by each it carries, and its count at his aim. */
+/** A beam carrying another's on (his full, a partner's on him): thicker,
+ * by each it carries, and its count at his aim. */
 function linkedLook(lab: Lab, def: SkillDef, found: Found): void {
   const hero = lab.player;
   const behind = (metres: number): Vec3 => ahead(lab, -metres);

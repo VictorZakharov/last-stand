@@ -18,6 +18,7 @@ import { levelDrawn } from './levelDrawn';
 /** A setting's value as `--with` gives it. */
 export type SettingValue = number | boolean;
 
+/** Quality settings to isolate when timing a level. */
 export interface LevelCostOptions extends Stand {
   /** the level's settings set otherwise for the other side (`SETTINGS` in data/quality.ts), by their names */
   with: Record<string, SettingValue>;
@@ -87,7 +88,12 @@ async function levelWith(lab: Lab, level: QualityLevel, swaps: Record<string, Se
 }
 
 /** `side` put to use, warmed, and `RENDERS` of its frames timed into it. */
-export async function timeSide(lab: Lab, level: QualityLevel, swaps: Record<string, SettingValue>, side: Side): Promise<void> {
+export async function timeSide(
+  lab: Lab,
+  level: QualityLevel,
+  swaps: Record<string, SettingValue>,
+  side: Side
+): Promise<void> {
   await levelWith(lab, level, swaps);
   for (let frame = 0; frame < WARM_FRAMES; frame++) {
     await window.__labClock.realFrame();
@@ -124,6 +130,7 @@ function costLines(asItIs: Side, other: Side, differences: number[], swaps: stri
   ];
 }
 
+/** Measure the cost of individual settings within a quality level. */
 export async function levelCost(lab: Lab, options: LevelCostOptions): Promise<Report> {
   for (const [path, values] of Object.entries(options.tune)) window.__tune?.(path, values);
   if (options.levels) return (await import('./levelCosts')).levelCosts(lab, options);

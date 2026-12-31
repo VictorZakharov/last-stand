@@ -27,7 +27,8 @@ const NOT_BLACK = 0.02;
 /** the least share of the frame the sun lights (with the windows shut, the sun through the door and over the walls lit
  *  0.58% of it; open, 1.38% with the panes 8 cm in from each face, 2.0 to 2.2% set back to its middle) */
 const LEAST_LIT = 0.009;
-/** the most of it: lit through the roof (the engine's hall under its shelter, if its roof cast no shadow, was lit as the
+/** the most of it: lit through the roof (the engine's hall under its
+ * shelter, if its roof cast no shadow, was lit as the
  *  square is at noon) */
 const MOST_LIT = 0.06;
 

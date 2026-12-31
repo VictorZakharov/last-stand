@@ -1,6 +1,7 @@
 // `lab village`'s hall of heroes opening for him from above, each from play:
 //
-// `doorConeOpens`: stood at the hall's door looking in from outside, `hallFront` and `hallBeam` open along his cone of view
+// `doorConeOpens`: stood at the hall's door looking in from outside,
+// `hallFront` and `hallBeam` open along his cone of view
 // (`doorFadeShare >= 0.5`) while whole-wall thinning stays off (`hallFront` 0.00), so the aisle marks show through the
 // open doorway (`>= 75%`) and doorway rays leave the wings beside the door unseen (`<= 25%`). `--canary`: holds the
 // doorway cone shut (`holdDoorMiddleOff`) and casts doorway rays without his line of sight (`holdDoorWedgeOff`).
@@ -41,6 +42,7 @@ const MARK_SHOWS = 0.7;
 const MARK_BRIGHT = 0.3;
 /** how far out from the door's outer face he stands (m), and looking in: the camera's on his side of it */
 const AT_DOOR = 0.6;
+/** Camera heading in radians looking into the hall. */
 export const LOOKING_IN = Math.PI;
 /** how far in from the door the floor's marked, down its middle (m); where aside of that it's checked (m aside, m in);
  *  most wing floor seen; least aisle seen; and most marked floor shown past the solid front wall */
@@ -49,12 +51,14 @@ const ASIDE_ACROSS = [5.0, 5.25];
 const ASIDE_IN = [0.1];
 const MOST_WING_SEEN = 0.25;
 const LEAST_AISLE_SEEN = 0.9;
+/** Minimum share of the hall view that must remain visible. */
 export const LEAST_SHOWN = 0.75;
 const LEAST_DOOR_FADE = 0.5;
 /** where he stands past the hall's east wall, the camera over its room, and the least of him shown */
 const PAST_WALL = HALL.half + 1;
 const PAST_WALL_Z = -24;
 const LOOKING_EAST = Math.PI / 2;
+/** Minimum visible fraction of the hero in the open hall. */
 export const LEAST_OF_HIM = 0.5;
 /** where he stands in the hall by that wall, the camera past it, and the most of the frame the props' thinning may
  *  change */
@@ -152,12 +156,16 @@ export async function doorConeOpens(lab: Lab, canary: boolean): Promise<LightsCh
           }
         }
       }
-      const line = `at the hall's door, hallFront ${frontShare.toFixed(2)} (expected 0), doorMiddle ${doorShare.toFixed(2)}, `
-        + `floor past doorway shown: ${(shown * 100).toFixed(0)}% (at least ${LEAST_SHOWN * 100}%), aisle seen `
-        + `${(aisleMin * 100).toFixed(0)}% (at least ${LEAST_AISLE_SEEN * 100}%), wing floor seen `
-        + `${(wingMax * 100).toFixed(0)}% (at most ${MOST_WING_SEEN * 100}%)`;
-      const wrong = (!canary && (frontShare > 0 || doorShare < LEAST_DOOR_FADE)) || shown < LEAST_SHOWN
-        || aisleMin < LEAST_AISLE_SEEN || wingMax > MOST_WING_SEEN;
+      const line =
+        `at the hall's door, hallFront ${frontShare.toFixed(2)} (expected 0), doorMiddle ${doorShare.toFixed(2)}, ` +
+        `floor past doorway shown: ${(shown * 100).toFixed(0)}% (at least ${LEAST_SHOWN * 100}%), aisle seen ` +
+        `${(aisleMin * 100).toFixed(0)}% (at least ${LEAST_AISLE_SEEN * 100}%), wing floor seen ` +
+        `${(wingMax * 100).toFixed(0)}% (at most ${MOST_WING_SEEN * 100}%)`;
+      const wrong =
+        (!canary && (frontShare > 0 || doorShare < LEAST_DOOR_FADE)) ||
+        shown < LEAST_SHOWN ||
+        aisleMin < LEAST_AISLE_SEEN ||
+        wingMax > MOST_WING_SEEN;
       if (canary) {
         return { lines: [line], problems: [], caught: shown < LEAST_SHOWN && wingMax > MOST_WING_SEEN, moments: [] };
       }

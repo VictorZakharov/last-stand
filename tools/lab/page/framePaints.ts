@@ -43,7 +43,11 @@ export async function firstHudPaint(run: () => Promise<void>): Promise<{ line: s
   };
   let filters = 0, crest = false, maps = 0, builds = 0, mapMs = 0;
   let watching = true;
-  proto.drawImage = function (this: OffscreenCanvasRenderingContext2D, image: CanvasImageSource, ...args: number[]): void {
+  proto.drawImage = function (
+    this: OffscreenCanvasRenderingContext2D,
+    image: CanvasImageSource,
+    ...args: number[]
+  ): void {
     if (image instanceof HTMLImageElement && image.src.includes('logo-metal')) filters++;
     Reflect.apply(draw, this, [image, ...args]);
   };
@@ -80,8 +84,10 @@ export async function firstHudPaint(run: () => Promise<void>): Promise<{ line: s
     if (!longest) problems.push('the panel phase was not timed');
     if (!maps) problems.push('the pick never painted the village minimap');
     if (builds) problems.push(`the village minimap built ${builds} new canvases at the pick`);
-    const line = `first HUD: pictures ${paints.pictures}, ${paintTimesSaid(paints)} ms, crest SVG draws ${filters}`
-      + `, longest panel phase ${longest.toFixed(1)} ms, map paints ${maps} in ${mapMs.toFixed(1)} ms, new canvases ${builds}`;
+    const line =
+      `first HUD: pictures ${paints.pictures}, ${paintTimesSaid(paints)} ms, crest SVG draws ${filters}` +
+      `, longest panel phase ${longest.toFixed(1)} ms, map paints ${maps} in ${mapMs.toFixed(1)} ms, new canvases ` +
+      `${builds}`;
     return { line, problems };
   } finally {
     watching = false;

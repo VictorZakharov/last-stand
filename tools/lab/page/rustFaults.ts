@@ -41,7 +41,7 @@ interface Layer {
 /** Waits until a fault holding `heard` is kept, or `HEARD_WITHIN` frames of the browser's have gone. */
 async function heardFault(heard: string): Promise<boolean> {
   for (let frame = 0; frame < HEARD_WITHIN; frame++) {
-    if (faultsSoFar().some((fault) => fault.includes(heard))) return true;
+    if (faultsSoFar().some(fault => fault.includes(heard))) return true;
     await window.__labClock.realFrame();
   }
   return false;
@@ -49,7 +49,11 @@ async function heardFault(heard: string): Promise<boolean> {
 
 /** A second device, watched and its scene pipelines compiled aside as the engine's are. */
 async function watchedDevice(): Promise<PlantDevice | null> {
-  const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<{ requestDevice(): Promise<object>; info?: object } | null> } }).gpu;
+  const gpu = (
+    navigator as unknown as {
+      gpu?: { requestAdapter(): Promise<{ requestDevice(): Promise<object>; info?: object } | null> };
+    }
+  ).gpu;
   const adapter = await gpu?.requestAdapter();
   if (!adapter) return null;
   const device = await adapter.requestDevice();
@@ -74,9 +78,16 @@ async function blackFrames(lab: Lab): Promise<void> {
 
 /** A report of `lines` packed and read back as `lab trace` reads one: whether it holds each line. */
 function reportHolds(lines: string[]): boolean {
-  const slow: Slow = { scene: 'profile', verdict: null, tookMs: 0, at: performance.now(), snapshot: recorder.snapshot(), fault: lines };
+  const slow: Slow = {
+    scene: 'profile',
+    verdict: null,
+    tookMs: 0,
+    at: performance.now(),
+    snapshot: recorder.snapshot(),
+    fault: lines,
+  };
   const read = traceReport(decodeTrace(traceOf(slow))).join('\n');
-  return read.includes('Renderer faults:') && lines.every((line) => read.includes(line));
+  return read.includes('Renderer faults:') && lines.every(line => read.includes(line));
 }
 
 /** A fault report packed before boot finishes (no renderer, arena or player yet) must not throw. */
@@ -102,7 +113,8 @@ function reportHoldsBeforeBoot(lines: string[]): boolean {
 export async function plantedFaults(lab: Lab): Promise<{ line: string; problems: string[] }> {
   const problems: string[] = [];
   const before = faultsSoFar();
-  if (before.length) problems.push(`the engine's self-check heard ${before.length} faults: ${before.join(' || ').slice(0, 800)}`);
+  if (before.length)
+    problems.push(`the engine's self-check heard ${before.length} faults: ${before.join(' || ').slice(0, 800)}`);
   // (a frame as it is isn't black: checked as often as a black one is, it must say nothing)
   for (let check = 0; check < BLACK_CHECKS; check++) {
     await lab.step(1);
@@ -110,14 +122,30 @@ export async function plantedFaults(lab: Lab): Promise<{ line: string; problems:
   }
   if (faultsSoFar().length > before.length) problems.push('the frame as it is was called black');
   const device = await watchedDevice();
-  if (!device) return { line: 'failed: no second device to plant faults on', problems: ['no second device to plant faults on'] };
+  if (!device)
+    return {
+      line: 'failed: no second device to plant faults on',
+      problems: ['no second device to plant faults on'],
+    };
   const broken = (): object => device.createShaderModule({ label: 'planted', code: 'this is not a shader' });
   const layers: Layer[] = [
-    { name: 'a shader that doesn\'t compile', heard: 'the shader "planted" didn\'t compile', plant: () => { broken(); } },
+    {
+      name: "a shader that doesn't compile",
+      heard: 'the shader "planted" didn\'t compile',
+      plant: () => {
+        broken();
+      },
+    },
     {
       name: 'a pipeline the GPU refuses',
       heard: 'the pipeline "scene" was refused',
-      plant: () => { device.createRenderPipeline({ label: 'scene', layout: 'auto', vertex: { module: broken(), entryPoint: 'vs' } }); },
+      plant: () => {
+        device.createRenderPipeline({
+          label: 'scene',
+          layout: 'auto',
+          vertex: { module: broken(), entryPoint: 'vs' },
+        });
+      },
     },
     {
       // (what a phone's GPU did: the pipelines of the depth drawn first refused, the rest made)
@@ -126,9 +154,17 @@ export async function plantedFaults(lab: Lab): Promise<{ line: string; problems:
       plant: async () => {
         // (the engine's own lit shader, refused here for having none of its vertex buffers: the probes then write
         // its fs_depth again a part at a time, and each writing must still compile)
-        const module = device.createShaderModule({ label: 'lit', code: shaderCode('lit') ?? 'the lit shader was not kept' });
+        const module = device.createShaderModule({
+          label: 'lit',
+          code: shaderCode('lit') ?? 'the lit shader was not kept',
+        });
         const fragment = { module, entryPoint: 'fs_depth', targets: [] };
-        device.createRenderPipeline({ label: 'scene', layout: 'auto', vertex: { module, entryPoint: 'vs_main' }, fragment });
+        device.createRenderPipeline({
+          label: 'scene',
+          layout: 'auto',
+          vertex: { module, entryPoint: 'vs_main' },
+          fragment,
+        });
         // (the device is then asked which kinds it refuses: an idle device's answers wait to be sent on)
         for (let frame = 0; frame < PROBED_WITHIN && !depthProbed; frame++) {
           await device.queue.onSubmittedWorkDone();
@@ -136,7 +172,7 @@ export async function plantedFaults(lab: Lab): Promise<{ line: string; problems:
         }
         // (a few frames more, for each probe's shader to say what it compiled to)
         await heardFault('nothing is waited for by this name');
-        uncompiled = faultsSoFar().filter((said) => said.includes('"depth probe" didn\'t compile'));
+        uncompiled = faultsSoFar().filter(said => said.includes('"depth probe" didn\'t compile'));
       },
     },
     {
@@ -151,7 +187,7 @@ export async function plantedFaults(lab: Lab): Promise<{ line: string; problems:
     // (logged as the engine's panic hook logs one, marked as the lab's own: the lab's Node side passes over an error
     // so marked, `LAB_PLANTED` in node/side.mjs, where unmarked it failed the check it was planted by)
     {
-      name: 'a panic of the engine\'s',
+      name: "a panic of the engine's",
       heard: 'said: [lab plant] panicked at a planted place',
       plant: () => console.error('[lab plant] panicked at a planted place'),
     },
@@ -164,23 +200,32 @@ export async function plantedFaults(lab: Lab): Promise<{ line: string; problems:
     clearFaults();
     await layer.plant();
     if (await heardFault(layer.heard)) caught.push(layer.name);
-    else problems.push(`planted and not caught: ${layer.name} (heard: ${faultsSoFar().join(' || ').slice(0, 300) || 'nothing'})`);
+    else
+      problems.push(
+        `planted and not caught: ${layer.name} (heard: ${faultsSoFar().join(' || ').slice(0, 300) || 'nothing'})`
+      );
   }
   // (the notice the last plant put up, and its report read back)
   const notice = document.querySelector('#rust-fault');
-  const buttons = [...(notice?.querySelectorAll('button') ?? [])].map((button) => button.textContent);
-  if (!buttons.includes('Send report')) problems.push(`a fault's notice has no Send report (buttons: ${buttons.join(', ') || 'none'})`);
+  const buttons = [...(notice?.querySelectorAll('button') ?? [])].map(button => button.textContent);
+  if (!buttons.includes('Send report'))
+    problems.push(`a fault's notice has no Send report (buttons: ${buttons.join(', ') || 'none'})`);
   if (!reportHolds(['the device: planted', '1. the pipeline "scene" was refused (validation): planted'])) {
-    problems.push('a report of the faults, packed and read back, doesn\'t hold them');
+    problems.push("a report of the faults, packed and read back, doesn't hold them");
   }
-  if (!reportHoldsBeforeBoot(['the device: no WebGPU adapter', '1. the engine did not start: No suitable graphics adapter found'])) {
+  if (
+    !reportHoldsBeforeBoot([
+      'the device: no WebGPU adapter',
+      '1. the engine did not start: No suitable graphics adapter found',
+    ])
+  ) {
     problems.push('a fault report packed before the renderer, arena and player exist failed');
   }
   // (the depth's refusal must have taken the frame back to one pass, and that frame must draw: not black)
   if (!PIPELINES.depthRefused) problems.push('a refused pipeline of the depth drawn first left the pass on');
   // (and the device must have been asked which kinds it refuses: here, a desktop's, none)
   const probes = depthProbed.split(' | ');
-  if (probes.length < 7 || probes.some((probe) => !probe.endsWith(': made'))) {
+  if (probes.length < 7 || probes.some(probe => !probe.endsWith(': made'))) {
     problems.push(`the depth-only pipelines tried after the refusal: ${depthProbed || 'none'}`);
   }
   // (and the refused pipeline itself tried again, its shader written a part at a time, each part compiling)
@@ -188,15 +233,21 @@ export async function plantedFaults(lab: Lab): Promise<{ line: string; problems:
   if (parts.length < 17 || /wasn't kept|no fs_depth|not tried/.test(refusedProbed)) {
     problems.push(`the refused pipeline tried again: ${refusedProbed || 'not at all'}`);
   }
-  if (uncompiled.length) problems.push(`a probe's writing of fs_depth didn't compile: ${uncompiled.join(' || ').slice(0, 600)}`);
+  if (uncompiled.length)
+    problems.push(`a probe's writing of fs_depth didn't compile: ${uncompiled.join(' || ').slice(0, 600)}`);
   clearFaults();
   for (let check = 0; check < BLACK_CHECKS; check++) {
     await lab.step(1);
     await frameChecked();
   }
-  if (faultsSoFar().length) problems.push(`drawn in one pass after the depth's refusal: ${faultsSoFar().join(' || ').slice(0, 300)}`);
+  if (faultsSoFar().length)
+    problems.push(`drawn in one pass after the depth's refusal: ${faultsSoFar().join(' || ').slice(0, 300)}`);
   PIPELINES.depthRefused = false;
   clearFaults();
-  const line = `the self-check heard no fault of this device's, and caught ${caught.length} of ${layers.length} planted: ${caught.join('; ')}`;
+  const line = `the self-check heard no fault of this device's, and caught ${caught.length} of ${
+    layers.length
+  } planted: ${
+    caught.join('; ')
+  }`;
   return { line, problems };
 }

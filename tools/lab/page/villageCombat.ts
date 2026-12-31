@@ -23,6 +23,7 @@ const YARD_AIM = new Vec3(aimX, 0, aimZ);
 const SETTLE = 45;
 const FINISH = 105;
 
+/** Test the training yard boundary with real skill inputs. */
 export async function castingOutsideYard(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const hero = G.player;
   const castKey = hero.cls.id === 'ranger' ? '3' : hero.cls.id === 'mage' ? '2' : 'q';
@@ -37,7 +38,10 @@ export async function castingOutsideYard(lab: Lab, canary: boolean): Promise<Lig
   const off = on('skillUsed', (id) => casts.push(id));
   const pressCast = () => ({ keys: [castKey], aim: YARD_AIM });
   const pressChannel = () => ({ keys: [channelKey], aim: YARD_AIM });
-  const place = (at: Vec3): void => { hero.walkTo = null; hero.place(at, 0); };
+  const place = (at: Vec3): void => {
+    hero.walkTo = null;
+    hero.place(at, 0);
+  };
 
   async function trySkills(where: string): Promise<boolean> {
     casts.length = 0;
@@ -59,11 +63,18 @@ export async function castingOutsideYard(lab: Lab, canary: boolean): Promise<Lig
     await lab.step(2);
     await trySkills('outdoor yard');
     if (!casts.includes(impl) || !casts.includes(channel.def.impl) || hero.cooldownLeft(impl) <= 0) {
-      throw new Error('lab: the positive control did not cast and channel in the yard (' + lines.at(-1) + ', cooldown ' + hero.cooldownLeft(impl).toFixed(2) + ')');
+      throw new Error(
+        'lab: the positive control did not cast and channel in the yard (' +
+          lines.at(-1) +
+          ', cooldown ' +
+          hero.cooldownLeft(impl).toFixed(2) +
+          ')'
+      );
     }
     hero.cooldowns.clear();
     await lab.step(1, pressCast);
-    if (hero.casting?.skill !== cast || hero.casting.fired) throw new Error('lab: no pending cast to take across the yard boundary');
+    if (hero.casting?.skill !== cast || hero.casting.fired)
+      throw new Error('lab: no pending cast to take across the yard boundary');
     place(SQUARE);
     await lab.step(FINISH);
     const escaped = hero.cooldownLeft(impl) > 0;
@@ -80,7 +91,8 @@ export async function castingOutsideYard(lab: Lab, canary: boolean): Promise<Lig
     setVillageMap(false);
 
     enterRoom('records');
-    if (!await untilInRealTime(lab, () => roomHere() === 'records', 300)) throw new Error('lab: the Hall of Records did not open');
+    if (!(await untilInRealTime(lab, () => roomHere() === 'records', 300)))
+      throw new Error('lab: the Hall of Records did not open');
     place(RECORDS_OVERLAP);
     await lab.step(SETTLE);
     if (roomHere() !== 'records' || !inYard(hero.pos.x, hero.pos.z)) {
@@ -94,7 +106,8 @@ export async function castingOutsideYard(lab: Lab, canary: boolean): Promise<Lig
     if (practice || showing) problems.push('practice HUD or dummy labels appeared in the Hall of Records');
     if (await trySkills('Hall of Records')) problems.push('skills started in the Hall of Records');
     openPanels('inventory');
-    if (await trySkills('Hall of Records with bag open')) problems.push('skills started in the Hall of Records with the bag open');
+    if (await trySkills('Hall of Records with bag open'))
+      problems.push('skills started in the Hall of Records with the bag open');
     openPanels(null);
     enterRoom('home');
     await lab.until(() => roomHere() === 'home', 60, 'the Homestead living room did not open');
@@ -103,7 +116,8 @@ export async function castingOutsideYard(lab: Lab, canary: boolean): Promise<Lig
     place(YARD);
     await lab.step(2);
     await trySkills('outdoor yard on return');
-    if (!casts.includes(impl) || !casts.includes(channel.def.impl)) problems.push('skills did not return on re-entering the yard');
+    if (!casts.includes(impl) || !casts.includes(channel.def.impl))
+      problems.push('skills did not return on re-entering the yard');
     return { lines, problems: canary ? [] : problems, caught: canary ? squareCast : null, moments: [] };
   } finally {
     off();

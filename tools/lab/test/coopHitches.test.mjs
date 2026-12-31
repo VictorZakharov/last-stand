@@ -30,7 +30,10 @@ test('no hitch before the calm part ends, then one of its length every period, t
 test('a play-out that waits as long with the hitches passes', () => {
   const judged = describeHitches(samples(65, 67), samples(65, 67), FRAME_MS);
   assert.deepEqual(judged.problems, []);
-  assert.match(judged.line, /65 ms behind the freshest report on a calm link, 67 with a 150 ms hitch every 2 s \(\+2\)/);
+  assert.match(
+    judged.line,
+    /65 ms behind the freshest report on a calm link, 67 with a 150 ms hitch every 2 s \(\+2\)/
+  );
 });
 
 test('a play-out that waits longer for its own game\'s hitches fails, and so the canary is caught', () => {

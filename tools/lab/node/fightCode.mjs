@@ -104,8 +104,12 @@ export function codeLines(code) {
   for (const [source, count] of code.bytes) groups.set(groupOf(source), (groups.get(groupOf(source)) ?? 0) + count);
   const largest = (entries) => [...entries].sort((a, b) => b[1] - a[1]);
   const groupList = largest(groups).filter(([, count]) => count >= 0.02 * MB);
-  const lines = [`the server's code: ${inMb(code.total)} MB, ${groupList.map(([g, c]) => `${g} ${inMb(c)}`).join(', ')}`];
-  const modules = largest(code.bytes).slice(0, LISTED).map(([source, count]) => `${source} ${inMb(count)}`);
+  const lines = [
+    `the server's code: ${inMb(code.total)} MB, ${groupList.map(([g, c]) => `${g} ${inMb(c)}`).join(', ')}`,
+  ];
+  const modules = largest(code.bytes)
+    .slice(0, LISTED)
+    .map(([source, count]) => `${source} ${inMb(count)}`);
   lines.push(`  its largest modules (MB): ${modules.join(', ')}`);
   return lines;
 }

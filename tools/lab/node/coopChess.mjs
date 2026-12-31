@@ -3,13 +3,17 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './paths.mjs';
 
+/** Play through the chess invitations and moves on both party pages. */
 export async function chessTogether(pair, callPage, lines, canary, film, pictures, dragging) {
   if (!canary && !dragging && film && pair.pages.length === 2) return filmedGame(pair, callPage, lines, film);
   const failures = [];
-  const drag = dragging && (async (actor, observer, board) => {
-    const ok = await dragPawn(pair, callPage, lines, pictures, actor, observer, board, canary);
-    if (ok === canary) failures.push(board + (canary ? ' missed the withheld drag' : ' missing live grip or cancellation'));
-  });
+  const drag =
+    dragging &&
+    (async (actor, observer, board) => {
+      const ok = await dragPawn(pair, callPage, lines, pictures, actor, observer, board, canary);
+      if (ok === canary)
+        failures.push(board + (canary ? ' missed the withheld drag' : ' missing live grip or cancellation'));
+    });
   if (!canary || dragging) {
     const errors = await playFour(pair, callPage, lines, pictures && !dragging, drag);
     if (errors.length || pair.pages.length > 2) return errors.concat(failures);
@@ -134,7 +138,8 @@ async function playFour(pair, callPage, lines, pictures, drag) {
   }
   if (pictures) await advance(36);
   await Promise.all(friends.map(page => act(page, 'accept')));
-  if (!await waitFor((s, i) => i ? s.four === 'waiting' : s.joined === humans, 90)) return ['Missing accepted invitation'];
+  if (!(await waitFor((s, i) => (i ? s.four === 'waiting' : s.joined === humans), 90)))
+    return ['Missing accepted invitation'];
   if (pictures) await advance(51);
   if (humans < 4) await act(host, difficulty.toLowerCase());
   else if ((await act(host, 'read')).slider) return ['Difficulty shown at an all-human table'];
@@ -149,8 +154,17 @@ async function playFour(pair, callPage, lines, pictures, drag) {
   if (new Set(seats.map(s => s.army)).size !== humans || seats.some(s => !s.seated || s.four !== 'play')) {
     return ['Missing or duplicate seats ' + JSON.stringify(seats)];
   }
-  if (seats.some(s => s.teams !== teams || s.joined !== humans || s.slider || s.wisps.length !== 4 - humans ||
-      s.wisps.some(name => name !== 'Wisp · ' + difficulty))) return ['Wrong mode, Wisp count or difficulty on a client'];
+  if (
+    seats.some(
+      s =>
+        s.teams !== teams ||
+        s.joined !== humans ||
+        s.slider ||
+        s.wisps.length !== 4 - humans ||
+        s.wisps.some(name => name !== 'Wisp · ' + difficulty)
+    )
+  )
+    return ['Wrong mode, Wisp count or difficulty on a client'];
   const onBelts = await hangOnBelts();
   if (onBelts.problem) return [onBelts.problem];
   lines.push(onBelts.line);
@@ -185,8 +199,14 @@ async function playFour(pair, callPage, lines, pictures, drag) {
   if ((await read()).some((s, i) => i ? !s.picker : s.open || s.guided)) return ['Host exit disturbed guest seats'];
   await Promise.all(friends.map(page => act(page, 'leave')));
   const lineup = [humans + ' players', ...seats[0].wisps].join(', ');
-  lines.push((teams ? 'Teams' : 'Free-for-all') + ' · ' + lineup +
-    (drag ? ' · synchronized pawn drop.' : ' · four synchronized plies, seated pickers after guest left, independent exits.'));
+  lines.push(
+    (teams ? 'Teams' : 'Free-for-all') +
+      ' · ' +
+      lineup +
+      (drag
+        ? ' · synchronized pawn drop.'
+        : ' · four synchronized plies, seated pickers after guest left, independent exits.')
+  );
   return [];
 }
 
@@ -257,7 +277,10 @@ async function filmedGame(pair, callPage, lines, film) {
     await play(6);
     seats = await both('read');
   }
-  if (!seats.every(s => s.sat && s.partner && s.playingPartner && s.phase === 'playing') || seats[0].side === seats[1].side) {
+  if (
+    !seats.every(s => s.sat && s.partner && s.playingPartner && s.phase === 'playing') ||
+    seats[0].side === seats[1].side
+  ) {
     return ['Expected two opposing seated players ' + JSON.stringify(seats)];
   }
   mark('seated, White is ' + (seats[0].side === 'w' ? 'host' : 'guest'));
@@ -283,7 +306,8 @@ async function filmedGame(pair, callPage, lines, film) {
     if (san === 'Bc4') await both('top');
     await play(san === 'Bc4' ? 20 : 9);
     const boards = await both('read');
-    if (boards.some(s => s.history !== notation.join(' '))) return ['Mismatch after ' + san + ' ' + JSON.stringify(boards)];
+    if (boards.some(s => s.history !== notation.join(' ')))
+      return ['Mismatch after ' + san + ' ' + JSON.stringify(boards)];
   }
   await play(31);
   mark('end');
@@ -380,8 +404,15 @@ async function playAt(pair, callPage, lines, canary, venue, drag) {
   if (!drag) lines.push('Black received e4 behind Pause and resumed in the same seat.');
   await act(guest, 'resign');
   await pair.run(45);
-  if (!(await both('read')).every(s => s.phase === 'over' && s.sat && s.open)) return ['Lost seat or result after resignation'];
-  lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, cheer and ' + gestures.join(' and ') + ' seen on both clients, e4 landed on both boards, resignation received.');
+  if (!(await both('read')).every(s => s.phase === 'over' && s.sat && s.open))
+    return ['Lost seat or result after resignation'];
+  lines.push(
+    'Chess in ' +
+      venue +
+      ': invitation accepted, opposite seats, cheer and ' +
+      gestures.join(' and ') +
+      ' seen on both clients, e4 landed on both boards, resignation received.'
+  );
   await both('leave');
   await pair.run(120);
   if (!(await both('read')).every(s => s.picker)) return ['Lost seat after returning to setup'];

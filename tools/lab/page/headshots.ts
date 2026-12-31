@@ -24,6 +24,7 @@ import { bindKnown, pressing, skillNamed, type BoundSkill } from './cast';
 import { drawAt, letGo } from './shots';
 import { aimMiss, aimOnScreen } from './onScreen';
 
+/** Targets and shot setup for checking bow headshots. */
 export interface HeadshotsOptions {
   fixture: Fixture;
   /** the kinds of foe shot at (every kind in close views and the dummy in top-down by default) */

@@ -91,9 +91,11 @@ export async function framedRead(lab: Lab, f: Findings, spot: SpotId, size: stri
 /** The camera and the hero given back as the dialog closed. */
 export function closedRead(f: Findings): void {
   const hero = G.player.obj.visible;
-  f.lines.push(`closed: the camera ${staged() ? 'still staged' : 'the hero\'s'}, the hero ${hero ? 'shown' : 'hidden'}`);
-  if (staged()) f.problems.push('the spot\'s dialog closed with the camera still staged');
-  if (!hero) f.problems.push('the spot\'s dialog closed with the hero hidden');
+  f.lines.push(
+    `closed: the camera ${staged() ? 'still staged' : "the hero's"}, the hero ${hero ? 'shown' : 'hidden'}`
+  );
+  if (staged()) f.problems.push("the spot's dialog closed with the camera still staged");
+  if (!hero) f.problems.push("the spot's dialog closed with the hero hidden");
 }
 
 /** Whether each planted fault of the camera and the preview was caught. */

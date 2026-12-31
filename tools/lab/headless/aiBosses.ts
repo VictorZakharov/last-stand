@@ -39,7 +39,12 @@ export function bossWaves(): (BossWave & { name: string })[] {
 }
 
 /** The gear a Versus run gives an AI hero of `classId` at `level` for `wave`. */
-export function versusGear(classId: string, level: AiLevelId, wave: number, seed: number): Partial<Record<string, Item>> {
+export function versusGear(
+  classId: string,
+  level: AiLevelId,
+  wave: number,
+  seed: number
+): Partial<Record<string, Item>> {
   Math.random = mulberry(seed);
   const spec = aiHeroSpecs(CLASS_IDS.length, wave, level, seed).find(({ cls }) => cls === classId);
   if (!spec) throw new Error(`no AI hero is a ${classId}`);
@@ -62,7 +67,13 @@ export interface Bout {
   most: number;
 }
 
-export async function bout(stage: MortalStage, { biome, wave }: BossWave, played: AiLevel, round: Round): Promise<Bout> {
+/** Run one AI hero against the boss for the chosen wave and biome. */
+export async function bout(
+  stage: MortalStage,
+  { biome, wave }: BossWave,
+  played: AiLevel,
+  round: Round
+): Promise<Bout> {
   await Promise.all(bossesOfWave(biome, wave).map(loadFoe));
   stage.holdHealth(true);
   const hero = await stage.begin();
@@ -128,11 +139,14 @@ export async function bout(stage: MortalStage, { biome, wave }: BossWave, played
 
 /** A hero's bouts with one boss at one level as a line. */
 export function boutsSaid(bouts: Bout[]): string {
-  const mean = (part: (one: Bout) => number): number => bouts.reduce((sum, one) => sum + part(one), 0) / bouts.length;
-  const felled = bouts.filter((one) => one.felled).length;
-  const fell = bouts.filter((one) => one.fell).length;
-  return `felled it ${felled} of ${bouts.length}, fell ${fell}; ${mean((one) => one.seconds).toFixed(0)} s, `
-    + `took ${Math.round(mean((one) => one.taken) * 100)}% of its Health, ${mean((one) => one.draughts).toFixed(1)} draughts`;
+  const mean = (part: (one: Bout) => number): number =>
+    bouts.reduce((sum, one) => sum + part(one), 0) / bouts.length;
+  const felled = bouts.filter(one => one.felled).length;
+  const fell = bouts.filter(one => one.fell).length;
+  return (
+    `felled it ${felled} of ${bouts.length}, fell ${fell}; ${mean(one => one.seconds).toFixed(0)} s, ` +
+    `took ${Math.round(mean(one => one.taken) * 100)}% of its Health, ${mean(one => one.draughts).toFixed(1)} draughts`
+  );
 }
 
 /** What a hero dealt a second by each skill in his bouts, and lost by each foe's attack, the most first. */

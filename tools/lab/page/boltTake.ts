@@ -29,7 +29,10 @@ function shot(lab: Lab, { close, overhead }: BoltTake, onView: () => void): stri
     showOverlays(false);
     render();
     if (overhead) onView();
-    return canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight })).toDataURL('image/jpeg', 0.94);
+    return canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight })).toDataURL(
+      'image/jpeg',
+      0.94
+    );
   } finally {
     c.position.copy(pos);
     c.quaternion.copy(q);
@@ -42,6 +45,7 @@ function shot(lab: Lab, { close, overhead }: BoltTake, onView: () => void): stri
   }
 }
 
+/** Follow a Rift Witch bolt from wind-up through the attempted swat. */
 export async function recordBolt(lab: Lab, options: BoltTake) {
   const { timing, film } = options;
   const equipped = timing === 'equipped', charged = timing === 'charged';
@@ -121,14 +125,42 @@ export async function recordBolt(lab: Lab, options: BoltTake) {
   if (!bolt) problems.push(timing + ': no hostile bolt');
   if (timing === 'rampage' && !flurry) problems.push('Rampage never started');
   if (!Number.isFinite(bearing)) problems.push(timing + ': missing contact bearing');
-  if (degrees !== undefined && (attacking || Math.abs(Math.abs(bearing) - Math.abs(degrees)) > 0.001
-    || (timing !== 'away' && Math.abs(bearing - degrees) > 0.001))) problems.push(timing + ': missed facing fixture');
-  if (degrees === undefined && (!attacking || Math.abs(bearing) > 0.01)) problems.push(timing + ': missing head-on attack');
-  if (degrees === undefined && timing !== 'rampage' && (!drew || (timing === 'held' ? release >= 0 : release < 0))) {
+  if (
+    degrees !== undefined &&
+    (attacking ||
+      Math.abs(Math.abs(bearing) - Math.abs(degrees)) > 0.001 ||
+      (timing !== 'away' && Math.abs(bearing - degrees) > 0.001))
+  )
+    problems.push(timing + ': missed facing fixture');
+  if (degrees === undefined && (!attacking || Math.abs(bearing) > 0.01))
+    problems.push(timing + ': missing head-on attack');
+  if (
+    degrees === undefined &&
+    timing !== 'rampage' &&
+    (!drew || (timing === 'held' ? release >= 0 : release < 0))
+  ) {
     problems.push(timing + ': missing punch or wrong release');
   }
-  if (succeeds ? turn <= release || turn <= cast || hit <= turn || hurt >= 0 || hero.frenzy < 1
-    : turn >= 0 || hit >= 0 || hurt < 0) problems.push(timing + ': unexpected return or impact');
-  const text = JSON.stringify({ timing, degrees: +bearing.toFixed(9), attacking, cast, press, release, turn, hit, hurt, hp, lowest, remaining: caster.life, frenzy: hero.frenzy });
+  if (
+    succeeds
+      ? turn <= release || turn <= cast || hit <= turn || hurt >= 0 || hero.frenzy < 1
+      : turn >= 0 || hit >= 0 || hurt < 0
+  )
+    problems.push(timing + ': unexpected return or impact');
+  const text = JSON.stringify({
+    timing,
+    degrees: +bearing.toFixed(9),
+    attacking,
+    cast,
+    press,
+    release,
+    turn,
+    hit,
+    hurt,
+    hp,
+    lowest,
+    remaining: caster.life,
+    frenzy: hero.frenzy,
+  });
   return { text, frames, track, problems };
 }

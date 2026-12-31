@@ -1,7 +1,8 @@
 // tools/lab `ui --states behindProps`, the heroes' part: a dummy's meter is hidden where the hero, nearer the camera,
 // covers it on the screen (`behindHero` in src/ui/floaters.ts). From play: "dummy labels appear on top of the
 // character, they should hide" (a meter hung down over the mage's hood). In the view behind him zoomed all the way in,
-// as the owner's picture was (from the top-down view's height, or further back, he never covers one), the hero is stood at distances before each dummy along the camera's way and the
+// as the owner's picture was (from the top-down view's height, or further back, he never covers one), the hero
+// is stood at distances before each dummy along the camera's way and the
 // camera let follow him; at each the meter's box as drawn (the overlay's own, `Label.box`, placed seeing no hero) is
 // judged against his body on the screen (his meshes' vertices as drawn, projected, but for what he holds: the staff's
 // crystal stands over his head; a box round them stood higher than his outline): `EDGE` px into it, the meter must be

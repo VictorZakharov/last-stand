@@ -45,6 +45,7 @@ async function sweep(lab: Lab, name: string, selector: string, area: DOMRect, st
   if (offset().some(p => travel(p) > .4)) problems.push(name + ': failed to return to centre');
 }
 
+/** Sample the artwork the engine actually drew for each dialog. */
 export async function checkDialogArt(lab: Lab, { canary, film }: { canary: boolean; film: boolean }): Promise<Report> {
   const moments: Pictured[] = [], lines: string[] = [], problems: string[] = [];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

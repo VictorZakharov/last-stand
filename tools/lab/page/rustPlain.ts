@@ -74,6 +74,7 @@ export function apartShare(one: Uint8ClampedArray, other: Uint8ClampedArray): nu
   return apart / (one.length / 4);
 }
 
+/** Format a share as a percentage for the shader comparison. */
 export const percent = (share: number): string => `${(share * 100).toFixed(2)}%`;
 
 
@@ -107,7 +108,8 @@ export async function levelSwitchLeavesNothingOut(lab: Lab): Promise<Checked> {
     await lab.step(SETTLE_FRAMES);
     // (what the checks before asked for made first: still compiling, its draws were counted as the switch's, 300 to
     // 3,300 of them, where a step from a frame drawn whole leaves none out)
-    if (!await drawnWholeNow(lab)) return failed(`before the step the frame was never drawn whole in ${COMPILE_MS / 1000} s`);
+    if (!(await drawnWholeNow(lab)))
+      return failed(`before the step the frame was never drawn whole in ${COMPILE_MS / 1000} s`);
     const made = PIPELINES.made;
     PIPELINES.unready = 0;
     watchLeftOut();
@@ -145,7 +147,8 @@ export async function levelSwitchLeavesNothingOut(lab: Lab): Promise<Checked> {
 /**
  * At Very low the plain levels' shaders draw the frame the whole ones draw: the game held still, the frame
  * pictured with the switch off, on, and off again. Switching back and on again asks for no pipeline (each making's
- * are kept; the plain one's were first made by `levelSwitchLeavesNothingOut`). The canary: the switch forced at High (`rust.plainShader=2`),
+ * are kept; the plain one's were first made by `levelSwitchLeavesNothingOut`). The
+ * canary: the switch forced at High (`rust.plainShader=2`),
  * where the plain levels' shaders must draw another frame, the normal maps and the lights' shine gone from it.
  */
 export const plainShaderSameFrame = (lab: Lab): Promise<Checked> => heldStill(() => plainPictured(lab));
@@ -186,7 +189,9 @@ async function plainPictured(lab: Lab): Promise<Checked> {
     const canary = apartShare(high, forced);
     if (still > STILL_SHARE) {
       const where = apartBox(whole, again, innerWidth);
-      return failed(`the frame held still moved between two pictures of it (${percent(still)} of its pixels: ${where})`);
+      return failed(
+        `the frame held still moved between two pictures of it (${percent(still)} of its pixels: ${where})`
+      );
     }
     if (apart > STILL_SHARE) {
       return failed(`at Very low the plain levels' shaders draw ${percent(apart)} of the frame's pixels apart from `

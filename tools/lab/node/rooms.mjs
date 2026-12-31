@@ -116,7 +116,8 @@ async function relayList(relayUrl, origin) {
 async function picture(game, dir, name) {
   // (a few of the game's frames first: what it puts away by its frames under a dialog is gone)
   await game.call('roomsStep', { frames: 3 });
-  // (and the dialog's own fade in let end: it runs on the browser's clock, and the create page was caught half see-through)
+  // (and the dialog's own fade in let end: it runs on the browser's clock,
+  // and the create page was caught half see-through)
   await new Promise((resolve) => setTimeout(resolve, FADE_MS));
   const cdp = await game.page.context().newCDPSession(game.page);
   try {
@@ -144,14 +145,22 @@ async function openBoth(games, relayUrl) {
     await game.call('roomsUse', { server });
     await game.call('roomsOpen');
   }
-  await until(games, (h, g) => !/Checking/.test(h.status) && !/Checking/.test(g.status), 'the dialogs never found the server');
+  await until(
+    games,
+    (h, g) => !/Checking/.test(h.status) && !/Checking/.test(g.status),
+    'the dialogs never found the server'
+  );
 }
 
 /** A room opened by the host from the create page; returns its code. */
 async function hostOpens(games, plan) {
   const [host] = games;
   await host.call('roomsCreate', { tag: TAGS.host, ...plan });
-  const [state] = await until(games, (h) => h.session === 'hosting' && h.kindLine !== '', `the ${plan.kind} room never opened`);
+  const [state] = await until(
+    games,
+    h => h.session === 'hosting' && h.kindLine !== '',
+    `the ${plan.kind} room never opened`
+  );
   return state.code;
 }
 
@@ -187,12 +196,17 @@ async function bothLeave(games, relayUrl, origin, code) {
 /** A public room: listed in the browser as its host opened it, joined from its row, gone once its host left. */
 async function publicRoom(games, found, relay, dir) {
   const code = await hostOpens(games, PUBLIC);
-  const shown = await guestLists(games, (rows) => rows.some((r) => r.code === code), 'the public room');
-  const row = shown.rows.find((r) => r.code === code);
-  found.say(`public room ${row ? 'listed' : 'never listed'}: ${row ? `${row.tag}, "${row.name}", ${row.map}, ${row.players}` : ''}`);
+  const shown = await guestLists(games, rows => rows.some(r => r.code === code), 'the public room');
+  const row = shown.rows.find(r => r.code === code);
+  found.say(
+    `public room ${row ? 'listed' : 'never listed'}: ` +
+    `${row ? `${row.tag}, "${row.name}", ${row.map}, ${row.players}` : ''}`
+  );
   if (!row) {
-    const rows = shown.rows.map((r) => r.code).join(', ') || 'none';
-    throw labError(`rooms: the public room ${code} never showed in the browser (rows ${rows}; "${shown.empty}", "${shown.status}")`);
+    const rows = shown.rows.map(r => r.code).join(', ') || 'none';
+    throw labError(
+      `rooms: the public room ${code} never showed in the browser (rows ${rows}; "${shown.empty}", "${shown.status}")`
+    );
   }
   if (row) {
     found.expect(row.tag === TAGS.host, `the public room's row names its host "${row.tag}"`);
@@ -203,7 +217,11 @@ async function publicRoom(games, found, relay, dir) {
   await picture(games[1], dir, '1-browse');
   await picture(games[0], dir, '2-hosting-public');
   await games[1].call('roomsJoinListed', { tag: TAGS.guest, code, password: '' });
-  await until(games, (h, g) => g.session === 'joined' && h.partners === 1, 'the guest never joined the public room from its row');
+  await until(
+    games,
+    (h, g) => g.session === 'joined' && h.partners === 1,
+    'the guest never joined the public room from its row'
+  );
   const { rooms } = await relayList(relay.url, relay.origin);
   const listed = rooms.find((r) => r.code === code);
   found.say(`joined from its row; the relay lists it with ${listed?.players ?? 'no'} players`);
@@ -220,14 +238,25 @@ async function lockedRoom(games, found, relay, dir) {
   // hosting, its card could still be on its way from the socket's worker, src/net/relaySocket.ts)
   const shown = await guestLists(games, (rows) => rows.some((r) => r.code === code), 'the password room');
   const { rooms, text } = await relayList(relay.url, relay.origin);
-  found.say(`password room: the relay lists it ${rooms.find((r) => r.code === code)?.locked ? 'locked' : 'unlocked'}`);
-  found.expect(rooms.find((r) => r.code === code)?.locked === true, 'the password room isn\'t listed locked');
-  found.expect(!text.includes(LOCKED.password), 'the relay\'s list holds the room\'s password');
-  found.expect(shown.rows.find((r) => r.code === code)?.locked === true, 'the browser doesn\'t show the password room locked');
+  found.say(
+    `password room: the relay lists it ${rooms.find(r => r.code === code)?.locked ? 'locked' : 'unlocked'}`
+  );
+  found.expect(rooms.find(r => r.code === code)?.locked === true, "the password room isn't listed locked");
+  found.expect(!text.includes(LOCKED.password), "the relay's list holds the room's password");
+  found.expect(
+    shown.rows.find(r => r.code === code)?.locked === true,
+    "the browser doesn't show the password room locked"
+  );
   await games[1].call('roomsJoinListed', { tag: TAGS.guest, code, password: WRONG });
-  const [, refused] = await until(games, (h, g) => g.session === 'failed' || g.session === 'joined',
-    'the wrong password was never answered');
-  found.say(`a wrong password: ${refused.session}, "${refused.status}", ${refused.passwordAsked ? 'asked again' : 'not asked again'}`);
+  const [, refused] = await until(
+    games,
+    (h, g) => g.session === 'failed' || g.session === 'joined',
+    'the wrong password was never answered'
+  );
+  found.say(
+    `a wrong password: ${refused.session}, "${refused.status}", ` +
+    `${refused.passwordAsked ? 'asked again' : 'not asked again'}`
+  );
   found.expect(refused.session === 'failed', 'a wrong password was let into the room', 'anyPassword');
   if (refused.session === 'failed') {
     found.expect(/password/i.test(refused.status), `a wrong password is told "${refused.status}"`);

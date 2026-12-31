@@ -116,6 +116,7 @@ import { RUST } from '../../../src/engine';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 
+/** Village locations and checks to exercise. */
 export interface VillageOptions {
   canary: boolean;
   film?: boolean;
@@ -824,14 +825,16 @@ async function boardRestarts(lab: Lab, canary: boolean): Promise<{ problems: str
   goUse(notice);
   await lab.step(SETTLE);
   const second = document.querySelector<HTMLElement>('#btn-help-restart');
-  if (second && shownOnPage(second)) problems.push('training: the notice board offers a second restart beside the tutorial\'s');
+  if (second && shownOnPage(second))
+    problems.push("training: the notice board offers a second restart beside the tutorial's");
   const tour = document.querySelector<HTMLElement>('#btn-tour');
   if (!tour || !shownOnPage(tour)) problems.push('training: the notice board offers no tutorial');
   const board = await lab.screen('the notice board, its tutorial', []);
   if (!canary && tour) await lab.clickOn(tour);
   await lab.step(SETTLE);
-  if (!tutorialStation()) problems.push('training: the notice board\'s tutorial began no station');
-  if (!canary && !shownOnPage(document.querySelector('#training')!)) problems.push('training: the tutorial began, no tracker');
+  if (!tutorialStation()) problems.push("training: the notice board's tutorial began no station");
+  if (!canary && !shownOnPage(document.querySelector('#training')!))
+    problems.push('training: the tutorial began, no tracker');
   if (!canary && helpOpen()) problems.push('training: the notice board stayed up after the tutorial began');
   leaveTutorial();
   hideHelp();

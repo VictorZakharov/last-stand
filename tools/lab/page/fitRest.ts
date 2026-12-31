@@ -19,6 +19,7 @@ export interface Marks {
   outline?: { weapon: string; fist: string };
 }
 
+/** Reference and pose settings for fitting a first-person rest. */
 export interface FitOptions {
   fixture: Fixture;
   marks: Marks;
@@ -29,6 +30,7 @@ export interface FitOptions {
   canary?: boolean;
 }
 
+/** Result of fitting the resting pose to a reference. */
 export interface Fit {
   /** the values found, by their paths, as `--tune` takes them */
   tune: Record<string, number[]>;

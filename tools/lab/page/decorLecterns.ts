@@ -94,7 +94,10 @@ function hiddenPoints(print: Mesh, eye: Vec3): string[] {
     const hit = ray.intersectObject(room, true).find((h) => shownAll(h.object));
     // (met at the point's own place, within a few mm, counts: the print lies 0.6 mm over its block's top)
     if (hit && (within(hit.object, print) || hit.point.distanceTo(point) < SEEN_WITHIN)) return;
-    named.push(`#${i} (column ${FIRST_COLUMN + Math.floor(i / ALONG.length) * COLUMN_STEP}, ${ALONG[i % ALONG.length]}): ${hit ? hit.object.name || hit.object.type : 'nothing'}`);
+    named.push(
+      `#${i} (column ${FIRST_COLUMN + Math.floor(i / ALONG.length) * COLUMN_STEP}, ${ALONG[i % ALONG.length]}): ` +
+      `${hit ? hit.object.name || hit.object.type : 'nothing'}`
+    );
   });
   return named;
 }
@@ -111,7 +114,8 @@ function inkOf(print: Mesh): number | null {
   return dark / (data.length / 4);
 }
 
-/** Each lectern's book read from where its reader stands: both pages whole and printed. `canary` hides a page's half. */
+/** Each lectern's book read from where its reader stands: both pages whole
+ * and printed. `canary` hides a page's half. */
 function booksRead(f: Findings, canary: boolean): void {
   let planted: (() => void) | null = null;
   for (const [name, { book, reader }] of Object.entries(READ)) {
@@ -126,10 +130,15 @@ function booksRead(f: Findings, canary: boolean): void {
       const hiddenList = hiddenPoints(print, eye);
       const hidden = hiddenList.length;
       const ink = inkOf(print);
-      f.lines.push(`the ${name}'s ${i ? 'right' : 'left'} page from its reader: ${samplesOf(print).length - hidden} of `
-        + `${samplesOf(print).length} points seen, ${ink === null ? 'canvas not read' : `${(ink * 100).toFixed(1)}% inked`}`);
+      f.lines.push(
+        `the ${name}'s ${i ? 'right' : 'left'} page from its reader: ${samplesOf(print).length - hidden} of ` +
+          `${samplesOf(print).length} points seen, ` +
+          `${ink === null ? 'canvas not read' : `${(ink * 100).toFixed(1)}% inked`}`
+      );
       if (hidden > HIDDEN_MOST) {
-        f.problems.push(`the ${name}'s ${i ? 'right' : 'left'} page is hidden at ${hidden} points: ${hiddenList.join('; ')}`);
+        f.problems.push(
+          `the ${name}'s ${i ? 'right' : 'left'} page is hidden at ${hidden} points: ${hiddenList.join('; ')}`
+        );
       }
       if (ink !== null && ink < INK_LEAST) f.problems.push(`the ${name}'s ${i ? 'right' : 'left'} page is blank`);
     });
@@ -169,8 +178,11 @@ function placed(f: Findings, canary: boolean): void {
   }
   const curiosIn = HOUSE_OBJECTS.filter((other) => other.use === 'curios').map((other) => other.room);
   const pedestal = villageObject('roomChronicle')?.room;
-  f.lines.push(`curios lecterns in: ${curiosIn.join(', ') || 'no house'}; the save-slot pedestal in: ${pedestal ?? 'none'}`);
-  if (curiosIn.length !== 1 || curiosIn[0] !== 'home') f.problems.push(`the curios lecterns stand in ${curiosIn.join(', ')}`);
+  f.lines.push(
+    `curios lecterns in: ${curiosIn.join(', ') || 'no house'}; the save-slot pedestal in: ${pedestal ?? 'none'}`
+  );
+  if (curiosIn.length !== 1 || curiosIn[0] !== 'home')
+    f.problems.push(`the curios lecterns stand in ${curiosIn.join(', ')}`);
   if (pedestal !== 'records') f.problems.push('the House of Records has lost its save-slot pedestal');
   // (the House of Records as before the curios: not one piece built in it. Its own half alone: joined with the
   // living room into one scene, the room's group is the house's, and the living room's 40 pieces were counted)
@@ -188,8 +200,10 @@ function placed(f: Findings, canary: boolean): void {
   if (planted) room.obstacles.splice(room.obstacles.indexOf(planted), 1);
   const chest = Math.hypot(HOME_CHEST.x - spot[0], HOME_CHEST.z - spot[1]);
   const readers = Math.hypot(HOME_CHEST.stand[0] - o.stand[0], HOME_CHEST.stand[1] - o.stand[1]);
-  f.lines.push(`the curios lectern at (${spot.join(', ')}): ${there.length} obstacle circle there, ${chest.toFixed(2)} m `
-    + `from the stash's chest, its reader ${readers.toFixed(2)} m from the chest's user`);
+  f.lines.push(
+    `the curios lectern at (${spot.join(', ')}): ${there.length} obstacle circle there, ${chest.toFixed(2)} m ` +
+      `from the stash's chest, its reader ${readers.toFixed(2)} m from the chest's user`
+  );
   if (there.length !== 1) f.problems.push(`${there.length} obstacle circles stand at the curios lectern, not one`);
   if (chest < CLEAR.chest) f.problems.push(`the curios lectern stands ${chest.toFixed(2)} m from the stash's chest`);
   if (readers < CLEAR.reader) f.problems.push(`its reader stands ${readers.toFixed(2)} m from the chest's user`);

@@ -141,7 +141,8 @@ export async function candleLightsNear(lab: Lab, canary: boolean): Promise<Light
   return { lines: [line], problems, caught: null, moments: [] };
 }
 
-/** The hall's own chest, on its porch (the same stash as the house's): its lid shut with him far off, open at its stand,
+/** The hall's own chest, on its porch (the same stash as the house's): its
+ * lid shut with him far off, open at its stand,
  *  shut again once he's gone; pictured open from behind him as the player sees it. `canary` keeps him far off at the
  *  reading where it should be open. */
 export async function hallChestOpensNear(lab: Lab, canary: boolean): Promise<LightsChecked> {
@@ -156,7 +157,11 @@ export async function hallChestOpensNear(lab: Lab, canary: boolean): Promise<Lig
   await lab.step(TURN);
   const moments = canary ? [] : [await lab.screen('village: the hall chest, lid open, from behind him')];
   const after = await lidWith(lab, FAR_OFF, 'hall-chest-lid');
-  const line = `the hall's chest's lid (rad): far off ${before.toFixed(2)}, at its stand ${near.toFixed(2)}, walked off ${after.toFixed(2)}`;
+  const line = `the hall's chest's lid (rad): far off ${before.toFixed(2)}, at its stand ${
+    near.toFixed(2)
+  }, walked off ${
+    after.toFixed(2)
+  }`;
   const problems: string[] = [];
   if (before > SHUT_TO) problems.push(`${line}: open with him far off`);
   if (near < OPEN_FROM) problems.push(`${line}: stays shut as he comes to it`);

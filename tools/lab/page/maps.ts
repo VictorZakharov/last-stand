@@ -13,6 +13,7 @@ import { seamsOf, withRamp, type EdgeStep } from './mapSeams';
 
 type Job = (typeof PRELOAD)[number];
 
+/** Procedural textures to inspect during map generation. */
 export interface MapsOptions {
   /** the recipes made, by name (every one by default) */
   maps?: string[];

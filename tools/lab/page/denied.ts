@@ -50,9 +50,17 @@ function skillWhere(hero: Player, fits: (skill: KnownSkill) => boolean): Pressed
 
 /** A skill pressed and cast at once (no channel, not aimed), with a cooldown and a cost, needing no target. */
 function plainSkill(hero: Player): Pressed {
-  const found = skillWhere(hero, (skill) => !skill.impl.channel && !skill.def.aimed && !skill.impl.canCast
-    && skill.def.cooldown >= 1 && skill.def.cost > 0);
-  if (!found) throw new Error(`lab: denied: the ${hero.cls.id} has no skill pressed to cast with a cooldown and a cost`);
+  const found = skillWhere(
+    hero,
+    skill =>
+      !skill.impl.channel &&
+      !skill.def.aimed &&
+      !skill.impl.canCast &&
+      skill.def.cooldown >= 1 &&
+      skill.def.cost > 0
+  );
+  if (!found)
+    throw new Error(`lab: denied: the ${hero.cls.id} has no skill pressed to cast with a cooldown and a cost`);
   return found;
 }
 
@@ -204,7 +212,19 @@ export async function denied(lab: Lab, options: DeniedOptions): Promise<Report> 
     judge('a press short of energy',
       await play(lab, fixture, plain, (each) => { each.energy = 0; }, 1, once), ['energy'], 0),
     judge('a press ready', await play(lab, fixture, plain, () => {}, 1, once), [], 1),
-    judgeFree(await play(lab, fixture, plain, (each) => { cool(each); each.sandbox = true; }, 1, once)),
+    judgeFree(
+      await play(
+        lab,
+        fixture,
+        plain,
+        each => {
+          cool(each);
+          each.sandbox = true;
+        },
+        1,
+        once
+      )
+    ),
   ];
   const channel = skillWhere(hero, (skill) => Boolean(skill.impl.channel) && skill.def.cost > 0);
   if (channel) {

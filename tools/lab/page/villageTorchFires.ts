@@ -217,8 +217,10 @@ export async function hallTorchesBurn(lab: Lab, canary: boolean): Promise<Lights
     if (list.length === 0) problems.push('no torch in the hall');
     if (unlit.length > 0) problems.push(`${unlit.length} torches with no fire by them`);
     if (still > 0) problems.push(`${still} torches' light steady, no flicker`);
-    if (porch !== null && porch > MOST_PORCH) problems.push('the porch\'s fires hang in the air from above in the hall');
-    if (over !== null && over > MOST_OVER_BASKET) problems.push('from below a torch its flames are drawn over its basket');
+    if (porch !== null && porch > MOST_PORCH)
+      problems.push("the porch's fires hang in the air from above in the hall");
+    if (over !== null && over > MOST_OVER_BASKET)
+      problems.push('from below a torch its flames are drawn over its basket');
     if (canary) {
       const caught = still > 0 && (porch ?? 1) > MOST_PORCH && (over ?? 1) > MOST_OVER_BASKET;
       return { lines, problems: [], caught, moments: [] };

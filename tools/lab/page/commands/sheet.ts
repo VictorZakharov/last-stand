@@ -3,6 +3,7 @@ import type { Lab, Fixture, ViewName } from '../lab';
 import type { Joints } from '../../../../src/entities/models/rig';
 import type { Sheet } from '../sheet';
 
+/** Page arguments for composing a sheet of views. */
 export interface SheetCommand {
   states: string[];
   views: ViewName[];

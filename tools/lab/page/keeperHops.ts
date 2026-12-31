@@ -79,9 +79,15 @@ export async function keeperHops(tv: TavernKeeper, frames: Frames, forget: () =>
       gait.read(tv, keeper, seats, `${hop.name}: ${d.step}, ${d.foot}`);
       return begun && d.step === 'hop wait';
     });
-    if (done >= 0) await frames(STOOD, () => { gait.read(tv, keeper, seats, `${hop.name}: stood after, ${tv.doing().foot}`); return false; });
-    const across = -gait.across.value, near = -gait.near.value;
-    // (and how long his last pivot took: Kenneth's round 6 asked a quarter turn in about 0.35 to 0.45 s, a half 0.6 to 0.7)
+    if (done >= 0)
+      await frames(STOOD, () => {
+        gait.read(tv, keeper, seats, `${hop.name}: stood after, ${tv.doing().foot}`);
+        return false;
+      });
+    const across = -gait.across.value,
+      near = -gait.near.value;
+    // (and how long his last pivot took: Kenneth's round 6 asked a quarter
+    // turn in about 0.35 to 0.45 s, a half 0.6 to 0.7)
     const turned = hop.turn ? ` (his pivot ${tv.doing().pivoted})` : '';
     lines.push(`hops: ${hop.name} waited with both feet down for ${waiting} frame${waiting === 1 ? '' : 's'}`);
     if (waiting > 12) problems.push(`hops: waited ${waiting} frames on planted feet after ${hop.name}`);
@@ -89,11 +95,20 @@ export async function keeperHops(tv: TavernKeeper, frames: Frames, forget: () =>
       lines.push(`hops: ${hop.name} stopped mid-turn for ${longest} frames`);
       if (longest > 2) problems.push(`hops: paused mid-turn for ${longest} frames during ${hop.name}`);
     }
-    lines.push(`hops: ${hop.name}: ${done < 0 ? 'NOT done' : `done in ${(done / 60).toFixed(1)} s`}${turned}, his feet at least `
-      + `${Number.isFinite(across) ? (across * 100).toFixed(1) : '-'} cm apart across him (${gait.across.at || '-'}) and `
-      + `${Number.isFinite(near) ? (near * 100).toFixed(1) : '-'} cm apart at all (${gait.near.at || '-'}), a planted one `
-      + `turned at most ${Math.max(0, gait.swung.value).toFixed(0)}° in a frame (${gait.swung.at || '-'})`);
-    if (done < 0) problems.push(`hops: ${hop.name} never ended (${tv.doing().job}: ${tv.doing().step}, ${tv.doing().foot})`);
+    lines.push(
+      `hops: ${hop.name}: ${done < 0 ? 'NOT done' : `done in ${(done / 60).toFixed(1)} s`}${
+        turned
+      }, his feet at least ` +
+        `${Number.isFinite(across) ? (across * 100).toFixed(1) : '-'} cm apart across him (${
+          gait.across.at || '-'
+        }) and ` +
+        `${Number.isFinite(near) ? (near * 100).toFixed(1) : '-'} cm apart at all (${
+          gait.near.at || '-'
+        }), a planted one ` +
+        `turned at most ${Math.max(0, gait.swung.value).toFixed(0)}° in a frame (${gait.swung.at || '-'})`
+    );
+    if (done < 0)
+      problems.push(`hops: ${hop.name} never ended (${tv.doing().job}: ${tv.doing().step}, ${tv.doing().foot})`);
     if (across < FEET_ACROSS_LEAST) problems.push(`hops: his feet crossed in ${hop.name}: ${gait.across.at}`);
     if (gait.swung.value > FOOT_SWINGS_MOST) {
       problems.push(`hops: a planted foot swung round in a frame in ${hop.name}: ${gait.swung.at}`);

@@ -11,7 +11,9 @@ export interface Checked {
   moments?: Pictured[];
 }
 
+/** Build a successful renderer check result. */
 export const passed = (line: string): Checked => ({ line: `  ok: ${line}`, problems: [] });
+/** Build a renderer check result describing the failure. */
 export const failed = (line: string): Checked => ({ line: `  WRONG: ${line}`, problems: [line] });
 
 /** how much a pixel's three channels must differ in all to count as changed (of 255 each) */

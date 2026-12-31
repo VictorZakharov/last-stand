@@ -41,9 +41,15 @@ test('a relative import is written from the repository\'s root, and one from out
   assert.match(code, /require\("src\/world\/props"\)/);
   assert.match(code, /require\("src\/data\/village"\)/);
   assert.match(code, /require\("src\/engine\/api"\)/);
-  assert.doesNotMatch(code, /placeKit/, 'a type\'s import is gone');
-  assert.equal(importsFromRoot('require("./props.ts")', join(REPO, 'src', 'world', 'x.ts')), 'require("src/world/props")');
-  assert.throws(() => importsFromRoot('require("../node/paths.mjs")', join(REPO, 'tools', 'lab', 'examples', 'x.ts')), /isn't under src/);
+  assert.doesNotMatch(code, /placeKit/, "a type's import is gone");
+  assert.equal(
+    importsFromRoot('require("./props.ts")', join(REPO, 'src', 'world', 'x.ts')),
+    'require("src/world/props")'
+  );
+  assert.throws(
+    () => importsFromRoot('require("../node/paths.mjs")', join(REPO, 'tools', 'lab', 'examples', 'x.ts')),
+    /isn't under src/
+  );
 });
 
 test('a file that does not parse is said with its line, one with no build is refused', async () => {
@@ -63,7 +69,10 @@ test('make takes a name and a file, a place of three numbers and a turn', async 
 test('a made thing is a line: where it stands, what it holds, and what stopped it', () => {
   const thing = { name: 'beacon', place: 'village', at: [1, 0, 2], meshes: 2, triangles: 48, updaters: 1, shown: true };
   assert.equal(madeLine(thing), 'beacon: in village at 1, 0, 2 (2 meshes, 48 triangles, 1 updater)');
-  assert.match(madeLine({ ...thing, updaters: 0, error: 'TypeError: x' }), /triangles\)  \[its updaters stopped: TypeError: x\]$/);
+  assert.match(
+    madeLine({ ...thing, updaters: 0, error: 'TypeError: x' }),
+    /triangles\)  \[its updaters stopped: TypeError: x\]$/
+  );
   assert.match(madeLine({ ...thing, shown: false }), /\[hidden: not this place\]$/);
   assert.match(madeLine({ ...thing, obstacles: 3 }), /1 updater, 3 obstacles named\)$/);
 });

@@ -13,7 +13,10 @@ export default {
     + "(placesWrong, run every frame in dev builds) finding the shop alone (what each render showed was read off "
     + "three's scene.onBeforeRender; the engine's warm-up renders nothing on the page)",
   options: {
-    canary: { kind: 'switch', help: 'the first part hides the village alone, as before #746 (the shop drawn under it), which must be caught' },
+    canary: {
+      kind: 'switch',
+      help: 'the first part hides the village alone, as before #746 (the shop drawn under it), which must be caught',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

@@ -43,7 +43,8 @@ const SEEN_LEAST = 0.001;
 /** the most light the glow may add to its pixels (their 99th percentile: "slight glow, not much"): its brightest are
  *  the thin edges it rims, a blade's or a glove's outline (0.18 to 0.19 as tuned, its median 0.005 to 0.05) */
 const ADDED_MOST = 0.25;
-/** the weapon's, made to bloom ("a bit of glow on weapon only, in addition to the shader": the bow's thin limbs 0.42) */
+/** the weapon's, made to bloom ("a bit of glow on weapon only, in addition
+ * to the shader": the bow's thin limbs 0.42) */
 const WEAPON_ADDED_MOST = 0.5;
 /** the most of the pixels it lights that it may light evenly (within a fifth of their median): a glow all over its
  *  item in one light is the flat tint ruled out ("it cannot be item highlight") */
@@ -311,9 +312,15 @@ function judgeLevel(lab: Lab, slots: GlowSlot[], rarity: RarityId, problems: str
     pressGearGlow('on');
     const chosen = glowNow(lab, strength);
     if (!before) problems.push(`Gear glow: off at ${level} before any choice`);
-    if (unchosen.lit > 0) problems.push(`Gear glow at Very low, nothing chosen: the gear glowed (${pct(unchosen.lit)} of the close-ups)`);
-    if (chosen.lit < SEEN_LEAST) problems.push(`Gear glow at Very low, turned on: the gear glowed ${pct(chosen.lit)} of the close-ups`);
-    return `Gear glow at Very low: ${pct(unchosen.lit)} of the close-ups lit with nothing chosen, ${pct(chosen.lit)} turned on`;
+    if (unchosen.lit > 0)
+      problems.push(
+        `Gear glow at Very low, nothing chosen: the gear glowed (${pct(unchosen.lit)} of the close-ups)`
+      );
+    if (chosen.lit < SEEN_LEAST)
+      problems.push(`Gear glow at Very low, turned on: the gear glowed ${pct(chosen.lit)} of the close-ups`);
+    return `Gear glow at Very low: ${pct(unchosen.lit)} of the close-ups lit with nothing chosen, ${
+      pct(chosen.lit)
+    } turned on`;
   } finally {
     useQuality(level);
     ITEM_GLOW.strength = strength;

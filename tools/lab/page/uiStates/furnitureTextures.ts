@@ -94,8 +94,10 @@ async function weighGame(lab: Lab, found: Found): Promise<void> {
     return;
   }
   const mark = performance.now();
-  const nodes = designs.map((id) => furnitureNode(id as Design));
-  const finishes = INLAID.map((kind) => new Mesh(plane(1, 1), new LitMaterial(pbrMaterialMaps(inlaidFloor(kind), .5, .71))));
+  const nodes = designs.map(id => furnitureNode(id as Design));
+  const finishes = INLAID.map(
+    kind => new Mesh(plane(1, 1), new LitMaterial(pbrMaterialMaps(inlaidFloor(kind), 0.5, 0.71)))
+  );
   AHEAD.prepare?.([...nodes, ...finishes]);
   const drawing = lab.drawing;
   lab.drawing = true;
@@ -124,7 +126,9 @@ function weigh(found: Found, canary: boolean): void {
   }
   const sorted = [...pictures.values()].sort((a, b) => megabytes(b) - megabytes(a));
   const all = sorted.reduce((sum, picture) => sum + megabytes(picture), 0);
-  found.lines.push(`${sorted.length} pictures, ${all.toFixed(1)} MB on the GPU with their levels (at most ${ALL_MOST_MB})`);
+  found.lines.push(
+    `${sorted.length} pictures, ${all.toFixed(1)} MB on the GPU with their levels (at most ${ALL_MOST_MB})`
+  );
   for (const picture of sorted.slice(0, NAMED)) {
     found.lines.push(`  ${picture.where}: ${picture.width}x${picture.height}, ${megabytes(picture).toFixed(2)} MB`);
   }
@@ -175,7 +179,8 @@ async function piecePictured(lab: Lab, id: Design, close: [number, number, numbe
   }
 }
 
-/** The two inlaid floors as the room lays them (`furniture/world/homeFinishes.ts`: at 0.5 a metre), a metre and a half of each,
+/** The two inlaid floors as the room lays them
+ * (`furniture/world/homeFinishes.ts`: at 0.5 a metre), a metre and a half of each,
  *  from a standing eye's height and close. */
 async function floorsPictured(lab: Lab): Promise<Pictured> {
   const scene = studio(true);

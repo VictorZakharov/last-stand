@@ -17,7 +17,9 @@ export class ReachWait {
   }
 
   problems(): string[] {
-    return this.longest.value > REACH_WAIT_MOST ? [`he stood waiting for his own hand to reach: ${this.longest.at}`] : [];
+    return this.longest.value > REACH_WAIT_MOST
+      ? [`he stood waiting for his own hand to reach: ${this.longest.at}`]
+      : [];
   }
 
   said(): string {

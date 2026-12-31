@@ -138,7 +138,11 @@ export async function portalWalk(lab: Lab, lines: string[], problems: string[], 
       worst = Math.max(worst, gap);
       if (gap < -0.01 || gap > 0.2) problems.push(`rock at x ${x.toFixed(1)}: gap ${gap.toFixed(3)} m`);
     }
-    lines.push(`${side < 0 ? 'west' : 'east'} rocks, 29 approaches: ${best.toFixed(3)} to ${worst.toFixed(3)} m to nearest vertex`);
+    lines.push(
+      `${side < 0 ? 'west' : 'east'} rocks, 29 approaches: ${best.toFixed(3)} to ${
+        worst.toFixed(3)
+      } m to nearest vertex`
+    );
     await stand(lab, [side * 3, 12.7], 0);
     faceCamera(0);
     settleCamera(G.player.pos);
@@ -193,7 +197,11 @@ export async function portalWalk(lab: Lab, lines: string[], problems: string[], 
     }
     for (const v of rim) {
       const depth = radius - Math.hypot(p.x - v.x, p.z - v.z);
-      if (depth > deepest) { deepest = depth; worst = p; contact = v; }
+      if (depth > deepest) {
+        deepest = depth;
+        worst = p;
+        contact = v;
+      }
     }
   }
   lines.push('Rim clearance ' + (-deepest).toFixed(3) + ' m at ' + worst.x.toFixed(2) + ', ' + worst.z.toFixed(2));
@@ -202,7 +210,15 @@ export async function portalWalk(lab: Lab, lines: string[], problems: string[], 
   }
   await stand(lab, [worst.x, worst.z], Math.atan2(worst.x, worst.z));
   const at = new Vec3(worst.x, 0.8, worst.z);
-  moments.push(await freeShot(lab, 'rim-clearance', at.clone().add(new Vec3(worst.x * .18, 2, worst.z * .18)), at, 'rim stones'));
+  moments.push(
+    await freeShot(
+      lab,
+      'rim-clearance',
+      at.clone().add(new Vec3(worst.x * 0.18, 2, worst.z * 0.18)),
+      at,
+      'rim stones'
+    )
+  );
   for (const side of [-1, 1, 0]) {
     const x = side * (PORTAL.open + 0.45);
     await stand(lab, [x, PORTAL.z - 3], 0);
@@ -266,7 +282,9 @@ async function wayInPictured(lab: Lab, moments: Pictured[]): Promise<void> {
   const arrive: readonly [number, number] = [enter.x, enter.z];
   moments.push(await shotAt(lab, 'trials-tunnel-arrive', arrive, enter.facing, 'where he arrives, the tunnel ahead'));
   const crevice = 'behind him where he arrives: the old stair he came down, going up into the glowing mist';
-  moments.push(await shotAt(lab, 'trials-tunnel-crevice', [CLIMB.stand[0] + 1.6, CLIMB.stand[1]], -Math.PI / 2, crevice));
+  moments.push(
+    await shotAt(lab, 'trials-tunnel-crevice', [CLIMB.stand[0] + 1.6, CLIMB.stand[1]], -Math.PI / 2, crevice)
+  );
   // (looking up the stair from below, its head lost in the mist where he came down)
   const upEye = new Vec3(TUNNEL.end + 3.4, TUNNEL.rise + 1.1, CREVICE_Z + 0.9);
   const upAt = new Vec3(TUNNEL.end - 2.4, TUNNEL.rise + 4.6, CREVICE_Z);
@@ -322,7 +340,9 @@ async function stairUpClimbed(lab: Lab, moments: Pictured[]): Promise<Climbed> {
   }
   await lab.step(SETTLE);
   const x = G.player.pos.x;
-  moments.push(await shotAt(lab, 'trials-stair-up-climbed', [x, CREVICE_Z], WEST, 'up the stair up, as far as he climbs'));
+  moments.push(
+    await shotAt(lab, 'trials-stair-up-climbed', [x, CREVICE_Z], WEST, 'up the stair up, as far as he climbs')
+  );
   const close = new Vec3(UP_STAIR.from + 1.6, TUNNEL.rise + 1.0, CREVICE_Z - 0.7);
   const closeAt = new Vec3(UP_STAIR.from - 1.2, TUNNEL.rise + 0.3, CREVICE_Z + 0.1);
   moments.push(await freeShot(lab, 'trials-stair-up-treads', close, closeAt, 'the stair up\'s treads close up'));
@@ -337,7 +357,8 @@ function climbJudged(climbed: Climbed, lines: string[], problems: string[]): voi
     + `${UP_STAIR.from}, the mist's edge ${most.toFixed(2)}), his feet at most ${climbed.off.toFixed(3)} m off it, `
     + `Ascend out of reach ${climbed.outOfReach} frames`);
   if (climbed.x > most + CLIMB_SHORT) problems.push(`up the stair up he stopped at x ${climbed.x.toFixed(2)}`);
-  if (climbed.x < most - CLIMB_SHORT) problems.push(`up the stair up he went past the mist's edge, to x ${climbed.x.toFixed(2)}`);
+  if (climbed.x < most - CLIMB_SHORT)
+    problems.push(`up the stair up he went past the mist's edge, to x ${climbed.x.toFixed(2)}`);
   if (steps < UP_STAIR.climbed - 1.5) problems.push(`up the stair up he climbed ${steps.toFixed(1)} steps`);
   if (climbed.off > FEET_OFF) problems.push(`up the stair up his feet stood ${climbed.off.toFixed(3)} m off it`);
   if (climbed.outOfReach) problems.push(`up the stair up Ascend was out of reach ${climbed.outOfReach} frames`);
@@ -370,8 +391,12 @@ async function piecesPictured(lab: Lab, moments: Pictured[]): Promise<void> {
   moments.push(await freeShot(lab, 'trials-boulders', rocksEye, rocksAt, 'boulders fallen round the altar'));
   const nearEye = new Vec3(STONE.x + 3.9, 0.9, STONE.z - 2.2);
   const nearAt = new Vec3(STONE.x + 2.9, 0.25, STONE.z - 3.6);
-  moments.push(await freeShot(lab, 'trials-boulders-near', nearEye, nearAt, 'a boulder up close: its edges, seams, foot'));
-  moments.push(await freeShot(lab, 'trials-rim-rocks', ...rimView(RIM_WAY), 'the broken stones along the rim, close'));
+  moments.push(
+    await freeShot(lab, 'trials-boulders-near', nearEye, nearAt, 'a boulder up close: its edges, seams, foot')
+  );
+  moments.push(
+    await freeShot(lab, 'trials-rim-rocks', ...rimView(RIM_WAY), 'the broken stones along the rim, close')
+  );
   moments.push(await freeShot(lab, 'trials-towers', ...towersView(), 'towers of rock against the far wall'));
   moments.push(await freeShot(lab, 'trials-towers-eye', ...towersAtEyes(), 'the towers from the rim at eye height'));
   // (the hero where he stands to touch the stone, seen from before him: its glow on him, not blowing him out)
@@ -457,10 +482,14 @@ export async function tunnelChecked(lab: Lab, moments: Pictured[], canary: boole
   await wayInPictured(lab, moments);
   const walk = await stairsWalked(lab);
   const down = walk.endZ < TUNNEL.stairs[0] && Math.abs(walk.endY) < FEET_OFF;
-  lines.push(`down the stairs: his feet at most ${walk.off.toFixed(3)} m off the floor, ended at z ${walk.endZ.toFixed(1)}`
-    + ` (${down ? 'on the chamber\'s floor' : 'short of it'})`);
-  if (!down) problems.push(`walked down the stairs he ended at z ${walk.endZ.toFixed(2)}, ${walk.endY.toFixed(2)} m up`);
-  if (walk.off > FEET_OFF) problems.push(`walking the stairs his feet stood ${walk.off.toFixed(3)} m off the floor`);
+  lines.push(
+    `down the stairs: his feet at most ${walk.off.toFixed(3)} m off the floor, ended at z ${walk.endZ.toFixed(1)}` +
+      ` (${down ? "on the chamber's floor" : 'short of it'})`
+  );
+  if (!down)
+    problems.push(`walked down the stairs he ended at z ${walk.endZ.toFixed(2)}, ${walk.endY.toFixed(2)} m up`);
+  if (walk.off > FEET_OFF)
+    problems.push(`walking the stairs his feet stood ${walk.off.toFixed(3)} m off the floor`);
   climbJudged(await stairUpClimbed(lab, moments), lines, problems);
   await piecesPictured(lab, moments);
   const walls = wallsCutWrong(false);

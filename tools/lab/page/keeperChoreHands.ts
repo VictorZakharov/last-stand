@@ -2,7 +2,8 @@
 // his broom swept as a man sweeps (his hands well apart along its handle, the handle tipped across him) and carried
 // one way at all other times (upright at his side in one hand, from its corner to his first stroke and back), each
 // fist round its handle; his rag laid on a top by his hand, spread under his palm only while his hand is down on it,
-// and seen under it as he waits at the bar; his free hand hanging as he wipes the cask (`keeperTasksWhole.ts` sets him to it).
+// and seen under it as he waits at the bar; his free hand hanging as he wipes
+// the cask (`keeperTasksWhole.ts` sets him to it).
 import { Line3, Maths, Node, Quat, Vec3 } from './sceneApi.ts';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Keeper } from '../../../src/entities/models/keeper';
@@ -19,7 +20,8 @@ export const CARRY_TILT_MOST = 25, CARRY_OTHER_OFF = 0.1;
 /** the most a fist round the broom's handle may be off its line (m: the fist's grip point against the
  *  handle's middle), each hand sweeping and his carrying hand carried (from play: "his upper hand is a fist beside the
  *  handle and his lower hand floats in the air") */
-// (half a centimetre now his arms reach for the broom as it's laid; closed round it as it was sent, 3 cm, the handle ran out through
+// (half a centimetre now his arms reach for the broom as it's laid; closed round
+// it as it was sent, 3 cm, the handle ran out through
 // his knuckles, and 4 cm was allowed; sent down the handle past his reach, 10 cm and more)
 export const BROOM_GRIP_OFF_MOST = 0.015;
 /** the broom's handle's radius as his fists close round it (m: tavernKeeper.ts `sweepHold`) */
@@ -77,7 +79,8 @@ export class ChoreHandsWatch {
   read(tv: TavernKeeper, keeper: Keeper, room: Node, doing: string): void {
     const step = tv.doing().step;
     keeper.hands(this.hands);
-    for (const [i, hand] of keeper.handBones.entries()) hand.vis.localToWorld(fistAxisLocal(hand, BROOM_HANDLE_R, this.fists[i]));
+    for (const [i, hand] of keeper.handBones.entries())
+      hand.vis.localToWorld(fistAxisLocal(hand, BROOM_HANDLE_R, this.fists[i]));
     this.readBroom(tv, keeper, room, step, doing);
     this.readRag(keeper, room, doing);
     // (once his free hand has come from the hold before, as the standing wipe's is read: a hand eases from one hold
@@ -119,11 +122,18 @@ export class ChoreHandsWatch {
       for (const [i, worst] of this.sweepGrip.entries()) {
         const off = offHandle(top, down, this.fists[i]);
         const since = this.sweepFor.toFixed(1);
-        worst.see(off, () => `his ${i ? 'right' : 'left'} fist ${(off * 100).toFixed(1)} cm off the handle, ${doing}, ${since} s into it`);
+        worst.see(
+          off,
+          () =>
+            `his ${i ? 'right' : 'left'} fist ${(off * 100).toFixed(1)} cm off the handle, ${doing}, ${since} s into it`
+        );
       }
       const head = top.clone().addScaledVector(down, 1.3);
       const across = Math.abs(keeper.root.worldToLocal(top.clone()).x - keeper.root.worldToLocal(head).x);
-      this.narrow.see(-across, () => `his top hand and its head ${(across * 100).toFixed(0)} cm apart across him, ${doing}`);
+      this.narrow.see(
+        -across,
+        () => `his top hand and its head ${(across * 100).toFixed(0)} cm apart across him, ${doing}`
+      );
       return;
     }
     if (this.sinceSweep < BLEND || this.carriedFor < BLEND) return;
@@ -146,7 +156,15 @@ export class ChoreHandsWatch {
     const middle = pad!.getWorldPosition(new Vec3()), grip = this.hands[1];
     const across = Math.hypot(grip.x - middle.x, grip.z - middle.z), over = grip.y - middle.y;
     const off = Math.max(across / PAD_UNDER_HAND, over / PAD_HAND_OVER);
-    this.padOff.see(off, () => `his grip ${(across * 100).toFixed(1)} cm across and ${(over * 100).toFixed(1)} cm over the spread rag's middle, ${doing}`);
+    this.padOff.see(
+      off,
+      () =>
+        `his grip ${(across * 100).toFixed(1)} cm across and ${
+          (over * 100).toFixed(1)
+        } cm over the spread rag's middle, ${
+          doing
+        }`
+    );
   }
 
   /** how long he's been at the cask (s) */
@@ -175,26 +193,44 @@ export class ChoreHandsWatch {
     if (!this.attendFrames) return ['his chores: he was never read waiting at the bar'];
     const seen = this.attendSpread / this.attendFrames;
     if (seen >= ATTEND_SEEN_LEAST) return [];
-    return [`his chores: his rag wasn't seen spread as he waited at the bar (${(seen * 100).toFixed(0)}% of the frames)`];
+    return [
+      `his chores: his rag wasn't seen spread as he waited at the bar (${(seen * 100).toFixed(0)}% of the frames)`,
+    ];
   }
 
   /** what's wrong with his broom, swept and carried (`lab tavern --parts sweepoff` reads it alone) */
   sweepProblems(): string[] {
     const out: string[] = [];
     if (!this.sweepFrames) return ['his chores: his sweep was never read'];
-    // (most of the stroke well apart, and never together: at the stroke's ends his lower hand comes up the handle a little)
-    if (this.apartMedian() < SWEEP_APART_LEAST) out.push(`his chores: he swept with his hands together: ${(this.apartMedian() * 100).toFixed(0)} cm apart along the handle at the median`);
-    if (-this.apart.value < SWEEP_APART_MOST_CLOSE) out.push(`his chores: he swept with his hands together: ${this.apart.at}`);
-    if (-this.flat.value < SWEEP_TILT_LEAST) out.push(`his chores: he swept with the broom upright: ${this.flat.at}`);
-    if (-this.narrow.value < SWEEP_ACROSS_LEAST) out.push(`his chores: his broom wasn't across him sweeping: ${this.narrow.at}`);
+    // (most of the stroke well apart, and never together: at the stroke's
+    // ends his lower hand comes up the handle a little)
+    if (this.apartMedian() < SWEEP_APART_LEAST)
+      out.push(
+        `his chores: he swept with his hands together: ${
+          (this.apartMedian() * 100).toFixed(0)
+        } cm apart along the handle at the median`
+      );
+    if (-this.apart.value < SWEEP_APART_MOST_CLOSE)
+      out.push(`his chores: he swept with his hands together: ${this.apart.at}`);
+    if (-this.flat.value < SWEEP_TILT_LEAST)
+      out.push(`his chores: he swept with the broom upright: ${this.flat.at}`);
+    if (-this.narrow.value < SWEEP_ACROSS_LEAST)
+      out.push(`his chores: his broom wasn't across him sweeping: ${this.narrow.at}`);
     if (!this.carriedFrames) out.push('his chores: his broom was never read carried');
-    if (this.carryTilt.value > CARRY_TILT_MOST) out.push(`his chores: his broom was carried tipped: ${this.carryTilt.at}`);
-    if (-this.carryOther.value < CARRY_OTHER_OFF) out.push(`his chores: his broom was carried in both hands: ${this.carryOther.at}`);
+    if (this.carryTilt.value > CARRY_TILT_MOST)
+      out.push(`his chores: his broom was carried tipped: ${this.carryTilt.at}`);
+    if (-this.carryOther.value < CARRY_OTHER_OFF)
+      out.push(`his chores: his broom was carried in both hands: ${this.carryOther.at}`);
     for (const [i, worst] of this.sweepGrip.entries()) {
-      if (worst.value > BROOM_GRIP_OFF_MOST) out.push(`his broom: sweeping, his ${i ? 'right' : 'left'} fist wasn't round the handle: ${worst.at}`);
+      if (worst.value > BROOM_GRIP_OFF_MOST)
+        out.push(`his broom: sweeping, his ${i ? 'right' : 'left'} fist wasn't round the handle: ${worst.at}`);
     }
-    if (this.carryGrip.value > BROOM_GRIP_OFF_MOST) out.push(`his broom: carrying, his fist wasn't round the handle: ${this.carryGrip.at}`);
-    if (this.sweptEarly) out.push(`his chores: his broom was carried in the sweep's hold before his first stroke (${this.sweptEarly} frames)`);
+    if (this.carryGrip.value > BROOM_GRIP_OFF_MOST)
+      out.push(`his broom: carrying, his fist wasn't round the handle: ${this.carryGrip.at}`);
+    if (this.sweptEarly)
+      out.push(
+        `his chores: his broom was carried in the sweep's hold before his first stroke (${this.sweptEarly} frames)`
+      );
     return out;
   }
 
@@ -205,8 +241,10 @@ export class ChoreHandsWatch {
   /** what's wrong with his rag where it lies spread: read of any part of his day */
   padProblems(): string[] {
     const out: string[] = [];
-    if (this.padOff.value > 1) out.push(`his chores: his rag lay spread with his hand not on it: ${this.padOff.at}`);
-    if (this.bothShown) out.push(`his chores: his rag in his fist and spread on a top at once (${this.bothShown} frames)`);
+    if (this.padOff.value > 1)
+      out.push(`his chores: his rag lay spread with his hand not on it: ${this.padOff.at}`);
+    if (this.bothShown)
+      out.push(`his chores: his rag in his fist and spread on a top at once (${this.bothShown} frames)`);
     return out;
   }
 
@@ -216,7 +254,8 @@ export class ChoreHandsWatch {
     if (!this.padFrames) out.push('his chores: his rag was never read spread');
     out.push(...this.padProblems());
     if (!this.caskFrames) out.push('his chores: the cask was never read wiped');
-    if (this.caskHand.value > CASK_HAND_MOST) out.push(`his chores: his free hand was held up as he wiped the cask: ${this.caskHand.at}`);
+    if (this.caskHand.value > CASK_HAND_MOST)
+      out.push(`his chores: his free hand was held up as he wiped the cask: ${this.caskHand.at}`);
     return out;
   }
 
@@ -235,15 +274,29 @@ export class ChoreHandsWatch {
 
   said(): string {
     const cm = (w: Worst) => (w.value === -Infinity ? '-' : `${(-w.value * 100).toFixed(0)} cm`);
-    const seen = this.attendFrames ? `${(this.attendSpread / this.attendFrames * 100).toFixed(0)}%` : '-';
-    return `${this.gripsSaid()}; his chores: sweeping (${this.sweepFrames} frames) his hands ${(this.apartMedian() * 100).toFixed(0)} cm apart along the handle at the median, at least ${cm(this.apart)}, its handle at least `
-      + `${this.flat.value === -Infinity ? '-' : (-this.flat.value).toFixed(0)}° from upright, across him at least ${cm(this.narrow)}; `
-      + `carried (${this.carriedFrames} frames) at most ${this.carryTilt.value === -Infinity ? '-' : this.carryTilt.value.toFixed(0)}° `
-      + `from upright, his other hand at least ${cm(this.carryOther)} off it, ${this.sweptEarly} frames in the sweep's hold `
-      + `before a stroke; his rag spread (${this.padFrames} frames) at most ${this.padOff.value === -Infinity ? '-' : this.padOff.value.toFixed(2)} `
-      + `of its reach from his hand (${this.padOff.at}), ${this.bothShown} frames shown twice; the cask (${this.caskFrames} frames) `
-      + `his free hand at most ${this.caskHand.value === -Infinity ? '-' : (this.caskHand.value * 100).toFixed(0)} cm over his hips; `
-      + `waiting at the bar his rag spread ${seen} of the frames`;
+    const seen = this.attendFrames ? `${((this.attendSpread / this.attendFrames) * 100).toFixed(0)}%` : '-';
+    return (
+      `${this.gripsSaid()}; his chores: sweeping (${this.sweepFrames} frames) his hands ${
+        (this.apartMedian() * 100).toFixed(0)
+      } cm apart along the handle at the median, at least ${
+        cm(this.apart)
+      }, its handle at least ` +
+      `${this.flat.value === -Infinity ? '-' : (-this.flat.value).toFixed(0)}° from upright, across him at least ` +
+      `${cm(this.narrow)}; ` +
+      `carried (${this.carriedFrames} frames) at most ` +
+      `${this.carryTilt.value === -Infinity ? '-' : this.carryTilt.value.toFixed(0)}° ` +
+      `from upright, his other hand at least ${cm(this.carryOther)} off it, ${
+        this.sweptEarly
+      } frames in the sweep's hold ` +
+      `before a stroke; his rag spread (${this.padFrames} frames) at most ` +
+      `${this.padOff.value === -Infinity ? '-' : this.padOff.value.toFixed(2)} ` +
+      `of its reach from his hand (${this.padOff.at}), ${this.bothShown} frames shown twice; the cask (` +
+      `${this.caskFrames} frames) ` +
+      `his free hand at most ${
+        this.caskHand.value === -Infinity ? '-' : (this.caskHand.value * 100).toFixed(0)
+      } cm over his hips; ` +
+      `waiting at the bar his rag spread ${seen} of the frames`
+    );
   }
 }
 

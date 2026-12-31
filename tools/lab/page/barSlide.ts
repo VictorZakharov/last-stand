@@ -42,6 +42,7 @@ function tracker() {
   return { offset: steps.right - map.right, shown: steps.height > 0 && map.height > 0 && steps.top >= map.bottom };
 }
 
+/** Track the bar’s movement as the inventory opens and closes. */
 export async function measureSlide(lab: Lab, canary: boolean): Promise<Report> {
   const drawing = lab.drawing, frame = window.__labClock.frame;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -92,7 +93,8 @@ export async function measureSlide(lab: Lab, canary: boolean): Promise<Report> {
         await lab.madeWhole();
         const book = boxOf(document.getElementById('lo-book')!);
         const steps = boxOf(document.getElementById('training')!);
-        if (!book.width || steps.bottom > book.top && steps.left < book.right) problems.push('Check book and training clearance');
+        if (!book.width || (steps.bottom > book.top && steps.left < book.right))
+          problems.push('Check book and training clearance');
         moments.push(await lab.screenNow('bookBesideBag'));
         button.click();
         await lab.step(15);
@@ -109,7 +111,8 @@ export async function measureSlide(lab: Lab, canary: boolean): Promise<Report> {
         lines.push((open ? 'Open ' : 'Close ') + key + ': ' + between + ' intermediate frames, largest step '
           + (100 * Math.max(...steps)).toFixed(1) + '%');
         const jumps = between < 8 || Math.max(...steps) > 0.2;
-        if (!steps.every(Number.isFinite) || jumps !== canary || Math.min(...steps) < -0.04) problems.push('Unexpected slide for ' + key);
+        if (!steps.every(Number.isFinite) || jumps !== canary || Math.min(...steps) < -0.04)
+          problems.push('Unexpected slide for ' + key);
       }
       lines.push(paints.size + ' distinct sculpted pictures painted');
       if (paints.size > 16) problems.push('Sculpted intermediate sizes during the slide');

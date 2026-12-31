@@ -21,6 +21,7 @@ import { castAt, type Cast, type Hit } from './hits';
 import { battleLog } from './battleLog';
 import { gearsOf } from './gears';
 
+/** Hit sequence for checking the battle log. */
 export interface LogOptions {
   fixture: Fixture;
   /** the skills: their keys, behaviours or names (every one the hero can use when none are given) */

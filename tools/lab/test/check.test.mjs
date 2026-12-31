@@ -11,7 +11,8 @@ import { keyedOptions, sideKey } from '../node/sideCache.mjs';
 
 const names = (jobs) => jobs.map((job) => job.name);
 
-test('every command of the plan for each of its heroes, the ranger\'s alone for his, a split one a scenario a job', () => {
+test("every command of the plan for each of its heroes, the ranger's alone for his, a split one a scenario a " +
+  "job", () => {
   const jobs = jobsOf({});
   const gaitScenarios = scenariosOf('gait').length;
   const starts = offsetsOf().length;

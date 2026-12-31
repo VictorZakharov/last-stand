@@ -28,7 +28,8 @@ export interface Snap {
 /** a leg this much the solver's is shown as it solved it (`models/ik.ts`) */
 export const WHOLE = 0.999;
 
-/** past this much the solver's, what's left of the pose turns a joint two degrees at most (the two are some 60 apart) */
+/** past this much the solver's, what's left of the pose turns a joint two
+ * degrees at most (the two are some 60 apart) */
 const ALL_BUT_WHOLE = 0.97;
 
 /** Whose a snap is: the pose's own quick move, the solver's own step in a leg all its own, what the model does to the
@@ -71,7 +72,8 @@ export interface Crossed {
 /** a body going slower than this stands (m/s): walking, a step over the other foot takes it round a corner */
 export const STANDS_UNDER = 0.3;
 
-/** The longest stretch of frames a standing body's legs were crossed through, given how far the left foot is to the left
+/** The longest stretch of frames a standing body's legs were crossed
+ * through, given how far the left foot is to the left
  *  of the right one in each (cm, across the hips) and how fast the body went (m/s); no frames where they never were. */
 export function longestCrossed(apart: readonly number[], paces: readonly number[]): Crossed {
   let longest: Crossed = { from: 0, frames: 0, most: 0 };

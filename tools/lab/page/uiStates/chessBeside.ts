@@ -63,8 +63,10 @@ async function readView(lab: Lab, where: string): Promise<void> {
   const gear = behindHim();
   if (!gear.length) problems.push(`${where}: he carries nothing, so nothing was read of it`);
   for (const { name, behind } of gear) {
-    const said = `${where}: his ${name} ${(behind * 100).toFixed(0)} cm behind his chest (${sat ? 'sat' : 'not sat'}, ${pose?.motion ?? 'no motion'} `
-      + `at ${pose?.at?.toFixed(2) ?? '-'} s)`;
+    const said =
+      `${where}: his ${name} ${(behind * 100).toFixed(0)} cm behind his chest (${sat ? 'sat' : 'not sat'}, ` +
+      `${pose?.motion ?? 'no motion'} ` +
+      `at ${pose?.at?.toFixed(2) ?? '-'} s)`;
     lines.push(said);
     if (behind < 0) problems.push(said);
   }

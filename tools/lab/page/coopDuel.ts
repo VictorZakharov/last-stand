@@ -26,7 +26,8 @@ function press(row: string, value: string): void {
   $<HTMLButtonElement>(`${row} button[data-v="${value}"]`)?.click();
 }
 
-/** The rack's menu opened on this page, as walking up to the rack opens it (`lab village --only rackOpensDuel` walks). */
+/** The rack's menu opened on this page, as walking up to the rack opens it
+ * (`lab village --only rackOpensDuel` walks). */
 function openMenu(): void {
   const rack = VILLAGE_OBJECTS.find((object) => object.id === 'rack');
   if (rack) showVillageCard(rack);
@@ -49,6 +50,7 @@ function partShown(name: string): string {
   return named?.closest<HTMLElement>('.pvp-side')?.dataset.part ?? 'none';
 }
 
+/** Read the available duel controls. */
 export function coopDuelMenu(): DuelMenu {
   openMenu();
   const chosen = (row: string): string => $(`${row} button.active`)?.dataset.v ?? '';
@@ -262,6 +264,7 @@ export interface DuelNow {
   heroShown: boolean; watching: string;
 }
 
+/** Snapshot the current duel, if one is active. */
 export function duelNow(): DuelNow | null {
   const duel = duels?.duelOn();
   if (!duel) return null;
@@ -275,7 +278,10 @@ export function duelNow(): DuelNow | null {
     rivalLife: rival?.life ?? 0, rivalAlive: rival?.alive ?? false,
     rivals: standIns.length, foes: G.enemies.length - standIns.length,
     heroShown: G.player.obj.visible,
-    watching: $('#spectate') && !$('#spectate')!.classList.contains('hidden') ? ($('#spectate')!.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) : '',
+    watching:
+      $('#spectate') && !$('#spectate')!.classList.contains('hidden')
+        ? ($('#spectate')!.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
+        : '',
     scoreShown: $('#duel-score .ds-points')?.textContent ?? '',
     resultShown: result && !result.classList.contains('hidden') ? $('#duel-result .dr-title')?.textContent ?? '' : '',
   };
@@ -348,7 +354,9 @@ export function duelInput(frame: number): Frame | null {
   if (!play.strikes || duel.phase !== 'fight' || !G.player.alive) return {};
   // (the nearest rival still standing, as this game has them among its foes: in a party the others are not all rivals)
   const far = (foe: { pos: Vec3 }): number => foe.pos.distanceTo(G.player.pos);
-  const rival = G.enemies.filter((foe) => (foe as { standIn?: boolean }).standIn && foe.alive).sort((a, b) => far(a) - far(b))[0];
+  const rival = G.enemies
+    .filter(foe => (foe as { standIn?: boolean }).standIn && foe.alive)
+    .sort((a, b) => far(a) - far(b))[0];
   if (!rival) return {};
   const aim = rival.pos.clone();
   aim.y = rival.height * 0.6;

@@ -15,7 +15,8 @@ function walls(id: RoomId): string {
   return `cut ${room.cutNow().join('+') || 'none'}, ghost ${room.ghostNow?.().join('+') || 'none'}`;
 }
 
-/** Spawned in house `id` from where he stands, its first frames read and the first pictured; out of it again. Any frame with other
+/** Spawned in house `id` from where he stands, its first frames read and the
+ * first pictured; out of it again. Any frame with other
  *  walls than it settles on is a problem. */
 export async function spawnFrames(lab: Lab, id: RoomId, moments: Pictured[],
 ): Promise<{ line: string; problems: string[] }> {

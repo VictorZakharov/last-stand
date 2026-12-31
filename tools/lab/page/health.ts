@@ -11,6 +11,7 @@ import * as renderer from '../../../src/core/renderer';
 import { setLowLife } from '../../../src/core/renderer';
 import { LOW_FROM, lowLifeShown, lowOf } from '../../../src/core/lowLife';
 
+/** Health levels and view settings for low-health feedback. */
 export interface HealthOptions {
   scenario: LightScenario;
   /** the shares of his most Health he is held at, in turn */
@@ -164,7 +165,8 @@ class Tally {
     this.steady++;
     if (differs(seen, bare, at, NOISE)) {
       this.changed++;
-      if (!this.firstChange) this.firstChange = `${placeOf(seen, x, y)} ${colourAt(seen, at)} for ${colourAt(bare, at)}`;
+      if (!this.firstChange)
+        this.firstChange = `${placeOf(seen, x, y)} ${colourAt(seen, at)} for ${colourAt(bare, at)}`;
     }
     const middle = inMiddle(seen, x, y);
     if (middle) this.middleArea++;
@@ -252,10 +254,16 @@ const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
 
 /** A share's look as a line. */
 function lookLine(look: LowLook): string {
-  return `  Health ${percent(look.share)}: look ${look.low.toFixed(3)} (settles at ${look.settled.toFixed(3)}), `
-    + `unsteady ${percent(look.unsteady)}, changed ${percent(look.changed)}, colour drained ${percent(look.drained)}, blood ${percent(look.cover)} `
-    + `of the screen, ${percent(look.middle)} of its middle, reaching ${look.reach.toFixed(3)} in `
-    + `(furthest ${look.furthest.toFixed(3)}${look.furthestAt ? ` ${look.furthestAt}` : ''})`;
+  return (
+    `  Health ${percent(look.share)}: look ${look.low.toFixed(3)} (settles at ${look.settled.toFixed(3)}), ` +
+    `unsteady ${percent(look.unsteady)}, changed ${percent(look.changed)}, colour drained ${
+      percent(look.drained)
+    }, blood ${
+      percent(look.cover)
+    } ` +
+    `of the screen, ${percent(look.middle)} of its middle, reaching ${look.reach.toFixed(3)} in ` +
+    `(furthest ${look.furthest.toFixed(3)}${look.furthestAt ? ` ${look.furthestAt}` : ''})`
+  );
 }
 
 /** What's wrong with one share's look, by itself. */
@@ -266,7 +274,10 @@ function lookProblems(name: string, look: LowLook): string[] {
     problems.push(`${at}: the look is at ${look.low.toFixed(3)}, not ${look.settled.toFixed(3)}, once stood`);
   }
   if (look.share >= LOW_FROM && look.changed > 0) {
-    problems.push(`${at}: the frame changed above where the look starts (${look.changedPixels} pixels, the first ${look.firstChange})`);
+    problems.push(
+      `${at}: the frame changed above where the look starts (${look.changedPixels} pixels, the first ` +
+      `${look.firstChange})`
+    );
   }
   if (look.middle > 0) problems.push(`${at}: blood in the middle of the view (${percent(look.middle)} of it)`);
   if (look.share === 0 && look.drained < DRAINED_LEAST) {

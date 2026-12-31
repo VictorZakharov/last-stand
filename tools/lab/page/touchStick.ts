@@ -13,6 +13,7 @@ import { cameraYaw } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { STICK_WATCH, stickDrawn } from '../../../src/ui/touchPanels';
 
+/** Stick gestures to exercise on a touch screen. */
 export interface TouchOptions {
   fixture: Fixture;
   canary?: boolean;
@@ -147,7 +148,8 @@ async function padStart(lab: Lab): Promise<PagePoint> {
   if (there !== pad) {
     const within = there?.closest('[id]');
     const what = there
-      ? `${there.tagName.toLowerCase()}${there.id ? `#${there.id}` : ''}.${there.className} (in #${within?.id ?? 'no id'})`
+      ? `${there.tagName.toLowerCase()}${there.id ? `#${there.id}` : ''}.${there.className} (in #` +
+        `${within?.id ?? 'no id'})`
       : 'nothing';
     throw new Error(`lab: touch: the move pad isn't under ${start.x},${start.y}, ${what} is (it shows in touch mode, `
       + 'in a run)');
@@ -296,7 +298,11 @@ export async function touchStick(lab: Lab, options: TouchOptions): Promise<Repor
     if (faults.length > 0) lines.push(`canary: caught (${faults[0]})`);
     else problems.push(`the canary went unseen: ${push.out} px out slid back to ${CANARY_BACK} px`);
   }
-  lines.push(leftOver.length === 0 ? 'after each lift: the stick and its knob gone' : `after the lifts: ${leftOver.join('; ')}`);
+  lines.push(
+    leftOver.length === 0
+      ? 'after each lift: the stick and its knob gone'
+      : `after the lifts: ${leftOver.join('; ')}`
+  );
   if (options.canary) lines.push(await wallCanary(lab, options.fixture, start, outs, problems));
   if (options.canary) lines.push(await knobCanary(lab, fixture, start, outs[0], problems));
   return { text: lines.join('\n'), problems };

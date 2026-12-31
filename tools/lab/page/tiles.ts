@@ -19,6 +19,7 @@ import * as textures from '../../../src/core/textures';
 import { spreadOf, stretchOf, triangleTile, type Spread } from './tileSpans';
 import { placesOf, surfacePicture } from './tilePictures';
 
+/** Surfaces and maps to sample for texture repetition. */
 export interface TilesOptions {
   /** the biomes read (every one by default) */
   biomes?: BiomeId[];
@@ -273,6 +274,7 @@ function picturesIn(lab: Lab, biome: BiomeId, tiles: Tile[]): Pictured[] {
   }
 }
 
+/** Measure the world size of a repeated texture tile. */
 export async function tiles(lab: Lab, options: TilesOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   for (const biome of options.biomes ?? BIOME_IDS) {

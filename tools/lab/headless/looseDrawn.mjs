@@ -29,7 +29,11 @@ function drawView(image, left, triangles, loose, { x, y, half }) {
   const depth = new Float32Array(SIDE * SIDE).fill(-Infinity);
   const scale = SIDE / 2 / half;
   for (const triangle of triangles) {
-    const [a, b, c] = cornersSeen(triangle).map(([u, v, w]) => [(u - x) * scale + SIDE / 2, SIDE / 2 - (v - y) * scale, w]);
+    const [a, b, c] = cornersSeen(triangle).map(([u, v, w]) => [
+      (u - x) * scale + SIDE / 2,
+      SIDE / 2 - (v - y) * scale,
+      w,
+    ]);
     const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if (Math.abs(area) < 1e-9) continue;
     const share = (one, two, px, py) => ((two[0] - one[0]) * (py - one[1]) - (two[1] - one[1]) * (px - one[0])) / area;
@@ -43,7 +47,10 @@ function drawView(image, left, triangles, loose, { x, y, half }) {
         const near = ofA * a[2] + ofB * b[2] + ofC * c[2];
         if (ofA < 0 || ofB < 0 || ofC < 0 || near <= depth[py * SIDE + px]) continue;
         depth[py * SIDE + px] = near;
-        image.data.set(pink ? [255, shade * 0.4, 200, 255] : [shade, shade, shade, 255], (py * image.width + px + left) * 4);
+        image.data.set(
+          pink ? [255, shade * 0.4, 200, 255] : [shade, shade, shade, 255],
+          (py * image.width + px + left) * 4
+        );
       }
     }
   }

@@ -78,8 +78,13 @@ export function compilesReport(asked: readonly PipelineAsked[]): Report {
     && fragments.includes(stage.replace('BLENDED=1', 'BLENDED=0')));
   const base = fragments.length - kit.length - blends.length - battle.length;
   const problems: string[] = [];
-  for (const [name, count, limit] of [['base', base, FRAGMENTS_MOST], ['paired blend', blends.length, BLENDS_MOST],
-    ['kit', kit.length, KIT_MOST], ['battle', battle.length, BATTLE_MOST], ['battle at boot', bootBattle.length, 0]] as const) {
+  for (const [name, count, limit] of [
+    ['base', base, FRAGMENTS_MOST],
+    ['paired blend', blends.length, BLENDS_MOST],
+    ['kit', kit.length, KIT_MOST],
+    ['battle', battle.length, BATTLE_MOST],
+    ['battle at boot', bootBattle.length, 0],
+  ] as const) {
     lines.push(`  ${name} fragment stages: ${count} of ${limit}`);
     if (count > limit) problems.push(`${count} ${name} fragment stages compiled whole, over ${limit}`);
   }

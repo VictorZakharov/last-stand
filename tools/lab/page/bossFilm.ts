@@ -47,7 +47,8 @@ export async function bellFilm({ lab, boss, lines, problems }: FilmMeasure): Pro
   return tollFilm(lab, boss, side, lines, problems);
 }
 
-/** The camera's place off the bell's side: along its crown's axis (its facing's right), level, the first of `DISTANCES` on
+/** The camera's place off the bell's side: along its crown's axis (its
+ * facing's right), level, the first of `DISTANCES` on
  *  either side from which the fewest sight rays meet something before the bell (by the lab's spot near the
  *  gravestones, a column and an obelisk stood before the lens). */
 function sideOf(boss: Enemy): ClearView {

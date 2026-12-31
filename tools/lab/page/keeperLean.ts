@@ -1,6 +1,8 @@
 // What `lab tavern` and `lab keeperday` read of the keeper's lean: how sharply the speed his trunk bends forward at
-// changes from one frame to the next. A body gathers speed and sheds it; eased by a share of what's left each frame, his
-// lean set off at its fastest the frame a step began, and his hands were thrown with it. His hands' own snap caught that
+// changes from one frame to the next. A body gathers speed and sheds it;
+// eased by a share of what's left each frame, his
+// lean set off at its fastest the frame a step began, and his hands were
+// thrown with it. His hands' own snap caught that
 // only through another fault added to it: with his slide at the counters gone (#1689), it read 4.0 cm of 4.5 allowed.
 import { Quat, Vec3 } from './sceneApi.ts';
 import type { Keeper } from '../../../src/entities/models/keeper';
@@ -44,6 +46,9 @@ export class LeanWatch {
 
   problems(): string[] {
     if (this.snap.value <= LEAN_SNAP_MOST) return [];
-    return [`his lean snapped: its speed changed ${this.snap.value.toFixed(2)}° in a frame (${this.snap.at}; at most ${LEAN_SNAP_MOST})`];
+    return [
+      `his lean snapped: its speed changed ${this.snap.value.toFixed(2)}° in a frame (${this.snap.at}; at most ` +
+      `${LEAN_SNAP_MOST})`,
+    ];
   }
 }

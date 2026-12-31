@@ -25,9 +25,11 @@ import { drawFrom, drawnNow, drawsFewer, lineShot, partOf, turnedAside, type Par
 
 /** the sets, by the room whose table each is on */
 export const SETS = { tavern: 'tavern', odo: 'merchant', hollis: 'library', home: 'home', four: 'tavern' } as const;
+/** Chess set available for an isolated render. */
 export type SetName = keyof typeof SETS;
 /** the views: the chess screen's own (chessShot.ts), and close ones of the pieces */
 export const VIEWS = ['seat', 'top', 'side', 'white', 'black', 'knights', 'corner'] as const;
+/** Camera angle available for a staged chess set. */
 export type ViewName = (typeof VIEWS)[number];
 
 /** how far from the board's middle, along the floor, what the builder stood is kept (m): the table and its candle,
@@ -41,6 +43,7 @@ const FEWER_AT = 90;
 type Builder = (group: Node) => Generator<unknown, { extra?: { look?: typeof ROOM_LOOK } }, undefined>;
 const ROOMS = import.meta.glob<{ build: Builder }>('../../../../src/world/houses/*.ts');
 
+/** Board, pieces and scene prepared for a chess set view. */
 export interface Staged {
   set: SetName;
   /** the frame drawn from a view till it's whole: how many frames that took */

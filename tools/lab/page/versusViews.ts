@@ -168,7 +168,8 @@ async function pictureViews(lab: Lab, foe: Enemy, free: number, canary: boolean,
       + `the bar ${shown.join(', ') || 'empty'}`);
     if (possessedHere() !== foe) read.problems.push(`${name}, ${viewName}: no longer possessed`);
     // (through its eyes its body is hidden, as a hero's is: its head and arms filled the view)
-    if (foe.obj.visible === (view === 'first')) read.problems.push(`${name}, ${viewName}: its body ${view === 'first' ? 'shown' : 'hidden'}`);
+    if (foe.obj.visible === (view === 'first'))
+      read.problems.push(`${name}, ${viewName}: its body ${view === 'first' ? 'shown' : 'hidden'}`);
     if (colour < COLOURED.least || colour < free * COLOURED.over) {
       read.problems.push(`${name}, ${viewName}: drawn grey possessed (colour ${colour.toFixed(4)})`);
     }
@@ -176,7 +177,8 @@ async function pictureViews(lab: Lab, foe: Enemy, free: number, canary: boolean,
     if (view === 'third') {
       const covered = middleCovered(lab, foe);
       read.lines.push(`${name}, ${viewName}: covers ${(covered * 100).toFixed(1)}% of the screen's middle`);
-      if (covered > MIDDLE_MOST) read.problems.push(`${name}, ${viewName}: covers the middle (${(covered * 100).toFixed(1)}%)`);
+      if (covered > MIDDLE_MOST)
+        read.problems.push(`${name}, ${viewName}: covers the middle (${(covered * 100).toFixed(1)}%)`);
     }
     // (a slow boot's ask to send a performance report lay over the boss's bar: put away, as Not now does)
     putAway();
@@ -250,11 +252,14 @@ export async function versusViews(lab: Lab, only: string, canary: boolean): Prom
   await lab.useView('top');
   clearEnemies();
   if (!canary) return { text: [`${wanted.length} foes possessed`, ...read.lines].join('\n'), ...read };
-  const planted = (problem: string): boolean => problem.includes('drawn grey') || problem.includes('covers the middle')
-    || problem.includes('not kept in colour');
-  const drained = read.problems.filter((problem) => problem.includes('not kept in colour')).length;
-  const caught = read.problems.filter((problem) => problem.includes('drawn grey')).length === wanted.length * VIEWS.length;
-  const over = read.problems.filter((problem) => problem.includes('covers the middle')).length;
+  const planted = (problem: string): boolean =>
+    problem.includes('drawn grey') ||
+    problem.includes('covers the middle') ||
+    problem.includes('not kept in colour');
+  const drained = read.problems.filter(problem => problem.includes('not kept in colour')).length;
+  const caught =
+    read.problems.filter(problem => problem.includes('drawn grey')).length === wanted.length * VIEWS.length;
+  const over = read.problems.filter(problem => problem.includes('covers the middle')).length;
   const lines = [
     `canary: the world left grey ${caught ? 'caught in every view' : 'missed'}`,
     `canary: every foe framed as a hero ${over > 0 ? `caught (${over} over the middle)` : 'missed'}`,

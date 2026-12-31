@@ -60,13 +60,19 @@ export interface TradeNow {
 const NAMED = /^Lab (Host|Guest) \d+$/;
 
 /** This game's stash stocked with `count` items named `Lab <tag> 1`... and `filler` more of every rarity (any it
- *  held left out: a stash as a player's looks, for the pictures, which the check's names leave out), saved and drawn. */
-export function coopTradeStock(_lab: Lab, { tag, count, filler = 0 }: { tag: string; count: number; filler?: number }): string[] {
+ *  held left out: a stash as a player's looks, for the pictures, which the
+ * check's names leave out), saved and drawn. */
+export function coopTradeStock(
+  _lab: Lab,
+  { tag, count, filler = 0 }: { tag: string; count: number; filler?: number }
+): string[] {
   const cls = G.player.cls;
   const named = (i: number) => ({ ...makeItem({ cls, rarity: 'rare', ilvl: 5 }), name: `Lab ${tag} ${i + 1}` });
   const items = Array.from({ length: count }, (_, i) => named(i));
   const rarities = ['common', 'magic', 'rare', 'epic', 'legendary', 'ascendant', 'ultimate'] as const;
-  const more = Array.from({ length: filler }, (_, i) => makeItem({ cls, rarity: rarities[i % rarities.length], ilvl: 5 + i }));
+  const more = Array.from({ length: filler }, (_, i) =>
+    makeItem({ cls, rarity: rarities[i % rarities.length], ilvl: 5 + i })
+  );
   G.profile.inventory = [...items, ...more];
   G.profile.furnitureOrders = tag === 'Host' ? { wing: 0 } : { atlas: 0 };
   saveProfile(G.profile);
@@ -94,7 +100,10 @@ export async function coopTradeAnswer(lab: Lab, { yes, by = 'click' }: { yes: bo
 }
 
 /** This game puts the items named in its offer (or takes them out), each from the window's stash or offer. */
-export async function coopTradeOffer(lab: Lab, { names, by = 'click' }: { names: string[]; by?: Press }): Promise<void> {
+export async function coopTradeOffer(
+  lab: Lab,
+  { names, by = 'click' }: { names: string[]; by?: Press }
+): Promise<void> {
   for (const name of names) {
     const furniture = name.startsWith('furniture:');
     const tab = required(furniture ? '#trade-furniture' : '#trade-gear');
@@ -132,6 +141,7 @@ export function coopTradeDrop(): void {
 
 /** The canary: the guest's changes to its offer lost on their way to this game (the first offer still arrives). */
 const canary = { on: false };
+/** Toggle simulated loss of trade changes. */
 export function coopTradeLoseChanges(_lab: Lab, { on }: { on: boolean }): void { canary.on = on; }
 
 /** Whether a message arriving here is one the canary loses: a trade offer after the first. */
@@ -274,8 +284,13 @@ export async function coopTradeFit(lab: Lab, { index }: { index: number }): Prom
   const edges = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   if (!within(box, edges)) problems.push(`${name}: the trade window runs past the screen`);
   const parts: [string, string][] = [
-    ['the title', '#trade-title'], ['your offer', '#trade-mine'], ['their offer', '#trade-theirs'],
-    ['the stash', '#trade-stash'], ['the line', '#trade-line'], ['Accept', '#trade-accept'], ['Cancel', '#trade-cancel'],
+    ['the title', '#trade-title'],
+    ['your offer', '#trade-mine'],
+    ['their offer', '#trade-theirs'],
+    ['the stash', '#trade-stash'],
+    ['the line', '#trade-line'],
+    ['Accept', '#trade-accept'],
+    ['Cancel', '#trade-cancel'],
   ];
   for (const [part, selector] of parts) {
     const at = boxOf(required(selector));

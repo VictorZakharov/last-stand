@@ -98,7 +98,11 @@ const STATE: Steps = {
     writeHome(CARDS_AWAY);
     if (!cards.away?.() || cardSeats()) found.problems.push('Stored Wordwatch still interactive');
     writeHome({ wordwatch: { x: 0, z: 4, turn: 1 } });
-    if (cards.away?.() || cards.at[1] !== 4 || builtRoom('home').seats.filter(s => s.wordwatch !== undefined).length !== 4)
+    if (
+      cards.away?.() ||
+      cards.at[1] !== 4 ||
+      builtRoom('home').seats.filter(s => s.wordwatch !== undefined).length !== 4
+    )
       found.problems.push('Wordwatch did not bring its four seats');
     // Test a backed seat and low ottoman through the ordinary sit solver,
     // then restore the draft before the pointer checks.
@@ -115,7 +119,8 @@ const STATE: Steps = {
     const grid = () => G.scene.getObjectByName('Homestead snap grid');
     if (!grid() || grid()!.position.y > .02) found.problems.push('Missing ground grid');
     await lab.clickOn(item('more'));
-    if (boxOf(item('shipment')).width || boxOf(item('snap')).width) found.problems.push('Empty shortcut or open options');
+    if (boxOf(item('shipment')).width || boxOf(item('snap')).width)
+      found.problems.push('Empty shortcut or open options');
     await lab.clickOn(item('options'));
     await lab.clickOn(item('snap'));
     if (grid()) found.problems.push('Grid stayed visible with snapping off');
@@ -177,10 +182,12 @@ const STATE: Steps = {
       if (board.at[0] !== 1) throw new Error('Chess drag: ' + board.at + ' ' + status());
       await lab.wheel(drop, 100);
       await lab.step(3);
-      if (!(set.rotation.y > 0 && set.rotation.y < Math.PI / 4)) found.problems.push('No intermediate turn ' + set.rotation.y);
+      if (!(set.rotation.y > 0 && set.rotation.y < Math.PI / 4))
+        found.problems.push('No intermediate turn ' + set.rotation.y);
       await lab.step(16);
       selectTable('home');
-      if (!chessSpot('b') || !chessSpot('w') || set.rotation.y !== Math.PI / 4) found.problems.push('Rotated chair or set missed ' + status());
+      if (!chessSpot('b') || !chessSpot('w') || set.rotation.y !== Math.PI / 4)
+        found.problems.push('Rotated chair or set missed ' + status());
       pictures.push(await lab.screen('chess-moved'));
       await lab.reduceMotion(true);
       await lab.clickOn(item('undo'));
@@ -229,7 +236,8 @@ const STATE: Steps = {
     await lab.touchMove(aim(1, 6.75, .76));
     await lab.touchUp();
     await lab.step(6);
-    if (furnitureNode('reading').position.z !== 6.75 - 2.2) found.problems.push('Desk did not follow touch: ' + status());
+    if (furnitureNode('reading').position.z !== 6.75 - 2.2)
+      found.problems.push('Desk did not follow touch: ' + status());
     if (!litDesk()) found.problems.push('The reading desk left a flame behind');
     const rotate = boxOf(item('rotate'));
     await lab.tap({ x: rotate.x + rotate.width / 2, y: rotate.y + rotate.height / 2 });
@@ -274,7 +282,8 @@ const STATE: Steps = {
     await lab.step(3);
     if (hud.classList.contains('arranging')) found.problems.push('Cancel kept the touch HUD hidden');
     if (grid()) found.problems.push('Cancel left a placement grid');
-    if (table().at[1] !== before[1] || furnitureNode('reading').position.z !== 0) found.problems.push('Cancel kept a draft');
+    if (table().at[1] !== before[1] || furnitureNode('reading').position.z !== 0)
+      found.problems.push('Cancel kept a draft');
     await lab.press('KeyH');
     await lab.step(4);
     if (boxOf(item('save')).width < 1) found.problems.push('H did not reopen the editor');
@@ -308,7 +317,8 @@ const STATE: Steps = {
       await lab.step(3);
       await lab.clickOn(item('rotate'));
       await lab.step(4);
-      if (!status().includes('blocked') || !furnitureNode('war').rotation.y) found.problems.push('Blocked turn rejected');
+      if (!status().includes('blocked') || !furnitureNode('war').rotation.y)
+        found.problems.push('Blocked turn rejected');
       await lab.clickOn(item('cancel'));
       await lab.step(4);
       await lab.clickOn(item('saveExit'));
@@ -316,8 +326,9 @@ const STATE: Steps = {
       if (table().at[1] !== 2.75 || furnitureNode('war').rotation.y) found.problems.push('Saved an invalid turn');
       await lab.press('KeyH');
       await lab.step(5);
-      await lab.click(aim(3.25, 2.2, .5));
-      if (item('loft').textContent !== '↑ To loft') found.problems.push('Could not lift the reading stool: ' + status());
+      await lab.click(aim(3.25, 2.2, 0.5));
+      if (item('loft').textContent !== '↑ To loft')
+        found.problems.push('Could not lift the reading stool: ' + status());
       const arrow = () => G.scene.getObjectByName('Stool facing');
       function checkSeat(x: number, z: number, loft: boolean) {
         const seat = G.arena.seats.find(s => s.ax === x && s.az === z && !!s.floor === loft);
@@ -332,7 +343,8 @@ const STATE: Steps = {
       pictures.push(await lab.screen('stool-aisle'));
       for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
       await lab.step(3);
-      if (item('save').disabled || !status()?.includes('Reading stool')) found.problems.push('Facing the desk: ' + status());
+      if (item('save').disabled || !status()?.includes('Reading stool'))
+        found.problems.push('Facing the desk: ' + status());
       pictures.push(await lab.screen('stool-blocked'));
       for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
       await lab.step(3);
@@ -362,7 +374,8 @@ const STATE: Steps = {
       const stand = HOUSE_OBJECTS.find(o => o.id === 'curioSpot-loft-stand')!;
       await lab.click(aim(4.2, -2.05, 2.98));
       await lab.step(3);
-      if (item('ground').textContent !== '↓ To ground') found.problems.push('Could not pick the bedside stand: ' + status());
+      if (item('ground').textContent !== '↓ To ground')
+        found.problems.push('Could not pick the bedside stand: ' + status());
       await lab.clickOn(item('ground'));
       await lab.step(48);
       await lab.tap(aim(-1, 6.25, 0));
@@ -384,11 +397,13 @@ const STATE: Steps = {
       await lab.step(48);
       await lab.tap(aim(4.25, -2, 2.4));
       await lab.step(4);
-      if (Number(stand.floor) !== 2.4 || stand.at[0] !== 4.25) found.problems.push('Stand did not go upstairs: ' + status());
+      if (Number(stand.floor) !== 2.4 || stand.at[0] !== 4.25)
+        found.problems.push('Stand did not go upstairs: ' + status());
       await lab.clickOn(item('save'));
       await lab.step(4);
       const kept = readLayout(peekProfile(G.profile.classId, saveSlot())?.furniture?.layout);
-      if (!kept?.bedside?.loft || !kept.stool?.loft || !kept.drawers?.stored) found.problems.push('Save lost the upper floor');
+      if (!kept?.bedside?.loft || !kept.stool?.loft || !kept.drawers?.stored)
+        found.problems.push('Save lost the upper floor');
       if ((innerWidth === 1152 && innerHeight === 648) || (innerWidth === 390 && innerHeight === 844)) {
         const now = Date.now();
         holdShopClock(now);
@@ -398,7 +413,8 @@ const STATE: Steps = {
         if (!boxOf(item('shipment')).width) found.problems.push('Missing delivery shortcut');
         pictures.push(await lab.screen('orders-quick'));
         await lab.clickOn(item('more'));
-        if (item('deliveries').getAttribute('aria-expanded') !== 'false') found.problems.push('Orders opened by default');
+        if (item('deliveries').getAttribute('aria-expanded') !== 'false')
+          found.problems.push('Orders opened by default');
         await lab.step(5);
         pictures.push(await lab.screen('orders-folded'));
         await lab.clickOn(item('options'));
@@ -436,7 +452,10 @@ const STATE: Steps = {
       await lab.press('KeyH');
       await lab.step(4);
       // Save the actual two-floor draft, together with the turned curio and finishes.
-      const press = async (key: string) => { await lab.clickOn(item(key)); await lab.step(4); };
+      const press = async (key: string) => {
+        await lab.clickOn(item(key));
+        await lab.step(4);
+      };
       const shown = arrangementOf(G.profile);
       const first = [...shown.keys()][0];
       if (!first) throw new Error('Missing display curio for layout test');
@@ -444,7 +463,9 @@ const STATE: Steps = {
       await press('more');
       await press('finish');
       await press('colour');
-      const peacock = [...document.querySelectorAll<HTMLButtonElement>('#arrange .ar-chip')].find(b => b.textContent === 'Peacock');
+      const peacock = [...document.querySelectorAll<HTMLButtonElement>('#arrange .ar-chip')].find(
+        b => b.textContent === 'Peacock'
+      );
       if (!peacock) throw Error('Missing Peacock swatch');
       await lab.clickOn(peacock);
       await lab.step(4);

@@ -81,8 +81,11 @@ test('the ladder\'s lines: each rung\'s interval, its frames, the GPU\'s time an
   assert.equal(lines[2], '  a flat grey: 8.2 ms (shown after 1 of the display\'s frames 100%), the GPU\'s draws 5.0 ms '
     + 'by its clock, 3.2 between them');
   assert.equal(lines[3], '  a quarter of the canvas: not timed (it threw)');
-  assert.equal(lines[4], '  the frame as it is: 22.3 ms (shown after 3 of the display\'s frames 72%, 2 28%), the GPU\'s '
-    + 'draws 16.1 ms by its clock, 6.2 between them');
+  assert.equal(
+    lines[4],
+    "  the frame as it is: 22.3 ms (shown after 3 of the display's frames 72%, 2 28%), the GPU's " +
+      'draws 16.1 ms by its clock, 6.2 between them'
+  );
   assert.match(lines[5], /is at most 3\.2 ms here$/);
   // (a way that made pipelines of its own says so)
   const [, made] = ladderLines({ step: STEP, rungs: [{ ...grey, made: 8 }] });

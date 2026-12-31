@@ -50,7 +50,10 @@ export function census(scene: Node, camera: Camera): string[] {
   const visit = (object: Node): void => {
     if (!object.visible) return;
     const mesh = object as Mesh;
-    if ((mesh.isMesh || (object as Points).isPoints || (object as Sprite).isSprite) && object.layers.test(camera.layers)) {
+    if (
+      (mesh.isMesh || (object as Points).isPoints || (object as Sprite).isSprite) &&
+      object.layers.test(camera.layers)
+    ) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const material of materials) {
         const carried = BEYOND.filter((name) => (material as unknown as Record<string, unknown>)[name]);
@@ -77,9 +80,11 @@ function unclustered(mesh: Mesh): string {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   const asks: string[] = [];
   if ((mesh as unknown as SkinnedMesh).isSkinnedMesh) asks.push('skinned');
-  if (materials.some((material) => material.transparent)) asks.push('blended');
-  if (materials.some((material) => material.alphaTest > 0 || (material as LitMaterial).alphaMap)) asks.push('cut out');
-  if (materials.some((material) => (material as unknown as Record<string, unknown>).positionNode)) asks.push('moved by its look');
+  if (materials.some(material => material.transparent)) asks.push('blended');
+  if (materials.some(material => material.alphaTest > 0 || (material as LitMaterial).alphaMap))
+    asks.push('cut out');
+  if (materials.some(material => (material as unknown as Record<string, unknown>).positionNode))
+    asks.push('moved by its look');
   return asks.join(', ');
 }
 
@@ -99,7 +104,12 @@ export function heaviest(scene: Node, camera: Camera, listed = HEAVIEST): string
       const inView = instances > 1 || !mesh.frustumCulled || meetsView(view, mesh);
       const corners = mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count;
       const name = mesh.name || mesh.parent?.name || mesh.parent?.parent?.name || '?';
-      if (inView) found.push({ name: instances > 1 ? `${name} x${instances}` : name, triangles: corners / 3 * instances, asks: unclustered(mesh) });
+      if (inView)
+        found.push({
+          name: instances > 1 ? `${name} x${instances}` : name,
+          triangles: (corners / 3) * instances,
+          asks: unclustered(mesh),
+        });
     }
     object.children.forEach(visit);
   };
@@ -110,8 +120,12 @@ export function heaviest(scene: Node, camera: Camera, listed = HEAVIEST): string
   const rows = found.slice(0, listed)
     .map((one) => `    ${Math.round(one.triangles)} ${one.name}${one.asks ? ` (${one.asks})` : ''}`);
   return [
-    `  the meshes in view by their triangles: ${found.length} meshes, ${sum(found)} triangles; ${free.length} meshes of ${sum(free)} `
-      + 'triangles could be drawn as clusters (not skinned, blended, cut out or moved by their look)',
+    `  the meshes in view by their triangles: ${found.length} meshes, ${sum(found)} triangles; ${
+      free.length
+    } meshes of ${
+      sum(free)
+    } ` +
+      'triangles could be drawn as clusters (not skinned, blended, cut out or moved by their look)',
     ...rows,
   ];
 }

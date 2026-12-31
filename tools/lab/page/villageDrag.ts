@@ -113,9 +113,11 @@ export async function rightClickIsPanels(lab: Lab, canary: boolean): Promise<Lig
     const back = document.querySelector<HTMLElement>(`#inventory .sitem[data-item="${item.id}"]`);
     const onTaken = back ? await rightPressTaken(lab, middleOf(back)) : false;
     const wornAgain = G.profile.equipped[slot]?.id === item.id;
-    const said = (taken: boolean): string => (taken ? 'taken by the game as a press on the world' : 'the panels\' alone');
-    const line = `a right click on the worn ${slot}: ${cameOff ? 'came off' : 'still worn'}, ${said(offTaken)}; `
-      + `on it in the inventory: ${wornAgain ? 'worn again' : 'not worn'}, ${said(onTaken)}`;
+    const said = (taken: boolean): string =>
+      taken ? 'taken by the game as a press on the world' : "the panels' alone";
+    const line =
+      `a right click on the worn ${slot}: ${cameOff ? 'came off' : 'still worn'}, ${said(offTaken)}; ` +
+      `on it in the inventory: ${wornAgain ? 'worn again' : 'not worn'}, ${said(onTaken)}`;
     const fine = cameOff && wornAgain && !offTaken && !onTaken;
     return { lines: [line], problems: fine ? [] : [line], caught: null, moments: [] };
   } finally {
@@ -291,7 +293,8 @@ export async function itemsDragged(lab: Lab, canary: boolean): Promise<LightsChe
   }
 }
 
-/** Peak luminance gain (after − before) in a CSS-px box around world `(x, y, z)`, proving additive VFX actually drew. */
+/** Peak luminance gain (after − before) in a CSS-px box around world `(x,
+ * y, z)`, proving additive VFX actually drew. */
 function fxGlowAt(before: Canvas, after: Canvas, x: number, y: number, z: number, radiusPx = 42): number {
   const s = project(x, y, z);
   if (s.behind) return 0;
@@ -376,7 +379,9 @@ export async function itemsDroppedToFloor(lab: Lab, canary: boolean): Promise<Li
     await lab.step(6);
     const pvHeld = dropPreview();
     const previewPic = canary ? null : await lab.screen('drop preview ghost held on terrace', []);
-    const previewGain = pvHeld ? fxGlowAt(cleanChest, drawFrame(lab), pvHeld.x, groundHeight(pvHeld.x, pvHeld.z) + 0.34, pvHeld.z) : 0;
+    const previewGain = pvHeld
+      ? fxGlowAt(cleanChest, drawFrame(lab), pvHeld.x, groundHeight(pvHeld.x, pvHeld.z) + 0.34, pvHeld.z)
+      : 0;
     // moving back over the panel header clears the preview; returning to the floor restores it
     await lab.mouseTo(panelHead);
     await lab.step(2);
@@ -391,15 +396,20 @@ export async function itemsDroppedToFloor(lab: Lab, canary: boolean): Promise<Li
     const walked = Boolean(G.player.walkTo);
     const leftAfterStash = dragPictures();
     if (canary) {
-      const line = `canary (canvas dragover blocked): preview ${pvHeld ? 'shown' : 'absent'}, stash item ${stashDropped ? 'dropped' : 'stayed in stash'}`;
+      const line = `canary (canvas dragover blocked): preview ${pvHeld ? 'shown' : 'absent'}, stash item ` +
+        `${stashDropped ? 'dropped' : 'stayed in stash'}`;
       return { lines: [line], problems: [], caught: !stashDropped && !pvHeld, moments: [] };
     }
     const drop1 = groundDrops()[0];
-    const landedAtPreview = Boolean(pvBeforeDrop && drop1 && Math.hypot(drop1.x - pvBeforeDrop.x, drop1.z - pvBeforeDrop.z) < 0.05);
+    const landedAtPreview = Boolean(
+      pvBeforeDrop && drop1 && Math.hypot(drop1.x - pvBeforeDrop.x, drop1.z - pvBeforeDrop.z) < 0.05
+    );
     const onTerrace1 = Boolean(drop1 && groundHeight(drop1.x, drop1.z) >= 1.5);
     const midAirPic = await lab.screen('terrace drop 1 mid-air', []);
     await lab.step(40);
-    const landed1Gain = drop1 ? fxGlowAt(cleanChest, drawFrame(lab), drop1.x, groundHeight(drop1.x, drop1.z) + 0.34, drop1.z) : 0;
+    const landed1Gain = drop1
+      ? fxGlowAt(cleanChest, drawFrame(lab), drop1.x, groundHeight(drop1.x, drop1.z) + 0.34, drop1.z)
+      : 0;
     const landed1Pic = await lab.screen('terrace drop 1 landed', []);
     // (3) clear floor (count -> 0) + view switch (frameKey change), then drop worn item in Inventory (I) mode:
     //     proves shard/glow/beam redraw cleanly after InstancedMesh count 0 -> >0 and stay clear of the hall wall
@@ -417,24 +427,32 @@ export async function itemsDroppedToFloor(lab: Lab, canary: boolean): Promise<Li
     const leftAfterWorn = dragPictures();
     await lab.step(45);
     const drop2 = groundDrops()[0];
-    const landed2Gain = drop2 ? fxGlowAt(cleanInv, drawFrame(lab), drop2.x, groundHeight(drop2.x, drop2.z) + 0.34, drop2.z) : 0;
+    const landed2Gain = drop2
+      ? fxGlowAt(cleanInv, drawFrame(lab), drop2.x, groundHeight(drop2.x, drop2.z) + 0.34, drop2.z)
+      : 0;
     const landed2Pic = await lab.screen('terrace drop 2 after clear+viewSwitch', []);
-    const line = `drag to floor: preview ${pvHeld ? `shown (+${previewGain.toFixed(2)} lum)` : 'missing'} `
-      + `(panel clear ${previewClearedOnPanel ? 'ok' : 'stuck'}, drop clear ${previewClearedOnDrop ? 'ok' : 'stuck'}), `
-      + `stash ${stashDropped ? 'dropped' : 'stayed'} (${landedAtPreview ? 'at preview' : 'drifted'}, `
-      + `${onTerrace1 ? 'terrace' : 'off-terrace'}, +${landed1Gain.toFixed(2)} lum, ${leftAfterStash} ghosts, `
-      + `${walked ? 'walked' : 'no walk'}), worn after clear+viewSwitch ${wornDropped ? 'dropped' : 'stayed'} `
-      + `(+${landed2Gain.toFixed(2)} lum, ${leftAfterWorn} ghosts), over panel header ${stayedOnPanel ? 'kept' : 'dropped'}`;
+    const line =
+      `drag to floor: preview ${pvHeld ? `shown (+${previewGain.toFixed(2)} lum)` : 'missing'} ` +
+      `(panel clear ${previewClearedOnPanel ? 'ok' : 'stuck'}, drop clear ${previewClearedOnDrop ? 'ok' : 'stuck'}), ` +
+      `stash ${stashDropped ? 'dropped' : 'stayed'} (${landedAtPreview ? 'at preview' : 'drifted'}, ` +
+      `${onTerrace1 ? 'terrace' : 'off-terrace'}, +${landed1Gain.toFixed(2)} lum, ${leftAfterStash} ghosts, ` +
+      `${walked ? 'walked' : 'no walk'}), worn after clear+viewSwitch ${wornDropped ? 'dropped' : 'stayed'} ` +
+      `(+${landed2Gain.toFixed(2)} lum, ${leftAfterWorn} ghosts), over panel header ` +
+      `${stayedOnPanel ? 'kept' : 'dropped'}`;
     const problems: string[] = [];
     if (!stayedOnPanel) problems.push('dropping over panel header did not keep item in stash');
-    if (!pvHeld || previewGain < 0.05) problems.push(`drop preview ghost not visible while dragging (+${previewGain.toFixed(3)} lum)`);
-    if (!previewClearedOnPanel || !previewClearedOnDrop) problems.push('drop preview ghost stayed visible after leaving floor or dropping');
-    if (!stashDropped || walked || leftAfterStash > 0) problems.push('stash drag to floor failed or left ghost / started walk');
+    if (!pvHeld || previewGain < 0.05)
+      problems.push(`drop preview ghost not visible while dragging (+${previewGain.toFixed(3)} lum)`);
+    if (!previewClearedOnPanel || !previewClearedOnDrop)
+      problems.push('drop preview ghost stayed visible after leaving floor or dropping');
+    if (!stashDropped || walked || leftAfterStash > 0)
+      problems.push('stash drag to floor failed or left ghost / started walk');
     if (!landedAtPreview) problems.push('drop did not land at the previewed location');
     if (!onTerrace1) problems.push('terrace drop raycast missed the terrace height');
     if (landed1Gain < 0.08) problems.push(`drop 1 landed FX not visible (+${landed1Gain.toFixed(3)} lum)`);
     if (!wornDropped || leftAfterWorn > 0) problems.push('worn item drag to floor in I mode failed');
-    if (landed2Gain < 0.04) problems.push(`drop 2 FX missing after clear + view switch (+${landed2Gain.toFixed(3)} lum)`);
+    if (landed2Gain < 0.04)
+      problems.push(`drop 2 FX missing after clear + view switch (+${landed2Gain.toFixed(3)} lum)`);
     return {
       lines: [line],
       problems,

@@ -12,7 +12,8 @@ import { drawFrame } from './light';
 import type { Stepper } from './takeAle';
 
 /** the water at least this many times as bright as the wood round it, and the suds at least this share of it */
-// (the water's least between the dark canary's 1.6 to 1.9 and the water's own 3.4: at 1.6, the canary was caught by 0.01 and
+// (the water's least between the dark canary's 1.6 to 1.9 and the water's
+// own 3.4: at 1.6, the canary was caught by 0.01 and
 // went unseen once the wood round it read a shade darker, Bertram's round 6)
 export const WATER_OVER_WOOD_LEAST = 2.5, SUDS_LEAST = 0.05;
 /** how far the keeper must be from the tub for it to be read (m), and how long he's waited for (frames) */
@@ -33,21 +34,35 @@ export async function tubSeen(lab: Lab, tv: TavernKeeper, run: Stepper, dark: bo
   G.player.walkTo = null;
   G.player.place(room.localToWorld(new Vec3(BAR.x - BAR.half - 0.45, 0, TUB.z)), Math.PI / 2);
   let waited = 0;
-  while (waited++ < AWAY_IN && tv.keeper()!.root.getWorldPosition(new Vec3()).setY(tub.y).distanceTo(tub) < KEEPER_AWAY) {
+  while (
+    waited++ < AWAY_IN &&
+    tv.keeper()!.root.getWorldPosition(new Vec3()).setY(tub.y).distanceTo(tub) < KEEPER_AWAY
+  ) {
     await run(1, () => ({}));
   }
   KEEPER_WASH.darkWater = dark;
   try {
     await run(3, () => ({}));
     const read = readTub(lab, tub, TUB.r * room.getWorldScale(new Vec3()).x);
-    moments.push(await lab.screen('tub-from-above', [`the tub's water from above${dark ? ' (the canary: dark)' : ''}: `
-      + `${read.ratio.toFixed(2)} times as bright as the wood round it, suds ${(read.suds * 100).toFixed(0)}% of it`]));
-    lines.push(`tub: the tub from above${dark ? ' (dark, the canary)' : ''}: its water ${read.ratio.toFixed(2)} times as bright `
-      + `as the wood round it (${read.water.toFixed(3)} against ${read.wood.toFixed(3)}), suds ${(read.suds * 100).toFixed(0)}% `
-      + `of it, ${read.count} pixels of water read`);
+    moments.push(
+      await lab.screen('tub-from-above', [
+        `the tub's water from above${dark ? ' (the canary: dark)' : ''}: ` +
+          `${read.ratio.toFixed(2)} times as bright as the wood round it, suds ${(read.suds * 100).toFixed(0)}% of it`,
+      ])
+    );
+    lines.push(
+      `tub: the tub from above${dark ? ' (dark, the canary)' : ''}: its water ${
+        read.ratio.toFixed(2)
+      } times as bright ` +
+        `as the wood round it (${read.water.toFixed(3)} against ${read.wood.toFixed(3)}), suds ` +
+        `${(read.suds * 100).toFixed(0)}% ` +
+        `of it, ${read.count} pixels of water read`
+    );
     if (read.count < 20) problems.push(`tub: the tub's water was hardly on the screen (${read.count} pixels)`);
-    if (read.ratio < WATER_OVER_WOOD_LEAST) problems.push(`tub: the tub's water reads dark from above: ${read.ratio.toFixed(2)} times the wood round it`);
-    if (read.suds < SUDS_LEAST) problems.push(`tub: the tub's suds hardly seen from above: ${(read.suds * 100).toFixed(0)}% of its water`);
+    if (read.ratio < WATER_OVER_WOOD_LEAST)
+      problems.push(`tub: the tub's water reads dark from above: ${read.ratio.toFixed(2)} times the wood round it`);
+    if (read.suds < SUDS_LEAST)
+      problems.push(`tub: the tub's suds hardly seen from above: ${(read.suds * 100).toFixed(0)}% of its water`);
   } finally {
     KEEPER_WASH.darkWater = false;
   }
@@ -67,7 +82,11 @@ function withoutHero<T>(lab: Lab, draw: () => T): T {
 }
 
 /** The frame drawn and its water and the wood round it read: their mean brightness, and the suds' share. */
-function readTub(lab: Lab, middle: Vec3, radius: number): { water: number; wood: number; ratio: number; suds: number; count: number } {
+function readTub(
+  lab: Lab,
+  middle: Vec3,
+  radius: number
+): { water: number; wood: number; ratio: number; suds: number; count: number } {
   const frame = withoutHero(lab, () => drawFrame(lab));
   const camera = G.camera as PerspectiveCamera;
   camera.updateMatrixWorld();

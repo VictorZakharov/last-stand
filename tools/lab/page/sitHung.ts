@@ -35,7 +35,8 @@ export function isHung(node: Node): boolean {
  *  which a commit from before it hasn't). */
 export const isHighBacked = (seat: Seat): boolean => seat.entry?.rail !== undefined;
 
-/** Whether he's on his way down into a chair, sat in it or on his way up: it's drawn out and in with him on his feet. */
+/** Whether he's on his way down into a chair, sat in it or on his way up:
+ * it's drawn out and in with him on his feet. */
 function inChair(lab: Lab): boolean {
   const { phase } = lab.player.sitting as unknown as { phase: string | null };
   return phase === 'down' || phase === 'sat' || phase === 'up';
@@ -134,7 +135,8 @@ export class GearSeen {
     if (this.shown) {
       problems.push(`what he carries drawn over the chair's back on ${this.shown} frames (from ${this.shownAt})`);
     }
-    if (this.highBacked && !this.hidden) problems.push('never seen in the chair, so what he carries there was not read');
+    if (this.highBacked && !this.hidden)
+      problems.push('never seen in the chair, so what he carries there was not read');
     return problems;
   }
 

@@ -25,7 +25,9 @@ function whatIsLeftOut(): string {
   return named ? named() : 'which ones unsaid';
 }
 
+/** Diagnostic render modes available for a lab view. */
 export const LOOKS = ['lit', 'wire', 'faces', 'parts', 'bones'] as const;
+/** One diagnostic way of drawing the game frame. */
 export type Look = (typeof LOOKS)[number];
 
 /** A part of the hero in the frame, in the `parts` look: what it is, its colour there, the share of the picture it
@@ -377,7 +379,8 @@ function shownPartColours(count: number): number[][] {
   const palette = layPalette(count);
   try {
     const leftOut = drawnByEngine();
-    if (leftOut > 0) throw new Error(`lab: looks: ${leftOut} draws of the parts' palette left out (await \`readyLook\`)`);
+    if (leftOut > 0)
+      throw new Error(`lab: looks: ${leftOut} draws of the parts' palette left out (await \`readyLook\`)`);
     const size = gameRenderer.sceneSize(new Vec2());
     const image = webGpuPixels({ left: 0, top: 0, width: size.x, height: size.y });
     const shown: number[][] = [];

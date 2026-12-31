@@ -102,7 +102,9 @@ async function readBowl(below: Below): Promise<BelowReading> {
 /** The reading as a line, and its problems (the canary's: it must find the flames through the bowl). */
 export function belowFound(reading: BelowReading, canary: boolean): { line: string; problems: string[] } {
   const share = (reading.through * 100).toFixed(1);
-  const line = `  from under its bowl: the flames light ${share}% of the bowl's ${reading.bowl} pixels in front of them`;
+  const line = `  from under its bowl: the flames light ${share}% of the bowl's ${
+    reading.bowl
+  } pixels in front of them`;
   if (reading.bowl < BOWL_LEAST) return { line, problems: [`from below, the bowl covers only ${reading.bowl} pixels`] };
   const through = reading.through > THROUGH_MOST;
   if (canary) {

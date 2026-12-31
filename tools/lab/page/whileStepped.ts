@@ -4,6 +4,7 @@ import { realWait, type Lab } from './lab';
 
 /** how long it's waited for (ms, the page's own time), and how long between two looks at it */
 export const WAITED_MOST = 50_000;
+/** Interval between checks for a worker result. */
 export const LOOKED_AGAIN = 50;
 
 /** `work`'s value once it's done, a frame stepped at each look; 'late' if it never came. */

@@ -3,7 +3,8 @@
 // frame by frame from the moment it's caught until it's gone into the core: how far its feet are from the core, how
 // long its body is drawn (its root's scale against its own), how far it's tipped from upright, and whether it stays
 // round. Far out (past `FAR` m, a man's, further by its height) none may be drawn out at all; no frame may jump in
-// length or tip (`JUMP_LONG`, `JUMP_TIP`); it must stay round (as thin one way across as the other); and each must end drawn out (`ENDS_LONG`). From Kenneth: "mobs stretching while still far from it look flat
+// length or tip (`JUMP_LONG`, `JUMP_TIP`); it must stay round (as thin one way across as the other); and each
+// must end drawn out (`ENDS_LONG`). From Kenneth: "mobs stretching while still far from it look flat
 // and odd". `--canary` draws each far foe out as the old fall did (by the clock), which must be caught.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report, ViewName } from './lab';
@@ -18,6 +19,7 @@ import { STAR_SOUND } from '../../../src/core/sounds/hollowStar';
 import { SAMPLES_PLAYING } from '../../../src/core/samples';
 import { bindKnown, pressing, skillNamed } from './cast';
 
+/** Scene setup for the collapse of Hollow Star. */
 export interface SwallowOptions {
   /** plant the fault the checks must catch: every far foe drawn out as the old fall drew it, by the clock */
   canary: boolean;
@@ -185,8 +187,10 @@ function judge(one: Followed): { line: string; problems: string[] } {
   const farLong = Math.max(1, ...farPoses.map((pose) => pose.long));
   const farTip = Math.max(0, ...farPoses.map((pose) => pose.tip));
   if (farTip > FAR_TIP) {
-    problems.push(`the ${one.label} tipped ${(farTip * 57.3).toFixed(0)} degrees while ${far.toFixed(1)} m or more from `
-      + `the core (at most ${(FAR_TIP * 57.3).toFixed(0)})`);
+    problems.push(
+      `the ${one.label} tipped ${(farTip * 57.3).toFixed(0)} degrees while ${far.toFixed(1)} m or more from ` +
+        `the core (at most ${(FAR_TIP * 57.3).toFixed(0)})`
+    );
   }
   if (farLong > FAR_LONG) {
     problems.push(`the ${one.label} drawn out ${farLong.toFixed(2)} times while ${far.toFixed(1)} m or more from the `
@@ -199,22 +203,30 @@ function judge(one: Followed): { line: string; problems: string[] } {
     jumpTip = Math.max(jumpTip, Math.abs(poses[i].tip - poses[i - 1].tip));
   }
   if (jumpLong > JUMP_LONG) problems.push(`the ${one.label}'s length jumped ${jumpLong.toFixed(2)} in a frame`);
-  if (jumpTip > JUMP_TIP) problems.push(`the ${one.label}'s tip jumped ${(jumpTip * 57.3).toFixed(0)} degrees in a frame`);
-  const flat = Math.max(...poses.map((pose) => Math.abs(pose.wideX / pose.wideZ - 1)));
-  if (flat > ROUND) problems.push(`the ${one.label} drawn flat: one width ${(flat * 100).toFixed(1)}% off the other`);
-  const longest = Math.max(...poses.map((pose) => pose.long));
+  if (jumpTip > JUMP_TIP)
+    problems.push(`the ${one.label}'s tip jumped ${(jumpTip * 57.3).toFixed(0)} degrees in a frame`);
+  const flat = Math.max(...poses.map(pose => Math.abs(pose.wideX / pose.wideZ - 1)));
+  if (flat > ROUND)
+    problems.push(`the ${one.label} drawn flat: one width ${(flat * 100).toFixed(1)}% off the other`);
+  const longest = Math.max(...poses.map(pose => pose.long));
   if (longest < ENDS_LONG) problems.push(`the ${one.label} was drawn out only ${longest.toFixed(2)} times`);
   const startD = poses[0].d;
-  const longFrom = poses.find((pose) => pose.long > FAR_LONG)?.d ?? 0;
-  const line = `${one.label}: caught ${startD.toFixed(1)} m from the core, followed ${poses.length} frames; drawn out `
-    + `from ${longFrom.toFixed(1)} m (none past ${far.toFixed(1)}: at most ${farLong.toFixed(2)} there, tipped ${(farTip * 57.3).toFixed(0)} degrees at most), at its longest `
-    + `${longest.toFixed(2)}; frame to frame at most ${jumpLong.toFixed(2)} in length and `
-    + `${(jumpTip * 57.3).toFixed(0)} degrees of tip; round to ${(flat * 100).toFixed(1)}%`;
+  const longFrom = poses.find(pose => pose.long > FAR_LONG)?.d ?? 0;
+  const line =
+    `${one.label}: caught ${startD.toFixed(1)} m from the core, followed ${poses.length} frames; drawn out ` +
+    `from ${longFrom.toFixed(1)} m (none past ${far.toFixed(1)}: at most ${farLong.toFixed(2)} there, tipped ` +
+    `${(farTip * 57.3).toFixed(0)} degrees at most), at its longest ` +
+    `${longest.toFixed(2)}; frame to frame at most ${jumpLong.toFixed(2)} in length and ` +
+    `${(jumpTip * 57.3).toFixed(0)} degrees of tip; round to ${(flat * 100).toFixed(1)}%`;
   return { line, problems };
 }
 
 /** The hole cast at the foes stood round its aim, with him set up afresh: the foes followed, and where it's aimed. */
-async function castAtFoes(lab: Lab, options: SwallowOptions, stands = STANDS): Promise<{ followed: Followed[]; aim: Vec3 }> {
+async function castAtFoes(
+  lab: Lab,
+  options: SwallowOptions,
+  stands = STANDS
+): Promise<{ followed: Followed[]; aim: Vec3 }> {
   // (through the eyes the hole goes where the crosshair is, metres past the foes: cast over the shoulder, at its aim)
   await lab.setup({ at: SPOT, facing: FACING, view: options.view === 'first' ? 'third' : options.view });
   bindKnown('hollowStar');
@@ -227,7 +239,8 @@ async function castAtFoes(lab: Lab, options: SwallowOptions, stands = STANDS): P
   return { followed, aim };
 }
 
-/** Into the view through the eyes by V, as the player goes, the glide cut to a frame and the foes followed meanwhile. */
+/** Into the view through the eyes by V, as the player goes, the glide cut
+ * to a frame and the foes followed meanwhile. */
 async function intoEyes(lab: Lab, followed: Followed[], canary: boolean): Promise<void> {
   const camera = CAMERA as { switchTime: number };
   const glide = camera.switchTime;
@@ -363,11 +376,14 @@ export async function swallow(lab: Lab, options: SwallowOptions): Promise<Report
   const judged = followed.map(judge);
   const casts = SAMPLES_PLAYING.filter((s) => s.def === STAR_SOUND && !s.cut);
   const audio = casts[0]?.source.buffer;
-  const text = [`Hollow Star: ${casts.length} sample(s), ${audio?.duration.toFixed(2) ?? 0} s`,
-    `the hole's catches and falls over ${frames} frames:`, ...judged.map((each) => `  ${each.line}`)]
-    .join('\n');
-  const problems = judged.flatMap((each) => each.problems);
-  if (casts.length !== 1 || !audio || Math.abs(audio.duration - 4) > 0.05) problems.push('expected one four-second black hole sound');
+  const text = [
+    `Hollow Star: ${casts.length} sample(s), ${audio?.duration.toFixed(2) ?? 0} s`,
+    `the hole's catches and falls over ${frames} frames:`,
+    ...judged.map(each => `  ${each.line}`),
+  ].join('\n');
+  const problems = judged.flatMap(each => each.problems);
+  if (casts.length !== 1 || !audio || Math.abs(audio.duration - 4) > 0.05)
+    problems.push('expected one four-second black hole sound');
   if (!options.canary) {
     moments.push(...await screensOfFall(lab, options));
     const line = await checkPack(lab, options, problems);

@@ -106,7 +106,8 @@ async function framesRead(lab: Lab): Promise<Eased> {
 function archSaid(shares: number[]): string {
   const kinds = new Set(shares.map((share) => share.toFixed(2)));
   const last = shares.at(-1);
-  return `the arch's ghost at ${kinds.size} shares, ${last === undefined ? 'never shown' : `settling at ${last.toFixed(2)}`}`;
+  return `the arch's ghost at ${kinds.size} shares, ` +
+    `${last === undefined ? 'never shown' : `settling at ${last.toFixed(2)}`}`;
 }
 
 /** What the fades read, and the problems in them. */

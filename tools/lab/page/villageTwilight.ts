@@ -62,8 +62,22 @@ function runningClock(lab: Lab, lines: string[], problems: string[]): void {
   }
   const most = Math.max(...triangles);
   const full = triangles.filter(count => count > most * 0.6).length;
-  const line = 'Clock over 6 s, ' + size + 'px map, ' + changes + ' view changes, largest ' + worst.toFixed(3)
-    + ' texels at half-width, ' + heldOnChange + ' stale, ' + full + '/' + triangles.length + ' large draws (peak ' + most + ' triangles)';
+  const line =
+    'Clock over 6 s, ' +
+    size +
+    'px map, ' +
+    changes +
+    ' view changes, largest ' +
+    worst.toFixed(3) +
+    ' texels at half-width, ' +
+    heldOnChange +
+    ' stale, ' +
+    full +
+    '/' +
+    triangles.length +
+    ' large draws (peak ' +
+    most +
+    ' triangles)';
   lines.push(line);
   if (!changes || worst > 0.16 || heldOnChange || !full || full > changes + 1) problems.push(line);
 }
@@ -76,7 +90,10 @@ export async function checkTwilight(lab: Lab, lines: string[], problems: string[
     await standAt(lab, ...spot.at, spot.facing, at === DAY.dawn ? 8 : 18);
     await turnToSkyLight(lab);
     await lab.step(14);
-    const frame = (hour: number) => { lightAt(hour); return drawFrame(lab); };
+    const frame = (hour: number) => {
+      lightAt(hour);
+      return drawFrame(lab);
+    };
     frame(at - 1 / 3600);
     const before = frame(at - 1 / 3600);
     const middle = frame(at);

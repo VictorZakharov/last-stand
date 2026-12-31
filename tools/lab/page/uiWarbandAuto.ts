@@ -15,6 +15,7 @@ const MOST_A_FRAME = 12;
 /** what the film shows round the card (css px) */
 const ROUND = 60;
 
+/** Planted fault in the light around the automatic play card. */
 export const AUTO_CANARY: Planted = { name: 'the light stands still', what: 'an Autoplay card with no light moving' };
 
 const streaks = (card: Element): HTMLElement[] => [...card.querySelectorAll<HTMLElement>('.wb-streak')];
@@ -51,6 +52,7 @@ async function lapRead(lab: Lab, card: Element): Promise<{ sides: Set<string>; m
   return { sides, moved, most };
 }
 
+/** Check the moving light on the automatic play card. */
 export async function autoLightShown(canary: boolean, lab: Lab): Promise<Found> {
   const found: Found = { lines: [], problems: [] };
   const card = await husksWaitedFor(lab);

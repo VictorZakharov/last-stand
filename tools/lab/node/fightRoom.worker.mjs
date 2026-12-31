@@ -15,7 +15,8 @@ const MB = 1e6;
 /** how near a hero a foe counts as come to him (m) */
 const CAME_NEAR = 4;
 /** how often the party's blows land in a run (steps), and what they are: a blow at what stands by each hero, and the
- *  party's shots at every foe further off, each a share of the foe's most life (as the guests' hits come to the host) */
+ *  party's shots at every foe further off, each a share of the foe's most
+ * life (as the guests' hits come to the host) */
 const STRIKE_EVERY = 10;
 const STRIKES = { near: { reach: 2.5, share: 0.15 }, far: { reach: 60, share: 0.04 } };
 /** how often the worker gives its thread back (steps), as the server's tick does: a boss's code loads meanwhile */

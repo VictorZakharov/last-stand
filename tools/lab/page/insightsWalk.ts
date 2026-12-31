@@ -19,6 +19,7 @@ import type { EnemyId } from '../../../src/data/enemies';
  *  may take (the last book's read and put-back still under way as it's asked, his walk, his look along the shelf, his
  *  take, his turn and his look over the book: some 14 s of them; at 30 s a book's walk ran out in its take) */
 export const SETTLE = 10;
+/** Upper bound on the walk to a point of interest. */
 export const WALK_MOST = 3000;
 /** the foe studied */
 export const FOE: EnemyId = 'imp';

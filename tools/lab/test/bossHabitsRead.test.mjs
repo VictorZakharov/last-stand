@@ -23,7 +23,9 @@ test('grave hands on one who walks out of them are a problem', () => {
 });
 
 test('a later boss is read by every attack that landed', () => {
-  const { lines } = habitsRead([meeting('runs', { boss: 'stag', landed: { charge: 3, fire: 6 }, begun: { charge: 5 } })]);
+  const { lines } = habitsRead([
+    meeting('runs', { boss: 'stag', landed: { charge: 3, fire: 6 }, begun: { charge: 5 } }),
+  ]);
   assert.match(lines[0], /9\.0 hits a minute \(fire 6\.0, charge 3\.0\) of charge 5\.0/);
 });
 

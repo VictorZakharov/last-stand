@@ -12,7 +12,15 @@ import { session } from '../../../../src/net/session';
 import { Playout, Smoother, Timeline, Track } from '../../../../src/net/timeline';
 import { G } from '../../../../src/state';
 import { chessOpen } from '../../../../src/ui/screens/chess/chess';
-import { chessTable, fourSeats, holdingPiece, pieceOn, piecesMoving, seatSpot, squareWorld } from '../../../../src/world/chessTable';
+import {
+  chessTable,
+  fourSeats,
+  holdingPiece,
+  pieceOn,
+  piecesMoving,
+  seatSpot,
+  squareWorld,
+} from '../../../../src/world/chessTable';
 import { fourPoint } from '../../../../src/world/fourBoard';
 import { goInto, goOut, standAt } from '../decorStand';
 import type { Lab, Pictured } from '../lab';

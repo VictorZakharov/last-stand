@@ -40,8 +40,12 @@ test('a file\'s top-level parts by name, each with its doc comment, the imports 
   assert.deepEqual(partsReached(parts, 'second()'), [parts.get('FIRST'), parts.get('second')]);
 });
 
-test('the page functions a command\'s work calls by name', () => {
-  const texts = ["return side.command('gait', { frames });", "side.command(\n  'liveStart', fixture)", 'side.probe(path)'];
+test("the page functions a command's work calls by name", () => {
+  const texts = [
+    "return side.command('gait', { frames });",
+    "side.command(\n  'liveStart', fixture)",
+    'side.probe(path)',
+  ];
   assert.deepEqual(pageCallsIn(texts), ['gait', 'liveStart']);
 });
 

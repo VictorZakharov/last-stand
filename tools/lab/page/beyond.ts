@@ -1,7 +1,8 @@
 // `lab beyond`: the ranger's arrows loosed over the wall (tools/lab). In each biome, at angles round the ring, he
 // stands six metres in from the wall facing out and looses his basic attack, drawn to full, over the shoulder, the
 // crosshair turned onto what lies beyond it:
-// the ground past the wall, and the nearest tree (or the crypt's dead tree) that way, low and high up its trunk. Each arrow is followed until it
+// the ground past the wall, and the nearest tree (or the crypt's dead tree) that way,
+// low and high up its trunk. Each arrow is followed until it
 // ends, and every arrow it leaves standing is judged by the surfaces the biome draws, not by the game's own idea of
 // them: a ray along the arrow, from behind it, must meet a surface near its point. With no height to the wall, an
 // arrow over it stood in the air at the wall's line (#290). `--canary` plants an arrow standing in the air over the
@@ -20,6 +21,7 @@ import { spentPoints, stickAt } from '../../../src/fx/stuckArrows';
 import { drawAt, letGo } from './shots';
 import { groundHeight } from '../../../src/world/ground';
 
+/** Shot setup for arrows fired beyond the arena wall. */
 export interface BeyondOptions {
   /** the biomes shot in (every one by default) */
   biomes?: BiomeId[];

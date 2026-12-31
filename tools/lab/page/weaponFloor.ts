@@ -50,6 +50,7 @@ const UNDER_FROM = 0.02;
  *  found under the floor by at least `CANARY_CAUGHT` (sunk 2 m alone, a weapon raised overhead in a cast's charge,
  *  over 2 m up, was still over the floor, and the canary was missed on every commit) */
 const CANARY_SINK = 2;
+/** Threshold for detecting the weapon planted through the floor. */
 export const CANARY_CAUGHT = 0.5;
 /** a blade met the floor with its flat or side past this far off the blow's line (degrees) */
 export const EDGE_OFF_MOST = 30;

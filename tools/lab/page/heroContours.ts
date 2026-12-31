@@ -18,7 +18,10 @@ function simplify(points: Point[], start: number, end: number, out: Point[]): vo
     const a = points[i][0] - x, b = points[i][1] - y;
     const t = Math.max(0, Math.min(1, (a * dx + b * dy) / (dx * dx + dy * dy || 1)));
     const d = (a - t * dx) ** 2 + (b - t * dy) ** 2;
-    if (d > distance) { distance = d; furthest = i; }
+    if (d > distance) {
+      distance = d;
+      furthest = i;
+    }
   }
   if (furthest === start) out.push(points[start]);
   else {
@@ -109,8 +112,12 @@ function overlap(mask: Mask, path: string, foot: number, scale: number, canary: 
   return both / either;
 }
 
+/** Trace the silhouettes of heroes on the selection screen. */
 export async function traceHeroes(lab: Lab, canary: boolean): Promise<Report & { contours: string }> {
-  for (let i = 0; i < 900 && !hallReady(); i++) { await lab.step(1); await realWait(4); }
+  for (let i = 0; i < 900 && !hallReady(); i++) {
+    await lab.step(1);
+    await realWait(4);
+  }
   if (hallHeroes().length !== CLASS_IDS.length) throw new Error('lab: incomplete row for hero contours');
   const lines: string[] = [], problems: string[] = [], shapes: string[] = [];
   const shot = hallShot();
@@ -133,7 +140,12 @@ export async function traceHeroes(lab: Lab, canary: boolean): Promise<Report & {
       const path = trace(mask, foot, scale);
       const score = overlap(mask, path, foot, scale, canary);
       const layers = [path, ...relief(lit, mask, foot, scale)];
-      const line = id + ' silhouette overlap ' + (100 * score).toFixed(2) + '%, layer sizes ' + layers.map(layer => layer.length);
+      const line =
+        id +
+        ' silhouette overlap ' +
+        (100 * score).toFixed(2) +
+        '%, layer sizes ' +
+        layers.map(layer => layer.length);
       lines.push(line);
       if ((score < 0.96) !== canary || layers.some(layer => !layer)) problems.push(line);
       shapes.push('  ' + id + ': [', ...layers.map(layer => "    '" + layer + "',"), '  ],');

@@ -243,7 +243,8 @@ function paintsLine(name: string, watched: Watched): string {
 /** The bar's own work in an event's frames, in a line. */
 function workLine(name: string, watched: Watched): string {
   const later = WATCHED - 1;
-  return `${name}: in its frame ${barWorkSaid(watched.barChange)}; in the ${later} after, ${barWorkSaid(watched.barAfter)}`;
+  return `${name}: in its frame ${barWorkSaid(watched.barChange)}; in the ${later} after, ` +
+    `${barWorkSaid(watched.barAfter)}`;
 }
 
 /** An event's times in words: its own frame with its paints and sends, against the frames after it. */

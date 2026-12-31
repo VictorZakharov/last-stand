@@ -94,7 +94,9 @@ async function drawPicked(camera: PerspectiveCamera, across: number, down: numbe
       const leftOut = PIPELINES.unready - unready;
       if (leftOut === 0) break;
       if (window.__labClock.realNow() - began > COMPILE_MS) {
-        throw new Error(`lab: pickGrid: ${leftOut} draws still left out after ${COMPILE_MS} ms, their pipelines compiling`);
+        throw new Error(
+          `lab: pickGrid: ${leftOut} draws still left out after ${COMPILE_MS} ms, their pipelines compiling`
+        );
       }
       await window.__labClock.realFrame();
     }

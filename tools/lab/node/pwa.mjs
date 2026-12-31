@@ -44,7 +44,8 @@ const FONT_SHEET = 'fonts.googleapis.com/css2?';
 const BROKEN_SHEET = 'fonts.googleapis.com/css2-lab-canary?';
 /** the next deploy's page held back this long (ms): past the worker's wait for the network (`PAGE_WAIT`, 4 s) */
 const SLOW_PAGE = 6000;
-/** how long the browser may take to ask for the next deploy's worker (ms): Chrome asks within some 10 s of the reload in
+/** how long the browser may take to ask for the next deploy's worker (ms):
+ * Chrome asks within some 10 s of the reload in
  *  half the runs, and about a minute later in the others */
 const ASK_WAIT = 120_000;
 /** how long a page untouched may take from then to reload onto the next deploy by itself (ms): the worker installed and
@@ -408,7 +409,8 @@ async function entryNow(page) {
 }
 
 /**
- * The next deploy met as #578 met it, in a browser of its own: this tree visited and its worker installed, then the next
+ * The next deploy met as #578 met it, in a browser of its own: this tree
+ * visited and its worker installed, then the next
  * deploy served with its page held back `SLOW_PAGE` (the worker gives up on the network after 4 s and serves this
  * tree's cached page) and the page reloaded, nothing touched on it. It must reload onto the next build by itself once
  * its worker has taken over. The canary marks the page as having just reloaded onto a new version (it does so at

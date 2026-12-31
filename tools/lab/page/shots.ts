@@ -18,6 +18,7 @@ import * as strikes from '../../../src/combat/strikes';
 import { pressing } from './cast';
 import { aimMiss, aimOnScreen, foeDrawnAt, foeMetAlong, insideFoe, pointsOver, type Over } from './onScreen';
 
+/** Hero attacks and boss setup for the shot check. */
 export interface ShotsOptions {
   fixture: Fixture;
   /** the views the shots are loosed in */

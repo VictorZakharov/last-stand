@@ -21,7 +21,8 @@ export function taskName(task) {
 
 /**
  * What a task took last time (`durations.json`, by `taskName`): its own work (`step`, s) and the boot it waited for
- * (`boot`, s), and whether its page was booted again for it (`reboots`: a command that counts the shaders compiled late,
+ * (`boot`, s), and whether its page was booted again for it (`reboots`: a
+ * command that counts the shaders compiled late,
  * on a page that had compiled some); null if it never ran. A number is a duration from before boots were kept apart.
  */
 export function lastRun(durations, task) {
@@ -100,7 +101,10 @@ const BOOT_UNTIMED = 15;
 
 /** The median of the boots `durations` timed (s), or `BOOT_UNTIMED`. */
 export function bootSeconds(durations) {
-  const boots = Object.values(durations).map((entry) => entry?.boot ?? 0).filter((boot) => boot > 0).sort((a, b) => a - b);
+  const boots = Object.values(durations)
+    .map(entry => entry?.boot ?? 0)
+    .filter(boot => boot > 0)
+    .sort((a, b) => a - b);
   return boots.length ? boots[Math.floor(boots.length / 2)] : BOOT_UNTIMED;
 }
 

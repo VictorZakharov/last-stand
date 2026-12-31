@@ -95,7 +95,9 @@ async function sitThroughEyes(lab: Lab, log: Seat): Promise<FromEyes> {
   await lab.step(LOOKING, () => ({ sight }));
   const outlined = G.player.sitting.pointed;
   const keptOff = outlined ? '' : ` (${whatKeepsItOff(log)})`;
-  const moments = [await lab.screen('through the eyes, the crosshair on the log', [outlined ? 'outlined: E Sit' : 'not outlined'])];
+  const moments = [
+    await lab.screen('through the eyes, the crosshair on the log', [outlined ? 'outlined: E Sit' : 'not outlined']),
+  ];
   await lab.press('KeyE');
   let sat = false;
   for (let frame = 0; frame < SITS_BY && !sat; frame++) {
@@ -105,11 +107,17 @@ async function sitThroughEyes(lab: Lab, log: Seat): Promise<FromEyes> {
   const satIn = viewMode();
   if (sat) moments.push(await lab.screen('sat on the log, from a sit begun through the eyes', [`shown ${satIn}`]));
   await lab.step(STEP, () => ({ keys: ['w'] }));
-  await lab.until(() => !G.player.sitting.under && viewMode() === 'first' && viewSettled(), UP_BY, 'up and through the eyes');
+  await lab.until(
+    () => !G.player.sitting.under && viewMode() === 'first' && viewSettled(),
+    UP_BY,
+    'up and through the eyes'
+  );
   const backInEyes = !G.player.sitting.under && viewMode() === 'first';
-  const line = `through the eyes, the crosshair on the log: ${outlined ? 'outlined' : `not outlined${keptOff}`}, `
-    + `E ${sat ? 'sat him' : 'never sat him'}`
-    + `${sat ? `, shown ${satIn} sat` : ''}; a step: ${backInEyes ? 'up, through the eyes again' : 'not back in the eyes'}`;
+  const line =
+    `through the eyes, the crosshair on the log: ${outlined ? 'outlined' : `not outlined${keptOff}`}, ` +
+    `E ${sat ? 'sat him' : 'never sat him'}` +
+    `${sat ? `, shown ${satIn} sat` : ''}; a step: ` +
+    `${backInEyes ? 'up, through the eyes again' : 'not back in the eyes'}`;
   return { line, outlined, sat, satIn, backInEyes, moments };
 }
 

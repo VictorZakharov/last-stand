@@ -35,6 +35,7 @@ import { builtRoom } from './roomFrame';
 /** the shop's arms' module where the tree has it (#992; none on a tree from before it) */
 const ARMS = Object.values(import.meta.glob<typeof ShopArms>('../../../src/world/shopArms.ts', { eager: true }))[0];
 
+/** Shop setup for examining Odo’s merchandise. */
 export interface ShopOptions {
   canary: boolean;
 }
@@ -309,8 +310,10 @@ function costOf(root: Node): GeometryCost {
     const count = geometry.index ? geometry.index.count : geometry.attributes.position.count;
     const instances = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).count : 1;
     cost.triangles += (count / 3) * instances;
-    for (const attribute of Object.values(geometry.attributes)) cost.bytes += (attribute.array as ArrayLike<number> & { byteLength: number }).byteLength;
-    if (geometry.index) cost.bytes += (geometry.index.array as ArrayLike<number> & { byteLength: number }).byteLength;
+    for (const attribute of Object.values(geometry.attributes))
+      cost.bytes += (attribute.array as ArrayLike<number> & { byteLength: number }).byteLength;
+    if (geometry.index)
+      cost.bytes += (geometry.index.array as ArrayLike<number> & { byteLength: number }).byteLength;
   });
   return cost;
 }
@@ -369,7 +372,10 @@ function heaviest(room: Node, count: number): string {
     const triangles = (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
     const material = mesh.material as LitMaterial;
     const colour = material.color ? `#${material.color.getHexString()}` : '-';
-    meshes.push({ triangles, what: `${mesh.name || mesh.parent?.name || '?'} ${colour}${mesh.visible ? '' : ' (hidden)'}` });
+    meshes.push({
+      triangles,
+      what: `${mesh.name || mesh.parent?.name || '?'} ${colour}${mesh.visible ? '' : ' (hidden)'}`,
+    });
   });
   meshes.sort((a, b) => b.triangles - a.triangles);
   return meshes.slice(0, count).map((mesh) => `${Math.round(mesh.triangles)} ${mesh.what}`).join('; ');
@@ -488,9 +494,12 @@ function readHung(hung: Hung[], rests: Resting[], shell: Material[], rays: RoomR
   const resting = rests.filter((thing) => thing.points);
   const drops = resting.map((thing) => ({ name: thing.name, drop: dropOnto(thing, rays) }));
   const most = drops.reduce((worst, thing) => (thing.drop > worst.drop ? thing : worst), { name: 'none', drop: 0 });
-  lines.push(`resting things: ${drops.length}, each on what holds it within ${cm(most.drop)} cm (the furthest: ${most.name})`);
+  lines.push(
+    `resting things: ${drops.length}, each on what holds it within ${cm(most.drop)} cm (the furthest: ${most.name})`
+  );
   for (const thing of drops) {
-    if (thing.drop > CONTACT) problems.push(`${thing.name} rests on nothing that holds it (${cm(thing.drop)} cm over it)`);
+    if (thing.drop > CONTACT)
+      problems.push(`${thing.name} rests on nothing that holds it (${cm(thing.drop)} cm over it)`);
   }
 }
 
@@ -499,9 +508,12 @@ function readCosts(drawn: number[], room: GeometryCost, lines: string[], problem
   const draws = Math.max(...drawn.filter((_, i) => i % 2 === 0));
   const triangles = Math.max(...drawn.filter((_, i) => i % 2 === 1));
   const megabytes = room.bytes / 1e6;
-  lines.push(`the room's own geometry: ${Math.round(room.triangles)} triangles, ${megabytes.toFixed(1)} MB of vertices`);
+  lines.push(
+    `the room's own geometry: ${Math.round(room.triangles)} triangles, ${megabytes.toFixed(1)} MB of vertices`
+  );
   if (draws > SHOP_BUDGET.draws) problems.push(`the shop draws ${draws} times (budget ${SHOP_BUDGET.draws})`);
-  if (triangles > SHOP_BUDGET.triangles) problems.push(`the shop draws ${triangles} triangles (budget ${SHOP_BUDGET.triangles})`);
+  if (triangles > SHOP_BUDGET.triangles)
+    problems.push(`the shop draws ${triangles} triangles (budget ${SHOP_BUDGET.triangles})`);
   if (room.triangles > SHOP_BUDGET.roomTriangles) {
     problems.push(`the room is ${Math.round(room.triangles)} triangles (budget ${SHOP_BUDGET.roomTriangles})`);
   }
@@ -536,6 +548,7 @@ function plantBall(room: Node): Mesh {
   return ball;
 }
 
+/** Inspect the goods as the shop creates them. */
 export async function shop(lab: Lab, options: ShopOptions): Promise<Report> {
   holdShopClock(SHOP_DAY);
   try {
@@ -588,9 +601,13 @@ async function readShop(lab: Lab, options: ShopOptions): Promise<Report> {
     lifted: found(plants.lifted, 'rests on nothing'),
   };
   const said = (seen: boolean): string => (seen ? 'found' : 'unseen');
-  lines.push(`canary: a ball of ${CANARY_TRIANGLES} triangles ${said(caught.ball)}; ${plants.off ?? 'nothing'} moved `
-    + `${CANARY_OFF * 100} cm off its wall ${said(caught.off)}; ${plants.into ?? 'nothing'} ${CANARY_INTO * 100} cm into it `
-    + `${said(caught.into)}; ${plants.lifted ?? 'nothing'} lifted ${CANARY_LIFT * 100} cm ${said(caught.lifted)}`);
-  if (Object.values(caught).some((seen) => !seen)) problems.push('canary: a planted fault went unseen');
+  lines.push(
+    `canary: a ball of ${CANARY_TRIANGLES} triangles ${said(caught.ball)}; ${plants.off ?? 'nothing'} moved ` +
+      `${CANARY_OFF * 100} cm off its wall ${said(caught.off)}; ${plants.into ?? 'nothing'} ${
+        CANARY_INTO * 100
+      } cm into it ` +
+      `${said(caught.into)}; ${plants.lifted ?? 'nothing'} lifted ${CANARY_LIFT * 100} cm ${said(caught.lifted)}`
+  );
+  if (Object.values(caught).some(seen => !seen)) problems.push('canary: a planted fault went unseen');
   return { text: lines.join('\n'), problems, moments };
 }

@@ -5,7 +5,8 @@
 // trailing him in the doorway's opening: the same (a perf report "village needs to be 144 fps": from there nothing
 // was culled, the grass behind the walls 35 ms of the 4080's scene pass at 20.7 Mpx). Then on the square, facing the
 // hall: what stands inside its walls is culled by the doorway from outside (its room and the heroes on its dais were
-// 128 of the frame's 429 draws, whatever the doorway showed of them; off the doorway's line it culls about half). `canary` culls all, the doorway or not, which
+// 128 of the frame's 429 draws, whatever the doorway showed of them; off the doorway's line it culls about
+// half). `canary` culls all, the doorway or not, which
 // must change the frame.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
@@ -255,7 +256,9 @@ async function readStand(lab: Lab, stand: Stand, canary: boolean): Promise<Stand
       problems.push(`${at}: at ${hour}:00 no draw was culled (${doorwayReport(G.camera, village)})`);
     }
     if (stand.outside && whole - culled < INSIDE_CULLED) {
-      problems.push(`${at}: at ${hour}:00 ${whole - culled} draws of the hall's inside were culled, not ${INSIDE_CULLED}`);
+      problems.push(
+        `${at}: at ${hour}:00 ${whole - culled} draws of the hall's inside were culled, not ${INSIDE_CULLED}`
+      );
     }
     // (half of it at least: the tiles meeting the hall's box are kept, as what's merged spans the village)
     // (and the trees round the village, instanced, culled by their cells: `hideCellsWhere` in `culling.ts`)

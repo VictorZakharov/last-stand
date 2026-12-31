@@ -14,6 +14,7 @@ import type { Found } from './uiKit';
  *  the frames run for the panel to draw them (it draws every 0.1 s at most) */
 const LOG_STRIKES = 2;
 const LOG_BLOWS = 2;
+/** Frames allowed for the battle log to settle. */
 export const LOG_FRAMES = 12;
 /** the most frames the panel is given to come to rest where it stands (its glide in) */
 const SETTLE_MOST = 120;

@@ -15,11 +15,13 @@ import { showVillageCard } from '../../../src/ui/villageCard';
 import { carriedParts } from './tableFlight';
 import type { Lab, Report } from './lab';
 
+/** One player action in a visit between two homes. */
 export type VisitStep = 'visit-start' | 'visit-roster' | 'visit-guests' | 'visit-invite' | 'visit-door'
   | 'visit-own' | 'visit-back' | 'visit-again' | 'visit-other' | 'visit-together' | 'visit-plan'
   | 'visit-restore' | 'visit-revoke' | 'visit-ended' | 'visit-all' | 'visit-menu' | 'visit-third'
   | 'visit-return' | 'visit-fourth' | 'visit-party' | 'visit-left';
 
+/** Perform one step of the visit on the current player’s page. */
 export async function visitStep(lab: Lab, step: VisitStep, host: boolean): Promise<Report> {
   const problems: string[] = [];
   const check = (ok: boolean, problem: string) => { if (!ok) problems.push(step + ': ' + problem); };
@@ -64,8 +66,12 @@ export async function visitStep(lab: Lab, step: VisitStep, host: boolean): Promi
       await key(G.player.slot === 3 ? 'Digit1' : 'Digit4');
       break;
     case 'visit-party':
-      check(roomHere() === 'records' && G.players.filter(p => p.obj.visible && !p.away).length === 4,
-        `expected four heroes at the last house, got ${roomHere()} with ${G.players.filter(p => !p.away).length} present`);
+      check(
+        roomHere() === 'records' && G.players.filter(p => p.obj.visible && !p.away).length === 4,
+        `expected four heroes at the last house, got ${roomHere()} with ${
+          G.players.filter(p => !p.away).length
+        } present`
+      );
       if (G.player.slot === 3) leaveParty();
       break;
     case 'visit-left':
@@ -82,7 +88,10 @@ export async function visitStep(lab: Lab, step: VisitStep, host: boolean): Promi
       if (host) click('.coop-guests');
       break;
     case 'visit-invite':
-      if (host) { click('#home-rows .home-row'); click('#homestead .home-close'); }
+      if (host) {
+        click('#home-rows .home-row');
+        click('#homestead .home-close');
+      }
       break;
     case 'visit-door':
     case 'visit-again':
@@ -92,14 +101,20 @@ export async function visitStep(lab: Lab, step: VisitStep, host: boolean): Promi
       }
       break;
     case 'visit-own':
-      if (!host) { door(); await key('Digit1'); }
+      if (!host) {
+        door();
+        await key('Digit1');
+      }
       break;
     case 'visit-back':
       check(roomHere() === 'records' && !visiting && !together, '1 did not keep homes separate');
       if (!host) leaveRoom();
       break;
     case 'visit-other':
-      if (!host) { door(); await key('Digit2'); }
+      if (!host) {
+        door();
+        await key('Digit2');
+      }
       break;
     case 'visit-together':
       check(roomHere() === 'records' && together, 'partner missing from shared home');
@@ -120,13 +135,22 @@ export async function visitStep(lab: Lab, step: VisitStep, host: boolean): Promi
       break;
     case 'visit-restore':
       check(together && !!partner && carriedParts(partner) > 0 && carriedParts(G.player) > 0, 'gear not restored');
-      if (host) { openCoop(true); click('.coop-guests'); }
+      if (host) {
+        openCoop(true);
+        click('.coop-guests');
+      }
       break;
     case 'visit-revoke':
-      if (host) { click('#home-rows .home-row.invited'); click('#homestead .home-close'); }
+      if (host) {
+        click('#home-rows .home-row.invited');
+        click('#homestead .home-close');
+      }
       break;
     case 'visit-ended':
-      check(!together && !invitations.size && !visiting && roomHere() === (host ? 'records' : null), 'revocation failed');
+      check(
+        !together && !invitations.size && !visiting && roomHere() === (host ? 'records' : null),
+        'revocation failed'
+      );
       if (!host) check(recordsShown().left.rows[2][1] === '124', 'records not restored');
   }
   return { text: step, problems };

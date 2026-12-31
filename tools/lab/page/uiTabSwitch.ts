@@ -68,6 +68,7 @@ export async function openPauseTabs(lab: Lab): Promise<void> {
   await settle(lab);
 }
 
+/** Close the menu after exercising tab changes. */
 export function closePauseTabs(): void {
   pauseTab('controls');
   showPause(false);

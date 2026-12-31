@@ -76,7 +76,8 @@ function pagePoints(page: Node, touches: Touches): Vec3[] {
     const mesh = o as Mesh;
     if (!mesh.isMesh || !touches(mesh)) return;
     const at = mesh.geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) points.push(new Vec3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld));
+    for (let i = 0; i < at.count; i++)
+      points.push(new Vec3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld));
   });
   return points;
 }
@@ -127,7 +128,8 @@ export function restProblems(id: string, rest: Rest, limits: RestLimits = ON_A_F
   const mm = (m: number): string => `${(m * 1000).toFixed(1)} mm`;
   if (rest.overNothing > 0) problems.push(`quest: the ${id} has ${rest.overNothing} points over nothing`);
   if (rest.lowest > TOUCH_MOST) problems.push(`quest: the ${id} floats, its lowest point ${mm(rest.lowest)} up`);
-  if (limits.level && rest.span > SPAN_MOST) problems.push(`quest: the ${id} lies across an edge, its surface rising ${mm(rest.span)}`);
+  if (limits.level && rest.span > SPAN_MOST)
+    problems.push(`quest: the ${id} lies across an edge, its surface rising ${mm(rest.span)}`);
   if (rest.sunk > limits.sunk) problems.push(`quest: the ${id} is sunk ${mm(rest.sunk)} into ${rest.sunkInto}`);
   return problems;
 }

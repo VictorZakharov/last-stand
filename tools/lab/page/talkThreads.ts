@@ -6,7 +6,8 @@
 // - no dead end: every node but his hub's offers a way back to it (Something else), and every reply leads somewhere;
 // - no duplicate: no two replies on a card say the same or lead to the same node, none leads to the node it's on;
 // - every node of his reached in some state, and every reply of each offered in some state;
-// - each quest action (the hunt taken, the key taken, the circlet taken) does what it says once: clicked at the end of the
+// - each quest action (the hunt taken, the key taken, the circlet taken)
+// does what it says once: clicked at the end of the
 //   path that reaches it, its state follows, and walked again afterwards nothing offers it.
 // Its canary plants a dead end and a duplicate in his nodes, which the walk must name.
 import type { Lab, Pictured, Report } from './lab';

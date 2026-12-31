@@ -1,5 +1,6 @@
 // tools/lab turnaround: the hero standing as the game has him, in a plain, lit studio, from the four sides a character
-// sheet's turnaround shows (his front, three-quarters to his right, his right side and his back) and his head close from
+// sheet's turnaround shows (his front, three-quarters to his right, his
+// right side and his back) and his head close from
 // the front, his right side, three-quarters to his left and behind (a hood is judged all round, as a sheet shows it;
 // from his right front the staff came between), with a reference sheet's panels in a row of their own under ours: a
 // hero is rebuilt against such a sheet (the mage's, Codex's realistic render of him), judged part by part beside it
@@ -7,11 +8,25 @@
 // triangles and meshes he is drawn with.
 import { everyLayer } from '../../../src/ui/kit/panelLayers';
 import type { KitLooks } from '../../../src/core/materials';
-import { Color, HemisphereLight, DirectionalLight, boundsOf, Box3, LitMaterial, Material, Mesh, Node, Vec3, Vec3Tuple, World } from './sceneApi.ts';
+import {
+  Color,
+  HemisphereLight,
+  DirectionalLight,
+  boundsOf,
+  Box3,
+  LitMaterial,
+  Material,
+  Mesh,
+  Node,
+  Vec3,
+  Vec3Tuple,
+  World,
+} from './sceneApi.ts';
 import type { Lab, Fixture, Report, Pictured, Tile } from './lab';
 import { heroFinest } from './heroHeads';
 import { cameraOn, countsOf, shoot, studio, type Shot } from './studio';
 
+/** Studio settings for viewing a hero from all sides. */
 export interface TurnaroundOptions {
   fixture: Fixture;
   /** a reference sheet (a picture's data URL) and its panels, each [left, top, right, bottom] in shares of it, in the
@@ -64,9 +79,14 @@ function partsOf(lab: Lab, root: Node, total: number): string[] {
     row.meshes++;
     rows.set(key, row);
   });
-  return [...rows].sort((a, b) => b[1].triangles - a[1].triangles).map(([key, row]) =>
-    `  ${row.triangles.toLocaleString('en').padStart(7)}  ${((row.triangles / total) * 100).toFixed(1).padStart(5)}%  ${key}`
-    + (row.meshes > 1 ? ` (${row.meshes} meshes)` : ''));
+  return [...rows]
+    .sort((a, b) => b[1].triangles - a[1].triangles)
+    .map(
+      ([key, row]) =>
+        `  ${row.triangles.toLocaleString('en').padStart(7)}  ` +
+        `${((row.triangles / total) * 100).toFixed(1).padStart(5)}%  ${key}` +
+        (row.meshes > 1 ? ` (${row.meshes} meshes)` : '')
+    );
 }
 
 /** A side the studio's camera looks at him from (the hero facing +z, his left +x), and what it frames. */

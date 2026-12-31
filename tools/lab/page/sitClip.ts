@@ -31,7 +31,8 @@ const VIEW = tunable('sitFilm', { round: 0.75, up: 0.3, before: 0.4, distance: 4
  *  trails as he goes round a chess chair (40 cm behind its hip from some places, 25 from others) */
 const FROM = tunable('sitFrom', { nearer: 0 });
 /** by a fire, from before him past its flames (from the owner: "when you show near fire, you need to show from front,
- *  so I can see"): how far round from straight ahead (rad), how high (a share of its distance), looking how high over the
+ *  so I can see"): how far round from straight ahead (rad), how high (a
+ * share of its distance), looking how high over the
  *  ground where he sits, how far off (m) */
 const FIRE_VIEW = { round: -0.8, high: 0.4, up: 0.35, distance: 3.6 };
 

@@ -1,4 +1,5 @@
-// How a hat sits on the head under it, read as he's drawn in the plane of its brim's inner edge: how much air is between
+// How a hat sits on the head under it, read as he's drawn in the plane of
+// its brim's inner edge: how much air is between
 // that edge and his skin and hair, all round it, how high it goes over his eyes in front, and how far the top of his
 // head is under the crown's. A hat cut for another head perched on the top of this one (`lab folkheads`).
 import { Mesh, Vec3 } from './sceneApi.ts';
@@ -42,7 +43,8 @@ function edgeOf({ joint, brim, edge }: Hatted): { points: Vec3[]; middle: Vec3; 
   const points = Array.from({ length: edge }, (_, at) =>
     new Vec3().fromBufferAttribute(brim.geometry.attributes.position, at).applyMatrix4(into));
   const middle = points.reduce((sum, point) => sum.addScaledVector(point, 1 / edge), new Vec3());
-  const quarter = Math.floor(edge / 4), [ahead, aside] = [points[0], points[quarter]].map((point) => point.clone().sub(middle));
+  const quarter = Math.floor(edge / 4),
+    [ahead, aside] = [points[0], points[quarter]].map(point => point.clone().sub(middle));
   return { points, middle, up: new Vec3().crossVectors(ahead, aside).normalize() };
 }
 
@@ -91,7 +93,12 @@ function runsOf(points: Told[], around: number): Told[][] {
 /** How far `bare`, his skin, comes out over the brim, and which of the edge's points that's by. Past the edge but under
  *  the brim, or inside the crown or its band, which are wider than the edge behind, it's hidden: read as through it,
  *  Odo's hat failed with nothing to be seen. */
-function overBrim(hatted: Hatted, bare: Vec3[], middle: Vec3, up: Vec3): { most: number; by: number; worst: Vec3 | null } {
+function overBrim(
+  hatted: Hatted,
+  bare: Vec3[],
+  middle: Vec3,
+  up: Vec3
+): { most: number; by: number; worst: Vec3 | null } {
   const { joint, brim, edge, crown, rings, band, turn } = hatted;
   const toldOf = (mesh: Mesh): Told[] => pointsOf([mesh], joint, true).map((point) => told(point, middle, up));
   const felt = toldOf(brim), columns = runsOf(felt, edge), wall = toldOf(crown), silk = runsOf(toldOf(band), turn);
@@ -113,6 +120,7 @@ function overBrim(hatted: Hatted, bare: Vec3[], middle: Vec3, up: Vec3): { most:
   return { most, by, worst };
 }
 
+/** Measure the fit of the hat against the rendered head. */
 export function hatSeat(hatted: Hatted): Seat {
   const { joint } = hatted;
   joint.updateWorldMatrix(true, true);

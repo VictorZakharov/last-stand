@@ -163,6 +163,7 @@ export interface ChairNow {
   under: boolean;
 }
 
+/** Snapshot the chess chair on the current party page. */
 export function coopChairNow(): ChairNow {
   const seat = G.arena.seats.find(isHighBacked);
   const { sitting } = G.player;

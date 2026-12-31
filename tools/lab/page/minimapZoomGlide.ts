@@ -65,7 +65,8 @@ function glideFaults(zooms: readonly number[], step: number): string[] {
   const shares = sharesOf(zooms);
   const most = Math.max(...shares.slice(1).map((share, k) => share - shares[k]));
   if (shares[1] >= 1 - END_NEAR) faults.push(`${ZOOM_JUMPS_CANARY.name} in the first frame`);
-  if (most > FRAME_SHARE_MOST) faults.push(`${ZOOM_JUMPS_CANARY.name}: ${(most * 100).toFixed(0)}% of the step a frame`);
+  if (most > FRAME_SHARE_MOST)
+    faults.push(`${ZOOM_JUMPS_CANARY.name}: ${(most * 100).toFixed(0)}% of the step a frame`);
   const back = shares.slice(1).findIndex((share, k) => share < shares[k] - 1e-6);
   if (back >= 0) faults.push(`the glide went back at frame ${back + 1}`);
   return faults;

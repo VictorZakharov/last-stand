@@ -119,8 +119,11 @@ export async function discovery(lab: Lab, options: DiscoveryOptions): Promise<Re
   if (!own.started || !own.key || !own.open || trialsOf().done)
     problems.push('changing heroes lost the shared key or door, or granted an unearned Trial win');
   const unkeyed = await withoutQuest(lab);
-  lines.push(`the ${second} without the quest: ${unkeyed.lanternsLit}/2 lanterns lit, the door `
-    + `${unkeyed.doorShut ? 'shut' : 'open'}, the stair "${unkeyed.name}", E says "${unkeyed.says.replace(/\n/g, ' / ')}"`);
+  lines.push(
+    `the ${second} without the quest: ${unkeyed.lanternsLit}/2 lanterns lit, the door ` +
+      `${unkeyed.doorShut ? 'shut' : 'open'}, the stair "${unkeyed.name}", E says "` +
+      `${unkeyed.says.replace(/\n/g, ' / ')}"`
+  );
   if (!options.canary) {
     if (unkeyed.lanternsLit < 2 || unkeyed.doorShut) problems.push(`the ruins show asleep to the ${second}`);
     if (unkeyed.name !== RUINS_KEY.way) problems.push(`the open-looking stair is named "${unkeyed.name}"`);

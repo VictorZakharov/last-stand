@@ -4,7 +4,8 @@
 // way back from full screen.
 // Each must lie inside the window with its badge and its buttons inside it, no button over another
 // or over the words, each a finger's height on touch. The friend's invite and "Insight learnt" have states of their
-// own (`invite`, `studyLearnt`), and the trade's last word shows after a real trade alone (`lab coop`). Its canary is a card pushed past the window's foot.
+// own (`invite`, `studyLearnt`), and the trade's last word shows after a real trade alone (`lab coop`). Its
+// canary is a card pushed past the window's foot.
 import { boxOf, type Lab, type Pictured } from './lab';
 import { plantLayout } from './kitPlant';
 import type { Found } from './uiKit';
@@ -19,11 +20,22 @@ interface Card {
 
 const CARDS: Card[] = [
   { id: 'perf-ask', name: 'report-ask', words: { '.pa-size': '148 KB' }, shows: 'asking' },
-  { id: 'perf-ask', name: 'report-sent', shows: 'sent',
-    words: { '.pa-note': 'Performance report sent, thank you. Its code: <b class="gold">7ARX-Y6SC</b>' } },
-  { id: 'profiling', name: 'profiling', words: { '.prof-part': 'what\'s blended: smoke, glows, effects',
-    '.prof-left': '12 s left' } },
-  { id: 'duel-ask', name: 'duel', words: { '#duel-ask-text': 'LongPartnerTag16 asks for your place on the red side.' } },
+  {
+    id: 'perf-ask',
+    name: 'report-sent',
+    shows: 'sent',
+    words: { '.pa-note': 'Performance report sent, thank you. Its code: <b class="gold">7ARX-Y6SC</b>' },
+  },
+  {
+    id: 'profiling',
+    name: 'profiling',
+    words: { '.prof-part': "what's blended: smoke, glows, effects", '.prof-left': '12 s left' },
+  },
+  {
+    id: 'duel-ask',
+    name: 'duel',
+    words: { '#duel-ask-text': 'LongPartnerTag16 asks for your place on the red side.' },
+  },
   { id: 'trade-ask', name: 'trade', words: { '#trade-ask-text': '<b>LongPartnerTag16</b> invites you to trade' } },
   { id: 'befriend-ask', name: 'friend', words: { '#befriend-ask-text': '<b>LongPartnerTag16</b> asks to be friends' } },
   { id: 'update-toast', name: 'new-version' },
@@ -88,7 +100,8 @@ function read(state: string, card: Card, element: HTMLElement): Found {
   const box = boxOf(element);
   const problems: string[] = [];
   if (box.width < 1) return { lines: [], problems: [`${state}: ${card.name} isn't drawn`] };
-  if (!within(box, new DOMRect(0, 0, innerWidth, innerHeight))) problems.push(`${state}: ${card.name} leaves the window`);
+  if (!within(box, new DOMRect(0, 0, innerWidth, innerHeight)))
+    problems.push(`${state}: ${card.name} leaves the window`);
   const buttons = [...element.querySelectorAll<HTMLElement>('.btn')]
     .map((button) => ({ name: button.textContent?.trim() || button.className, box: boxOf(button) }))
     .filter((button) => button.box.width > 0);

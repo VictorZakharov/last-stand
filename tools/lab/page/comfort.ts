@@ -28,6 +28,7 @@ const STRONGEST = { shoulder: 50, elbow: 65 };
  */
 export type Effort = 'light' | 'moderate' | 'heavy';
 
+/** Classify the effort of holding a pose from the share of available strength. */
 export function effortOf(share: number): Effort {
   if (share < 0.05) return 'light';
   if (share <= 0.15) return 'moderate';

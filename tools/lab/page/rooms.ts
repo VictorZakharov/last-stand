@@ -76,8 +76,10 @@ async function click(lab: Lab, selector: string): Promise<void> {
   const element = inDialog(selector);
   if (!element) {
     const state = roomsState();
-    const rows = state.rows.map((r) => r.code).join(', ') || `none, "${state.empty}"`;
-    throw new Error(`lab: rooms: no ${selector} in Play together (its ${state.pane} page, rows ${rows}, "${state.status}")`);
+    const rows = state.rows.map(r => r.code).join(', ') || `none, "${state.empty}"`;
+    throw new Error(
+      `lab: rooms: no ${selector} in Play together (its ${state.pane} page, rows ${rows}, "${state.status}")`
+    );
   }
   await lab.clickOn(element);
 }
@@ -105,7 +107,10 @@ async function nameTag(lab: Lab, tag: string): Promise<void> {
 }
 
 /** A room opened from the create page: its kind, name, password and size picked, then Open the room. */
-export async function roomsCreate(lab: Lab, plan: { tag: string; kind: string; name: string; password: string; max: number }): Promise<void> {
+export async function roomsCreate(
+  lab: Lab,
+  plan: { tag: string; kind: string; name: string; password: string; max: number }
+): Promise<void> {
   roomsOpen();
   await nameTag(lab, plan.tag);
   await showPane(lab, 'create');
@@ -124,7 +129,10 @@ export async function roomsRefresh(lab: Lab): Promise<void> {
 }
 
 /** A listed room joined from its row: picked, its password typed under it if it's locked, its Join pressed. */
-export async function roomsJoinListed(lab: Lab, { tag, code, password }: { tag: string; code: string; password: string }): Promise<void> {
+export async function roomsJoinListed(
+  lab: Lab,
+  { tag, code, password }: { tag: string; code: string; password: string }
+): Promise<void> {
   roomsOpen();
   await nameTag(lab, tag);
   await showPane(lab, 'browse');

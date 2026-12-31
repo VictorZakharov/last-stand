@@ -50,7 +50,8 @@ async function standAt(lab: Lab, stand: Stand): Promise<void> {
 }
 
 /** The share of the pixels the near-to-far order changes against back to front, drawn now, and whether what blends was
- *  all solid as the near-to-far frame was sorted. The canary thins the hall's walls and columns and holds near to far. */
+ *  all solid as the near-to-far frame was sorted. The canary thins the
+ * hall's walls and columns and holds near to far. */
 function orderChanges(lab: Lab, canary: boolean): { changed: number; solid: boolean } {
   if (canary) for (const kind of CANARY_KINDS) fadeWhole(kind, CANARY_THINS);
   try {

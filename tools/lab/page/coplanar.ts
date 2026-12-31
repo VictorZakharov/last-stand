@@ -9,7 +9,8 @@
 /** how near a sample may lie to another's plane to be on it (m), and how alike two faces' ways must be */
 export const GAP = 0.0003;
 const SAME_WAY = 0.995;
-/** the grid the triangles are found by (m), and the most cells one is laid into (a larger one is tried by every sample) */
+/** the grid the triangles are found by (m), and the most cells one is laid
+ * into (a larger one is tried by every sample) */
 const CELL = 0.01;
 const CELLS_MOST = 4096;
 

@@ -19,6 +19,7 @@ export const THIN_LEAST = 0.01;
 export const THIN_SHARE = 0.3;
 /** how many pixels along a line round a thin pixel are looked at, and how many of them must be thin too */
 export const RUN_SPAN = 7;
+/** Minimum length of a thin run of pixels to report. */
 export const RUN_LEAST = 5;
 
 /** A box of pixels, from the bottom left as the canvas is read, its right and top past its last pixel. */

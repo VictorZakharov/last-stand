@@ -147,7 +147,8 @@ async function pingAll(room, during) {
   return room.all.map((probe) => probe.taken());
 }
 
-/** The room as a fight's frame sends: the host's events every frame and its snapshot every third, each guest's state. */
+/** The room as a fight's frame sends: the host's events every frame and
+ * its snapshot every third, each guest's state. */
 function fightFrame(room, snapshotBytes) {
   let frame = 0;
   return () => {

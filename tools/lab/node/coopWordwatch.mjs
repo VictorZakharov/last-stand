@@ -15,7 +15,10 @@ export async function wordwatch(pair, lines, pictures, home = false) {
   } else await Promise.all(pair.pages.map(page => pair.call(page, 'coopEnterHouse', { id: 'tavern' })));
   for (let i = 0; i < 20 && !(await read()).every(s => s.here); i++) await pair.run(30);
   for (const [i, page] of pair.pages.entries()) {
-    if (home) { await act(i, { stand: true }); continue; }
+    if (home) {
+      await act(i, { stand: true });
+      continue;
+    }
     const [x, z] = places[i];
     await pair.call(page, 'coopTavernStandAt', { x, z, facing: 0 });
   }
@@ -32,7 +35,8 @@ export async function wordwatch(pair, lines, pictures, home = false) {
         throw Error(`Seat ${i}: sat=${s.sat}, guided=${s.guided}, chair=${s.chair}, menu=${s.score}`);
     }
   }
-  for (let n = 0; n < 6 && !(await read()).every(s => s.score.includes(pair.pages.length + ' / 4')); n++) await pair.run(24);
+  for (let n = 0; n < 6 && !(await read()).every(s => s.score.includes(pair.pages.length + ' / 4')); n++)
+    await pair.run(24);
   lines.push('Table: ' + (await read()).map(s => s.score).join(' / '));
   if (home) lines.push('Chair entry: ' + (await read()).map(s => s.chair).join(' / '));
   for (const i of pair.pages.keys()) await act(i, { role: i });
@@ -62,7 +66,8 @@ export async function wordwatch(pair, lines, pictures, home = false) {
     if (home && !pages.every(s => /×\s*6/.test(s.turn))) problems.push('Six-word clue did not reach both seats');
     if (!pages.every((s, i) => s.notified === (i === reader))) problems.push('Wrong Reader alert');
     if (pictures && n === 0) await pair.picture('wordwatch-clue');
-    if (!pages.every((s, i) => i === reader ? s.active === 25 - n : !s.active)) problems.push('Wrong active reader on ' + colour);
+    if (!pages.every((s, i) => (i === reader ? s.active === 25 - n : !s.active)))
+      problems.push('Wrong active reader on ' + colour);
     await act(reader, { pick: index });
     await pair.run(65);
     const after = await read();
@@ -89,7 +94,8 @@ export async function wordwatch(pair, lines, pictures, home = false) {
       if ((await read()).some(s => s.outcome)) problems.push('Result stayed over the board');
       await act(0, { leave: true });
       await pair.run(48);
-      if (!(await act(owner, { endCheck: true })).score.includes('seated')) problems.push('Home deal survived a seat leaving');
+      if (!(await act(owner, { endCheck: true })).score.includes('seated'))
+        problems.push('Home deal survived a seat leaving');
       return problems;
     }
   }

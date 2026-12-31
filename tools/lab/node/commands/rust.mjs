@@ -19,13 +19,15 @@ function levelsOf(text) {
 
 /** `lab rust`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the frame of the Rust engine (`src/engine`, Bulwark) where the hero stands, pictured and timed: the walk '
-    + 'of the scene and the work of the engine by the clock of the browser, the GPU by its timestamps, its draw '
-    + 'calls and triangles, what it could not draw by its kind, its boot (`--village`, `--foes n`; `--census` '
-    + 'the shown materials by what they ask of a renderer; `--tune rust.debug=1` the reach of the sun alone; `--capture 512` the frame written '
-    + 'down as a tape, its maps no larger than that a side, which the `replay` of the engine draws, pictures '
-    + 'and times with no browser, and which is replayed on the page and held to the frame\'s objects)',
-  help: 'the Rust engine\'s frame where the hero stands: pictures, frame times, draws, boot',
+  summary:
+    'the frame of the Rust engine (`src/engine`, Bulwark) where the hero stands, pictured and timed: the walk ' +
+    'of the scene and the work of the engine by the clock of the browser, the GPU by its timestamps, its draw ' +
+    'calls and triangles, what it could not draw by its kind, its boot (`--village`, `--foes n`; `--census` ' +
+    'the shown materials by what they ask of a renderer; `--tune rust.debug=1` the reach of the sun alone; ' +
+    '`--capture 512` the frame written ' +
+    'down as a tape, its maps no larger than that a side, which the `replay` of the engine draws, pictures ' +
+    "and times with no browser, and which is replayed on the page and held to the frame's objects)",
+  help: "the Rust engine's frame where the hero stands: pictures, frame times, draws, boot",
   options: {
     biome: {
       kind: 'choice',
@@ -50,10 +52,18 @@ export default {
     fixed: { kind: 'switch', help: 'with --motion, compare the original fixed draw chunks and dense object rows' },
     frames: { kind: 'number', usage: 'n', help: 'the frames timed a side (60 by default)' },
     foes: { kind: 'number', usage: 'n', help: 'foes stood before the hero (none by default; not in the village)' },
-    hour: { kind: 'number', usage: 'h', help: 'with --village, the hour it\'s lit for' },
-    turned: { kind: 'number', usage: 'deg', help: 'the camera turned as the Scene line of a report says (`turned 178°`)' },
-    zoom: { kind: 'number', usage: 'z', help: 'with --village, the camera\'s zoom from above (1.7: the furthest out)' },
-    village: { kind: 'switch', help: 'in the lobby\'s village instead' },
+    hour: { kind: 'number', usage: 'h', help: "with --village, the hour it's lit for" },
+    turned: {
+      kind: 'number',
+      usage: 'deg',
+      help: 'the camera turned as the Scene line of a report says (`turned 178°`)',
+    },
+    zoom: {
+      kind: 'number',
+      usage: 'z',
+      help: "with --village, the camera's zoom from above (1.7: the furthest out)",
+    },
+    village: { kind: 'switch', help: "in the lobby's village instead" },
     heroes: HEROES_OPTION,
     skylight: {
       kind: 'switch',
@@ -96,7 +106,7 @@ export default {
     },
     canary: {
       kind: 'switch',
-      help: 'with --capture, the tape written with the page\'s own records alone, as it was: its replay must fall short',
+      help: "with --capture, the tape written with the page's own records alone, as it was: its replay must fall short",
     },
     'detail-worker': {
       kind: 'switch',

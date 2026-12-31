@@ -171,7 +171,8 @@ function groundThrough(x: number, y: number): Vec2 | null {
   const eye = G.camera.getWorldPosition(new Vec3());
   const toward = new Vec3(x, y, 0.5).unproject(G.camera).sub(eye).normalize();
   if (toward.y > -1e-4) return null;
-  const over = (along: number): number => eye.y + toward.y * along - groundHeight(eye.x + toward.x * along, eye.z + toward.z * along);
+  const over = (along: number): number =>
+    eye.y + toward.y * along - groundHeight(eye.x + toward.x * along, eye.z + toward.z * along);
   let far = GROUND_STEP;
   while (far < GROUND_FAR && over(far) > 0) far += GROUND_STEP;
   if (far >= GROUND_FAR) return null;
@@ -270,7 +271,8 @@ function marked(shot: Shot, read: RuleRead, columns: number): Pictured {
   context.putImageData(shot.pixels, 0, 0);
   const mark = (blocks: number[], colour: string): void => {
     context.fillStyle = colour;
-    for (const block of blocks) context.fillRect((block % columns) * BLOCK, Math.floor(block / columns) * BLOCK, BLOCK, BLOCK);
+    for (const block of blocks)
+      context.fillRect((block % columns) * BLOCK, Math.floor(block / columns) * BLOCK, BLOCK, BLOCK);
   };
   mark(read.covered, 'rgba(255, 30, 30, 0.6)');
   mark(read.opened, 'rgba(40, 90, 255, 0.6)');
@@ -334,8 +336,15 @@ function inCottage(place: Vec2): boolean {
   });
 }
 
-/** A view's blocks read: of those a house covers, the cover left over ground he sees and gone over ground he doesn't. */
-function readBlocks(view: RuleView, played: Float32Array, whole: Float32Array, bare: Float32Array, columns: number): RuleRead {
+/** A view's blocks read: of those a house covers, the cover left over
+ * ground he sees and gone over ground he doesn't. */
+function readBlocks(
+  view: RuleView,
+  played: Float32Array,
+  whole: Float32Array,
+  bare: Float32Array,
+  columns: number
+): RuleRead {
   const rows = played.length / 3 / columns;
   const seen = { blocks: 0, left: 0, over: 0 };
   const unseen = { blocks: 0, opened: 0, over: 0, stands: 0 };
@@ -389,7 +398,11 @@ function readBlocks(view: RuleView, played: Float32Array, whole: Float32Array, b
     opened,
     coveredAt: placeOf(covered),
     openedAt: placeOf(opened),
-    seen: { blocks: seen.blocks, coverLeft: seen.left / Math.max(1, seen.blocks), blocksOver: seen.over / Math.max(1, seen.blocks) },
+    seen: {
+      blocks: seen.blocks,
+      coverLeft: seen.left / Math.max(1, seen.blocks),
+      blocksOver: seen.over / Math.max(1, seen.blocks),
+    },
     unseen: {
       blocks: unseen.blocks,
       opened: unseen.opened / Math.max(1, unseen.blocks),
@@ -526,21 +539,31 @@ export function judged(read: RuleRead): Checked {
   const { seen, unseen } = read;
   const roof = read.roof;
   const stood = roof
-    ? `, ${percent(read.stands)} standing; he or the camera is inside: of its roof alone ${percent(roof.coverLeft)} left `
-      + `(${percent(roof.blocksOver)} of ${roof.blocks} blocks still covered)`
+    ? `, ${percent(read.stands)} standing; he or the camera is inside: of its roof alone ${
+      percent(roof.coverLeft)
+    } left ` +
+      `(${percent(roof.blocksOver)} of ${roof.blocks} blocks still covered)`
     : '';
   const wall = read.doorWall;
   const atDoor = wall
     ? `; he stands before its door: of its front wall alone ${percent(wall.coverLeft)} left `
       + `(${percent(wall.blocksOver)} of ${wall.blocks} blocks still covered)`
     : '';
-  const line = `${read.view}: over ground he sees ${percent(seen.coverLeft)} of the cover left `
-    + `(${percent(seen.blocksOver)} of ${seen.blocks} blocks still covered); over ground he doesn't `
-    + `${percent(unseen.opened)} opened (${percent(unseen.blocksOver)} of ${unseen.blocks} blocks open${stood})${atDoor}`
-    + (read.strips ? `; its walls opened on ground past the room: ${read.strips.pixels} pixels` : '')
-    + (read.within.blocks ? `; over a cottage's own floor ${percent(read.within.opened)} opened (${read.within.blocks} blocks)` : '');
+  const line =
+    `${read.view}: over ground he sees ${percent(seen.coverLeft)} of the cover left ` +
+    `(${percent(seen.blocksOver)} of ${seen.blocks} blocks still covered); over ground he doesn't ` +
+    `${percent(unseen.opened)} opened (${percent(unseen.blocksOver)} of ${unseen.blocks} blocks open${stood})` +
+    `${atDoor}` +
+    (read.strips ? `; its walls opened on ground past the room: ${read.strips.pixels} pixels` : '') +
+    (read.within.blocks
+      ? `; over a cottage's own floor ${percent(read.within.opened)} opened (${read.within.blocks} blocks)`
+      : '');
   const wrong: string[] = [];
-  if (seen.blocks >= BLOCKS_LEAST && (seen.coverLeft > RUST.tune.houseLeft * COVER_FIRM + SEEN_COVER.overLeft || seen.blocksOver > SEEN_COVER.blocksOver)) {
+  if (
+    seen.blocks >= BLOCKS_LEAST &&
+    (seen.coverLeft > RUST.tune.houseLeft * COVER_FIRM + SEEN_COVER.overLeft ||
+      seen.blocksOver > SEEN_COVER.blocksOver)
+  ) {
     wrong.push(`ground he sees is still covered${read.coveredAt}`);
   }
   const enough = unseen.blocks >= BLOCKS_LEAST;
@@ -560,7 +583,9 @@ export function judged(read: RuleRead): Checked {
     wrong.push('he is outside a cottage and it is opened over its own floor');
   }
   if (read.strips && read.strips.pixels > STRIP_MOST) {
-    wrong.push(`its walls are opened on ground past the room he sees through it, ${read.strips.pixels} pixels${read.strips.at}`);
+    wrong.push(
+      `its walls are opened on ground past the room he sees through it, ${read.strips.pixels} pixels${read.strips.at}`
+    );
   }
   return wrong.length ? failed(`${line}: ${wrong.join(', ')}`) : passed(line);
 }
@@ -595,19 +620,22 @@ export async function houseRule(lab: Lab, only = ''): Promise<[Checked[], Pictur
   return [checks, moments];
 }
 
-/** the view the strips were played at, and the canary's: its walls read by their terrace's floor (`rust.wallsSeenIn` 0) */
+/** the view the strips were played at, and the canary's: its walls read by
+ * their terrace's floor (`rust.wallsSeenIn` 0) */
 export const STRIP_VIEW = 'at the door, seeing in, as played';
 
 /** the views `lab rustcheck` holds the rule from (all of them: `lab houserule`), and the one its canary reads */
 const CHECKED_VIEWS = ['the portico case, camera before the hall', 'the portico case, camera from the east',
   'the portico case, camera over the hall', 'the portico case, camera from the west', 'beside a cottage', STRIP_VIEW];
-// (not one before the hall's door: there its roof and front wall are read alone, and nothing else covers ground he sees)
+// (not one before the hall's door: there its roof and front wall are read
+// alone, and nothing else covers ground he sees)
 const CANARY_VIEW = 'terrace end, from the side';
 /** the share the canary leaves of a house over ground he sees, and the least of the cover it must then read left */
 const CANARY_LEFT = 0.85;
 const CANARY_LEAST = 0.6;
 
-/** `lab rustcheck`'s part: the portico case from four sides and a cottage held to the rules, and the canary, which must read ground he
+/** `lab rustcheck`'s part: the portico case from four sides and a cottage held to
+ * the rules, and the canary, which must read ground he
  *  sees as covered (most of each house left there, as a share too small leaves it). */
 export async function houseRuleHolds(lab: Lab): Promise<Checked> {
   const broken: string[] = [];
@@ -623,7 +651,10 @@ export async function houseRuleHolds(lab: Lab): Promise<Checked> {
   const { wingSeamHolds } = await import('./rustWingSeam');
   broken.push(...(await wingSeamHolds(lab)).problems);
   if (broken.length) return failed(`a house from above: ${broken.join('; ')}`);
-  return passed(`a house from above opens over ground he sees alone: the portico case from four sides, and a cottage (lab houserule: all)`);
+  return passed(
+    `a house from above opens over ground he sees alone: ` +
+    `the portico case from four sides, and a cottage (lab houserule: all)`
+  );
 }
 
 /** The rule's two canaries, each a fault planted that must be caught: a house left `CANARY_LEFT` over ground he
@@ -636,12 +667,18 @@ export async function houseRuleCanaries(lab: Lab): Promise<[string[], Pictured[]
   const left = RUST.tune.houseLeft;
   RUST.tune.houseLeft = CANARY_LEFT;
   try {
-    const [read, pictures] = await readView(lab, RULE_VIEWS.find((each) => each.name === CANARY_VIEW)!);
-    said.push(`with ${percent(CANARY_LEFT)} of a house left, ${percent(read.seen.coverLeft)} reads left over ground he sees `
-      + `(the least: ${percent(CANARY_LEAST)})`);
+    const [read, pictures] = await readView(lab, RULE_VIEWS.find(each => each.name === CANARY_VIEW)!);
+    said.push(
+      `with ${percent(CANARY_LEFT)} of a house left, ${percent(read.seen.coverLeft)} reads left over ground he sees ` +
+        `(the least: ${percent(CANARY_LEAST)})`
+    );
     if (read.seen.coverLeft < CANARY_LEAST) {
       moments.push(...pictures);
-      broken.push(`canary: with ${percent(CANARY_LEFT)} of a house left only ${percent(read.seen.coverLeft)} reads left over ground he sees`);
+      broken.push(
+        `canary: with ${percent(CANARY_LEFT)} of a house left only ${
+          percent(read.seen.coverLeft)
+        } reads left over ground he sees`
+      );
     }
   } finally {
     RUST.tune.houseLeft = left;

@@ -5,7 +5,15 @@ import { chessPrize } from '../../../src/chess/prize';
 import { PLAYERS, offDuty, type Villager } from '../../../src/chess/villagers';
 import { ChessGame, fromFen, squareAt, START_FEN } from '../../../src/chess/rules';
 import { useOf } from '../../../src/game/villageUses';
-import { BOARD, boardWorld, pieceOn, piecesMoving, chessTable, sideOf, showPosition } from '../../../src/world/chessTable';
+import {
+  BOARD,
+  boardWorld,
+  pieceOn,
+  piecesMoving,
+  chessTable,
+  sideOf,
+  showPosition,
+} from '../../../src/world/chessTable';
 import type { HandJoints } from '../../../src/entities/models/hands';
 import { chessMatch, ghostPlays, moveMatch, myRating, playGhost, resignMatch } from '../../../src/net/chessMatch';
 import { GHOST_LEVEL_IDS } from '../../../src/chess/ghost';
@@ -81,25 +89,32 @@ async function checkReturn(lab: Lab, name: string) {
   const carried = pieceOn(chessMatch()!.game.last!.to)!;
   let previousY = carried.position.y;
   let back = 0;
-  await lab.until(() => {
-    const now = wrist.getWorldPosition(new Vec3());
-    if (!carried.userData.moving && previousY - carried.position.y > 0.008) {
-      throw new Error(name + ' dropped the piece on the last frame');
-    }
-    previousY = carried.position.y;
-    if (!piecesMoving()) {
-      back++;
-      if (last.distanceTo(now) > 0.045) throw new Error(name + ' wrist jumped ' + last.distanceTo(now) + ' m at ' + back);
-    }
-    last.copy(now);
-    checkRestingHands(name, [h]);
-    for (const d of [...h.f, h.thumb]) {
-      const low = d.j[2].localToWorld(new Vec3(0, -d.len[2] + d.r * 0.45, 0)).y - d.r * h.vis.scale.x;
-      if (low < chessTable()!.top - 0.001) throw new Error(name + ' resting pad below table ' + (chessTable()!.top - low));
-    }
-    return !piecesMoving() && !reach.busy;
-  }, 240, 'Move never finished');
-  if (back < 20) throw new Error(`${name} hand was back ${back} frames after the piece landed, 20 at least expected`);
+  await lab.until(
+    () => {
+      const now = wrist.getWorldPosition(new Vec3());
+      if (!carried.userData.moving && previousY - carried.position.y > 0.008) {
+        throw new Error(name + ' dropped the piece on the last frame');
+      }
+      previousY = carried.position.y;
+      if (!piecesMoving()) {
+        back++;
+        if (last.distanceTo(now) > 0.045)
+          throw new Error(name + ' wrist jumped ' + last.distanceTo(now) + ' m at ' + back);
+      }
+      last.copy(now);
+      checkRestingHands(name, [h]);
+      for (const d of [...h.f, h.thumb]) {
+        const low = d.j[2].localToWorld(new Vec3(0, -d.len[2] + d.r * 0.45, 0)).y - d.r * h.vis.scale.x;
+        if (low < chessTable()!.top - 0.001)
+          throw new Error(name + ' resting pad below table ' + (chessTable()!.top - low));
+      }
+      return !piecesMoving() && !reach.busy;
+    },
+    240,
+    'Move never finished'
+  );
+  if (back < 20)
+    throw new Error(`${name} hand was back ${back} frames after the piece landed, 20 at least expected`);
   checkRestingHands(name, [reach.movingHand]);
 }
 
@@ -126,18 +141,28 @@ async function checkCastle(lab: Lab, id: Villager): Promise<Pictured> {
   let crossing: Pictured | undefined;
   for (let i = 0; i < 300; i++) {
     await lab.step(1);
-    if (king.userData.moving && rook.position.distanceTo(start) > 0.0001) throw new Error(id + ' moved both pieces at once');
+    if (king.userData.moving && rook.position.distanceTo(start) > 0.0001)
+      throw new Error(id + ' moved both pieces at once');
     if (Math.abs(rook.position.x - king.position.x) < BOARD.sq * 0.45) {
       const clearance = rook.position.y - king.position.y - crown;
-      if (clearance < 0.012 || !hand.holding) throw new Error(id + ' rook over king, clearance ' + clearance + ', held ' + hand.holding);
+      if (clearance < 0.012 || !hand.holding)
+        throw new Error(id + ' rook over king, clearance ' + clearance + ', held ' + hand.holding);
       if (Math.abs(rook.position.x - king.position.x) < BOARD.sq * 0.15) {
         crossing ??= await lab.screenNow('chess-' + id + '-castle');
       }
     }
     if (!piecesMoving() && !hand.busy) break;
   }
-  if (!crossing || piecesMoving() || hand.busy || pieceOn(end) !== king || pieceOn(inside) !== rook ||
-      pieceOn(corner) || pieceOn(sq('e')) || !document.querySelector('#chess .ch-said')?.textContent?.includes('castled')) {
+  if (
+    !crossing ||
+    piecesMoving() ||
+    hand.busy ||
+    pieceOn(end) !== king ||
+    pieceOn(inside) !== rook ||
+    pieceOn(corner) ||
+    pieceOn(sq('e')) ||
+    !document.querySelector('#chess .ch-said')?.textContent?.includes('castled')
+  ) {
     throw new Error(id + ' incomplete castle');
   }
   return crossing;
@@ -154,8 +179,9 @@ function checkKeeperFacing() {
 function checkGlow(on: boolean) {
   if (G.player.cls.id !== 'mage') return;
   const skin = G.player.model.hands!.L.skin.material as LitMaterial & { kitLooks: KitLooks };
-  if ((G.player.handLight!.intensity > 0) !== on) throw new Error('Wrong hand light');
-  if ((skin.emissive.g > 0) !== on || (skin.kitLooks.rim.value.g > 0) !== on) throw new Error('Expected mage glow ' + on);
+  if (G.player.handLight!.intensity > 0 !== on) throw new Error('Wrong hand light');
+  if (skin.emissive.g > 0 !== on || skin.kitLooks.rim.value.g > 0 !== on)
+    throw new Error('Expected mage glow ' + on);
 }
 
 async function checkCaptures(lab: Lab) {
@@ -220,15 +246,24 @@ async function winPrize(lab: Lab, id: Villager, opening?: () => Promise<void>) {
   if (opening) await opening();
   else await lab.step(3);
   const added = owned().filter(it => !before.some(old => old.id === it.id));
-  if (added.length !== 1 || added[0].rarity !== p.prize ||
-      before.some(it => it.rarity === p.prize && itemPower(it) > itemPower(added[0])) ||
-      !document.querySelector('#chess .ch-won:not(.hidden) .ch-won-item')) throw new Error('Wrong chess prize');
-  const item = added[0], popup = document.querySelector('#chess .ch-won')!;
-  if (popup.querySelector('.ch-won-name')?.textContent !== item.name ||
-      !popup.querySelector('.ch-won-what')?.textContent?.includes(rarityOf(item.rarity).name) ||
-      !popup.querySelector('.ch-won-what')?.textContent?.includes('Power ' + itemPower(item)) ||
-      !popup.querySelector('.ch-won-said')?.textContent?.includes(p.name)) throw new Error('Popup does not match the payout');
-  const cls = G.player.cls, ilvl = ilvlReached(G.profile);
+  if (
+    added.length !== 1 ||
+    added[0].rarity !== p.prize ||
+    before.some(it => it.rarity === p.prize && itemPower(it) > itemPower(added[0])) ||
+    !document.querySelector('#chess .ch-won:not(.hidden) .ch-won-item')
+  )
+    throw new Error('Wrong chess prize');
+  const item = added[0],
+    popup = document.querySelector('#chess .ch-won')!;
+  if (
+    popup.querySelector('.ch-won-name')?.textContent !== item.name ||
+    !popup.querySelector('.ch-won-what')?.textContent?.includes(rarityOf(item.rarity).name) ||
+    !popup.querySelector('.ch-won-what')?.textContent?.includes('Power ' + itemPower(item)) ||
+    !popup.querySelector('.ch-won-said')?.textContent?.includes(p.name)
+  )
+    throw new Error('Popup does not match the payout');
+  const cls = G.player.cls,
+    ilvl = ilvlReached(G.profile);
   // A higher-level trade in the stash must also be matched. Use a copy of the profile.
   const trade = makeItem({ cls, slot: 'chest', ilvl: ilvl + 40, rarity: p.prize, best: true });
   const copy = chessPrize({ ...G.profile, stash: [...G.profile.stash, trade] }, cls, p.prize);
@@ -312,11 +347,16 @@ function watchReply(lab: Lab, name: string, view: string): () => void {
       pos.copy(camera.position);
       rotation.copy(camera.quaternion);
       fov = camera.fov;
-    } else if (pos.distanceTo(camera.position) > 0.001 || Math.abs(rotation.dot(camera.quaternion)) < 0.999999 ||
-        Math.abs(fov - camera.fov) > 0.01) {
-      const turned = 2 * Math.acos(Math.min(1, Math.abs(rotation.dot(camera.quaternion)))) * 180 / Math.PI;
-      throw new Error(`${name} moved the camera in ${view} by ${(pos.distanceTo(camera.position) * 1000).toFixed(1)} mm, `
-        + `${turned.toFixed(2)} degrees and ${(camera.fov - fov).toFixed(2)} of its view's angle in frame ${frames}`);
+    } else if (
+      pos.distanceTo(camera.position) > 0.001 ||
+      Math.abs(rotation.dot(camera.quaternion)) < 0.999999 ||
+      Math.abs(fov - camera.fov) > 0.01
+    ) {
+      const turned = (2 * Math.acos(Math.min(1, Math.abs(rotation.dot(camera.quaternion)))) * 180) / Math.PI;
+      throw new Error(
+        `${name} moved the camera in ${view} by ${(pos.distanceTo(camera.position) * 1000).toFixed(1)} mm, ` +
+          `${turned.toFixed(2)} degrees and ${(camera.fov - fov).toFixed(2)} of its view's angle in frame ${frames}`
+      );
     }
   };
   lab.beforeFrame.push(check);
@@ -327,6 +367,7 @@ function watchReply(lab: Lab, name: string, view: string): () => void {
   };
 }
 
+/** Build the steps to reach a villager’s chess game through conversation. */
 export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' = 'talk'): Omit<Steps, 'order'> {
   let shots: Pictured[] = [];
   const problems: string[] = [];
@@ -336,7 +377,9 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
   let finishReply: () => void;
   let start: [number, number, number];
   function answer(text: string) {
-    const button = [...document.querySelectorAll<HTMLButtonElement>('#talk .tk-reply')].find(b => b.textContent?.includes(text));
+    const button = [...document.querySelectorAll<HTMLButtonElement>('#talk .tk-reply')].find(b =>
+      b.textContent?.includes(text)
+    );
     if (!button) throw new Error('Missing chess reply ' + text);
     button.click();
   }
@@ -346,7 +389,8 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
       if (victory || (id === 'bertram' && !direct)) await lab.reduceMotion(false);
       await goInto(lab, p.home);
       const board = villageObject(p.home === 'tavern' ? 'chessTable' : p.home + 'Chess')!;
-      if (!board || !pieceOn(squareAt('e2')) || (chessSkin()?.owner ?? 'bertram') !== id) throw new Error('Board missing before game');
+      if (!board || !pieceOn(squareAt('e2')) || (chessSkin()?.owner ?? 'bertram') !== id)
+        throw new Error('Board missing before game');
       let approachRoute: [number, number][] | undefined;
       if (direct) {
         await standAt(lab, ...board.stand, Math.PI);
@@ -360,7 +404,11 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
           if (!G.player.sitting.ask()) throw new Error('Chair did not accept Sit');
           const { slide, rail } = seat.entry!;
           const approach = G.player.sitting;
-          await lab.until(() => slide!.position.z < -0.105 || (!approach.asking && !approach.under), 400, 'Chair never drawn out');
+          await lab.until(
+            () => slide!.position.z < -0.105 || (!approach.asking && !approach.under),
+            400,
+            'Chair never drawn out'
+          );
           if (!approach.under) {
             const { x, z } = G.player.pos, entry = seat.entry!;
             const route = walks.walkPath(x, z, entry.x, entry.z, G.player.radius);
@@ -382,7 +430,8 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
           const here = G.camera.position.clone().sub(boardWorld()), near = sideOf(side);
           if (here.x * near.x + here.z * near.z < 0.1) throw new Error('Picker across from occupied chair ' + side);
           // The swan's head rises well above the carved horse's picking cylinder.
-          if (id === 'hollis' && !(chessTable()!.heights.n >= 0.076)) throw new Error('Glass knight head outside pick height');
+          if (id === 'hollis' && !(chessTable()!.heights.n >= 0.076))
+            throw new Error('Glass knight head outside pick height');
         }
         const names = [...document.querySelectorAll<HTMLElement>('#chess .ch-name')];
         if (document.querySelector('#chess .ch-reward')?.textContent !== 'Win ' + rarityOf(p.prize).name + ' gear') {
@@ -412,7 +461,8 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         if (id === 'bertram') (G.profile.talk ??= {}).keeper = { visits: 1, heard: ['start'], next: { resign: 1 } };
         openTalk(p.speaker);
         answer('Chess');
-        if (document.querySelector('#talk')!.textContent?.includes('Meet at the tavern')) throw new Error('Away game offered');
+        if (document.querySelector('#talk')!.textContent?.includes('Meet at the tavern'))
+          throw new Error('Away game offered');
         if (!document.querySelector('#talk')!.textContent?.includes('Win ' + rarityOf(p.prize).name + ' gear')) {
           throw new Error('Missing prize in conversation with ' + p.name);
         }
@@ -447,7 +497,8 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         throw new Error(p.name + ' has the wrong seat, board or strength');
       }
       await lab.until(() => G.player.sitting.sat, 150, 'Could not sit opposite ' + p.name);
-      if (m.me !== side || G.player.sitting.seat !== chessTable()?.seats[side] || !G.player.sitting.guided) throw new Error('Wrong chair');
+      if (m.me !== side || G.player.sitting.seat !== chessTable()?.seats[side] || !G.player.sitting.guided)
+        throw new Error('Wrong chair');
       if (id === 'bertram') checkKeeperFacing();
       checkRestingHands(p.name, hands);
       if (victory) {
@@ -521,7 +572,8 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
       if (!(lift > 0 && lift < 0.008)) throw new Error(p.name + ' first frame after grip lifted ' + lift + ' m');
       await lab.step(13);
       if (carried.position.y < baseY + 0.03) throw new Error(p.name + ' never lifted the piece clear');
-      if (!hand.holding || hand.bend > 0.41 || hand.distance > 0.032) throw new Error(p.name + ' grip in motion: ' + hand.distance);
+      if (!hand.holding || hand.bend > 0.41 || hand.distance > 0.032)
+        throw new Error(p.name + ' grip in motion: ' + hand.distance);
       // The hand is followed home at once: it takes 46 frames, and `lab ui` reads more than that of a state before
       // it closes it. Board starts are pictured with both hands at rest, dialogue starts mid-carry too.
       if (!direct) shots.push(await lab.screenNow('chess-' + id + '-carry'));
@@ -544,7 +596,11 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         document.querySelector<HTMLElement>('#chess .ch-close')!.click();
         expectLine('goodbye');
         document.querySelector<HTMLElement>('#chess .ch-x')!.click();
-        await lab.until(() => !visiting() && !G.player.sitting.under && !piecesMoving(), 2000, p.name + ' never got back');
+        await lab.until(
+          () => !visiting() && !G.player.sitting.under && !piecesMoving(),
+          2000,
+          p.name + ' never got back'
+        );
         await goOut(lab);
         await standAt(lab, ...start);
         return;
@@ -555,7 +611,8 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
           document.querySelector<HTMLElement>(`#chess [data-view="${view}"]`)!.click();
           for (let i = 0; i < frames; i++) {
             await lab.step(1);
-            if (!G.player.obj.visible || isViewModelActive(G.player.model)) throw new Error('Body vanished going to ' + view);
+            if (!G.player.obj.visible || isViewModelActive(G.player.model))
+              throw new Error('Body vanished going to ' + view);
           }
         }
         document.querySelector<HTMLElement>('#chess [data-view="seat"]')!.click();
@@ -595,8 +652,13 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
           const old = chessMatch()!;
           if (old.phase !== 'over' || old.game.ending?.winner !== 'b') throw new Error('Expected a loss');
           resign.click();
-          await lab.until(() => chessMatch()?.phase === 'playing' && chessMatch()?.id !== old.id && !piecesMoving(), 480, 'Rematch failed');
-          if (chessMatch()?.visitor?.id !== id || chessMatch()?.game.moves.length || !G.player.sitting.sat) throw new Error('Wrong rematch');
+          await lab.until(
+            () => chessMatch()?.phase === 'playing' && chessMatch()?.id !== old.id && !piecesMoving(),
+            480,
+            'Rematch failed'
+          );
+          if (chessMatch()?.visitor?.id !== id || chessMatch()?.game.moves.length || !G.player.sitting.sat)
+            throw new Error('Wrong rematch');
           checkKeeperFacing();
         };
         await again();
@@ -619,12 +681,15 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
             G.player.sitting.seat !== chessTable()?.seats[side]) throw new Error('Lost seat or results after reset');
         const at = G.player.pos.clone();
         await lab.step(95, () => ({ keys: ['s'] }));
-        if (chessMatch() || G.player.idle || at.distanceTo(G.player.pos) < 0.03) throw new Error('Could not walk away after game');
+        if (chessMatch() || G.player.idle || at.distanceTo(G.player.pos) < 0.03)
+          throw new Error('Could not walk away after game');
       } else {
         document.querySelector<HTMLElement>('#chess .ch-close')!.click();
         await lab.step(6);
-        if (!chessOpen() || chessMatch() || !document.querySelector('#chess .ch-card')) throw new Error('Leave skipped setup');
-        if (!offDuty(id) || !G.player.sitting.sat || !piecesMoving()) throw new Error('Lost seat or skipped return or board reset');
+        if (!chessOpen() || chessMatch() || !document.querySelector('#chess .ch-card'))
+          throw new Error('Leave skipped setup');
+        if (!offDuty(id) || !G.player.sitting.sat || !piecesMoving())
+          throw new Error('Lost seat or skipped return or board reset');
         document.querySelector<HTMLElement>('#chess .ch-x')!.click();
         const speaker = id === 'hollis' ? 'scholar' : id;
         for (let i = 0; i < 60 && !addressing(speaker); i++) await realWait(20);
@@ -638,14 +703,22 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
           if (!chessOpen()) throw new Error('E failed while ' + p.name + ' walked back');
           if (id === 'bertram') {
             document.querySelector<HTMLElement>('#chess [data-mode="four"]')!.click();
-            await lab.until(() => !!document.querySelector('#chess .ch-card:not(:disabled)'), 100, 'Four-player seats still blocked');
+            await lab.until(
+              () => !!document.querySelector('#chess .ch-card:not(:disabled)'),
+              100,
+              'Four-player seats still blocked'
+            );
             if (!visiting()?.returning) throw new Error('Waited for the entire walk');
           }
           document.querySelector<HTMLElement>('#chess .ch-x')!.click();
         }
       }
       expectLine('goodbye');
-      await lab.until(() => !visiting() && !G.player.sitting.under && !piecesMoving(), 2000, p.name + ' never got back');
+      await lab.until(
+        () => !visiting() && !G.player.sitting.under && !piecesMoving(),
+        2000,
+        p.name + ' never got back'
+      );
       if (offDuty(id) || visiting() || chessMatch()) throw new Error(p.name + ' did not return to work');
       checkGlow(true);
       if (id === 'bertram' && direct) await checkCaptures(lab);
@@ -654,13 +727,29 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
     },
     pictures: async () => shots,
     closed: () => ({ lines: [], problems }),
-    check: (canary, lab) => screenShown('chess', victory ? {
-      named: p.name + ' prize', root: '#chess', box: '#chess .ch-won',
-      controls: '#chess .ch-won-ok', least: 1, also: ['#chess .ch-won-item', '#chess .ch-won-what'],
-    } : {
-      named: p.name + ' playing chess', root: '#chess', box: '#chess .ch-box',
-      controls: '#chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view, #chess .btn', least: 5, also: ['#chess .ch-them', '#chess .ch-us'],
-    }, canary, lab),
+    check: (canary, lab) =>
+      screenShown(
+        'chess',
+        victory
+          ? {
+              named: p.name + ' prize',
+              root: '#chess',
+              box: '#chess .ch-won',
+              controls: '#chess .ch-won-ok',
+              least: 1,
+              also: ['#chess .ch-won-item', '#chess .ch-won-what'],
+            }
+          : {
+              named: p.name + ' playing chess',
+              root: '#chess',
+              box: '#chess .ch-box',
+              controls: '#chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view, #chess .btn',
+              least: 5,
+              also: ['#chess .ch-them', '#chess .ch-us'],
+            },
+        canary,
+        lab
+      ),
     canary: caught(SCREEN_CANARY),
   };
 }
@@ -713,10 +802,12 @@ async function cameraViews(lab: Lab, pictures: Pictured[]): Promise<void> {
   if (!film) pictures.push(await lab.screenNow('chess-side-zoom'));
   const start = G.camera.position.clone(), hero = G.player.pos.clone();
   await advance(3, ['6']);
-  if (!view('free').classList.contains('on') || start.distanceTo(G.camera.position) > 0.01) throw new Error('Free entry jumped');
+  if (!view('free').classList.contains('on') || start.distanceTo(G.camera.position) > 0.01)
+    throw new Error('Free entry jumped');
   await advance(24, ['d', 's', 'space']);
   const high = G.camera.position.clone();
-  if (high.y - start.y < 0.1 || Math.hypot(high.x - start.x, high.z - start.z) < 0.16) throw new Error('Free did not move');
+  if (high.y - start.y < 0.1 || Math.hypot(high.x - start.x, high.z - start.z) < 0.16)
+    throw new Error('Free did not move');
   drag(55, 12);
   await advance(33);
   await advance(12, ['a', 'w', 'controlleft']);
@@ -732,6 +823,7 @@ async function cameraViews(lab: Lab, pictures: Pictured[]): Promise<void> {
   await lab.reduceMotion(true);
 }
 
+/** Prepare home chess with an optional opponent picker. */
 export function homeGame(picker = false): Omit<Steps, 'order'> {
   let before = 0;
   let reaches: Pictured[] = [];
@@ -749,15 +841,19 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
       // (looked up at each click: the picker is made anew as the panel is drawn again, and the old one's do nothing)
       const stopsNow = () => document.querySelectorAll<HTMLElement>('#chess .ch-stop');
       if (stopsNow().length !== 4) throw new Error('Missing Wisp levels');
-      if (!document.querySelector('#chess .ch-card')?.textContent?.includes('Invite a friend')) throw new Error('Missing home invitation');
+      if (!document.querySelector('#chess .ch-card')?.textContent?.includes('Invite a friend'))
+        throw new Error('Missing home invitation');
       const colours = new Set<string>();
       if (picker) await lab.reduceMotion(false);
       for (const [i, score] of [500, 900, 1300, 1800].entries()) {
         stopsNow()[i].click();
         colours.add(document.querySelector<HTMLInputElement>('#chess .pill')!.dataset.colour!);
         if (picker) await lab.step(12);
-        if (!stopsNow()[i].textContent?.includes(String(score)) ||
-            !document.querySelector('#chess .ch-ghost-what')?.textContent?.includes('Est. ' + score)) throw new Error('Missing Wisp score ' + score);
+        if (
+          !stopsNow()[i].textContent?.includes(String(score)) ||
+          !document.querySelector('#chess .ch-ghost-what')?.textContent?.includes('Est. ' + score)
+        )
+          throw new Error('Missing Wisp score ' + score);
       }
       if (colours.size !== 4) throw new Error('Wisp difficulty colours missing');
       stopsNow()[1].click();
@@ -805,8 +901,10 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
         for (let j = 0; j < 12; j++) await frame();
         const lifted = wispHand();
         const target = pieceOn(game.game.last!.to);
-        if (!lifted || !target?.userData.moving || target.position.y < BOARD.thick + .025) throw new Error('Missing Wisp lift');
-        if (!document.querySelector('#chess .ch-view.on[data-view="seat"]')) problems.push('Practice changed camera');
+        if (!lifted || !target?.userData.moving || target.position.y < BOARD.thick + 0.025)
+          throw new Error('Missing Wisp lift');
+        if (!document.querySelector('#chess .ch-view.on[data-view="seat"]'))
+          problems.push('Practice changed camera');
         checkWisp(lifted, lines, problems);
         if (target.userData.piece.k === 'p') {
           // The pawn head is a 7.8 mm sphere. Check both opposing pads,
@@ -846,19 +944,32 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
       const resign = document.querySelector<HTMLElement>('#chess .ch-b2')!;
       resign.click();
       resign.click();
-      if (myRating().rating !== before || chessMatch()?.settled !== '') throw new Error('Practice settled as rated or paid');
+      if (myRating().rating !== before || chessMatch()?.settled !== '')
+        throw new Error('Practice settled as rated or paid');
       document.querySelector<HTMLElement>('#chess .ch-close')!.click();
       await lab.step(150);
-      if (!chessOpen() || !G.player.sitting.sat || !document.querySelector('#chess .ch-ghost')) throw new Error('Practice lost seated setup');
+      if (!chessOpen() || !G.player.sitting.sat || !document.querySelector('#chess .ch-ghost'))
+        throw new Error('Practice lost seated setup');
       document.querySelector<HTMLElement>('#chess .ch-x')!.click();
       await lab.until(() => !G.player.sitting.under, 300, 'Still seated');
       await goOut(lab);
     },
-    check: (canary, lab) => screenShown('chess', {
-      named: 'Wisp practice', root: '#chess', box: '#chess .ch-box',
-      controls: picker ? '#chess .ch-stop, #chess .ch-ghost-play, #chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view' : '#chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view, #chess .btn',
-      least: picker ? 8 : 5, also: picker ? ['#chess .ch-level'] : ['#chess .ch-them', '#chess .ch-us'],
-    }, canary, lab),
+    check: (canary, lab) =>
+      screenShown(
+        'chess',
+        {
+          named: 'Wisp practice',
+          root: '#chess',
+          box: '#chess .ch-box',
+          controls: picker
+            ? '#chess .ch-stop, #chess .ch-ghost-play, #chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view'
+            : '#chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view, #chess .btn',
+          least: picker ? 8 : 5,
+          also: picker ? ['#chess .ch-level'] : ['#chess .ch-them', '#chess .ch-us'],
+        },
+        canary,
+        lab
+      ),
     canary: caught(SCREEN_CANARY),
   };
 }

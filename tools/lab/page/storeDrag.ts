@@ -5,6 +5,7 @@ import * as menus from '../../../src/ui/menus';
 import { showPanels, panelsBack } from './lobbyPanels';
 import { boxOf, seenOf, type Clip, type Lab, type PagePoint } from './lab';
 
+/** Storage grid involved in a drag at the chest. */
 export type StoreName = 'inventory' | 'stash';
 /** a grid as drawn: each cell's item id, or null (empty) */
 export type Grid = (string | null)[];

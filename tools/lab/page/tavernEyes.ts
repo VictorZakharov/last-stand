@@ -37,6 +37,7 @@ export interface EyesCase {
  *  and its nearest point past the near plane (m: under 0, the camera inside it). */
 export interface Seen { shown: boolean; drawn: boolean; inView: boolean; clear: number; x: number; y: number }
 
+/** Check an object from the tavern’s first-person camera. */
 export function seenBy(thing: Node, camera: PerspectiveCamera, radius: number): Seen {
   let shown = true;
   for (let o: Node | null = thing; o; o = o.parent) shown &&= o.visible;
@@ -64,7 +65,8 @@ export async function throughTheEyes(lab: Lab, c: EyesCase, lines: string[], pro
   if (viewMode() !== 'first') problems.push('the view never came through the eyes');
   // (looking at the keeper over his bar, as a player who's come up to it does: the view turned his way, and round if
   // the camera's heading came out the other way)
-  // (at where he serves from, not where he stands now: off clearing a mug a sat hero set down along the bar, the view was
+  // (at where he serves from, not where he stands now: off clearing a mug
+  // a sat hero set down along the bar, the view was
   // turned 35 degrees off the bar where he'd slide the beer)
   const keeperAt = new Vec3(c.keeper.at[0], 0, c.keeper.at[1]);
   const looksAtHim = () => {

@@ -84,7 +84,8 @@ export async function mouseBack(lab: Lab): Promise<void> {
   if (!document.body.classList.contains('touch')) return;
   for (const at of MOUSE_BACK) await lab.mouseTo({ x: innerWidth * at.x, y: innerHeight * at.y });
   await lab.step(TOUCH_FRAMES);
-  if (document.body.classList.contains('touch')) throw new Error('lab: ui: the mouse moved left the page in touch mode');
+  if (document.body.classList.contains('touch'))
+    throw new Error('lab: ui: the mouse moved left the page in touch mode');
 }
 
 /** `selector`'s element's box, or null when it shows nothing. */

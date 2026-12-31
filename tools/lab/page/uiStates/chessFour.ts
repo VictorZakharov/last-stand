@@ -23,11 +23,13 @@ import { asked, caught, type Steps } from '../uiKit';
 const wall = { name: 'Wall nook', what: 'treat the wall nook as four clear seats' };
 const preview = { name: 'preview', what: 'leave the duel set on the table until the lobby opens' };
 const shots: Pictured[] = [], lines: string[] = [], problems: string[] = [];
+/** Activate the selected chess control. */
 export function click(selector: string) {
   const button = document.querySelector<HTMLElement>('#chess ' + selector);
   if (!button) throw new Error('Missing chess control ' + selector);
   button.click();
 }
+/** Send a pointer event at a position on the cross board. */
 export function point(type: string, rank: number, height = 0) {
   pointAt(type, home(0, 4, rank), height);
 }
@@ -86,12 +88,33 @@ const STATE: Steps = {
         if (innerWidth <= innerHeight) return;
         const pointAt = (x: number, y: number, z: number) => chessTable()!.board.localToWorld(new Vec3(x, y, z));
         const camera = G.camera;
-        const previous = { pos: camera.position.clone(), look: camera.getWorldDirection(new Vec3()).add(camera.position), fov: camera.fov };
-        stageCamera({ pos: pointAt(.302, .155, .37), look: pointAt(.181, .021, cross ? .198 : .166), fov: 36, near: .03 }, true);
+        const previous = {
+          pos: camera.position.clone(),
+          look: camera.getWorldDirection(new Vec3()).add(camera.position),
+          fov: camera.fov,
+        };
+        stageCamera(
+          {
+            pos: pointAt(0.302, 0.155, 0.37),
+            look: pointAt(0.181, 0.021, cross ? 0.198 : 0.166),
+            fov: 36,
+            near: 0.03,
+          },
+          true
+        );
         try {
           await lab.step(2);
-          shots.push(await lab.screenNow(room + (cross ? '-corner' : '-duel-corner'), [], { x: 0, y: 0, width: Math.round(innerWidth * .74), height: innerHeight }));
-        } finally { stageCamera(previous, true); }
+          shots.push(
+            await lab.screenNow(room + (cross ? '-corner' : '-duel-corner'), [], {
+              x: 0,
+              y: 0,
+              width: Math.round(innerWidth * 0.74),
+              height: innerHeight,
+            })
+          );
+        } finally {
+          stageCamera(previous, true);
+        }
         await lab.step(3);
       };
       await corner(false);
@@ -168,7 +191,8 @@ const STATE: Steps = {
       await lab.step(65);
       const level = room === 'home' ? 'revenant' : 'wraith';
       const slider = document.querySelector<HTMLInputElement>('#chess .ch-level input');
-      if (!slider || document.querySelector('#chess .ch-ghost-play')) throw new Error('Missing lobby difficulty or extra Play');
+      if (!slider || document.querySelector('#chess .ch-ghost-play'))
+        throw new Error('Missing lobby difficulty or extra Play');
       click('.ch-stop[data-at="0"]');
       if (fourMatch()?.level !== 'wisp') throw new Error('Easy stop did not select Easy');
       slider.value = room === 'home' ? '3' : '2';
@@ -181,7 +205,8 @@ const STATE: Steps = {
       await lab.step(65);
       const t = fourMatch();
       if (t?.phase !== 'play' || t.game.teams !== (room === 'home')) throw new Error('Wrong mode in ' + room);
-      if (t.level !== level || document.querySelector('#chess .ch-level')) throw new Error('Changeable or wrong difficulty in play');
+      if (t.level !== level || document.querySelector('#chess .ch-level'))
+        throw new Error('Changeable or wrong difficulty in play');
       lines.push(room + ' · locked Wisp level ' + level);
       click('.ch-eye');
       await lab.step(5);
@@ -240,7 +265,10 @@ const STATE: Steps = {
         // screen reads. Keep the first visible frame separate from the carry.
         const now = window.__labClock.realNow;
         let begin = 0;
-        const before = () => { begin = now(); return {}; };
+        const before = () => {
+          begin = now();
+          return {};
+        };
         await lab.until(() => t.game.ply === ply && !!hand(), 126, 'Missing Wisp hand on ply ' + ply, before);
         const first = now() - begin;
         const elapsed = () => now() - begin;
@@ -269,8 +297,13 @@ const STATE: Steps = {
       const popup = () => document.querySelector('#chess .ch-won:not(.hidden)');
       const checkResult = async (title: string, message: string) => {
         await lab.until(() => !!popup(), 82, 'Missing ' + title);
-        if (movingSide(g) != null || popup()?.querySelector('.ch-won-title')?.textContent !== title ||
-            !popup()?.textContent?.includes(message) || popup()?.querySelector('.ch-won-item')) throw new Error('Wrong result ' + popup()?.textContent);
+        if (
+          movingSide(g) != null ||
+          popup()?.querySelector('.ch-won-title')?.textContent !== title ||
+          !popup()?.textContent?.includes(message) ||
+          popup()?.querySelector('.ch-won-item')
+        )
+          throw new Error('Wrong result ' + popup()?.textContent);
         await lab.step(6);
         shots.push(await lab.screen('four-' + title.toLowerCase()));
         click('.ch-won-ok');
@@ -290,7 +323,10 @@ const STATE: Steps = {
       const play = sfx.chessOut;
       let cues = 0;
       try {
-        sfx.chessOut = () => { cues++; play(); };
+        sfx.chessOut = () => {
+          cues++;
+          play();
+        };
         const first = mate(0, 1);
         moveFour(first.from, first.to);
         if (g.teams) {
@@ -323,7 +359,8 @@ const STATE: Steps = {
       await lab.step(70);
       if (!G.player.sitting.sat || G.player.sitting.seat !== chair) problems.push('Lost chair in ' + room);
       if (fourMatch() || !chessTable()?.board.visible) problems.push('Duel set did not return');
-      if (!document.querySelector('#chess:not(.hidden) .ch-modes:not(.hidden)')) problems.push('Leave skipped mode selection');
+      if (!document.querySelector('#chess:not(.hidden) .ch-modes:not(.hidden)'))
+        problems.push('Leave skipped mode selection');
       if (room === 'home') break;
       click('[data-mode="four"]');
       await lab.step(4);

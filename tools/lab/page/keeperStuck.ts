@@ -48,10 +48,16 @@ export async function stuckRuns(tv: TavernKeeper, run: Stepper, roomOf: () => No
     document.querySelector<HTMLButtonElement>('#talk:not(.hidden) .tk-close')?.click();
     // (and every mug cleared first: one left about from the checks before broke his hop off at once, a job of its own,
     // and he went on to his next task behind the bar, round 8)
-    for (let f = 0; f < WALL_FROM_IN && (tv.mugs.left().length || CLEARING.has(tv.doing().job)); f++) await run(1, () => ({}));
+    for (let f = 0; f < WALL_FROM_IN && (tv.mugs.left().length || CLEARING.has(tv.doing().job)); f++)
+      await run(1, () => ({}));
     tv.hop(WALL_FROM);
     for (let f = 0; f < WALL_FROM_IN && tv.doing().step !== 'hop wait'; f++) await run(1, () => ({}));
-    if (tv.doing().step !== 'hop wait') problems.push(`in his way: he never came out before the bar for the canary's wall (${tv.doing().job}: ${tv.doing().step}; ${tv.doing().where})`);
+    if (tv.doing().step !== 'hop wait')
+      problems.push(
+        `in his way: he never came out before the bar for the canary's wall (${tv.doing().job}: ${tv.doing().step}; ${
+          tv.doing().where
+        })`
+      );
   }
   KEEPER_STUCK.wall = wall;
   try {
@@ -79,12 +85,18 @@ export async function stuckRuns(tv: TavernKeeper, run: Stepper, roomOf: () => No
           goalWas = goalNow;
           best = Infinity;
           still = 0;
-          walks.push(`${(f / RATE).toFixed(1)} s ${d.job}: ${d.step}${d.goal ? ` to ${d.goal.map((v) => v.toFixed(2)).join(', ')}` : ''}`);
+          walks.push(
+            `${(f / RATE).toFixed(1)} s ${d.job}: ${d.step}` +
+            `${d.goal ? ` to ${d.goal.map(v => v.toFixed(2)).join(', ')}` : ''}`
+          );
         }
         if (d.goal) {
           // (along his way, as his own watch reads it: round the bar's end it leads away from where it ends a while)
           const left = d.wayLeft;
-          if (left < best - 0.1 || left < 0.1) { best = Math.min(best, left); still = 0; } else still++;
+          if (left < best - 0.1 || left < 0.1) {
+            best = Math.min(best, left);
+            still = 0;
+          } else still++;
         } else still = 0;
         if (f % TRAIL_EVERY === 0) {
           const at = tv.keeper()?.root.position;
@@ -94,7 +106,11 @@ export async function stuckRuns(tv: TavernKeeper, run: Stepper, roomOf: () => No
         }
         if (still > longest) {
           longest = still;
-          longestAt = `${park.name}: ${d.job}: ${d.step}, ${d.where}; his last ${TRAIL_MOST * TRAIL_EVERY / RATE} s: ${trail.join(' | ')}`;
+          longestAt = `${park.name}: ${d.job}: ${d.step}, ${d.where}; his last ${
+            (TRAIL_MOST * TRAIL_EVERY) / RATE
+          } s: ${
+            trail.join(' | ')
+          }`;
         }
       }
     }
@@ -102,13 +118,31 @@ export async function stuckRuns(tv: TavernKeeper, run: Stepper, roomOf: () => No
     KEEPER_STUCK.wall = false;
   }
   const resets = KEEPER_STUCK.resets - resetsWere;
-  lines.push(`in his way: a hero in his way (${parks.length} places${wall ? ', the canary\'s wall' : ''}): the longest he got no nearer on a walk ${(longest / RATE).toFixed(1)} s (${longestAt}), put back at his stand ${resets} times${resets ? ` (the last: ${KEEPER_STUCK.lastReset})` : ''}`);
+  lines.push(
+    `in his way: a hero in his way (${parks.length} places${
+      wall ? ", the canary's wall" : ''
+    }): the longest he got no nearer on a walk ${
+      (longest / RATE).toFixed(1)
+    } s (${
+      longestAt
+    }), put back at his stand ${
+      resets
+    } times${
+      resets ? ` (the last: ${KEEPER_STUCK.lastReset})` : ''
+    }`
+  );
   if (wall) lines.push(`in his way: with the canary's wall his walks were: ${walks.slice(-8).join('; ')}`);
-  if (longest / RATE > STILL_MOST) problems.push(`in his way: he was stuck: no nearer on a walk for ${(longest / RATE).toFixed(1)} s (${longestAt})`);
+  if (longest / RATE > STILL_MOST)
+    problems.push(
+      `in his way: he was stuck: no nearer on a walk for ${(longest / RATE).toFixed(1)} s (${longestAt})`
+    );
   if (resets) problems.push(`in his way: he was put back at his stand ${resets} times (${KEEPER_STUCK.lastReset})`);
   // (put back, every mug still counted and none in the air: the room left as it should be)
   const counts = tv.mugs.counts();
-  if (counts.total !== MUG_COUNT) problems.push(`in his way: after his walks with a hero in his way, ${counts.total} of ${MUG_COUNT} mugs counted`);
+  if (counts.total !== MUG_COUNT)
+    problems.push(
+      `in his way: after his walks with a hero in his way, ${counts.total} of ${MUG_COUNT} mugs counted`
+    );
   forget();
   return { lines, problems };
 }

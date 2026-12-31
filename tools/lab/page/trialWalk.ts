@@ -1,5 +1,6 @@
 // `lab trialfight`'s walk measure: a guardian (a Stone Sentinel, the Deepstone Guardian) walking at a hero standing far
-// across the island (kept there: moved each frame, the world pushed him back and the foe reached him and stood), its ankles read frame by frame as its model poses them (`models/deepstone.ts`, the leg IK planting its feet). Two
+// across the island (kept there: moved each frame, the world pushed him back and the foe reached him and stood),
+// its ankles read frame by frame as its model poses them (`models/deepstone.ts`, the leg IK planting its feet). Two
 // numbers judge it: how far a planted foot slides in a frame (a foot that skates), and an ankle's largest move in a
 // frame against the body's (a foot that jumps: the old walk snapped its cycle to sixths and lurched its pace, from
 // play "glitching"). Its canary brings the snapping back (`GUARDIAN_WALK.snap`), which must be caught. A frame its
@@ -94,7 +95,8 @@ const keptWhole = (hold?: () => void) => () => {
 export async function readWalk(lab: Lab, foe: Enemy, goal: Vec3, stand: (at: [number, number]) => Promise<void>,
   hold?: () => void, pictureAs?: string): Promise<WalkRead> {
   let pictured: Pictured | undefined;
-  /** its hips close up from either side (the views turn by the hero's facing, and he faces it: his front and back are its sides) */
+  /** its hips close up from either side (the views turn by the hero's facing,
+   * and he faces it: his front and back are its sides) */
   const picture = (note: string): Pictured => lab.picture(pictureAs!, ['front', 'back'], [note],
     { at: worldOf(foe, 'thighL').lerp(worldOf(foe, 'thighR'), 0.5), distance: HIPS_SHOT * foe.model.root.scale.x });
   await stand([goal.x, goal.z]);
@@ -132,10 +134,19 @@ export async function readWalk(lab: Lab, foe: Enemy, goal: Vec3, stand: (at: [nu
     clip.tasset = Math.max(clip.tasset, through.tasset);
     if (Math.max(through.tabard, through.tasset) > CLIP_MOST) clip.frames++;
   }
-  if (pictureAs && !pictured) pictured = picture('the last frame of its walk: its legs clear of its tabards and tassets');
+  if (pictureAs && !pictured)
+    pictured = picture('the last frame of its walk: its legs clear of its tabards and tassets');
   const knee = Math.max(0, ...knees);
   const left = Math.hypot(G.player.pos.x - foe.pos.x, G.player.pos.z - foe.pos.z);
-  return { ...judgedWalk(ankles, bodies, seen, walking), knee, clip, pictured, doing: [...doing].join(', '), began, left };
+  return {
+    ...judgedWalk(ankles, bodies, seen, walking),
+    knee,
+    clip,
+    pictured,
+    doing: [...doing].join(', '),
+    began,
+    left,
+  };
 }
 
 /** How far forward of straight down a thigh points, along the foe's facing (degrees). */
@@ -188,19 +199,30 @@ export function walkLine(who: string, read: WalkRead, problems: string[], expect
   const cm = (m: number): string => (m * 100).toFixed(1);
   const faults: string[] = [];
   if (read.slide > SLIDE_MOST) faults.push(`a planted foot slid ${cm(read.slide)} cm in a frame`);
-  if (read.jump > JUMP_SLACK) faults.push(`an ankle jumped ${cm(read.jump)} cm past ${JUMP_TIMES} times the body's move`);
+  if (read.jump > JUMP_SLACK)
+    faults.push(`an ankle jumped ${cm(read.jump)} cm past ${JUMP_TIMES} times the body's move`);
   if (read.seen < SEEN_MOST) faults.push(`its legs were seen ${(read.seen * 100).toFixed(0)}% of the read`);
   if (read.pace < WALKS_AT) faults.push(`it hardly walked (${read.pace.toFixed(2)} m/s)`);
   if (!expectFault && read.knee > KNEE_MOST) faults.push(`a thigh swung ${read.knee.toFixed(0)} degrees forward`);
   const clip = read.clip;
   if (clip.frames) {
-    faults.push(`a leg through its tabard ${cm(clip.tabard)} cm or its tasset ${cm(clip.tasset)} cm, in ${clip.frames} frames`);
+    faults.push(
+      `a leg through its tabard ${cm(clip.tabard)} cm or its tasset ${cm(clip.tasset)} cm, in ${clip.frames} frames`
+    );
   }
-  const line = `${who} walking at ${read.pace.toFixed(2)} m/s: planted ${(read.planted * 100).toFixed(0)}% of `
-    + `the frames, a planted foot slid ${cm(read.slide)} cm a frame at most, an ankle moved ${cm(read.jump)} cm past `
-    + `${JUMP_TIMES} times the body's ${cm(read.body)} cm, ${clip.read ? '' : '(its tabards unnamed, unread) '}a leg through its tabard ${cm(clip.tabard)} cm and its `
-    + `tasset ${cm(clip.tasset)} cm at most (${clip.frames} frames past ${cm(CLIP_MOST)}${clip.where ? `, the deepest ${clip.where}` : ''}), a thigh ${read.knee.toFixed(0)} degrees forward at most (${read.pushed} frames pushed and ${read.acting} acting, left out; seen ${(read.seen * 100).toFixed(0)}%; ${read.doing}, `
-    + `${read.began.toFixed(1)} m from him at its start, ${read.left.toFixed(1)} at its end)`;
+  const line =
+    `${who} walking at ${read.pace.toFixed(2)} m/s: planted ${(read.planted * 100).toFixed(0)}% of ` +
+    `the frames, a planted foot slid ${cm(read.slide)} cm a frame at most, an ankle moved ${cm(read.jump)} cm past ` +
+    `${JUMP_TIMES} times the body's ${cm(read.body)} cm, ${
+      clip.read ? '' : '(its tabards unnamed, unread) '
+    }a leg through its tabard ${
+      cm(clip.tabard)
+    } cm and its ` +
+    `tasset ${cm(clip.tasset)} cm at most (${clip.frames} frames past ${cm(CLIP_MOST)}` +
+    `${clip.where ? `, the deepest ${clip.where}` : ''}), a thigh ${read.knee.toFixed(0)} degrees forward at most (` +
+    `${read.pushed} frames pushed and ${read.acting} acting, left out; seen ${(read.seen * 100).toFixed(0)}%; ` +
+    `${read.doing}, ` +
+    `${read.began.toFixed(1)} m from him at its start, ${read.left.toFixed(1)} at its end)`;
   if (expectFault) {
     if (faults.length) return `${line}: canary caught (${faults.join('; ')})`;
     problems.push(`canary missed: ${who} walked clean with its cycle snapped`);

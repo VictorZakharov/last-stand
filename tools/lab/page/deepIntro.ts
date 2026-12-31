@@ -206,7 +206,9 @@ async function readIntro(lab: Lab, label: string, skipAt: number | null, moments
         read.seen = Math.min(read.seen, frame.seen ?? 0);
         read.unseen.push(...shotFrameWrong(k, frame, { name: e.type, node: e.model.root, least: SEEN_LEAST }));
       }
-      read.pictures.push(await lab.screen(`${label}-shot-${k + 1}`, [`the intro's shot ${k + 1}, ${t.toFixed(1)} s in`]));
+      read.pictures.push(
+        await lab.screen(`${label}-shot-${k + 1}`, [`the intro's shot ${k + 1}, ${t.toFixed(1)} s in`])
+      );
     }
     read.litByEnd = all.map(litOf);
   }
@@ -231,14 +233,19 @@ async function untilFirstWake(lab: Lab, all: Enemy[]): Promise<number | null> {
 
 /** A run's lines and its rules. */
 function judged(read: Read, name: string, still: boolean, lines: string[], problems: string[]): void {
-  const lit = read.litByEnd.map((share) => share.toFixed(2)).join(', ');
-  lines.push(`${name}: ${read.seconds.toFixed(2)} s, ${read.frames} frames; guardians lit by its end ${lit}; `
-    + `woken through it: ${read.woke.join(', ') || 'none'}; moved ${read.moved.toFixed(3)} m; fight on through it `
-    + `${read.armed}; hurt ${read.hurt}`);
-  lines.push(`${name}: the camera ${read.fastest.toFixed(3)} m a frame at most within a shot, ${read.nearest.toFixed(1)} m `
-    + `off a guardian at the nearest, ${read.lowest.toFixed(2)} m up at the lowest, the darkest shot `
-    + `${read.darkest.toFixed(3)}, the least seen of a guardian ${read.seen.toFixed(3)}, out of frame: ${read.outOfFrame.join(', ') || 'none'}; the first wake `
-    + `${read.firstWakeAfter === null ? 'never came' : `${read.firstWakeAfter.toFixed(2)} s after it`}`);
+  const lit = read.litByEnd.map(share => share.toFixed(2)).join(', ');
+  lines.push(
+    `${name}: ${read.seconds.toFixed(2)} s, ${read.frames} frames; guardians lit by its end ${lit}; ` +
+      `woken through it: ${read.woke.join(', ') || 'none'}; moved ${read.moved.toFixed(3)} m; fight on through it ` +
+      `${read.armed}; hurt ${read.hurt}`
+  );
+  lines.push(
+    `${name}: the camera ${read.fastest.toFixed(3)} m a frame at most within a shot, ${read.nearest.toFixed(1)} m ` +
+      `off a guardian at the nearest, ${read.lowest.toFixed(2)} m up at the lowest, the darkest shot ` +
+      `${read.darkest.toFixed(3)}, the least seen of a guardian ${read.seen.toFixed(3)}, out of frame: ` +
+      `${read.outOfFrame.join(', ') || 'none'}; the first wake ` +
+      `${read.firstWakeAfter === null ? 'never came' : `${read.firstWakeAfter.toFixed(2)} s after it`}`
+  );
   lines.push(name + ': largest rise in one frame ' + (read.jump * 100).toFixed(2) + '% of standing height');
   if (read.buried.length !== 5 || read.buried.some((d) => still ? Math.abs(d) > 0.001 : d < 0.65))
     problems.push(name + ': wrong starting height on a plinth');
@@ -248,8 +255,10 @@ function judged(read: Read, name: string, still: boolean, lines: string[], probl
   if (read.moved > 0.01) problems.push(`${name}: a guardian moved ${read.moved.toFixed(3)} m through it`);
   if (read.armed) problems.push(`${name}: the fight on through it`);
   if (read.hurt) problems.push(`${name}: he was hurt through it`);
-  if (read.litByEnd.length !== 5 || read.litByEnd.some((share) => share < LIT)) problems.push(`${name}: lit ${lit} by its end`);
-  if (read.fastest > (still ? 0.001 : SLOW)) problems.push(`${name}: the camera moved ${read.fastest.toFixed(3)} m in a frame`);
+  if (read.litByEnd.length !== 5 || read.litByEnd.some(share => share < LIT))
+    problems.push(`${name}: lit ${lit} by its end`);
+  if (read.fastest > (still ? 0.001 : SLOW))
+    problems.push(`${name}: the camera moved ${read.fastest.toFixed(3)} m in a frame`);
   if (read.nearest < CLEAR_OF) problems.push(`${name}: the camera ${read.nearest.toFixed(1)} m off a guardian`);
   if (read.lowest < OVER_FLOOR) problems.push(`${name}: the camera ${read.lowest.toFixed(2)} m over the floor`);
   if (read.outOfFrame.length) problems.push(`${name}: guardians out of frame in ${read.outOfFrame.join(', ')}`);
@@ -337,8 +346,17 @@ async function filmRises(lab: Lab, seen: Seen): Promise<void> {
         await frame();
         await lab.step(1, kept);
       }
-      if (first < 0 || first > 0.04 || last < 0.96) throw new Error('Incomplete wake for ' + e.type + ': ' + first + ' to ' + last);
-      seen.lines.push(e.type + ' frames ' + (seen.moments.length - start) + ', wake ' + first.toFixed(3) + ' to ' + last.toFixed(3));
+      if (first < 0 || first > 0.04 || last < 0.96)
+        throw new Error('Incomplete wake for ' + e.type + ': ' + first + ' to ' + last);
+      seen.lines.push(
+        e.type +
+          ' frames ' +
+          (seen.moments.length - start) +
+          ', wake ' +
+          first.toFixed(3) +
+          ' to ' +
+          last.toFixed(3)
+      );
     }
   } finally {
     stageCamera(null, true);
@@ -388,9 +406,11 @@ export async function deepIntro(lab: Lab, options: DeepIntroOptions): Promise<Re
   problems.push(...seen.problems);
   const moments = seen.moments;
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
-  const caught = problems.some((problem) => problem.includes('woken through it'));
-  const cutCaught = problems.some((problem) => problem.includes('lit between the black and the intro'));
-  lines.push(`canary (the fight's clock from the intro's start): ${caught ? 'caught, a Sentinel woken through it' : 'missed'}`);
+  const caught = problems.some(problem => problem.includes('woken through it'));
+  const cutCaught = problems.some(problem => problem.includes('lit between the black and the intro'));
+  lines.push(
+    `canary (the fight's clock from the intro's start): ${caught ? 'caught, a Sentinel woken through it' : 'missed'}`
+  );
   lines.push(`canary (the way down lit on his view before the intro): ${cutCaught ? 'caught' : 'missed'}`);
   const missed = [
     ...(caught ? [] : ['canary: a Sentinel woken through the intro went unseen']),

@@ -1,4 +1,5 @@
-// `lab ui`'s `guideBoss` state (`../uiKit.ts` `Steps`): the guide's a boss's page, his bars and his calls for help along a minute (`../uiGuidePages.ts`).
+// `lab ui`'s `guideBoss` state (`../uiKit.ts` `Steps`): the guide's a boss's page, his bars and his calls for
+// help along a minute (`../uiGuidePages.ts`).
 import {
   closeGuidePage, GUIDE_PAGE_CANARY, guidePagePictures, guidePageShown, openBossPage,
 } from '../uiGuidePages';

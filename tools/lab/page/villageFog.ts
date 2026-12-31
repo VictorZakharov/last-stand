@@ -231,12 +231,15 @@ export async function firesStillInFog(lab: Lab, canary: boolean): Promise<Lights
     // (the loop's frames decoded into the volume as it burns, and handed to the engine as they are)
     const loopMoved = loopNow.game > loopFrom.game;
     const loopHeld = loopNow.engine === loopNow.game;
-    const loopLine = `its loop's volume in those 30 frames: version ${loopFrom.game} to ${loopNow.game}, `
-      + `the engine holding ${loopNow.engine}`;
-    const line = `the campfire's flames in 30 frames: ${inFog.toFixed(2)} frames of its loop in the fog`
-      + `${drawnInFog ? ', drawn there' : ', not drawn there'}${held ? ', at its held frame' : ', at a frame of the loop'}, `
-      + `${seen.toFixed(2)} beside it`
-      + `${flames.drawn() ? '' : ', not drawn'}`;
+    const loopLine =
+      `its loop's volume in those 30 frames: version ${loopFrom.game} to ${loopNow.game}, ` +
+      `the engine holding ${loopNow.engine}`;
+    const line =
+      `the campfire's flames in 30 frames: ${inFog.toFixed(2)} frames of its loop in the fog` +
+      `${drawnInFog ? ', drawn there' : ', not drawn there'}` +
+      `${held ? ', at its held frame' : ', at a frame of the loop'}, ` +
+      `${seen.toFixed(2)} beside it` +
+      `${flames.drawn() ? '' : ', not drawn'}`;
     // (from play, "why is fire still burning in fog of war")
     const moved = inFog > 0.001 || !held;
     if (canary) return { lines: [line, loopLine], problems: [], caught: moved && !loopHeld, moments: [] };

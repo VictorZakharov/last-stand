@@ -3,10 +3,11 @@
 
 /** `lab sitmotions`, run by the command line itself: the heroes built in Node, no page, no server. */
 export default {
-  summary: 'every hero with everything he can hold sat on each kind of seat by the game\'s own code and up again, in Node '
-    + '(no browser): the motion he goes by, how deep what he carries goes into him, the seat and the floor, what jumps '
-    + 'from frame to frame, and that he has it all in hand again (`--class`, `--only maul,shield`, `--seats log,fire`, '
-    + '`--canary`)',
+  summary:
+    "every hero with everything he can hold sat on each kind of seat by the game's own code and up again, in Node " +
+    '(no browser): the motion he goes by, how deep what he carries goes into him, the seat and the floor, what jumps ' +
+    'from frame to frame, and that he has it all in hand again (`--class`, `--only maul,shield`, `--seats log,fire`, ' +
+    '`--canary`)',
   help: 'each hero sat with each thing he can hold and up again, read frame by frame without a browser',
   options: {
     class: { kind: 'text', usage: 'warrior', help: 'one class alone (all by default)' },

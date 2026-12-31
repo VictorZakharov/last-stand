@@ -52,6 +52,7 @@ const FAR_PX = 20;
 /** the shares of the outline's pixels that may lie deep inside or far out (a pixel of a frame's grain, a strand of
  *  hair thinner than a pixel) */
 export const INSIDE_MOST = 0.02;
+/** Maximum allowed gap between an outline and its subject. */
 export const FAR_MOST = 0.02;
 
 /** What an outline's shape read: its pixels, and the shares of them deep inside the thing and far from it. */

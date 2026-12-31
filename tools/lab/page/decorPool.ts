@@ -1,11 +1,13 @@
 // `lab decor`'s pool and spots (Kenneth's: "when item bought, have more of other ones in rotation for Odo to restock...
-// more places to place the items as well"). Read: the pool is large (`POOL_LEAST` pieces) and every piece in it is built
+// more places to place the items as well"). Read: the pool is large
+// (`POOL_LEAST` pieces) and every piece in it is built
 // resting on its holder and small enough for the smallest spot of either room (its box from its middle within half the
 // smallest share along and deep, `PIECE_ROOM` tall); the shop has `SHOP_SPOTS_LEAST` spots and the house of records
 // `RECORDS_SPOTS_LEAST`, with the cap between `CAP`'s ends and below the spots; each shop spot's buying place is clear
 // of every obstacle of the shop and well short of Odo's counter; stocking the shop over and over rotates through the
 // whole sale catalogue with no early repeats; and the placement menu's
-// lists are fixed in height, their rows one height and in line, the last row reachable by scrolling. `--canary` scales a
+// lists are fixed in height, their rows one height and in line, the last
+// row reachable by scrolling. `--canary` scales a
 // piece up past its spot, puts an obstacle on a buying place, freezes the stock and stretches a row of the menu.
 import { Box3, boundsOf } from './sceneApi.ts';
 import {
@@ -68,15 +70,20 @@ function extentOf(id: DecorId, scale: number): { along: number; deep: number; ta
 /** The pool and the spots counted, and every piece small enough for the smallest spot (the house of records built). */
 export function poolRead(f: Findings, canary: boolean): void {
   const share = smallestShare();
-  f.lines.push(`the pool: ${DECOR_IDS.length} pieces; spots: ${SHOP_SPOTS} in the shop, ${SPOT_IDS.length} in the `
-    + `player's house, ${DISPLAY_MOST} shown at most`);
-  if (DECOR_IDS.length < POOL_LEAST) f.problems.push(`the pool has ${DECOR_IDS.length} pieces, fewer than ${POOL_LEAST}`);
+  f.lines.push(
+    `the pool: ${DECOR_IDS.length} pieces; spots: ${SHOP_SPOTS} in the shop, ${SPOT_IDS.length} in the ` +
+      `player's house, ${DISPLAY_MOST} shown at most`
+  );
+  if (DECOR_IDS.length < POOL_LEAST)
+    f.problems.push(`the pool has ${DECOR_IDS.length} pieces, fewer than ${POOL_LEAST}`);
   if (SHOP_SPOTS < SHOP_SPOTS_RANGE.least || SHOP_SPOTS > SHOP_SPOTS_RANGE.most) {
     f.problems.push(`the shop has ${SHOP_SPOTS} spots, not ${SHOP_SPOTS_RANGE.least} to ${SHOP_SPOTS_RANGE.most}`);
   }
   if (SPOT_IDS.length < RECORDS_SPOTS_LEAST) f.problems.push(`the player's house has ${SPOT_IDS.length} spots`);
   if (DISPLAY_MOST < CAP.least || DISPLAY_MOST > CAP.most || DISPLAY_MOST >= SPOT_IDS.length) {
-    f.problems.push(`the cap of ${DISPLAY_MOST} isn't ${CAP.least} to ${CAP.most} and under the ${SPOT_IDS.length} spots`);
+    f.problems.push(
+      `the cap of ${DISPLAY_MOST} isn't ${CAP.least} to ${CAP.most} and under the ${SPOT_IDS.length} spots`
+    );
   }
   let widest = 0, deepest = 0, tallest = 0;
   DECOR_IDS.forEach((id, i) => {
@@ -112,7 +119,11 @@ export function shopStandsRead(f: Findings, canary: boolean): void {
     const [x, z] = spot.stand;
     const hit = room.obstacles.find((o) => Math.hypot(o.x - x, o.z - z) < o.r + HERO_R);
     if (hit) blocked.push(i);
-    if (hit && !canary) f.lines.push(`spot ${i}'s buying place (${x.toFixed(2)}, ${z.toFixed(2)}) is in the circle at (${hit.x.toFixed(2)}, ${hit.z.toFixed(2)}) r ${hit.r.toFixed(2)}`);
+    if (hit && !canary)
+      f.lines.push(
+        `spot ${i}'s buying place (${x.toFixed(2)}, ${z.toFixed(2)}) is in the circle at (${hit.x.toFixed(2)}, ` +
+        `${hit.z.toFixed(2)}) r ${hit.r.toFixed(2)}`
+      );
     // (only the counter's own length: Odo walks along it, the corners beyond its ends are not his way)
     const alongCounter = Math.abs(x) < COUNTER_HALF + COUNTER_CLEAR;
     if (alongCounter && (z < front + COUNTER_CLEAR || spot.at[2] < front + COUNTER_CLEAR)) near.push(i);
@@ -150,11 +161,16 @@ export function rotates(f: Findings, canary: boolean): void {
   heardHostDay(null);
   holdShopClock(null);
   const hosts = stockOf(first + 2).join(',');
-  f.lines.push(`${STOCKINGS} starting days: at least ${least} different pieces in ${days} days, ${repeated} early repeats, `
-    + `${twice} days with a duplicate, ${misplaced} misplaced or unavailable pieces`);
-  f.lines.push(`by a fixed clock: the morning's and the day's last minute's stock ${morning === evening ? 'the same' : 'differ'}, `
-    + `the next day's ${next === morning ? 'the same' : 'new'}; a guest told the host's day shows `
-    + `${asGuest === hosts ? "the host's stock" : 'its own'}`);
+  f.lines.push(
+    `${STOCKINGS} starting days: at least ${least} different pieces in ${days} days, ${repeated} early repeats, ` +
+      `${twice} days with a duplicate, ${misplaced} misplaced or unavailable pieces`
+  );
+  f.lines.push(
+    `by a fixed clock: the morning's and the day's last minute's stock ` +
+    `${morning === evening ? 'the same' : 'differ'}, ` +
+      `the next day's ${next === morning ? 'the same' : 'new'}; a guest told the host's day shows ` +
+      `${asGuest === hosts ? "the host's stock" : 'its own'}`
+  );
   if (least < WARES.length) f.problems.push(`${days} days of the shop showed only ${least} different`);
   if (repeated) f.problems.push(`${repeated} starts repeated a curio too soon`);
   if (twice) f.problems.push(`${twice} days of the shop showed a piece twice`);

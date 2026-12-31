@@ -70,11 +70,13 @@ export function judgeSpawnFrames(frames, middle) {
   let counted = 0;
   for (const frame of frames) {
     const early = frame.round === 0;
-    if (early && !frame.screened) faults.push(`frame ${frame.frame}: the arena shown before the first round was called`);
+    if (early && !frame.screened)
+      faults.push(`frame ${frame.frame}: the arena shown before the first round was called`);
     if (frame.screened || (!early && frame.phase !== 'count')) continue;
     counted++;
     for (const hero of frame.heroes) {
-      if (hero.part === 'watch') faults.push(`frame ${frame.frame}: the watcher (slot ${hero.slot}) drawn in the arena`);
+      if (hero.part === 'watch')
+        faults.push(`frame ${frame.frame}: the watcher (slot ${hero.slot}) drawn in the arena`);
       const fromMiddle = distance([hero.x, hero.z], middle);
       nearestMiddle = Math.min(nearestMiddle, fromMiddle);
       if (fromMiddle < MIDDLE_CLEAR) {
@@ -173,7 +175,9 @@ export async function duelSpawns(pair, callPage, lines, { canary = false, pictur
   if (pair.pages.length !== 3) throw labError('coop: duel-spawns is three games (--party 3)');
   const problems = [];
   if (canary) {
-    const had = await Promise.all(pair.pages.map((page) => callPage(page, 'coopDuelOldWays', { spawns: true, ready: true })));
+    const had = await Promise.all(
+      pair.pages.map(page => callPage(page, 'coopDuelOldWays', { spawns: true, ready: true }))
+    );
     if (had.includes(false)) throw labError('coop: this tree has no duel canaries');
     await freezeCountdowns(pair, callPage);
   }
@@ -189,13 +193,22 @@ export async function duelSpawns(pair, callPage, lines, { canary = false, pictur
   await pair.run(MENU_FRAMES);
 
   // --- the first duel's start, every frame read, and its rounds' counts ---------------------------------
-  const spawnFaults = await beginWatched(pair, callPage, lines, 'the first duel', ground.middle, pictures ? 'start' : '');
+  const spawnFaults = await beginWatched(
+    pair,
+    callPage,
+    lines,
+    'the first duel',
+    ground.middle,
+    pictures ? 'start' : ''
+  );
   for (let round = 1; ; round++) {
     await strike(pair, callPage);
-    const over = (host, guest, all) => all.every((state) => state.duel && (state.duel.round !== round || state.duel.phase !== 'fight'));
+    const over = (host, guest, all) =>
+      all.every(state => state.duel && (state.duel.round !== round || state.duel.phase !== 'fight'));
     const states = await pair.until(over, BLOWS_FRAMES, `round ${round}'s struck hero never fell on every game`);
     if (states[0].duel.phase === 'done' || states[0].duel.score[0] >= 3) break;
-    const next = (host, guest, all) => all.every((state) => state.duel?.round === round + 1 && state.duel.phase === 'fight');
+    const next = (host, guest, all) =>
+      all.every(state => state.duel?.round === round + 1 && state.duel.phase === 'fight');
     await pair.until(next, BACK_FRAMES + COUNT_FRAMES, `round ${round + 1} was never fought on every game`);
   }
   spawnFaults.push(...await readStarts(pair, callPage, lines, 'the later rounds', ground.middle));

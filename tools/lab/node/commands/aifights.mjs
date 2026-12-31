@@ -200,7 +200,8 @@ async function withFightsBuilt(play) {
   }
 }
 
-/** The exit code of a run with `problems`, said; with --canary one of them must say `sign`, or `missed` is what passed. */
+/** The exit code of a run with `problems`, said; with --canary one of them
+ * must say `sign`, or `missed` is what passed. */
 function judged({ canary }, problems, sign, missed) {
   if (!canary) {
     for (const problem of problems) console.log(`FAILED: ${problem}`);
@@ -246,7 +247,10 @@ export default {
     },
     without: { kind: 'switch', help: 'with --parts: the level itself, one setting at a time put back to the lower\'s' },
     settings: { kind: 'list', usage: 'skills,picks', help: 'with --parts: these settings alone' },
-    detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level (with --bosses: dealt and lost, by what)' },
+    detail: {
+      kind: 'switch',
+      help: 'what each hero cast, struck and did at each level (with --bosses: dealt and lost, by what)',
+    },
     bosses: { kind: 'switch', help: 'each hero alone against each boss at its first wave: does he fell it?' },
     cover: { kind: 'switch', help: 'a foe held behind a prop: does he find a clear shot, or shoot the prop?' },
     against: { kind: 'list', usage: 'colossus,stag', help: 'with --bosses: these bosses alone, by their short names' },
@@ -255,7 +259,10 @@ export default {
       help: 'his Health really lost: each level beside one who fights to the death (does he get away, drink, live?)',
     },
     workers: { kind: 'number', usage: 'n', help: `the threads the rounds are shared among (${WORKERS} at most)` },
-    canary: { kind: 'switch', help: 'one brain at every level (with --mortal, one that never minds his Health): must be caught' },
+    canary: {
+      kind: 'switch',
+      help: 'one brain at every level (with --mortal, one that never minds his Health): must be caught',
+    },
   },
   run: (options) => withFightsBuilt(async (file) => {
     const began = performance.now();

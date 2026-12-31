@@ -5,9 +5,11 @@ import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 /** `lab levelswitch`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'a quality level switched in play leaves no draw out of any frame (boot at the first stop)',
-  help: 'switches the page from stop to stop in play (a level, the scene at its share of the screen) and counts, '
-    + 'frame by frame, the draws left out for a pipeline still compiling and the pipelines first asked for in play, until it '
-    + 'draws whole; pictures the first frames after each switch. Boot at the first stop\'s level (--boot verylow)',
+  help:
+    'switches the page from stop to stop in play (a level, the scene at its share of the screen) and counts, ' +
+    'frame by frame, the draws left out for a pipeline still compiling and the pipelines first asked for in ' +
+    'play, until it ' +
+    "draws whole; pictures the first frames after each switch. Boot at the first stop's level (--boot verylow)",
   options: {
     stops: { kind: 'list', usage: 'verylow,high', help: 'the stops in turn, the first where the page starts' },
     biome: {

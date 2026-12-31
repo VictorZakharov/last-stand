@@ -3,7 +3,8 @@
 // `capitalAfterThinning` ("sometimes column top foundation shows in the front ... after looking at it from behind a
 // column"): no capital is what shows on a shaft's front just under it, before he goes behind a column and as he comes
 // back. Its canary draws the columns as other blended things (`rust.columnsUnder` 0).
-// `columnsNotCut` (#948, "thin columns"): over the shoulder nothing is drawn nearer than the near plane, which would cut
+// `columnsNotCut` (#948, "thin columns"): over the shoulder nothing is
+// drawn nearer than the near plane, which would cut
 // it to its edges: the frame drawn with the plane brought in shows nothing nearer than it stood. Its canary holds the
 // plane at 0.5 m (`farNearAtWalls`).
 // `ghostShowsBehind` ("column disappears briefly, when behind other columns... fire disappears too"): what blends past
@@ -116,6 +117,7 @@ async function capitalsOver(lab: Lab, capital: Material, when: string): Promise<
   return found;
 }
 
+/** Check the column capital after the hall walls thin. */
 export function capitalAfterThinning(lab: Lab, canary: boolean): Promise<LightsChecked> {
   return inHall(lab, canary, 'shafts\' fronts under their capitals, before and after a column thins', async () => {
     const aisle = new Vec3(TERRACE.x, 0, HALL.columnZ[0] - 1.5);
@@ -183,6 +185,7 @@ async function cutShare(lab: Lab): Promise<number> {
   }
 }
 
+/** Check that opening the hall leaves the columns intact. */
 export function columnsNotCut(lab: Lab, canary: boolean): Promise<LightsChecked> {
   return inHall(lab, canary, 'stands where the near plane may cut a column', async () => {
     farNearAtWalls(canary);
@@ -234,13 +237,15 @@ function pastColumn(column: Box3, clear: (point: Vec3) => boolean): Vec3 | null 
       && met.distanceTo(eye) < place.distanceTo(eye);
     const falls = place.clone().project(G.camera);
     if (Math.abs(falls.x) > ON_SCREEN || Math.abs(falls.y) > ON_SCREEN) continue;
-    if (between(column) && !ROOM_COLUMNS.some((other) => other !== column && between(other)) && clear(place)) return place;
+    if (between(column) && !ROOM_COLUMNS.some(other => other !== column && between(other)) && clear(place))
+      return place;
   }
   return null;
 }
 
 /** The room columns writing their depth, thinned or not, and drawn in turn with what blends (the canary's); what puts
- *  them back. Their depth alone hides nothing now: the engine draws what writes it last (Bulwark's `Plan::late_from`). */
+ *  them back. Their depth alone hides nothing now: the engine draws what
+ * writes it last (Bulwark's `Plan::late_from`). */
 function columnsWriteDepth(): () => void {
   const changed: Material[] = [];
   const under = TUNE.columnsUnder;
@@ -275,10 +280,16 @@ async function markerHidden(lab: Lab, column: Box3, marker: Mesh, canary: boolea
   }
 }
 
+/** Check whether the ghost shows through from behind. */
 export function ghostShowsBehind(lab: Lab, canary: boolean): Promise<LightsChecked> {
   return inHall(lab, canary, 'a marker past a column as it fades to its ghost', async () => {
     const found: Found = { read: 0, faults: [], moments: [] };
-    const material = new UnlitMaterial({ color: 0xff00ff, transparent: true, blending: NormalBlending, depthWrite: false });
+    const material = new UnlitMaterial({
+      color: 0xff00ff,
+      transparent: true,
+      blending: NormalBlending,
+      depthWrite: false,
+    });
     const marker = new Mesh(shapes.box(MARKER_SIZE, MARKER_SIZE, MARKER_SIZE), material);
     marker.name = 'the marker';
     marker.visible = false;

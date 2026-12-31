@@ -5,15 +5,18 @@ import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab shots`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the bow\'s shots at a boss with its foes packed round it (each biome and view, the bow drawn to full over '
-    + 'points across them and loosed, its flight followed frame by frame: the first foe drawn along it struck, none '
-    + 'if none, and one aimed inside a foe reaching it unless another is in the way); `--point-blank` checks aim, laser stability, the fade from a foe to the floor, a Voidling attacking a held draw, and damage on small foes',
-  help: 'the hero\'s basic attack (the ranger\'s bow drawn to full) loosed at points over each biome\'s boss '
-    + 'with its summons and the biome\'s foes packed round it, in each view, the crosshair turned onto each point in '
-    + 'the close views, its flight followed frame by frame: every shot must strike the first foe drawn along its '
-    + 'flight (none if none), and one aimed inside a foe reach it unless another is in the way; a basic attack '
-    + 'that doesn\'t fly at the point (the mage\'s seeking bolt) is said so, and a canary missed is a problem '
-    + '(--class ranger)',
+  summary:
+    "the bow's shots at a boss with its foes packed round it (each biome and view, the bow drawn to full over " +
+    'points across them and loosed, its flight followed frame by frame: the first foe drawn along it struck, none ' +
+    'if none, and one aimed inside a foe reaching it unless another is in the way); `--point-blank` checks aim, ' +
+    'laser stability, the fade from a foe to the floor, a Voidling attacking a held draw, and damage on small foes',
+  help:
+    "the hero's basic attack (the ranger's bow drawn to full) loosed at points over each biome's boss " +
+    "with its summons and the biome's foes packed round it, in each view, the crosshair turned onto each point in " +
+    'the close views, its flight followed frame by frame: every shot must strike the first foe drawn along its ' +
+    'flight (none if none), and one aimed inside a foe reach it unless another is in the way; a basic attack ' +
+    "that doesn't fly at the point (the mage's seeking bolt) is said so, and a canary missed is a problem " +
+    '(--class ranger)',
   options: {
     views: {
       kind: 'list',
@@ -27,7 +30,8 @@ export default {
     film: { kind: 'switch', help: 'with --draw-arm, picture the right arm through the shot' },
     'point-blank': {
       kind: 'switch',
-      help: 'aim the cursor or crosshair at small foes at contact distance, checking the laser while held, swept across the floor, moved off a foe and held through a Voidling attack, and the released shot',
+      help: 'aim the cursor or crosshair at small foes at contact distance, checking the laser while held, ' +
+        'swept across the floor, moved off a foe and held through a Voidling attack, and the released shot',
     },
     close: {
       kind: 'switch',

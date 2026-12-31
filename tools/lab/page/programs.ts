@@ -22,6 +22,7 @@ import { cacheCanary, costs, costsShared, longestText, summedText, unsaltedText 
 import { compilesCanary, compilesReport } from './programCompiles';
 import { limitsReport } from './programLimits';
 
+/** Selection of scene pipelines to examine. */
 export interface ProgramsOptions {
   canary: boolean;
   cost: boolean;
@@ -176,6 +177,7 @@ async function costReport(asked: readonly PipelineAsked[]): Promise<Report> {
   return { text: lines.join('\n'), problems, counts };
 }
 
+/** Report which settings distinguish the engine’s scene pipelines. */
 export async function programs(lab: Lab, options: ProgramsOptions): Promise<Report> {
   const asked = PIPELINES_ASKED.slice();
   const problems: string[] = [];

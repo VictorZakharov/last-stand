@@ -34,8 +34,10 @@ export function judgeAfk({ host, guest, frameMs }) {
   if (came >= 0 && (went < 0 || went - shownAt > late)) {
     problems.push(`afk: still shown away ${went < 0 ? 'to the end' : `${went - shownAt} frames`} after it came back`);
   }
-  const ownTall = guest.slice(hiddenAt, shownAt).some((sample) => sample.afk && sample.afk.mine > guest[0].afk.mine + 1);
-  if (!ownTall) problems.push('afk: the guest\'s own tag never said it was away');
+  const ownTall = guest
+    .slice(hiddenAt, shownAt)
+    .some(sample => sample.afk && sample.afk.mine > guest[0].afk.mine + 1);
+  if (!ownTall) problems.push("afk: the guest's own tag never said it was away");
   const lines = [
     `the guest hidden at frame ${hiddenAt}, shown at ${shownAt}: on the host's screen away from frame ${came}, `
       + `back from ${went} (its tag ${plain} px tall, a line more while away)`,

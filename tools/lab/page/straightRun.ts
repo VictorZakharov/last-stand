@@ -79,8 +79,9 @@ export async function setUpClear(
     await lab.setup({ ...fixture, at, facing: way });
     const metres = seconds * lab.player.stats.moveSpeed + LANE_SPARE;
     const lane = path ? clearGround(at[0], at[1], path) : clearLane(at[0], at[1], way, metres);
-    if (!lane && path) throw new Error('lab: no ground in the arena is clear for the run\'s path');
-    if (!lane) throw new Error(`lab: no lane within ${LANE_MOST} m of ${at.join(', ')} is ${metres.toFixed(1)} m clear`);
+    if (!lane && path) throw new Error("lab: no ground in the arena is clear for the run's path");
+    if (!lane)
+      throw new Error(`lab: no lane within ${LANE_MOST} m of ${at.join(', ')} is ${metres.toFixed(1)} m clear`);
     if (lane[0] === at[0] && lane[1] === at[1]) return at;
     at = lane;
   }
@@ -103,6 +104,7 @@ export interface Held {
   turned: number;
 }
 
+/** Measure how closely the sampled facings hold the running direction. */
 export function heldOf(facings: number[], way: number): Held {
   if (!facings.length) return { off: NaN, turned: NaN };
   const first = facings[0];

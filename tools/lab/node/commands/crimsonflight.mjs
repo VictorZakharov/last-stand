@@ -3,7 +3,10 @@ import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 
 export default {
-  summary: 'Seeker follows the Ranger’s aim on taps and held shots, then seeks up to eight hits. The lab checks its release direction, first target, return passes, trail and cleanup. `--film` records the pack. `--canary` hides the wake.',
+  summary:
+    'Seeker follows the Ranger’s aim on taps and held shots, then seeks up to eight hits. The lab checks its ' +
+    'release direction, first target, return passes, trail and cleanup. `--film` records the pack. `--canary` ' +
+    'hides the wake.',
   help: 'the Ranger’s self-guided Trial arrow, its hits and trail',
   audit: ['--class', 'ranger'],
   options: {

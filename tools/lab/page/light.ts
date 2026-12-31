@@ -88,6 +88,7 @@ export interface LevelSetting {
   swap?: { setting: string; from: QualityLevel };
 }
 
+/** Scene and camera settings for measuring visible lighting. */
 export interface LightOptions {
   scenario: LightScenario;
   /** the settings the frame is drawn at again, each held to the first's light (none: the boot's alone) */
@@ -119,7 +120,8 @@ const SETTLE_FRAMES = 30;
 /** with --canary: the exposure's planted factor, and how much brighter its frame's mean must come out */
 const CANARY_EXPOSURE = 2;
 const CANARY_BRIGHTER = 1.25;
-/** a setting's frame may be this many times the first's mean, and its brightest hundredth, plus a little (dark frames) */
+/** a setting's frame may be this many times the first's mean, and its
+ * brightest hundredth, plus a little (dark frames) */
 const LEVEL_BRIGHTER = 1.12;
 const LEVEL_SLACK = 0.004;
 /** and this much more of the frame near white */
@@ -546,7 +548,8 @@ function brighterThan(first: FrameLight, frame: FrameLight): string[] {
   const over: string[] = [];
   const most = (light: number): number => light * LEVEL_BRIGHTER + LEVEL_SLACK;
   if (frame.mean > most(first.mean)) over.push(`mean ${frame.mean.toFixed(3)} against ${first.mean.toFixed(3)}`);
-  if (frame.p99 > most(first.p99)) over.push(`its brightest hundredth ${frame.p99.toFixed(3)} against ${first.p99.toFixed(3)}`);
+  if (frame.p99 > most(first.p99))
+    over.push(`its brightest hundredth ${frame.p99.toFixed(3)} against ${first.p99.toFixed(3)}`);
   if (frame.nearWhite > first.nearWhite + LEVEL_NEAR_WHITE) {
     over.push(`near white ${percent(frame.nearWhite)} against ${percent(first.nearWhite)}`);
   }
@@ -622,11 +625,15 @@ async function levelsRound(lab: Lab, name: string, settings: LevelSetting[], pic
   }
   if (canary && first) {
     const held = first;
-    const brighter = atExposure(lab, CANARY_EXPOSURE, (frame) => brighterThan(held, frame));
-    lines.push(`  canary, the last at ${CANARY_EXPOSURE} times the exposure: ${brighter.join(', ') || 'not found brighter'}`);
+    const brighter = atExposure(lab, CANARY_EXPOSURE, frame => brighterThan(held, frame));
+    lines.push(
+      `  canary, the last at ${CANARY_EXPOSURE} times the exposure: ${brighter.join(', ') || 'not found brighter'}`
+    );
     if (!brighter.length) problems.push(`${name}: the canary's brighter setting went unseen`);
-    const darker = atExposure(lab, 1 / CANARY_EXPOSURE, (frame) => darkerThan(held, frame));
-    lines.push(`  canary, the last at 1/${CANARY_EXPOSURE} of the exposure: ${darker.join(', ') || 'not found darker'}`);
+    const darker = atExposure(lab, 1 / CANARY_EXPOSURE, frame => darkerThan(held, frame));
+    lines.push(
+      `  canary, the last at 1/${CANARY_EXPOSURE} of the exposure: ${darker.join(', ') || 'not found darker'}`
+    );
     if (!darker.length) problems.push(`${name}: the canary's darker setting went unseen`);
   }
   await settle(lab, settings[0]);

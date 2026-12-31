@@ -1,6 +1,7 @@
 // `lab tavern --looks`: the tavern's keeper pictured from the angles Kenneth's screenshots of round 3 took him from
 // (#704: his boots from above, his walk from the side, his legs from behind as he turns, his apron bent over a table,
-// his broom, the hearth, the counter wiped, the ale poured, his shoulders' tops, his neck from behind as he looks down),
+// his broom, the hearth, the counter wiped, the ale poured, his shoulders'
+// tops, his neck from behind as he looks down),
 // each at the moment of the task it shows, the hero hidden while it's taken. Pictures alone, for a look before and
 // after a change (the measure in full is `page/tavern.ts`).
 import { Vec3 } from './sceneApi.ts';
@@ -10,7 +11,14 @@ import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Keeper } from '../../../src/entities/models/keeper';
 import { villageObject } from '../../../src/game/village';
 import { BACK, BAR, BAR_STOOL_X, BAR_STOOLS, TABLES, TUB } from '../../../src/data/tavern';
-import { KEEPER_BROOM, KEEPER_FREE_HAND, KEEPER_PICKUP, KEEPER_RAG, KEEPER_TAKE, KEEPER_WASH } from '../../../src/world/tavernKeeper';
+import {
+  KEEPER_BROOM,
+  KEEPER_FREE_HAND,
+  KEEPER_PICKUP,
+  KEEPER_RAG,
+  KEEPER_TAKE,
+  KEEPER_WASH,
+} from '../../../src/world/tavernKeeper';
 import { drinkChoice } from '../../../src/game/drinkChoice';
 import { tavernLink } from '../../../src/net/tavernLink';
 import { stand, viewAs } from './houses';
@@ -35,42 +43,227 @@ interface Look {
 
 /** the looks, in the order his day comes to them (the hero by the door until the pour, then at the bar) */
 const LOOKS: readonly Look[] = [
-  { label: '01-boots', note: 'his boots and trouser hems (89)', task: 'sweep', step: 'sweep', after: 70, views: ['front', 'left'], y: 0.15, distance: 1.0 },
-  { label: '02-neck-behind', note: 'his neck from behind, looking down (101)', task: 'sweep', step: 'sweep', after: 20, views: ['back', 'left'], y: 0, distance: 0.8, joint: 'neck' },
-  { label: '03-wipe-counter', note: 'wiping the counter (98, 12)', task: 'wipeBar', step: 'wipe bar', after: 150, views: ['front', 'left'], y: 1.15, distance: 1.4 },
-  { label: '04-sweep', note: 'sweeping (91, 8)', task: 'sweep', step: 'sweep', after: 40, views: ['front', 'left'], y: 0.6, distance: 1.9 },
   {
-    label: '05-walk-side', note: 'walking, from the side (95, 96, 1)', step: 'walk', after: 25, views: ['left', 'front'], y: 0.55, distance: 2.0,
-    when: (tv) => tv.body().speed > 0.6,
+    label: '01-boots',
+    note: 'his boots and trouser hems (89)',
+    task: 'sweep',
+    step: 'sweep',
+    after: 70,
+    views: ['front', 'left'],
+    y: 0.15,
+    distance: 1.0,
   },
-  { label: '06-hearth', note: 'at the hearth with the poker (97, 10)', task: 'stoke', step: 'stoke fire', after: 60, views: ['left', 'right'], y: 0.85, distance: 2.8 },
-  { label: '07-apron-bent', note: 'bent over a table wiping (90, 6)', task: 'smallTable', step: 'wipe table', after: 70, views: ['left', 'right'], y: 0.7, distance: 1.6 },
   {
-    label: '08-turn-behind', note: 'turning, from behind (92, 4)', step: '', after: 0, views: ['back', 'left'], y: 0.45, distance: 1.6,
-    when: (tv) => turning(tv) && tv.body().speed < 0.35,
+    label: '02-neck-behind',
+    note: 'his neck from behind, looking down (101)',
+    task: 'sweep',
+    step: 'sweep',
+    after: 20,
+    views: ['back', 'left'],
+    y: 0,
+    distance: 0.8,
+    joint: 'neck',
   },
-  { label: '12-fetch-broom', note: 'taking up the broom (7)', task: 'sweep', step: 'fetch broom', after: 40, views: ['left', 'front', 'right'], y: 0.6, distance: 2.0 },
-  { label: '10-stripes', note: 'his shirt stripes, front, back and sides (102, 22)', task: 'sweep', step: 'sweep', after: 50, views: ['back', 'front', 'left', 'right'], y: 0, distance: 1.1, joint: 'chest' },
-  { label: '10-stripes-hanging', note: 'his shirt stripes with his arms hanging as he walks, front, back and sides (22)', task: 'smallTable', step: 'walk', after: 40, views: ['back', 'front', 'left', 'right'], y: 0, distance: 1.1, joint: 'chest' },
-  { label: '13-elbow', note: 'his elbow bent, from behind and beside: no hole at the cuff (118, 119)', task: 'smallTable', step: 'wipe table', after: 60, views: ['back', 'left', 'right'], y: 0, distance: 0.8, joint: 'chest' },
-  { label: '14-cask', note: 'wiping the cask with the rag, palm down, his other hand steadying it (120)', task: 'cask', step: 'check cask', after: 170, views: ['front', 'left', 'above'], y: 0, distance: 2.2, joint: 'chest' },
-  { label: '15-long-table', note: 'wiping the long table from its end, the rag on its top (116, 117)', task: 'longTable', step: 'wipe table', after: 80, views: ['left', 'above', 'front'], y: 0, distance: 2.6, joint: 'chest' },
-  { label: '16-broom-carried', note: 'the broom taken up and carried at his side (115)', task: 'sweep', step: 'fetch broom', after: 45, views: ['front', 'left', 'right'], y: 0, distance: 3.0, joint: 'chest' },
-  { label: '17-broom-swept', note: 'sweeping, the bristles just touching the floor (round 4, note 2)', task: 'sweep', step: 'sweep', after: 30, views: ['left', 'front'], y: 0, distance: 3.0, joint: 'chest' },
+  {
+    label: '03-wipe-counter',
+    note: 'wiping the counter (98, 12)',
+    task: 'wipeBar',
+    step: 'wipe bar',
+    after: 150,
+    views: ['front', 'left'],
+    y: 1.15,
+    distance: 1.4,
+  },
+  {
+    label: '04-sweep',
+    note: 'sweeping (91, 8)',
+    task: 'sweep',
+    step: 'sweep',
+    after: 40,
+    views: ['front', 'left'],
+    y: 0.6,
+    distance: 1.9,
+  },
+  {
+    label: '05-walk-side',
+    note: 'walking, from the side (95, 96, 1)',
+    step: 'walk',
+    after: 25,
+    views: ['left', 'front'],
+    y: 0.55,
+    distance: 2.0,
+    when: tv => tv.body().speed > 0.6,
+  },
+  {
+    label: '06-hearth',
+    note: 'at the hearth with the poker (97, 10)',
+    task: 'stoke',
+    step: 'stoke fire',
+    after: 60,
+    views: ['left', 'right'],
+    y: 0.85,
+    distance: 2.8,
+  },
+  {
+    label: '07-apron-bent',
+    note: 'bent over a table wiping (90, 6)',
+    task: 'smallTable',
+    step: 'wipe table',
+    after: 70,
+    views: ['left', 'right'],
+    y: 0.7,
+    distance: 1.6,
+  },
+  {
+    label: '08-turn-behind',
+    note: 'turning, from behind (92, 4)',
+    step: '',
+    after: 0,
+    views: ['back', 'left'],
+    y: 0.45,
+    distance: 1.6,
+    when: tv => turning(tv) && tv.body().speed < 0.35,
+  },
+  {
+    label: '12-fetch-broom',
+    note: 'taking up the broom (7)',
+    task: 'sweep',
+    step: 'fetch broom',
+    after: 40,
+    views: ['left', 'front', 'right'],
+    y: 0.6,
+    distance: 2.0,
+  },
+  {
+    label: '10-stripes',
+    note: 'his shirt stripes, front, back and sides (102, 22)',
+    task: 'sweep',
+    step: 'sweep',
+    after: 50,
+    views: ['back', 'front', 'left', 'right'],
+    y: 0,
+    distance: 1.1,
+    joint: 'chest',
+  },
+  {
+    label: '10-stripes-hanging',
+    note: 'his shirt stripes with his arms hanging as he walks, front, back and sides (22)',
+    task: 'smallTable',
+    step: 'walk',
+    after: 40,
+    views: ['back', 'front', 'left', 'right'],
+    y: 0,
+    distance: 1.1,
+    joint: 'chest',
+  },
+  {
+    label: '13-elbow',
+    note: 'his elbow bent, from behind and beside: no hole at the cuff (118, 119)',
+    task: 'smallTable',
+    step: 'wipe table',
+    after: 60,
+    views: ['back', 'left', 'right'],
+    y: 0,
+    distance: 0.8,
+    joint: 'chest',
+  },
+  {
+    label: '14-cask',
+    note: 'wiping the cask with the rag, palm down, his other hand steadying it (120)',
+    task: 'cask',
+    step: 'check cask',
+    after: 170,
+    views: ['front', 'left', 'above'],
+    y: 0,
+    distance: 2.2,
+    joint: 'chest',
+  },
+  {
+    label: '15-long-table',
+    note: 'wiping the long table from its end, the rag on its top (116, 117)',
+    task: 'longTable',
+    step: 'wipe table',
+    after: 80,
+    views: ['left', 'above', 'front'],
+    y: 0,
+    distance: 2.6,
+    joint: 'chest',
+  },
+  {
+    label: '16-broom-carried',
+    note: 'the broom taken up and carried at his side (115)',
+    task: 'sweep',
+    step: 'fetch broom',
+    after: 45,
+    views: ['front', 'left', 'right'],
+    y: 0,
+    distance: 3.0,
+    joint: 'chest',
+  },
+  {
+    label: '17-broom-swept',
+    note: 'sweeping, the bristles just touching the floor (round 4, note 2)',
+    task: 'sweep',
+    step: 'sweep',
+    after: 30,
+    views: ['left', 'front'],
+    y: 0,
+    distance: 3.0,
+    joint: 'chest',
+  },
   // (round 9: both fists round the broom's handle, close, as he sweeps and as he stands holding it: "his upper hand is
   // a fist beside the handle and his lower hand floats in the air", Kenneth)
-  { label: '64-grip-sweep', note: 'his fists round the broom\'s handle sweeping, close (round 9)', task: 'sweep', step: 'sweep', after: 60, views: ['front', 'left', 'right'], y: 0.95, distance: 1.7 },
   {
-    label: '65-grip-standing', note: 'his fist round the broom\'s handle carrying it, close (round 9)', task: 'sweep', step: 'walk', after: 25, views: ['front', 'left', 'right'], y: 0.9, distance: 1.9,
+    label: '64-grip-sweep',
+    note: "his fists round the broom's handle sweeping, close (round 9)",
+    task: 'sweep',
+    step: 'sweep',
+    after: 60,
+    views: ['front', 'left', 'right'],
+    y: 0.95,
+    distance: 1.7,
+  },
+  {
+    label: '65-grip-standing',
+    note: "his fist round the broom's handle carrying it, close (round 9)",
+    task: 'sweep',
+    step: 'walk',
+    after: 25,
+    views: ['front', 'left', 'right'],
+    y: 0.9,
+    distance: 1.9,
     when: (tv, keeper) => broomInHand(tv, keeper),
   },
-  { label: '11-stripes-bent', note: 'his shirt stripes bent over a table, from behind (102, 22)', task: 'smallTable', step: 'wipe table', after: 70, views: ['back', 'left'], y: 0, distance: 1.1, joint: 'chest' },
   {
-    label: '66-grip-sweep-seen', note: 'both hands on the broom sweeping, mid-stroke, at a player\'s distance (round 9)',
-    task: 'sweep', step: 'sweep', after: 60, views: ['front', 'left', 'right'], y: 0.9, distance: 3.2,
+    label: '11-stripes-bent',
+    note: 'his shirt stripes bent over a table, from behind (102, 22)',
+    task: 'smallTable',
+    step: 'wipe table',
+    after: 70,
+    views: ['back', 'left'],
+    y: 0,
+    distance: 1.1,
+    joint: 'chest',
   },
   {
-    label: '67-grip-carried-seen', note: 'the broom carried, at a player\'s distance (round 9)', task: 'sweep', step: 'walk', after: 25, views: ['front', 'left', 'right'], y: 0.9, distance: 3.2,
+    label: '66-grip-sweep-seen',
+    note: "both hands on the broom sweeping, mid-stroke, at a player's distance (round 9)",
+    task: 'sweep',
+    step: 'sweep',
+    after: 60,
+    views: ['front', 'left', 'right'],
+    y: 0.9,
+    distance: 3.2,
+  },
+  {
+    label: '67-grip-carried-seen',
+    note: "the broom carried, at a player's distance (round 9)",
+    task: 'sweep',
+    step: 'walk',
+    after: 25,
+    views: ['front', 'left', 'right'],
+    y: 0.9,
+    distance: 3.2,
     when: (tv, keeper) => broomInHand(tv, keeper),
   },
 ];
@@ -86,8 +279,15 @@ let turnRate = 0;
 const turning = (tv: TavernKeeper): boolean => tv.keeper() !== undefined && Math.abs(turnRate) > 0.7;
 
 /** The keeper's looks, each from its angles: the moments pictured, and what couldn't be taken. */
-export async function keeperLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper, chores = false, before = false): Promise<{ moments: Pictured[]; problems: string[] }> {
-  const moments: Pictured[] = [], problems: string[] = [];
+export async function keeperLooks(
+  lab: Lab,
+  tv: TavernKeeper,
+  keeper: Keeper,
+  chores = false,
+  before = false
+): Promise<{ moments: Pictured[]; problems: string[] }> {
+  const moments: Pictured[] = [],
+    problems: string[] = [];
   await stand(lab, BY_DOOR, Math.PI / 2);
   if (chores) {
     // (his chores' moments alone, as the player sees them; `before`, as they were: the canary's switches put back)
@@ -122,12 +322,25 @@ export async function keeperLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper, ch
   const him = villageObject('keeper')!;
   await stand(lab, him.stand, Math.atan2(him.at[0] - him.stand[0], him.at[1] - him.stand[1]));
   tv.serve(G.player);
-  const pour: Look = { label: '09-pour', note: 'pouring the ale (100)', step: 'pour', after: 40, views: ['front', 'above'], y: 0, distance: 1.1, joint: 'chest' };
-  let on = 0, took = false;
+  const pour: Look = {
+    label: '09-pour',
+    note: 'pouring the ale (100)',
+    step: 'pour',
+    after: 40,
+    views: ['front', 'above'],
+    y: 0,
+    distance: 1.1,
+    joint: 'chest',
+  };
+  let on = 0,
+    took = false;
   for (let f = 0; f < WAIT && !took; f++) {
     await lab.step(1);
     on = tv.doing().step === pour.step ? on + 1 : 0;
-    if (on >= pour.after) { moments.push(shoot(lab, keeper, pour)); took = true; }
+    if (on >= pour.after) {
+      moments.push(shoot(lab, keeper, pour));
+      took = true;
+    }
   }
   if (!took) problems.push(`looks: ${pour.label} never came (doing ${tv.doing().job}: ${tv.doing().step})`);
   return { moments, problems };
@@ -150,7 +363,8 @@ interface Seen {
   mugAt?: () => [number, number, number];
   /** the hero at the bar before the tap, as he comes to be served, the moment taken from there */
   atBar?: boolean;
-  /** a close picture of him besides, in the room's light, framed on his chest from his front and sides, the hero hidden */
+  /** a close picture of him besides, in the room's light, framed on his
+   * chest from his front and sides, the hero hidden */
   closeOn?: boolean;
   /** the close picture framed on his feet instead, from above, before him and beside him */
   feetClose?: boolean;
@@ -166,13 +380,21 @@ interface Seen {
 const SEEN: readonly Seen[] = [
   // (the elbow's patch after its fix: Kenneth's round 4, note 5, "hole at the elbow")
   {
-    label: '18-elbow-as-seen', note: 'his elbow bent as he wipes the small table, as the player sees it (round 4, note 5)',
-    task: 'smallTable', step: 'wipe table', after: 40, from: [0.9, -0.9],
+    label: '18-elbow-as-seen',
+    note: 'his elbow bent as he wipes the small table, as the player sees it (round 4, note 5)',
+    task: 'smallTable',
+    step: 'wipe table',
+    after: 40,
+    from: [0.9, -0.9],
   },
   // (the tub's water in the bar's light: round 4, note 13, read as a dark disc after it)
   {
-    label: '19-tub-as-seen', note: 'the tub as he washes a mug in it, from the bar\'s front: its water seen (round 4, note 13)',
-    step: 'wash', after: 30, dirty: true, at: () => [BAR.x - BAR.half - 0.45, TUB.z, Math.PI / 2],
+    label: '19-tub-as-seen',
+    note: "the tub as he washes a mug in it, from the bar's front: its water seen (round 4, note 13)",
+    step: 'wash',
+    after: 30,
+    dirty: true,
+    at: () => [BAR.x - BAR.half - 0.45, TUB.z, Math.PI / 2],
     close: () => ({ at: tubAt(), distance: 1.1 }),
   },
 ];
@@ -196,12 +418,33 @@ async function asSeen(lab: Lab, tv: TavernKeeper, keeper: Keeper, seen: Seen, mo
     const facing = seen.atBar && !seen.at ? standAtBar() : standToSee(keeper, seen);
     if (view === 'third') await lookAlong(lab, facing);
     await lab.step(SEEN_SETTLE);
-    moments.push(await lab.screen(`${seen.label}-${view}`, [`${seen.note}: ${view === 'top' ? 'from above' : 'over the shoulder'}`]));
+    moments.push(
+      await lab.screen(`${seen.label}-${view}`, [
+        `${seen.note}: ${view === 'top' ? 'from above' : 'over the shoulder'}`,
+      ])
+    );
     if (seen.close && view === 'top') moments.push(closeUp(lab, keeper, seen));
     if (seen.closeOn && view === 'top') {
       const close: Look = seen.feetClose
-        ? { label: `${seen.label}-close`, note: `${seen.note}: his feet`, step: seen.step, after: 0, views: ['above', 'front', 'left'], y: 0.2, distance: 1.7 }
-        : { label: `${seen.label}-close`, note: `${seen.note}: close`, step: seen.step, after: 0, views: ['front', 'left', 'right'], y: 0, distance: 2.3, joint: 'chest' };
+        ? {
+            label: `${seen.label}-close`,
+            note: `${seen.note}: his feet`,
+            step: seen.step,
+            after: 0,
+            views: ['above', 'front', 'left'],
+            y: 0.2,
+            distance: 1.7,
+          }
+        : {
+            label: `${seen.label}-close`,
+            note: `${seen.note}: close`,
+            step: seen.step,
+            after: 0,
+            views: ['front', 'left', 'right'],
+            y: 0,
+            distance: 2.3,
+            joint: 'chest',
+          };
       moments.push(shoot(lab, keeper, close));
     }
   }
@@ -253,12 +496,24 @@ const CHORES_SEEN: readonly Seen[] = [
     when: (tv) => tv.doing().where.includes('footwork settle'),
   },
   {
-    label: '30-turn', note: 'turning on the spot: a foot set down turned, his hips coming round after it',
-    step: 'walk', after: 4, from: [1.3, 1.0], closeOn: true, feetClose: true, when: (tv) => / footwork turn hips /.test(tv.doing().where),
+    label: '30-turn',
+    note: 'turning on the spot: a foot set down turned, his hips coming round after it',
+    step: 'walk',
+    after: 4,
+    from: [1.3, 1.0],
+    closeOn: true,
+    feetClose: true,
+    when: tv => / footwork turn hips /.test(tv.doing().where),
   },
   {
-    label: '31-start', note: 'setting off, turned first', step: 'walk', after: 12, from: [1.3, 1.0], closeOn: true, feetClose: true,
-    when: (tv) => tv.doing().speed > 0.25 && tv.doing().speed < 0.8,
+    label: '31-start',
+    note: 'setting off, turned first',
+    step: 'walk',
+    after: 12,
+    from: [1.3, 1.0],
+    closeOn: true,
+    feetClose: true,
+    when: tv => tv.doing().speed > 0.25 && tv.doing().speed < 0.8,
   },
   // (the broom last, the carry to his first stroke before the sweep: set after his sweep, a task waited on the broom
   // put back and never came)
@@ -271,12 +526,21 @@ const CHORES_SEEN: readonly Seen[] = [
     task: 'cask', step: 'check cask', after: 160, at: () => [BAR.x - BAR.half - 0.6, -0.3, Math.PI / 2], closeOn: true,
   },
   {
-    label: '24-at-the-bar', note: 'waiting at the bar for the hero, from the hero\'s side of it: his rag (round 5, note 5)',
-    step: 'attend', after: 60, atBar: true, closeOn: true,
+    label: '24-at-the-bar',
+    note: "waiting at the bar for the hero, from the hero's side of it: his rag (round 5, note 5)",
+    step: 'attend',
+    after: 60,
+    atBar: true,
+    closeOn: true,
   },
   {
-    label: '25-collect-long-table', note: 'collecting a mug from the long table\'s side (round 5, note 6)',
-    step: 'collect', after: 15, from: [1.3, -1.1], mugAt: () => [TABLES.longTable.x + 0.35, TABLES.longTable.z, TABLES.longTable.top], closeOn: true,
+    label: '25-collect-long-table',
+    note: "collecting a mug from the long table's side (round 5, note 6)",
+    step: 'collect',
+    after: 15,
+    from: [1.3, -1.1],
+    mugAt: () => [TABLES.longTable.x + 0.35, TABLES.longTable.z, TABLES.longTable.top],
+    closeOn: true,
   },
   {
     label: '26-tub', note: 'the tub\'s water from the bar\'s front (round 5, note 7)', step: '', after: 30,
@@ -287,7 +551,13 @@ const CHORES_SEEN: readonly Seen[] = [
     task: 'sweep', step: 'walk', after: 25, from: [1.3, 1.4], when: broomInHand, closeOn: true,
   },
   {
-    label: '20-sweep', note: 'sweeping (round 5, note 1)', task: 'sweep', step: 'sweep', after: 90, from: [1.4, 1.2], closeOn: true,
+    label: '20-sweep',
+    note: 'sweeping (round 5, note 1)',
+    task: 'sweep',
+    step: 'sweep',
+    after: 90,
+    from: [1.4, 1.2],
+    closeOn: true,
   },
 ];
 
@@ -327,9 +597,24 @@ async function heroMoments(lab: Lab, tv: TavernKeeper, problems: string[], befor
     const table = room.localToWorld(new Vec3(0.3 + 0.35, 0.76, -0.2 + 0.1));
     await lab.step(1, () => ({ keys: ['f'] }));
     await lab.step(6);
-    moments.push(lab.picture('27-put-down', ['above', 'left'], [`his mug put down by the small table, on its way from his hand (round 5, note 8)${before ? ', as it was' : ''}`], { at: table, distance: 2.4 }));
+    moments.push(
+      lab.picture(
+        '27-put-down',
+        ['above', 'left'],
+        [
+          `his mug put down by the small table, on its way from his hand (round 5, note 8)` +
+          `${before ? ', as it was' : ''}`,
+        ],
+        { at: table, distance: 2.4 }
+      )
+    );
     await lab.step(40);
-    moments.push(lab.picture('27-put-down-after', ['above', 'left'], [`and where it went${before ? ', as it was' : ''}`], { at: table, distance: 2.4 }));
+    moments.push(
+      lab.picture('27-put-down-after', ['above', 'left'], [`and where it went${before ? ', as it was' : ''}`], {
+        at: table,
+        distance: 2.4,
+      })
+    );
     tv.mugs.move(id, { at: 'shelf', slot: id }, { full: 0, dirty: false, held: false });
   }
   // (a mug in hand, the pointer on a bar stool)
@@ -338,7 +623,11 @@ async function heroMoments(lab: Lab, tv: TavernKeeper, problems: string[], befor
   const held = await give();
   const stool = room.localToWorld(new Vec3(BAR_STOOL_X, 0.72, BAR_STOOLS[3]));
   for (let f = 0; f < 40; f++) await lab.step(1, () => ({ aim: stool }));
-  moments.push(await lab.screen('28-e-on-a-stool', [`a mug in hand, the pointer on a bar stool: one E (round 5, note 9)${before ? ', as it was' : ''}`]));
+  moments.push(
+    await lab.screen('28-e-on-a-stool', [
+      `a mug in hand, the pointer on a bar stool: one E (round 5, note 9)${before ? ', as it was' : ''}`,
+    ])
+  );
   if (held >= 0) {
     G.player.standDown();
     await lab.step(10);

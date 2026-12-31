@@ -243,8 +243,11 @@ function detailSaidLine(): string {
   if (!said) return '    the detail did: not said';
   const handed = busiestNames(said.handedNames as Record<string, number>, 5);
   const swapped = busiestNames(said.swapNames as Record<string, number>, 5);
-  return `    the detail did: ${said.shows} shows, ${said.finds} finds, ${said.rungsHanded} rungs and ${said.castersHanded} casters `
-    + `handed over (most: ${handed}), ${said.swaps} geometries the models swapped in (most: ${swapped})`;
+  return (
+    `    the detail did: ${said.shows} shows, ${said.finds} finds, ${said.rungsHanded} rungs and ` +
+    `${said.castersHanded} casters ` +
+    `handed over (most: ${handed}), ${said.swaps} geometries the models swapped in (most: ${swapped})`
+  );
 }
 
 /** The report's lines. */

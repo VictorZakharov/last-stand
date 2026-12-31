@@ -51,6 +51,7 @@ import { foesAt } from './death';
 import { crowdPlaces } from './crowd';
 import { pressing } from './cast';
 
+/** Selection of Rust renderer checks to run. */
 export interface RustCheckCommand {
   biome: BiomeId;
   /** the house walked into and out of */
@@ -78,9 +79,11 @@ function playersPage(): Checked {
   const asked = RENDERER_QUERIES.filter((name) => new URLSearchParams(location.search).has(name));
   if (asked.length) return failed(`the page's address asks for a renderer (${asked.join(', ')}): there is one`);
   if (!RUST.bridge) return failed(`the engine isn't drawing: ${RUST.failed || 'not booted'}`);
-  const offered = [...document.querySelectorAll('#opt-renderer button')].map((button) => button.textContent);
-  if (offered.join(', ') !== RENDERERS) return failed(`the pause menu offers ${offered.join(', ') || 'none'}, not ${RENDERERS}`);
-  // (on the loading screen alone, which is gone from the page by now: from the owner, off the lobby's logo "so that users dont need to stare at it all the time")
+  const offered = [...document.querySelectorAll('#opt-renderer button')].map(button => button.textContent);
+  if (offered.join(', ') !== RENDERERS)
+    return failed(`the pause menu offers ${offered.join(', ') || 'none'}, not ${RENDERERS}`);
+  // (on the loading screen alone, which is gone from the page by now: from the owner, off the lobby's logo "so
+  // that users dont need to stare at it all the time")
   if (document.querySelector('.logo-powered')) return failed('the logo of the lobby says Powered by Bulwark');
   return passed('the plain address draws by the engine, the pause menu offers ' + RENDERERS);
 }
@@ -115,7 +118,10 @@ function placedRight(where: string): Checked {
     object.children.forEach(visit);
   };
   visit(G.scene);
-  if (off.length) return failed(`${where}: ${off.length} of ${checked} shown objects off their place: ${off.slice(0, 4).join(', ')}`);
+  if (off.length)
+    return failed(
+      `${where}: ${off.length} of ${checked} shown objects off their place: ${off.slice(0, 4).join(', ')}`
+    );
   return passed(`${where}: all ${checked} shown objects where their positions put them`);
 }
 
@@ -160,8 +166,9 @@ function viewOffsetKept(): Checked {
   camera.setViewOffset(1600, 900, 300, 0, 1600, 900);
   camera.updateProjectionMatrix();
   const offset = projectionOf(camera, new Mat4()).elements[8];
-  if (Math.abs(offset) < 0.1) return failed('a camera\'s view offset is lost on the engine: its frame stands off three\'s overlays');
-  return passed('the engine\'s view keeps a camera\'s view offset (the hero selection screen\'s)');
+  if (Math.abs(offset) < 0.1)
+    return failed("a camera's view offset is lost on the engine: its frame stands off three's overlays");
+  return passed("the engine's view keeps a camera's view offset (the hero selection screen's)");
 }
 
 /** Seen through his eyes, the hero's arms and what they hold are drawn (the game's pass of their own: from play,
@@ -173,7 +180,8 @@ async function armsThroughTheEyes(lab: Lab, bridge: Bridge, biome: BiomeId): Pro
   await lab.step(10);
   const arms = bridge.stats.arms;
   // (a hero with no lens of his arms' own, the mage, has them drawn among the world's: nothing to hold here)
-  if (!G.player.model.armsFov) return passed('through his eyes his arms are drawn among the world, with no lens of their own');
+  if (!G.player.model.armsFov)
+    return passed('through his eyes his arms are drawn among the world, with no lens of their own');
   if (!arms) return failed('through his eyes none of his arms or what they hold is drawn by the engine');
   return passed(`through his eyes ${arms} meshes of his arms and what they hold drawn by their own view`);
 }
@@ -269,9 +277,17 @@ async function fight(lab: Lab, bridge: Bridge, foes: number): Promise<Checked[]>
   bridge.watched = null;
   const hidden = standing.filter((foe) => !drawnFor(foe, watched));
   const asOne = await bodiesAsOne(standing);
-  if (hidden.length) return [failed(`${hidden.length} of ${standing.length} foes aren't drawn by the engine (${hidden[0].type})`), asOne];
-  if (three > THREE_DRAWS_MOST) return [failed(`in the fight three drew ${three} things of its own in a frame`), asOne];
-  return [passed(`all ${standing.length} foes drawn by the engine, ${bridge.stats.draws} draws; three's own ${three}`), asOne];
+  if (hidden.length)
+    return [
+      failed(`${hidden.length} of ${standing.length} foes aren't drawn by the engine (${hidden[0].type})`),
+      asOne,
+    ];
+  if (three > THREE_DRAWS_MOST)
+    return [failed(`in the fight three drew ${three} things of its own in a frame`), asOne];
+  return [
+    passed(`all ${standing.length} foes drawn by the engine, ${bridge.stats.draws} draws; three's own ${three}`),
+    asOne,
+  ];
 }
 
 /** Each skill on the hero's keys held in turn: nothing of it left undrawn. */
@@ -312,6 +328,7 @@ async function casts(lab: Lab, bridge: Bridge): Promise<Checked[]> {
   return checked;
 }
 
+/** Run the selected renderer checks and collect their findings. */
 export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Report> {
   const bridge = RUST.bridge;
   const said: string[] = [];
@@ -421,7 +438,9 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
     lab.drawing = true;
     const faults = await plantedFaults(lab);
     lab.drawing = false;
-    checks.push(faults.problems.length ? { line: `  WRONG: ${faults.line}`, problems: faults.problems } : passed(faults.line));
+    checks.push(
+      faults.problems.length ? { line: `  WRONG: ${faults.line}`, problems: faults.problems } : passed(faults.line)
+    );
   }
   return report(lab, checks, said);
 }
@@ -431,7 +450,8 @@ async function report(lab: Lab, checks: Checked[], said: string[]): Promise<Repo
   const problems = checks.flatMap((check) => check.problems);
   for (const line of new Set(said)) problems.push(`said while drawing: ${line.slice(0, 600)}`);
   const pictured = await lab.screen(`the ${G.player.cls.id}'s fight as the check left it`);
-  const head = `the Rust engine's check, as the ${G.player.cls.id}: ${checks.length - problems.length} of ${checks.length} hold`;
+  const head = `the Rust engine's check, as the ${G.player.cls.id}: ${checks.length - problems.length} of ` +
+    `${checks.length} hold`;
   const moments = [...checks.flatMap((check) => check.moments ?? []), pictured];
   return { text: [head, ...checks.map((check) => check.line)].join('\n'), problems, moments };
 }

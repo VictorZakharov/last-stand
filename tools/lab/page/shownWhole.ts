@@ -29,6 +29,7 @@ import { waysBack } from './shownWholeBack';
 import { atEachStart, firstPick, onFirstHall, previewHall, unwaitedFor, watchSet }
   from './shownWholePick';
 
+/** Village interactions to test for missing geometry. */
 export interface ShownWholeOptions {
   /** Auto's read of another level played (`probeEvents`): the level gone to and back from the one booted */
   probe?: QualityLevel;
@@ -356,6 +357,7 @@ async function judgeFirstPick(lab: Lab, found: Findings): Promise<void> {
 const lineOf = (seen: Watched): string => `${seen.name}: ${seen.leftOut} draws left out over ${seen.framesLeftOut} `
   + `of ${seen.frames} frames, ${seen.late} pipelines first asked for in play`;
 
+/** Check that the village stays complete through the chosen actions. */
 export async function measureShownWhole(lab: Lab, options: ShownWholeOptions): Promise<Report> {
   const problems: string[] = [];
   const lines: string[] = [];

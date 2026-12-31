@@ -17,7 +17,8 @@ import { LEAST_OF_HIM, fromAboveAtNoon } from './villageHallOpens';
 import { hisPixels, shownOf } from './villageHeroInView';
 import type { LightsChecked } from './villageLights';
 
-/** where he stands (from the hall's middle, and z) and how far the wheel is out: behind it, at its corners, beside it... */
+/** where he stands (from the hall's middle, and z) and how far the wheel is
+ * out: behind it, at its corners, beside it... */
 const BEHIND = HALL.wall - 1.6;
 const ASIDE = HALL.half + 1.2;
 /** how far out the wheel is for the last two (the camera over the hall's roof, as in the review's own picture) */

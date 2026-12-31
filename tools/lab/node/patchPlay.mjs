@@ -7,6 +7,7 @@ const TICKS_A_SECOND = 120;
 const BLOW = 1000;
 let blows = 1e6;
 
+/** Wait a given number of milliseconds between player steps. */
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** The world's events the server has told since it was last lost. */

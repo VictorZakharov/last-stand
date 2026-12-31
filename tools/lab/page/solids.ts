@@ -26,6 +26,7 @@ import {
   cellsOfCircle, gridOver, grown, markCircle, markTriangle, middleOf, patchesOf, type FloorPoint, type Grid,
 } from './floorCells';
 
+/** Rooms to inspect for agreement between obstacles and visible furniture. */
 export interface SolidsOptions {
   canary: boolean;
   /** how many of each place's largest patches walked through are pictured */
@@ -535,6 +536,7 @@ export function canaryFound(problems: readonly string[], taken: Obstacle | undef
   return taken !== undefined && problems.some((p) => p.includes('walked through') && nearCanary(p, taken));
 }
 
+/** Compare the room’s collision boundaries with its furnishings. */
 export async function solidsCheck(lab: Lab, options: SolidsOptions): Promise<Report> {
   await readyEveryRoom();
   const lines: string[] = [];

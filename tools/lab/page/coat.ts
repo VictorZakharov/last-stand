@@ -99,6 +99,7 @@ export interface Followed {
   listed: string[];
 }
 
+/** Format a distance in metres as centimetres. */
 export const cm = (metres: number): string => (metres * 100).toFixed(1);
 /** a frame's length at `rate` Hz (ms), in steps the clock adds exactly */
 const frameMs = (rate: number): number => Math.round((1000 / rate) * 1024) / 1024;
@@ -207,7 +208,14 @@ export async function coat(lab: Lab, options: CoatOptions): Promise<Report> {
 
 /** He stands at `rate` Hz, every frame of his cloth followed. */
 async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Report> {
-  await lab.setup({ at: [14, 17], facing: 0, view: options.view, gear: options.gear, weapon: options.weapon, wear: ['helm', 'chest'] });
+  await lab.setup({
+    at: [14, 17],
+    facing: 0,
+    view: options.view,
+    gear: options.gear,
+    weapon: options.weapon,
+    wear: ['helm', 'chest'],
+  });
   const clock = window.__labClock;
   const wasFrame = clock.frame;
   clock.frame = frameMs(rate);
@@ -256,7 +264,8 @@ function facingReport(cloths: Followed[], canary: boolean, report: Report): void
   for (const cloth of cloths) {
     const out = facingOut(cloth, false);
     lines.push(`  ${cloth.name}: ${(out * 100).toFixed(0)}% of its normals facing out`);
-    if (out < FACING_OUT) report.problems.push(`coat: the ${cloth.name}'s normals face in (${(out * 100).toFixed(0)}% out)`);
+    if (out < FACING_OUT)
+      report.problems.push(`coat: the ${cloth.name}'s normals face in (${(out * 100).toFixed(0)}% out)`);
   }
   if (canary) {
     const caught = facingOut(cloths[0], true) < FACING_OUT;

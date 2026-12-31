@@ -1,4 +1,5 @@
-// Where one of the village's folk's head hangs as it's drawn: on his own body's head (src/entities/models/person/worn.ts),
+// Where one of the village's folk's head hangs as it's drawn: on his own
+// body's head (src/entities/models/person/worn.ts),
 // his hat on it too, or on the rig's head joint till that has come.
 import type { Node } from './sceneApi.ts';
 import type { Worn } from '../../../src/entities/models/person/worn';

@@ -6,9 +6,11 @@ import { forgetServiceHealth } from '../../../src/loot/cloudApi';
 import { boxOf, realWait, seenOf, type Lab } from './lab';
 
 const EMAIL = 'a.long.google.account.address.for.testing.wrapping@a.long.example.test';
+/** Fault that removes the account email from the slot. */
 export const CLOUD_IDENTITY_CANARY = { name: 'email missing', what: 'the Google email removed from the slot' };
 let realFetch: typeof fetch;
 
+/** Show Save Slots with a simulated cloud identity and no live account access. */
 export async function openCloudIdentity(lab: Lab): Promise<void> {
   realFetch = window.fetch;
   window.fetch = async (input, init) => {
@@ -22,12 +24,21 @@ export async function openCloudIdentity(lab: Lab): Promise<void> {
   forgetServiceHealth();
   openSaves(true);
   const header = document.querySelector('#saves .sv-pane .sv-head')!;
-  header.insertAdjacentHTML('beforeend', `<div class="sv-cloud-info"><span class="sv-cloud-mark">${CLOUD}<span>Cloud</span></span><div class="sv-account">${cloudIdentityHTML({
-    google: true, passkey: true, session: { via: 'google', email: EMAIL },
-  })}</div></div>`);
+  header.insertAdjacentHTML(
+    'beforeend',
+    `<div class="sv-cloud-info"><span class="sv-cloud-mark">${CLOUD}<span>Cloud</span></span>` +
+    `<div class="sv-account">${cloudIdentityHTML(
+      {
+        google: true,
+        passkey: true,
+        session: { via: 'google', email: EMAIL },
+      }
+    )}</div></div>`
+  );
   await googleShown(lab);
 }
 
+/** Restore network access after the cloud identity fixture. */
 export function closeCloudIdentity(): void {
   document.querySelector('#saves .sv-cloud-info')?.remove();
   openSaves(false);
@@ -71,9 +82,11 @@ export async function cloudIdentityChecked(canary: boolean, lab: Lab): Promise<C
   const unsafe = document.createElement('div');
   const text = '<img src=x onerror="throw 1">@example.test';
   unsafe.innerHTML = cloudIdentityHTML({ google: true, session: { via: 'google', email: text } });
-  if (unsafe.querySelector('img') || !unsafe.textContent?.includes(text)) problems.push('cloudIdentity: email is interpreted as HTML');
+  if (unsafe.querySelector('img') || !unsafe.textContent?.includes(text))
+    problems.push('cloudIdentity: email is interpreted as HTML');
   const legacy = cloudIdentityHTML({ google: true, session: { via: 'google' } });
-  if (!legacy.includes('sign in again to show email')) problems.push('cloudIdentity: older Google session has no explanation');
+  if (!legacy.includes('sign in again to show email'))
+    problems.push('cloudIdentity: older Google session has no explanation');
   const panel = document.querySelector<HTMLElement>('#saves .sv-account')!;
   const button = document.querySelector<HTMLElement>('#saves .sc-google');
   if (!button?.querySelector('svg')) problems.push('cloudIdentity: Google sign-in button logo missing');
@@ -81,13 +94,15 @@ export async function cloudIdentityChecked(canary: boolean, lab: Lab): Promise<C
     const box = boxOf(button);
     if (!seenOf(button) || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight) {
       const seen = seenOf(button) ? 'shown' : 'hidden';
-      const at = `${box.left.toFixed(0)} to ${box.right.toFixed(0)} across, ${box.top.toFixed(0)} to ${box.bottom.toFixed(0)} down`;
+      const at = `${box.left.toFixed(0)} to ${box.right.toFixed(0)} across, ${box.top.toFixed(0)} to ` +
+        `${box.bottom.toFixed(0)} down`;
       const where = `${seen}, at ${at} of ${innerWidth}x${innerHeight}`;
       problems.push(`cloudIdentity: Google sign-in button is not visible within the window (${where})`);
     }
   }
   const unknown = cloudIdentityHTML({ google: true });
-  if (!unknown.includes('login details unavailable')) problems.push('cloudIdentity: missing session details unexplained');
+  if (!unknown.includes('login details unavailable'))
+    problems.push('cloudIdentity: missing session details unexplained');
   if (canary) {
     panel.querySelector('b')!.textContent = '';
     await lab.step(KIT_FRAMES);
@@ -97,10 +112,12 @@ export async function cloudIdentityChecked(canary: boolean, lab: Lab): Promise<C
   if (!logo || !seenOf(logo)) problems.push('cloudIdentity: Google logo missing');
   const bounds = boxOf(panel);
   const header = panel.closest('.sv-head');
-  if (!header || bounds.right < boxOf(header).right - 35) problems.push('cloudIdentity: identity is not at the right of the header');
+  if (!header || bounds.right < boxOf(header).right - 35)
+    problems.push('cloudIdentity: identity is not at the right of the header');
   const privacy = boxOf(document.querySelector('#saves .sc-privacy')!);
   const lastButton = boxOf(document.querySelector('#saves .sc-code')!);
-  if (privacy.top >= lastButton.bottom || privacy.bottom <= lastButton.top) problems.push('cloudIdentity: Privacy is on a separate line from the buttons');
+  if (privacy.top >= lastButton.bottom || privacy.bottom <= lastButton.top)
+    problems.push('cloudIdentity: Privacy is on a separate line from the buttons');
   const pane = boxOf(panel.closest('.sv-pane')!);
   // (each part's box where it's drawn: the engine draws the slot, so its text has no range on the page)
   for (const node of panel.querySelectorAll<HTMLElement>('span, b, svg')) {
@@ -113,7 +130,13 @@ export async function cloudIdentityChecked(canary: boolean, lab: Lab): Promise<C
   }
   if (bounds.bottom > innerHeight || bounds.top < 0) problems.push('cloudIdentity: identity is outside the window');
   const body = boxOf(panel.closest('.sv-pane')!.querySelector('.sv-body')!);
-  if (body.top < bounds.bottom - 1 || body.height < 20) problems.push('cloudIdentity: identity overlaps the heroes');
-  return { lines: ['  Google email/logo, Google + Passkey, passkey/code sessions, old sessions and escaped text checked',
-    `  identity ${Math.round(bounds.width)} × ${Math.round(bounds.height)} px within its slot`], problems };
+  if (body.top < bounds.bottom - 1 || body.height < 20)
+    problems.push('cloudIdentity: identity overlaps the heroes');
+  return {
+    lines: [
+      '  Google email/logo, Google + Passkey, passkey/code sessions, old sessions and escaped text checked',
+      `  identity ${Math.round(bounds.width)} × ${Math.round(bounds.height)} px within its slot`,
+    ],
+    problems,
+  };
 }

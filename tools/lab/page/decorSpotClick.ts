@@ -50,9 +50,12 @@ export async function clickRead(lab: Lab, f: Findings, panel: HTMLElement, canar
   await lab.click(at);
   await lab.step(SETTLE);
   const now = curioSpotShown();
-  f.lines.push(`click a spot: ${target.spot} clicked at ${Math.round(at.x)}, ${Math.round(at.y)} from ${was}; `
-    + `the dialog shows ${now ?? 'nothing'}`);
-  if (now !== target.spot) f.problems.push(`click a spot: clicking ${target.spot} in the room left the dialog on ${now}`);
+  f.lines.push(
+    `click a spot: ${target.spot} clicked at ${Math.round(at.x)}, ${Math.round(at.y)} from ${was}; ` +
+      `the dialog shows ${now ?? 'nothing'}`
+  );
+  if (now !== target.spot)
+    f.problems.push(`click a spot: clicking ${target.spot} in the room left the dialog on ${now}`);
   // (back on the spot it showed, for the reads after, which frame that one)
   if (was) showSpotAt(was);
   await lab.step(SETTLE);

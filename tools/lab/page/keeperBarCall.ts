@@ -11,9 +11,11 @@ import { tavernLink } from '../../../src/net/tavernLink';
 import type { Stepper } from './takeAle';
 
 const RATE = 60;
-/** the bar's call: how long he's watched not coming for a served hero at the bar, and given to let the bar go (frames) */
+/** the bar's call: how long he's watched not coming for a served hero at
+ * the bar, and given to let the bar go (frames) */
 const NOT_CALLED_FOR = 6 * RATE, SETTLE_IN = 10 * RATE;
-/** a talk opened away from the tap (m): how long he's given to stop and turn (frames; a mug's step ended first), how far
+/** a talk opened away from the tap (m): how long he's given to stop and
+ * turn (frames; a mug's step ended first), how far
  *  he may go on and how far off the hero he may face (m, rad) */
 const AWAY_FROM_TAP = 0.8, HEARD_IN = 3 * RATE, STAYS_WITHIN = 0.6, FACES_WITHIN = 0.4;
 
@@ -45,8 +47,16 @@ export async function barCalls(tv: TavernKeeper, run: Stepper, lab: Lab | null, 
     jobs.add(d.job);
     if (d.job === 'attend' && !came++) cameAt = `${(f / RATE).toFixed(1)} s on, ${d.step}`;
   }
-  if (lab) moments.push(await lab.screen('50-served-at-the-bar', ['a hero already given his ale stood at the bar: he goes on with his work']));
-  lines.push(`bar call: a served hero at the bar for ${NOT_CALLED_FOR / RATE} s: ${came ? `he came to the bar (${cameAt})` : 'he went on with his work'} (${[...jobs].join(', ')})`);
+  if (lab)
+    moments.push(
+      await lab.screen('50-served-at-the-bar', [
+        'a hero already given his ale stood at the bar: he goes on with his work',
+      ])
+    );
+  lines.push(
+    `bar call: a served hero at the bar for ${NOT_CALLED_FOR / RATE} s: ` +
+    `${came ? `he came to the bar (${cameAt})` : 'he went on with his work'} (${[...jobs].join(', ')})`
+  );
   if (came) problems.push(`bar call: a served hero stood at the bar called him back to it (${cameAt})`);
   // (the canary's: the talk unheard, from his work again as the served hero's canary had him at the bar)
   if (canary) {
@@ -64,12 +74,21 @@ export async function barCalls(tv: TavernKeeper, run: Stepper, lab: Lab | null, 
   await run(HEARD_IN, () => ({}));
   const moved = Math.hypot(placeNow().x - met.x, placeNow().z - met.z);
   const hero = root.parent!.worldToLocal(G.player.pos.clone()).sub(placeNow());
-  const off = Math.abs(Math.atan2(Math.sin(Math.atan2(hero.x, hero.z) - root.rotation.y),
-    Math.cos(Math.atan2(hero.x, hero.z) - root.rotation.y)));
-  if (lab) moments.push(await lab.screen('51-talk-where-he-is', ['the talk with him opened: he stays and turns to the hero']));
+  const off = Math.abs(
+    Math.atan2(
+      Math.sin(Math.atan2(hero.x, hero.z) - root.rotation.y),
+      Math.cos(Math.atan2(hero.x, hero.z) - root.rotation.y)
+    )
+  );
+  if (lab)
+    moments.push(
+      await lab.screen('51-talk-where-he-is', ['the talk with him opened: he stays and turns to the hero'])
+    );
   keeperTalk.talking = false;
   KEEPER_CALLS.talkUnheard = false;
-  lines.push(`bar call: the talk opened, he went ${moved.toFixed(2)} m on and faces ${off.toFixed(2)} rad off the hero`);
+  lines.push(
+    `bar call: the talk opened, he went ${moved.toFixed(2)} m on and faces ${off.toFixed(2)} rad off the hero`
+  );
   if (moved > STAYS_WITHIN || off > FACES_WITHIN) {
     problems.push(`bar call: a talk opened with him left him at his work (${tv.doing().job}: ${tv.doing().step})`);
   }
@@ -80,5 +99,8 @@ export async function barCalls(tv: TavernKeeper, run: Stepper, lab: Lab | null, 
 function standAtBar(): void {
   const him = villageObject('keeper')!;
   G.player.walkTo = null;
-  G.player.place(new Vec3(him.stand[0], 0, him.stand[1]), Math.atan2(him.at[0] - him.stand[0], him.at[1] - him.stand[1]));
+  G.player.place(
+    new Vec3(him.stand[0], 0, him.stand[1]),
+    Math.atan2(him.at[0] - him.stand[0], him.at[1] - him.stand[1])
+  );
 }

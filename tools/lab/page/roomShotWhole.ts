@@ -132,7 +132,8 @@ async function heldPicture(lab: Lab, canary: boolean, read: ShotRead): Promise<v
     if (leftOut === 0) read.problems.push('held: nothing was left out with the pipelines held, so nothing was checked');
     if (takenHeld > 0 && !canary) read.problems.push(`held: ${takenHeld} pictures taken from draws left out`);
     if (takenHeld === 0 && canary) read.problems.push('held: the canary (a picture from any draw) went unseen');
-    if (after < 0 && !canary) read.problems.push(`held: no picture ${AFTER_MOST} frames after the pipelines were let go`);
+    if (after < 0 && !canary)
+      read.problems.push(`held: no picture ${AFTER_MOST} frames after the pipelines were let go`);
   } finally {
     PIPELINES.hold = false;
     G.scene.remove(box);

@@ -21,13 +21,21 @@ import type { RarityId } from '../../../src/types';
 import { standIn } from './light';
 import { costInTurns, sure, type TurnsCost } from './gpuTurns';
 import { drawnWhole } from './gpuTurns';
-import { frameParts, materialsOf, seeThrough, shownPart, shownWhere, type ScenePart } from '../../../src/perf/sceneParts';
+import {
+  frameParts,
+  materialsOf,
+  seeThrough,
+  shownPart,
+  shownWhere,
+  type ScenePart,
+} from '../../../src/perf/sceneParts';
 import { inVillage, VILLAGE_SPOT } from './draws';
 import { holdHour } from '../../../src/game/clock';
 import { enterRoom } from '../../../src/game/rooms';
 import type { RoomId } from '../../../src/data/houses';
 import { stand } from './houses';
 
+/** Scene and passes to time on the GPU. */
 export interface SceneCostOptions {
   /** a biome, or the lobby's village */
   biome: BiomeId | 'village';

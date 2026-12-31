@@ -29,6 +29,7 @@ import { isWeapon } from './strike';
 import { drawnWhole } from './gpuTurns';
 import { TUNE } from '../../../src/engine/globals';
 
+/** View settings for measuring haze around held weapons. */
 export interface HazeOptions {
   biome: BiomeId;
   /** what's measured: the held weapons (by default) or the hands */

@@ -37,10 +37,13 @@ const BOTH: Canary[] = [
     what: 'the UI laid out on the canvas\'s width before the frame\'s resize',
     found: 'bottom bar\'s pixels drawn otherwise',
   },
-  { what: 'every texture the drag let go kept (its destroy skipped, as wgpu\'s web backend did)', found: 'never let go' },
-  { what: 'the scene\'s targets made again at every size', found: 'made the scene\'s targets again' },
-  { what: 'the bar\'s pieces sculpted while the size moves', found: 'sculpted while the size moved' },
-  { what: 'the page\'s scales written at every size', found: 'scales were written' },
+  {
+    what: "every texture the drag let go kept (its destroy skipped, as wgpu's web backend did)",
+    found: 'never let go',
+  },
+  { what: "the scene's targets made again at every size", found: "made the scene's targets again" },
+  { what: "the bar's pieces sculpted while the size moves", found: 'sculpted while the size moved' },
+  { what: "the page's scales written at every size", found: 'scales were written' },
 ];
 /** a size a frame's, and the hand's */
 const CANARIES: Canary[] = [

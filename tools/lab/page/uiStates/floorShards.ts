@@ -93,7 +93,8 @@ async function throwRow(lab: Lab, items: Item[], gap: number): Promise<void> {
   await lab.step(LAND);
 }
 
-/** items thrown in a column away from him, `gap` m apart, 4 m to his right: past the touch pad's 52% of the screen, where a finger reaches the floor */
+/** items thrown in a column away from him, `gap` m apart, 4 m to his right: past the touch pad's 52% of the
+ * screen, where a finger reaches the floor */
 async function throwColumn(lab: Lab, items: Item[], gap: number): Promise<void> {
   for (const side of [4, -4]) {
     clearGround();
@@ -170,15 +171,21 @@ async function hoverAt(lab: Lab, x: number, y: number): Promise<void> {
 }
 
 const outcome = (got: Clicked, drops: { id: string; item: Item }[]): string => {
-  const took = got.taken.length ? `TAKES ${got.taken.map((id) => drops.find((d) => d.id === id)?.item.name ?? '?').join(', ')}` : 'takes nothing';
-  return `${took}; ${got.walks ? 'he walks there' : got.heard ? 'the game hears it, no walk' : 'the floor eats the press'}`;
+  const took = got.taken.length
+    ? `TAKES ${got.taken.map(id => drops.find(d => d.id === id)?.item.name ?? '?').join(', ')}`
+    : 'takes nothing';
+  return `${took}; ` +
+    `${got.walks ? 'he walks there' : got.heard ? 'the game hears it, no walk' : 'the floor eats the press'}`;
 };
 
 /** One drop: a click at growing distances below its shard, in each view: where it takes, where he walks. */
 async function caseOne(lab: Lab): Promise<void> {
   inventoryWithRoom(RUN.stores.inventory);
   for (const view of VIEWS) {
-    if (!(await aimAt(lab, view))) { say(`${view.name}: camera not reached`); continue; }
+    if (!(await aimAt(lab, view))) {
+      say(`${view.name}: camera not reached`);
+      continue;
+    }
     await standAtSquare(lab);
     const takes: number[] = [];
     const walks: number[] = [];
@@ -191,11 +198,16 @@ async function caseOne(lab: Lab): Promise<void> {
       if (got.taken.length) takes.push(off);
       if (got.walks) walks.push(off);
       if (off >= 45 && got.taken.length) fault(`${view.name}: a click ${px(off)} from the only shard took it`);
-      if (off >= 45 && !got.walks && view.view === 'top') fault(`${view.name}: a click ${px(off)} from the only shard walked nowhere`);
+      if (off >= 45 && !got.walks && view.view === 'top')
+        fault(`${view.name}: a click ${px(off)} from the only shard walked nowhere`);
     }
     const reach = takes.length ? Math.max(...takes) : 0;
-    say(`1 drop, ${view.name}: a metre is ${px(scale.metre)}, the shard ${px(scale.shardW)} wide and ${px(scale.shardH)} tall;`
-      + ` a click below it takes it up to ${px(reach)} (${(reach / scale.metre).toFixed(2)} m), walks from ${walks.length ? px(Math.min(...walks)) : 'never'}`);
+    say(
+      `1 drop, ${view.name}: a metre is ${px(scale.metre)}, the shard ${px(scale.shardW)} wide and ` +
+      `${px(scale.shardH)} tall;` +
+        ` a click below it takes it up to ${px(reach)} (${(reach / scale.metre).toFixed(2)} m), walks from ` +
+        `${walks.length ? px(Math.min(...walks)) : 'never'}`
+    );
   }
   await aimAt(lab, VIEWS[0]);
 }
@@ -210,24 +222,39 @@ async function caseFew(lab: Lab): Promise<void> {
       const items = Array.from({ length: count }, (_, i) => itemFor(i));
       await throwRow(lab, items, NEAREST);
       const ids = idsShown();
-      if (ids.length < 2) { say(`${count} drops, ${view.name}: ${ids.length} on the screen, skipped`); continue; }
-      const first = shardOf(ids[0]), second = shardOf(ids[1]);
+      if (ids.length < 2) {
+        say(`${count} drops, ${view.name}: ${ids.length} on the screen, skipped`);
+        continue;
+      }
+      const first = shardOf(ids[0]),
+        second = shardOf(ids[1]);
       const apart = Math.hypot(first.x - second.x, first.y - second.y);
-      const cover = ids.map((id) => coveredBy(id));
-      const covered = cover.filter((c) => c !== 'nothing').length;
-      say(`${count} drops ${NEAREST} m apart, ${view.name}: shards ${px(apart)} apart; ${covered} of ${count} shards lie under a tag`);
+      const cover = ids.map(id => coveredBy(id));
+      const covered = cover.filter(c => c !== 'nothing').length;
+      say(
+        `${count} drops ${NEAREST} m apart, ${view.name}: shards ${px(apart)} apart; ${covered} of ${
+          count
+        } shards lie under a tag`
+      );
       const everyOne: string[] = [];
       for (let i = 0; i < ids.length; i++) {
         // (the row thrown again after each click: its drops are new ones, `i`th from the left as before)
         await throwRow(lab, items, NEAREST);
         const id = idsShown()[i];
-        if (!id) { everyOne.push('off screen'); continue; }
+        if (!id) {
+          everyOne.push('off screen');
+          continue;
+        }
         const drops = groundDrops();
         const at = shardOf(id);
-        if (coveredBy(id) !== 'nothing') { everyOne.push('covered'); continue; }
+        if (coveredBy(id) !== 'nothing') {
+          everyOne.push('covered');
+          continue;
+        }
         const got = await clickAt(lab, at.x, at.y);
         everyOne.push(got.taken.length === 1 && got.taken[0] === id ? 'own' : `OTHER (${outcome(got, drops)})`);
-        if (!(got.taken.length === 1 && got.taken[0] === id)) fault(`${count} drops, ${view.name}: a click on a shard nothing covers took another`);
+        if (!(got.taken.length === 1 && got.taken[0] === id))
+          fault(`${count} drops, ${view.name}: a click on a shard nothing covers took another`);
       }
       say(`  a click exactly on each shard (left to right): ${everyOne.join(' | ')}`);
       // between two shards, nearer the first
@@ -238,8 +265,12 @@ async function caseFew(lab: Lab): Promise<void> {
       const drops = groundDrops();
       const between = coveredHere(mid.x, mid.y);
       const got = await clickAt(lab, mid.x, mid.y);
-      say(`  a click a third of the way from the 1st shard to the 2nd${between ? ` (under ${between})` : ''}: ${outcome(got, drops)}`);
-      if (!between && got.taken.length && got.taken[0] !== a) fault(`${count} drops: a click nearer the first shard took the second`);
+      say(
+        `  a click a third of the way from the 1st shard to the 2nd${between ? ` (under ${between})` : ''}: ` +
+        `${outcome(got, drops)}`
+      );
+      if (!between && got.taken.length && got.taken[0] !== a)
+        fault(`${count} drops: a click nearer the first shard took the second`);
     }
   }
   await aimAt(lab, VIEWS[0]);
@@ -268,16 +299,23 @@ async function caseFolded(lab: Lab): Promise<void> {
       await hoverAt(lab, clear.at.x, clear.at.y);
       const card = cardName();
       const got = await clickAt(lab, clear.at.x, clear.at.y);
-      say(`  folded item's shard, clear of the plate: hover shows ${card}; click ${outcome(got, groundDrops())}; plate ${floorPlate() ? 'stays' : 'GONE'}`);
-      if (card !== 'none') fault('hovering a folded item\'s shard showed a card (#1022)');
-      if (got.taken.length) fault('a click on a folded item\'s shard took it');
+      say(
+        `  folded item's shard, clear of the plate: hover shows ${card}; click ${outcome(got, groundDrops())}; plate ${
+          floorPlate() ? 'stays' : 'GONE'
+        }`
+      );
+      if (card !== 'none') fault("hovering a folded item's shard showed a card (#1022)");
+      if (got.taken.length) fault("a click on a folded item's shard took it");
     } else say('  (every shard lies under the plate in this layout)');
     if (under) {
       await hoverAt(lab, under.at.x, under.at.y);
       const card = cardName();
       const before = floorPlate();
       await clickAt(lab, under.at.x, under.at.y);
-      say(`  a shard under the plate: hover shows ${card}; a click goes to the plate (${before && !floorPlate() ? 'it opened the whole pile' : 'plate changed'})`);
+      say(
+        `  a shard under the plate: hover shows ${card}; a click goes to the plate (` +
+        `${before && !floorPlate() ? 'it opened the whole pile' : 'plate changed'})`
+      );
       if (card !== 'none') fault('hovering a shard under the plate showed a card');
     } else say('  (no shard lies under the plate in this layout)');
     await throwRow(lab, items, NEAREST * 1.6);
@@ -307,11 +345,17 @@ async function caseOthers(lab: Lab): Promise<void> {
   setFloorTags(true, false);
   const other = Object.values(CLASSES).find((c) => c.id !== G.player.cls.id)!;
   clearGround();
-  throwItem(makeItem({ slot: 'weapon', rarity: 'rare', ilvl: 12, cls: other }), { x: G.player.pos.x, z: G.player.pos.z + AHEAD });
+  throwItem(makeItem({ slot: 'weapon', rarity: 'rare', ilvl: 12, cls: other }), {
+    x: G.player.pos.x,
+    z: G.player.pos.z + AHEAD,
+  });
   await lab.step(LAND);
   const s2 = floorShards()[0];
   const g2 = await clickAt(lab, s2.at.x, s2.at.y + 20);
-  say(`an item only a ${other.name} can use (he is a ${G.player.cls.name}), a click 20 px below its shard: ${outcome(g2, groundDrops())}`);
+  say(
+    `an item only a ${other.name} can use (he is a ${G.player.cls.name}), a click 20 px below its shard: ` +
+    `${outcome(g2, groundDrops())}`
+  );
   inventoryWithRoom(0);
   await throwRow(lab, [itemFor(0)], 0);
   const s3 = floorShards()[0];
@@ -329,23 +373,43 @@ async function caseTouch(lab: Lab): Promise<void> {
     const items = [itemFor(0), itemFor(1)];
     await throwColumn(lab, items, gap);
     const [a, b] = groundDrops();
-    const sa = shardOf(a.id), sb = shardOf(b.id);
-    say(`touch, ${view.name}, ${gap} m apart: two drops, shards ${px(Math.hypot(sa.x - sb.x, sa.y - sb.y))} apart (covered by: ${coveredBy(a.id)}, ${coveredBy(b.id)})`);
+    const sa = shardOf(a.id),
+      sb = shardOf(b.id);
+    say(
+      `touch, ${view.name}, ${gap} m apart: two drops, shards ${
+        px(Math.hypot(sa.x - sb.x, sa.y - sb.y))
+      } apart (covered by: ${
+        coveredBy(a.id)
+      }, ${
+        coveredBy(b.id)
+      })`
+    );
     const tap = async (x: number, y: number): Promise<string> => {
       const was = heard;
       const under = document.elementFromPoint(x, y);
-      const what = under ? (under.id ? `#${under.id}` : under.tagName.toLowerCase() + (under.className ? `.${String(under.className).split(" ")[0]}` : "")) : "nothing";
+      const what = under
+        ? under.id
+          ? `#${under.id}`
+          : under.tagName.toLowerCase() + (under.className ? `.${String(under.className).split(' ')[0]}` : '')
+        : 'nothing';
       await lab.tap({ x, y });
       await lab.step(SETTLE);
-      return `card ${cardName()}, ${idsLeft().length} left, page element under the finger: ${what}, ${heard > was ? "the game heard the press" : "the floor took the press"}`;
+      return `card ${cardName()}, ${idsLeft().length} left, page element under the finger: ${what}, ` +
+        `${heard > was ? 'the game heard the press' : 'the floor took the press'}`;
     };
     // a finger lands near the first shard, a little toward the second, then really on the second, then again
     const near = { x: sa.x + (sb.x - sa.x) * 0.25, y: sa.y + (sb.y - sa.y) * 0.25 + 8 };
     say(`  tap 1, nearer ${a.item.name}'s shard: ${await tap(near.x, near.y)}`);
     const card = tooltipBox();
-    const covers = card ? [a, b].filter((d) => inside(card, shardOf(d.id).x, shardOf(d.id).y)).map((d) => d.item.name) : [];
-    say(`  the pinned card (${card ? `${px(card.w)} by ${px(card.h)}` : 'none'}) lies over the shard of: ${covers.length ? covers.join(', ') : 'neither drop'}`);
-    if (covers.some((n) => n !== a.item.name)) fault(`touch, ${view.name}: the pinned card lies over the other drop's shard, so its tap lands on the card`);
+    const covers = card
+      ? [a, b].filter(d => inside(card, shardOf(d.id).x, shardOf(d.id).y)).map(d => d.item.name)
+      : [];
+    say(
+      `  the pinned card (${card ? `${px(card.w)} by ${px(card.h)}` : 'none'}) lies over the shard of: ` +
+      `${covers.length ? covers.join(', ') : 'neither drop'}`
+    );
+    if (covers.some(n => n !== a.item.name))
+      fault(`touch, ${view.name}: the pinned card lies over the other drop's shard, so its tap lands on the card`);
     say(`  tap 2, on ${b.item.name}'s shard: ${await tap(sb.x, sb.y + 8)}`);
     say(`  tap 3, on ${b.item.name}'s shard again: ${await tap(sb.x, sb.y + 8)}`);
     await hoverAt(lab, 2, 2);

@@ -58,7 +58,15 @@ import { PLANTED, plantOverVillage } from './perfFly';
 import { waveCome, waveLine, type WaveCome } from './perfWave';
 import { bodyCensus, censusLines } from './bodyRecords';
 import type { EnemyId } from '../../../src/data/enemies';
-import { crowdClosedIn, crowdComing, crowdPictures, foesSeen, wholeAndCopy, type Coming, type Seen } from './perfComing';
+import {
+  crowdClosedIn,
+  crowdComing,
+  crowdPictures,
+  foesSeen,
+  wholeAndCopy,
+  type Coming,
+  type Seen,
+} from './perfComing';
 import { isSwarmCoreFrameActive, SC_OUT_PACKED } from '../../../src/entities/swarmCoreBridge';
 import { watchSwaps } from './perfSwaps';
 import { watchJitter } from './perfJitter';
@@ -77,6 +85,7 @@ import { keysRead, readingProblem, storageReadsBetween, storageReadsSoFar, type 
 /** three's renderer as a tree before #973 has it (an A/B's other commit): its render, which this tree hasn't got */
 type ThreesRender = { render?: (scene: Node, camera: Camera) => unknown };
 
+/** Workload and recording settings for a performance run. */
 export interface PerfOptions {
   /** `--foes` of this one kind risen in a block ahead and walking at the hero, timed as they come (`perfComing.ts`) */
   coming?: EnemyId;
@@ -566,21 +575,24 @@ async function poseApartCaughtUp(): Promise<void> {
 }
 
 /** What the pose worker did since the count was last read, as a line, while it poses the partners
- *  (on by default, `--tune poseApart.on=0` off): the poses sent, laid on the copies and not fitting, the worker's time a pose, its errors. */
+ *  (on by default, `--tune poseApart.on=0` off): the poses sent, laid on the copies and
+ * not fitting, the worker's time a pose, its errors. */
 function poseApartLine(): string[] {
   const tuned = POSE_APART_MODULE?.POSE_APART;
   if (!tuned || (!tuned.on && !tuned.check)) return [];
   const count = POSE_APART_MODULE.POSE_APART_CHECK;
   if (tuned.check) {
-    const apart = count.worst > 0 ? `apart by ${count.worst.toExponential(2)} in ${count.where}` : 'the same to the bit';
+    const apart =
+      count.worst > 0 ? `apart by ${count.worst.toExponential(2)} in ${count.where}` : 'the same to the bit';
     const line = `  the pose worker held to the page: ${count.compared} poses, ${apart}`;
     Object.assign(count, { compared: 0, worst: 0, where: '', firstApart: -1 });
     return [line];
   }
-  const line = `  the pose worker: ${count.sent} poses sent, ${count.laid} laid on the copies (${ms(count.pageMs)} in all), `
-    + `${count.unfit} not fitting, ${poseApartLate} frames late, `
-    + `${count.misnamed ? `the nodes apart (${count.misnamed}), ` : ''}${count.errors.length} errors`
-    + `${count.errors.length ? `: ${count.errors[0].split('\n')[0]}` : ''}`;
+  const line =
+    `  the pose worker: ${count.sent} poses sent, ${count.laid} laid on the copies (${ms(count.pageMs)} in all), ` +
+    `${count.unfit} not fitting, ${poseApartLate} frames late, ` +
+    `${count.misnamed ? `the nodes apart (${count.misnamed}), ` : ''}${count.errors.length} errors` +
+    `${count.errors.length ? `: ${count.errors[0].split('\n')[0]}` : ''}`;
   Object.assign(count, { sent: 0, laid: 0, unfit: 0, pageMs: 0, errors: [] });
   poseApartLate = 0;
   return [line];
@@ -616,11 +628,11 @@ function phaseLines(phase: Phase, device?: Device): string[] {
       + `the engine's own ${ms(of((frame) => frame.renderParts.engine).median)}`,
     ...(device ? [deviceLine(device, gpu.whole)] : []),
     ...(phase.partners ? partyLines(phase) : []),
-    `  draws ${Math.round(of((frame) => frame.draws).median)} (most ${most((frame) => frame.draws)}), programs `
-      + `switched ${Math.round(of((frame) => frame.switches).median)} (most ${most((frame) => frame.switches)}), `
-      + `materials switched ${Math.round(of((frame) => frame.materials).median)}, `
-      + `objects walked ${Math.round(of((frame) => frame.walked).median)}, `
-      + `triangles ${millions(of((frame) => frame.triangles).median)} (most ${millions(most((frame) => frame.triangles))})`,
+    `  draws ${Math.round(of(frame => frame.draws).median)} (most ${most(frame => frame.draws)}), programs ` +
+      `switched ${Math.round(of(frame => frame.switches).median)} (most ${most(frame => frame.switches)}), ` +
+      `materials switched ${Math.round(of(frame => frame.materials).median)}, ` +
+      `objects walked ${Math.round(of(frame => frame.walked).median)}, ` +
+      `triangles ${millions(of(frame => frame.triangles).median)} (most ${millions(most(frame => frame.triangles))})`,
   ];
   lines.push(`  sent to the GPU a frame (mean): ${uploadsWords(phase)}`);
   lines.push(`  the engine's buffers written most a frame (mean): ${bufferWords(phase)}`);
@@ -767,8 +779,10 @@ function deviceLine(device: Device, gpuWhole: number[]): string {
 function deviceTitle(device: Device): string {
   const { width, height, ratio } = device.screen;
   const rest = device.drawn ? `, the time read taken ${device.readTimes.toFixed(1)} times for the rest of it` : '';
-  return `played as the ${device.name}, ${device.what}: its screen ${width}x${height} at ${ratio}, drawn here at `
-    + `${device.drawn ?? device.gpu} times its pixels as its GPU does ${device.gpu} times this one's work a frame${rest}`;
+  return (
+    `played as the ${device.name}, ${device.what}: its screen ${width}x${height} at ${ratio}, drawn here at ` +
+    `${device.drawn ?? device.gpu} times its pixels as its GPU does ${device.gpu} times this one's work a frame${rest}`
+  );
 }
 
 /** Every frame of a phase as a line. */
@@ -949,7 +963,8 @@ async function comingPhase(lab: Lab, crowd: Coming, kind: EnemyId, lines: string
   lines.push(`the kept swarm stepped the crowd in ${kept} of ${seen.length} frames, ${packedMedian} foes packed `
     + 'by it in the median frame');
   lines.push(...swaps.lines(), ...jitter.lines());
-  if (seenMedian < aliveMedian * COMING_SEEN) problems.push(`the crowd was not all in view: ${seenMedian} of ${aliveMedian}`);
+  if (seenMedian < aliveMedian * COMING_SEEN)
+    problems.push(`the crowd was not all in view: ${seenMedian} of ${aliveMedian}`);
   return phase;
 }
 
@@ -1239,7 +1254,13 @@ async function setUpVillage(lab: Lab, options: PerfOptions): Promise<void> {
   const facing = options.facing * Math.PI / 180;
   // (its `--tune` too: left out here, every `perf --village --tune` measured the game untuned, the posePace tune's
   // and the pose worker's among them)
-  await lab.setup({ view: options.view, facing, gear: options.gear, fresh: Boolean(options.quality), tune: options.tune });
+  await lab.setup({
+    view: options.view,
+    facing,
+    gear: options.gear,
+    fresh: Boolean(options.quality),
+    tune: options.tune,
+  });
   if (options.hour !== undefined) holdHour(options.hour);
   await inVillage(lab, options.at ?? VILLAGE_SPOT, facing);
 }
@@ -1307,6 +1328,7 @@ function holdPoolTo(bytes: number): void {
   bridge?.setPoolMost?.(bytes);
 }
 
+/** Measure frame performance while the selected workload runs. */
 export async function perf(lab: Lab, options: PerfOptions): Promise<Report> {
   if (!timeable()) throw new Error('lab: perf: this game\'s perf overlay can\'t be timed by the browser\'s clock');
   workerIfAsked();
@@ -1371,7 +1393,9 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   }
   const moments = crowdOf && options.pictures ? await crowdPictures(lab, crowdOf, options.coming!) : [];
   if (options.poolMost) holdPoolTo(options.poolMost);
-  party = options.partners ? (await import('./perfPartners')).addPartners(options.partners, options.partnersClass, options.partnersUnseen) : null;
+  party = options.partners
+    ? (await import('./perfPartners')).addPartners(options.partners, options.partnersClass, options.partnersUnseen)
+    : null;
   const grownBack = options.finest ? await (await import('./heroHeads')).grownAsPlayed(lab) : () => {};
   const times = options.particles ?? 1;
   const unmultiplied = times > 1 ? (await import('./particlesTimes')).particlesTimes(times) : () => {};
@@ -1418,7 +1442,9 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       moments.push(...alike.pictured);
       problems.push(...alike.problems);
       const apart = `${(alike.share * 100).toFixed(3)}% apart`;
-      const itself = `${(alike.floor * 100).toFixed(3)}% drawn whole twice, ${(alike.poolFloor * 100).toFixed(3)}% by the pool twice`;
+      const itself = `${(alike.floor * 100).toFixed(3)}% drawn whole twice, ${
+        (alike.poolFloor * 100).toFixed(3)
+      }% by the pool twice`;
       lines.push(`  the pool at its finest against the heroes drawn whole, one moment: ${apart} (${itself})`);
       const strays = pictures.straysSaid?.() ?? { lines: [], problems: [] };
       lines.push(...strays.lines);
@@ -1436,20 +1462,39 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       : null;
     if (spun) lines.push(...spun.lines);
     problems.push(...(spun?.problems ?? []));
-    const { phases, uncast } = options.parts ? { phases: [], uncast: [] }
-      : spun ? { phases: spun.phases, uncast: [] }
-      : options.home ? { phases: await homePhases(lab, async (name, input, count = VILLAGE_FRAMES) => {
-        // The untimed settling steps can leave dozens of frames queued. Don't
-        // charge that backlog to the press or include its GPU samples.
-        await waitForGpu();
-        perfHud.takeGpuFrames();
-        return timePhase(lab, name, count, input);
-      }, lines), uncast: [] }
-      : options.tavern ? { phases: await tavernPhases(lab, (name, input) =>
-        timePhase(lab, name, VILLAGE_FRAMES, input), lines), uncast: [] }
-      : options.village ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
-      : crowdOf && !options.casts.length ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
-      : await castPhases(lab, options, aim);
+    const { phases, uncast } = options.parts
+      ? { phases: [], uncast: [] }
+      : spun
+        ? { phases: spun.phases, uncast: [] }
+        : options.home
+          ? {
+              phases: await homePhases(
+                lab,
+                async (name, input, count = VILLAGE_FRAMES) => {
+                  // The untimed settling steps can leave dozens of frames queued. Don't
+                  // charge that backlog to the press or include its GPU samples.
+                  await waitForGpu();
+                  perfHud.takeGpuFrames();
+                  return timePhase(lab, name, count, input);
+                },
+                lines
+              ),
+              uncast: [],
+            }
+          : options.tavern
+            ? {
+                phases: await tavernPhases(
+                  lab,
+                  (name, input) => timePhase(lab, name, VILLAGE_FRAMES, input),
+                  lines
+                ),
+                uncast: [],
+              }
+            : options.village
+              ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
+              : crowdOf && !options.casts.length
+                ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
+                : await castPhases(lab, options, aim);
     for (const phase of phases) {
       lines.push(...phaseLines(phase, options.device), ...(options.frames ? frameLines(phase) : []));
       lines.push(...hitLines(phase));

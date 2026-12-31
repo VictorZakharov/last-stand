@@ -1,5 +1,6 @@
 // `lab coop`'s `ping` scenario (page/coop.ts plays it, node/coopPings.mjs judges it): the guest pings a foe, a spot and
-// an area with Left Shift held and let go (the area dragged from where Left Shift went down), then a spot by a finger held on the
+// an area with Left Shift held and let go (the area dragged from where Left
+// Shift went down), then a spot by a finger held on the
 // minimap, and the host a spot; each game records every ping it shows, its own and its partner's, with whether its pin
 // and its ring show in the world and where on the arena the minimap drew it (read back from the minimap's pixels by
 // this module's own sums, not the game's).
@@ -38,10 +39,19 @@ const HELD = 20;
 const PRESSED = 40;
 const TAP_BEFORE = 10;
 
+/** Ping sequence shared by the co-op pages. */
 export const PINGS: PlannedPing[] = [
   { by: 'guest', kind: 'foe', at: PING_FOE, how: 'Left Shift let go on a foe', frame: 30, near: 0.5 },
   { by: 'guest', kind: 'spot', at: [18, 21], how: 'Left Shift let go on the floor', frame: 90, near: 0.3 },
-  { by: 'guest', kind: 'foe', at: PING_FOE, from: [11, 25], how: 'Left Shift held on the floor, then on a foe', frame: 170, near: 0.5 },
+  {
+    by: 'guest',
+    kind: 'foe',
+    at: PING_FOE,
+    from: [11, 25],
+    how: 'Left Shift held on the floor, then on a foe',
+    frame: 170,
+    near: 0.5,
+  },
   { by: 'guest', kind: 'spot', at: [-8, 6], how: 'a finger held on the minimap', frame: 280, near: 0.7 },
   { by: 'host', kind: 'spot', at: [5, 23], how: 'Left Shift let go on the floor', frame: 340, near: 0.3 },
 ];
@@ -115,7 +125,15 @@ function fromMinimap(x: number, y: number): XZ {
 /** A finger on the page: down, up, or the mouse moved again (out of touch mode), on what's under `at` (css px). */
 function finger(type: 'pointerdown' | 'pointerup', at: [number, number]): string {
   const under = document.elementFromPoint(at[0], at[1]);
-  const init = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: at[0], clientY: at[1], bubbles: true, cancelable: true };
+  const init = {
+    pointerId: 7,
+    pointerType: 'touch',
+    isPrimary: true,
+    clientX: at[0],
+    clientY: at[1],
+    bubbles: true,
+    cancelable: true,
+  };
   (under ?? window).dispatchEvent(new PointerEvent(type, init));
   return under ? (under.id ? `#${under.id}` : under.tagName.toLowerCase()) : 'nothing';
 }
@@ -133,7 +151,10 @@ function pressInput(p: PlannedPing, frame: number): Frame | null {
   if (frame === p.frame + 1) setMinimapAcross(ACROSS);
   // (from the frame after, drawn whole)
   const at = frame > tap ? onMinimap(p.at) : null;
-  if (at && frame === tap + 1) { finger('pointerdown', at); finger('pointerup', at); }
+  if (at && frame === tap + 1) {
+    finger('pointerdown', at);
+    finger('pointerup', at);
+  }
   if (at && frame === down) pressedOn = finger('pointerdown', at);
   if (at && frame === p.frame) finger('pointerup', at);
   if (frame === p.frame + 1) mouseAgain();
@@ -163,14 +184,27 @@ export interface PingSample {
 }
 
 /** Every ping this game shows this frame (none in an older tree), and what its finger was last over on the minimap. */
-export function pingsNow(): { pings: PingSample[]; pressedOn: string; preview: PreviewSample | null; view: ViewSample } {
-  const pings = (pingUi?.pingsOnScreen() ?? []).map((p) => ({ ...p, map: p.map ? fromMinimap(p.map[0], p.map[1]) : null }));
+export function pingsNow(): {
+  pings: PingSample[];
+  pressedOn: string;
+  preview: PreviewSample | null;
+  view: ViewSample;
+} {
+  const pings = (pingUi?.pingsOnScreen() ?? []).map(p => ({
+    ...p,
+    map: p.map ? fromMinimap(p.map[0], p.map[1]) : null,
+  }));
   return { pings, pressedOn, preview: pingUi?.pingPreview?.() ?? null, view: viewNow() };
 }
 
 /** The view a game shows in one frame: its kind and whether it has settled there, the page's size and the
  *  minimap's box on it (css px: left, top, right, bottom). */
-export interface ViewSample { mode: string; settled: boolean; screen: [number, number]; minimap: [number, number, number, number] | null }
+export interface ViewSample {
+  mode: string;
+  settled: boolean;
+  screen: [number, number];
+  minimap: [number, number, number, number] | null;
+}
 function viewNow(): ViewSample {
   const box = minimapDrawn()?.box;
   return {

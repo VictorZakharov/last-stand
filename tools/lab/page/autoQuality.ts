@@ -527,6 +527,7 @@ function gpuCases(canary: boolean, problems: string[]): string[] {
   return lines;
 }
 
+/** Exercise quality reductions on a simulated slow device. */
 export function autoQuality(options: AutoOptions): Report {
   // (the cases below are of Auto's steps and trials against a target of 50 frames a second, as they were written:
   // played with nothing read of the device's best; the target it reads has cases of its own, `autoBest.ts`)
@@ -558,8 +559,9 @@ function stepsAndTrials(options: AutoOptions): Report {
   lines.push(`fresh Auto starts at ${qualityLevel()} on desktop and touch devices`);
   const now = walkAt({});
   lines.push(...walkLines('Auto', now));
-  if (!now.steps.length) problems.push('Auto never stepped down: the device wasn\'t slow, or Auto never ran');
-  if (tookS(now) > MOST_S) problems.push(`Auto took ${tookS(now).toFixed(1)} s to step the device down, over ${MOST_S}`);
+  if (!now.steps.length) problems.push("Auto never stepped down: the device wasn't slow, or Auto never ran");
+  if (tookS(now) > MOST_S)
+    problems.push(`Auto took ${tookS(now).toFixed(1)} s to step the device down, over ${MOST_S}`);
   const hitches = hitched();
   lines.push(`  a fast device (60 fps) with a ${HITCH_S * 1000} ms hitch every ${HITCH_EVERY / 60} s, for `
     + `${HITCHED_S} s: ${hitches.length ? hitches.join('; ') : 'no step'}`);

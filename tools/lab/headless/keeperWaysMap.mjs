@@ -11,7 +11,13 @@ const ROOM = { x0: -5.6, x1: 5.6, z0: -4, z1: 4 }, SCALE = 34;
 /** the floor's cells (m), the gap round a plan and the room for its caption (px), and the plans a row */
 const CELL = 0.05, GAP = 14, CAPTION = 44, ACROSS = 4;
 const COLOURS = {
-  floor: '#efe9dc', shut: '#8d8577', line: '#222222', left: '#1766c2', right: '#c8481f', text: '#1d1a15', open: '#1c7a34',
+  floor: '#efe9dc',
+  shut: '#8d8577',
+  line: '#222222',
+  left: '#1766c2',
+  right: '#c8481f',
+  text: '#1d1a15',
+  open: '#1c7a34',
 };
 const WIDE = (ROOM.x1 - ROOM.x0) * SCALE, HIGH = (ROOM.z1 - ROOM.z0) * SCALE;
 

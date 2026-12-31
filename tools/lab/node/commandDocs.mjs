@@ -10,7 +10,8 @@ import { commandHead } from './options.mjs';
 /** the file the list is in */
 export const COMMANDS_DOC = join(LAB, 'COMMANDS.md');
 /** the line the list starts after */
-export const LIST_START = '<!-- made by `npm run lab -- docs` from each command\'s module: edit those, not this list -->';
+export const LIST_START =
+  "<!-- made by `npm run lab -- docs` from each command's module: edit those, not this list -->";
 /** the line it ends before */
 export const LIST_END = '<!-- end of the list `npm run lab -- docs` makes -->';
 

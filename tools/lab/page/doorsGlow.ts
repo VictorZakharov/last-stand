@@ -87,7 +87,9 @@ async function readSide(lab: Lab, id: RoomId, side: 'outside' | 'inside', canary
     unlit.push(gain < GAIN);
     if (canary) continue;
     if (now.id !== o.id || now.share < 0.95) {
-      read.problems.push(`${name}, ${hour} h: the hero beside it lit ${now.id ?? 'no door'} at ${now.share.toFixed(2)}`);
+      read.problems.push(
+        `${name}, ${hour} h: the hero beside it lit ${now.id ?? 'no door'} at ${now.share.toFixed(2)}`
+      );
     }
     if (gain < GAIN) {
       read.problems.push(`${name}, ${hour} h: its leaf lit ${gain.toFixed(2)} times its dark (at least ${GAIN})`);

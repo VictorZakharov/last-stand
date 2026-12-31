@@ -3,7 +3,8 @@
 // Odo at his counter and asked of a curio on his stand). The report lists what each says and offers, and the frames
 // from E to the card whole: its replies must come with it (`AT_ONCE`), what he says short (`MOST_CHARS`), the card and
 // replies within the window and none under the ×, on touch (`--touch`) each reply and the × a finger's size. Under
-// what's got, each offers things to ask about; no part of the screen may lie over another; ask a story question and check that only its follow-up label changes.
+// what's got, each offers things to ask about; no part of the screen may lie over another; ask a story question
+// and check that only its follow-up label changes.
 // It reads the page alone past opening the talk, so it runs on a tree whose lines still come one by one, for its
 // pictures beside this one's. `--canary` holds the replies back, which must be found.
 import { boxOf, realWait, type Lab, type Pictured, type Report } from './lab';
@@ -23,6 +24,7 @@ import { touchMode } from './uiTouch';
 import { goTo } from '../../../src/game/village';
 import type { RoomId } from '../../../src/data/houses';
 
+/** Conversation setup for checking the village speakers. */
 export interface FolkTalkOptions { canary: boolean; touch: boolean }
 
 /** the most frames from E to the replies (the card's own fade) */
@@ -86,17 +88,23 @@ async function shown(lab: Lab, name: string, frames: number, touch: boolean, out
   if (frames > AT_ONCE) out.problems.push(`folktalk: ${name}'s replies came ${frames} frames on (at most ${AT_ONCE})`);
   // (the card's fade in, and the replies')
   await lab.step(30);
-  const within = (r: DOMRect) => r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+  const within = (r: DOMRect) =>
+    r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
   const close = boxOf(document.querySelector('#talk .tk-close')!);
-  if (!within(boxOf(document.querySelector('#talk .tk-box')!))) out.problems.push(`folktalk: ${name}'s card leaves the window`);
-  if (touch && close.height < FINGER_PX) out.problems.push(`folktalk: ${name}'s × is ${close.height.toFixed(0)} css px (a finger's ${FINGER_PX})`);
+  if (!within(boxOf(document.querySelector('#talk .tk-box')!)))
+    out.problems.push(`folktalk: ${name}'s card leaves the window`);
+  if (touch && close.height < FINGER_PX)
+    out.problems.push(`folktalk: ${name}'s × is ${close.height.toFixed(0)} css px (a finger's ${FINGER_PX})`);
   for (const b of replies()) {
     const r = boxOf(b);
     if (!within(r)) out.problems.push(`folktalk: ${name}'s reply "${words(b)}" leaves the window`);
     if (r.left < close.right && r.right > close.left && r.top < close.bottom - 0.5 && r.bottom > close.top) {
       out.problems.push(`folktalk: ${name}'s reply "${words(b)}" lies under the ×`);
     }
-    if (touch && r.height < FINGER_PX) out.problems.push(`folktalk: ${name}'s reply "${words(b)}" is ${r.height.toFixed(0)} css px tall (a finger's ${FINGER_PX})`);
+    if (touch && r.height < FINGER_PX)
+      out.problems.push(
+        `folktalk: ${name}'s reply "${words(b)}" is ${r.height.toFixed(0)} css px tall (a finger's ${FINGER_PX})`
+      );
   }
   out.moments.push(await lab.screen(name));
   for (const problem of apartProblems()) out.problems.push(`folktalk: ${name}'s ${problem}`);
@@ -106,16 +114,30 @@ async function shown(lab: Lab, name: string, frames: number, touch: boolean, out
 /** What of the screen lies over something else on it: his name, his words, a banner, a question, the order button. */
 function apartProblems(): string[] {
   const parts = [...document.querySelectorAll('#talk :is(.tk-plate, .tk-says p, .tk-label, .tk-reply, .tk-order)')]
-    .map((element) => ({ name: element.textContent?.slice(0, 24) ?? '', at: boxOf(element) })).filter(({ at }) => at.height > 0);
-  return parts.flatMap(({ name, at: a }, i) => parts.slice(i + 1)
-    .filter(({ at: b }) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
-      && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)
-    .map((other) => `"${name}" lies over "${other.name}"`));
+    .map(element => ({ name: element.textContent?.slice(0, 24) ?? '', at: boxOf(element) }))
+    .filter(({ at }) => at.height > 0);
+  return parts.flatMap(({ name, at: a }, i) =>
+    parts
+      .slice(i + 1)
+      .filter(
+        ({ at: b }) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+      )
+      .map(other => `"${name}" lies over "${other.name}"`)
+  );
 }
 
 /** Ask a story question. Chess opens its own menu and Leave closes the card. */
-async function asked(lab: Lab, name: string, out: Report & { moments: Pictured[] }, lines: string[]): Promise<void> {
-  const chat = replies().filter((b) => b.classList.contains('chat') && !b.classList.contains('leave') && !words(b).startsWith('Chess'));
+async function asked(
+  lab: Lab,
+  name: string,
+  out: Report & { moments: Pictured[] },
+  lines: string[]
+): Promise<void> {
+  const chat = replies().filter(
+    b => b.classList.contains('chat') && !b.classList.contains('leave') && !words(b).startsWith('Chess')
+  );
   if (chat.length < FEWEST_CHAT) {
     out.problems.push(`folktalk: ${name} offers ${chat.length} things to ask (at least ${FEWEST_CHAT})`);
     return;
@@ -125,7 +147,9 @@ async function asked(lab: Lab, name: string, out: Report & { moments: Pictured[]
   chat[chat.length - 1].click();
   await lab.step(30);
   const moved = Math.max(0, ...replies().map((b, i) => Math.abs(boxOf(b).top - (before.tops[i] ?? Infinity))));
-  lines.push(`  asked "${words(chat[chat.length - 1])}": ${says().join(' ')} (replies moved ${moved.toFixed(0)} css px)`);
+  lines.push(
+    `  asked "${words(chat[chat.length - 1])}": ${says().join(' ')} (replies moved ${moved.toFixed(0)} css px)`
+  );
   if (says().join(' ') === before.says) out.problems.push(`folktalk: ${name} gave no answer`);
   // (a threaded talk's answer offers what carries it on, and Something else back to where it was: round 25, Hollis)
   const back = replies().find((b) => words(b) === 'Something else…');
@@ -137,7 +161,8 @@ async function asked(lab: Lab, name: string, out: Report & { moments: Pictured[]
     if (!same) out.problems.push(`folktalk: ${name}'s Something else led elsewhere (${offered()})`);
     return;
   }
-  if (offered() !== before.offered) out.problems.push(`folktalk: ${name}'s replies changed after asking (${offered()})`);
+  if (offered() !== before.offered)
+    out.problems.push(`folktalk: ${name}'s replies changed after asking (${offered()})`);
   if (moved > 1) out.problems.push(`folktalk: ${name}'s replies moved ${moved.toFixed(0)} css px after asking`);
   for (const problem of apartProblems()) out.problems.push(`folktalk: ${name}'s ${problem}, asked`);
   out.moments.push(await lab.screen(`${name}-asked`));
@@ -154,6 +179,7 @@ async function untilOffered(lab: Lab): Promise<number> {
   return frames;
 }
 
+/** Talk to the villagers and check their presentation. */
 export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;
@@ -190,7 +216,10 @@ export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Repo
     if (f.soldOut) shopShows().forEach((_, i) => shopDecor()?.show(i, null));
     if (f.curio) askAbout(shopShows().findIndex((d) => d !== null));
     await useByE(lab, him, out.problems);
-    if (!talkOpen()) { out.problems.push(`folktalk: E at ${f.name} opened no talk`); continue; }
+    if (!talkOpen()) {
+      out.problems.push(`folktalk: E at ${f.name} opened no talk`);
+      continue;
+    }
     const hold = options.canary ? document.querySelector<HTMLElement>('#talk .tk-replies') : null;
     const held = hold ? [...hold.children] : [];
     if (hold) hold.replaceChildren();

@@ -13,6 +13,7 @@ import { readyEveryRoom } from '../../../src/game/rooms';
 import type { Seat } from '../../../src/world/seatKit';
 import type { Obstacle } from '../../../src/types';
 
+/** Seat layout to inspect for overlapping footprints. */
 export interface FootprintsOptions {
   canary: boolean;
 }
@@ -54,7 +55,8 @@ function drawnOf(seat: Seat): Vec3[] {
         matrix.multiply(instance);
       }
       const position = mesh.geometry.attributes.position;
-      for (let i = 0; i < position.count; i++) points.push(new Vec3().fromBufferAttribute(position, i).applyMatrix4(matrix));
+      for (let i = 0; i < position.count; i++)
+        points.push(new Vec3().fromBufferAttribute(position, i).applyMatrix4(matrix));
     });
   }
   return points;
@@ -101,6 +103,7 @@ function laidAlong(seats: readonly Seat[]): Seat[] {
   });
 }
 
+/** Check clearance between neighbouring seat footprints. */
 export async function footprintsCheck(_lab: Lab, options: FootprintsOptions): Promise<Report> {
   await readyEveryBiome();
   await readyEveryRoom();
@@ -116,11 +119,17 @@ export async function footprintsCheck(_lab: Lab, options: FootprintsOptions): Pr
       }
       const name = `${place} seat ${k} (${seat.outline[0]?.root.name || 'unnamed'})`;
       const read = readSeat(seat, name);
-      const share = read.vertices ? (100 * read.outside / read.vertices).toFixed(1) : '0';
-      lines.push(`${name}: ${read.circles} circles, ${share}% of ${read.vertices} vertices outside them, `
-        + `the farthest ${(read.worst * 100).toFixed(0)} cm out; its top ${(read.over * 100).toFixed(0)} cm over their height`);
-      if (read.worst > OUTSIDE_MOST) problems.push(`${name}: drawn ${(read.worst * 100).toFixed(0)} cm outside its circles`);
-      if (read.over > OVER_MOST) problems.push(`${name}: drawn ${(read.over * 100).toFixed(0)} cm over its circles' height`);
+      const share = read.vertices ? ((100 * read.outside) / read.vertices).toFixed(1) : '0';
+      lines.push(
+        `${name}: ${read.circles} circles, ${share}% of ${read.vertices} vertices outside them, ` +
+          `the farthest ${(read.worst * 100).toFixed(0)} cm out; its top ${
+            (read.over * 100).toFixed(0)
+          } cm over their height`
+      );
+      if (read.worst > OUTSIDE_MOST)
+        problems.push(`${name}: drawn ${(read.worst * 100).toFixed(0)} cm outside its circles`);
+      if (read.over > OVER_MOST)
+        problems.push(`${name}: drawn ${(read.over * 100).toFixed(0)} cm over its circles' height`);
     });
   }
   if (!options.canary) return { text: lines.join('\n'), problems };

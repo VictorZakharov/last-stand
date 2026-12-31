@@ -1,4 +1,5 @@
-// One of the village's folk close up in every fineness he's grown in, from the same cameras in his room's light, however
+// One of the village's folk close up in every fineness he's grown in, from
+// the same cameras in his room's light, however
 // far off that one is meant for. A row a view, for judging how near the lighter ones come to the finest (`lab scholar
 // --grown`, `lab folkheads`).
 import { Mesh, Vec3 } from './sceneApi.ts';
@@ -20,7 +21,8 @@ const CLOSE = { away: 0.9, held: 0.42, shown: 720 };
 /** what is asked of him to be drawn in each (pixels a metre: `SHOWN_FROM` in realHead.ts) */
 const ASKED: Record<Fineness, number> = { near: Infinity, middle: 180, far: 1 };
 
-/** Who's looked at: the joint his head turns on, and what he wears (a tree from before it was grown has him `built`). */
+/** Who's looked at: the joint his head turns on, and what he wears (a tree
+ * from before it was grown has him `built`). */
 export interface Looked { joint: Node; worn: Worn }
 
 function look(joint: Node, degrees: number): void {

@@ -78,7 +78,8 @@ const STATE: Steps = {
     if (!barLayout()) return { lines: ['  one panel at a time: no key bar to click in the yard'], problems: [] };
     const hero = G.player;
     const problems: string[] = [];
-    if (canary) Object.defineProperty(hero, 'rebinding', { configurable: true, get: () => false, set: () => undefined });
+    if (canary)
+      Object.defineProperty(hero, 'rebinding', { configurable: true, get: () => false, set: () => undefined });
     try {
       const wanted = [...document.querySelectorAll<HTMLElement>('#spellbook .slot:not(.unusable)')]
         .find((slot) => slot.dataset.impl && slot.dataset.impl !== hero.loadout[BOUND]);
@@ -98,9 +99,12 @@ const STATE: Steps = {
       await lab.clickOn(element('#bb-toggle'));
       await lab.step(4);
       const shut = await keyCasts(lab);
-      if (!shut && !canary) problems.push(`the book shut, key ${CAST_KEY} casts nothing: this check measured nothing`);
-      return { lines: [`  ${skill} put on the left button by two clicks; the book shut, key ${CAST_KEY} casts: ${shut}`],
-        problems };
+      if (!shut && !canary)
+        problems.push(`the book shut, key ${CAST_KEY} casts nothing: this check measured nothing`);
+      return {
+        lines: [`  ${skill} put on the left button by two clicks; the book shut, key ${CAST_KEY} casts: ${shut}`],
+        problems,
+      };
     } finally {
       if (canary) {
         Reflect.deleteProperty(hero, 'rebinding');

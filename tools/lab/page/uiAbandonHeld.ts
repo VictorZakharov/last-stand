@@ -43,6 +43,7 @@ export const ABANDON_STEPS: HoldStep[] = [
 /** the longest a play lasts (ms): the hold's end and well past it, on a commit whose hold is longer too */
 const LASTS_MS = 4600;
 
+/** Find the button the player holds to abandon a run. */
 export const abandonButton = (): HTMLElement => document.querySelector<HTMLElement>('#btn-abandon')!;
 /** whether the run was abandoned: Abandon closes the pause menu as it leaves the run */
 export const abandoned = (): boolean => document.querySelector('#pause')!.classList.contains('hidden');

@@ -39,7 +39,8 @@ const CHEST_HIGH = 0.95;
 function boxOf({ wide, high, head, headSize, hand }: Frame, { frames }: View): Box3 {
   const half = wide / 2;
   if (frames === 'body') return new Box3(new Vec3(-half, 0, -half), new Vec3(half, high, half));
-  if (frames === 'chest') return new Box3(new Vec3(-half * 0.55, high - CHEST_HIGH, -0.1), new Vec3(half * 0.55, high, 0.1));
+  if (frames === 'chest')
+    return new Box3(new Vec3(-half * 0.55, high - CHEST_HIGH, -0.1), new Vec3(half * 0.55, high, 0.1));
   const [across, up, ahead, size] = frames === 'hand' ? hand! : [0, ...head, headSize];
   const reach = new Vec3(size * 0.31, size / 2, size * 0.31);
   const middle = new Vec3(across, up, ahead);

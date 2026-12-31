@@ -473,7 +473,15 @@ async function runScenario(
       const atStops = pinnedCanary(bodyBreaches(lab.joints).angles, ARM_LIMITS);
       const caught = measured >= CANARY_CAUGHT;
       const body = bodyCanary(lab);
-      report.canary = { caught, measured, weapon: weaponCanary(lab), body, head: bodyCanary(lab, true), wrist, pinned: atStops };
+      report.canary = {
+        caught,
+        measured,
+        weapon: weaponCanary(lab),
+        body,
+        head: bodyCanary(lab, true),
+        wrist,
+        pinned: atStops,
+      };
       report.canary.armsIn = armsInCanary(lab.joints);
       report.canary.armsInLegs = armsInLegsCanary(lab.joints);
       report.canary.bladeTurned = bladeCanary(lab);
@@ -702,7 +710,15 @@ export async function range(lab: Lab, options: RangeOptions): Promise<RangeRepor
   const every = RANGE_SCENARIOS.filter((name) => name !== 'cast' || options.skill);
   const asked = options.scenarios?.length ? options.scenarios : every;
   const records = new Map<string, AngleRecord>();
-  const report: RangeReport = { lines: [], moments: [], letGo: [], armsInLegs: [], bladeAcross: [], staffHits: [], slowPose: [] };
+  const report: RangeReport = {
+    lines: [],
+    moments: [],
+    letGo: [],
+    armsInLegs: [],
+    bladeAcross: [],
+    staffHits: [],
+    slowPose: [],
+  };
   const listed: string[] = [];
   for (const scenario of SCENARIOS.filter((candidate) => asked.includes(candidate.name))) {
     await runScenario(lab, scenario, options, records, report, listed);
@@ -721,7 +737,11 @@ export async function range(lab: Lab, options: RangeOptions): Promise<RangeRepor
     const under = `${weapon >= WEAPON_CAUGHT ? 'caught' : 'MISSED'} (${(weapon * 100).toFixed(0)} cm under)`;
     report.lines.push(`canary, the hero sunk under the floor: the weapon ${under}`);
     const head = report.canary.head;
-    report.lines.push(`canary, the grip in the head: ${head >= BODY_CANARY_CAUGHT ? 'caught' : 'MISSED'} (${(100 * head).toFixed(1)} cm)`);
+    report.lines.push(
+      `canary, the grip in the head: ${head >= BODY_CANARY_CAUGHT ? 'caught' : 'MISSED'} (${
+        (100 * head).toFixed(1)
+      } cm)`
+    );
     const body = report.canary.body;
     const into = `${body >= BODY_CANARY_CAUGHT ? 'caught' : 'MISSED'} (${(body * 100).toFixed(0)} cm into it)`;
     report.lines.push(`canary, the grip moved into the left thigh: the weapon ${into}`);
@@ -805,8 +825,22 @@ export function missedRangeCanary(report: RangeReport): string[] {
     : [];
   const jumpMissed = report.canary.flaskJump === false;
   const jump = jumpMissed ? ["range: the canary (the flask's arm's elbow moved far in a frame) was missed"] : [];
-  const slow = report.canary.poseSlow === false ? ["range: the canary (one frame's pose made slower) was missed"] : [];
-  return [...missed, ...weapon, ...body, ...wrist, ...pinned, ...aside, ...path, ...arm, ...leg, ...blade, ...jump, ...slow];
+  const slow =
+    report.canary.poseSlow === false ? ["range: the canary (one frame's pose made slower) was missed"] : [];
+  return [
+    ...missed,
+    ...weapon,
+    ...body,
+    ...wrist,
+    ...pinned,
+    ...aside,
+    ...path,
+    ...arm,
+    ...leg,
+    ...blade,
+    ...jump,
+    ...slow,
+  ];
 }
 
 /** Each scenario in which a two-hander was let go of, as a problem: nothing it runs flings the arms apart. */
@@ -821,6 +855,7 @@ export function slowPose(report: RangeReport): string[] {
   return report.slowPose.map((line) => `range: the pose took ${most}: ${line}`);
 }
 
+/** Report blade positions that cross the allowed range. */
 export function bladeAcross(report: RangeReport): string[] {
   return report.bladeAcross.map((line) => `range: the blade met the floor off the blow's line: ${line}`);
 }

@@ -172,9 +172,14 @@ async function saidOnTwoLines(game, found, link) {
   const mine = drawn.lines.find((line) => line.text.includes(first));
   const others = drawn.lines.filter((line) => line !== mine).map((line) => line.height);
   const one = others.length ? { height: Math.min(...others) } : null;
-  found.say(`a message of two lines sent by Enter: the agent heard ${JSON.stringify(twice.map((line) => line.text))}, `
-    + `drawn ${mine ? mine.height.toFixed(1) : 'nowhere'} px tall (a line of one: ${one?.height.toFixed(1)})`);
-  found.expect(twice.length === 1 && twice[0].text === TWO_LINES, 'a message of two lines didn\'t reach the agent as one');
+  found.say(
+    `a message of two lines sent by Enter: the agent heard ${JSON.stringify(twice.map(line => line.text))}, ` +
+      `drawn ${mine ? mine.height.toFixed(1) : 'nowhere'} px tall (a line of one: ${one?.height.toFixed(1)})`
+  );
+  found.expect(
+    twice.length === 1 && twice[0].text === TWO_LINES,
+    "a message of two lines didn't reach the agent as one"
+  );
   const tall = Boolean(mine && one && mine.height >= one.height * TWO_TALL);
   found.expect(tall, 'a message of two lines isn\'t drawn on two');
 }
@@ -187,11 +192,16 @@ async function longAnswerWhole(game, found, link) {
   await game.whileStepping(link.step('say', { text: LONG_ANSWER }));
   await game.step(2);
   const drawn = await page(game, 'chatDrawn');
-  const line = drawn.lines.find((each) => each.text.includes('trialSpots'));
-  found.say(`a long answer: drawn ${line ? `${line.width.toFixed(1)} px wide (its words at least `
-    + `${line.least.toFixed(1)}), ${line.height.toFixed(1)} tall, its right edge at ${line.right.toFixed(1)}` : 'nowhere'} `
-    + `(the chat's at ${drawn.logRight.toFixed(1)})`);
-  found.expect(Boolean(line), 'the long answer isn\'t drawn');
+  const line = drawn.lines.find(each => each.text.includes('trialSpots'));
+  found.say(
+    `a long answer: drawn ${
+      line
+        ? `${line.width.toFixed(1)} px wide (its words at least ` +
+          `${line.least.toFixed(1)}), ${line.height.toFixed(1)} tall, its right edge at ${line.right.toFixed(1)}`
+        : 'nowhere'
+    } ` + `(the chat's at ${drawn.logRight.toFixed(1)})`
+  );
+  found.expect(Boolean(line), "the long answer isn't drawn");
   if (!line) return;
   found.expect(line.least <= line.width + EDGE_SLACK, `the long answer's words are squeezed: they take `
     + `${line.least.toFixed(1)} px, drawn in ${line.width.toFixed(1)}`);

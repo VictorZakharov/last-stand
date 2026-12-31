@@ -19,6 +19,7 @@ import { timeCalls, type Timing } from './timing';
 import { gpuDone } from '../../../src/core/webgpu';
 import { RUST } from '../../../src/engine';
 
+/** Crowd setup for measuring simultaneous deaths. */
 export interface CrowdOptions {
   fixture: Fixture;
   /** how many foes (by default the most a wave keeps alive) */
@@ -39,6 +40,7 @@ const RATES = [60, 30];
 /** where the hero stands and faces (deg) unless the fixture says: open ground, the arena before him */
 /** where the hero stands for a crowd (clear of props, the crowd before him on open ground), and the way he faces (°) */
 export const CROWD_SPOT: [number, number] = [-11, -12];
+/** Hero facing angle in degrees for the crowd fixture. */
 export const CROWD_FACING = 90;
 /** the crowd stands in rows this wide, this far apart (m), the first this far before the hero */
 const ROW = 7;

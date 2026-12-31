@@ -56,24 +56,32 @@ function later(name, group, minutes, pace, lines, problems) {
 export function habitsRead(meetings) {
   const lines = [];
   const problems = [];
-  const groups = Map.groupBy(meetings, ({ boss, phase, habit }) => `${boss}${phase ? ` in phase ${phase + 1}` : ''} ${habit}`);
+  const groups = Map.groupBy(
+    meetings,
+    ({ boss, phase, habit }) => `${boss}${phase ? ` in phase ${phase + 1}` : ''} ${habit}`
+  );
   for (const [name, group] of groups) {
     const minutes = group.reduce((sum, { seconds }) => sum + seconds, 0) / 60;
     const pace = group.reduce((sum, { walked }) => sum + walked, 0) / minutes / 60;
     if (group[0].habit === 'runs' && pace < RUNS) {
       problems.push(`${name}: he ran at ${pace.toFixed(1)} m/s: something held him, and the reading means nothing`);
     }
-    const each = (part, of = group) => of.reduce((sum, one) => sum + one[part], 0) / (minutes * of.length / group.length);
+    const each = (part, of = group) =>
+      of.reduce((sum, one) => sum + one[part], 0) / ((minutes * of.length) / group.length);
     if (!FIRST.includes(group[0].boss)) {
       later(name, group, minutes, pace, lines, problems);
       continue;
     }
-    const heroes = [...Map.groupBy(group, ({ hero }) => hero)]
-      .map(([hero, of]) => `${hero} ${(each('slams', of) + each('bolts', of)).toFixed(1)}`);
-    lines.push(`${name}: ${each('slams').toFixed(1)} of ${each('slamsBegun').toFixed(1)} slams and `
-      + `${each('bolts').toFixed(1)} bolts of ${each('fansBegun').toFixed(1)} volleys landed a minute `
-      + `(${heroes.join(', ')}; ${Math.max(...group.map(({ deepest }) => deepest)).toFixed(1)} m in at most`
-      + `; he walked ${pace.toFixed(1)} m/s; led fans ${middle(group.flatMap(({ missed }) => missed)).toFixed(1)} m off him)`);
+    const heroes = [...Map.groupBy(group, ({ hero }) => hero)].map(
+      ([hero, of]) => `${hero} ${(each('slams', of) + each('bolts', of)).toFixed(1)}`
+    );
+    lines.push(
+      `${name}: ${each('slams').toFixed(1)} of ${each('slamsBegun').toFixed(1)} slams and ` +
+        `${each('bolts').toFixed(1)} bolts of ${each('fansBegun').toFixed(1)} volleys landed a minute ` +
+        `(${heroes.join(', ')}; ${Math.max(...group.map(({ deepest }) => deepest)).toFixed(1)} m in at most` +
+        `; he walked ${pace.toFixed(1)} m/s; led fans ${middle(group.flatMap(({ missed }) => missed)).toFixed(1)}` +
+        ` m off him)`
+    );
     const { habit } = group[0];
     const landed = each('slams') + each('bolts');
     if (habit in CAUGHT && landed < CAUGHT[habit]) {

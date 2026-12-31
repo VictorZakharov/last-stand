@@ -10,7 +10,8 @@
 // second may show nothing more than the third (nothing of the cavern, its crystals, its rocks), and the first must
 // show him (nothing between the eye and him). (The body's bounds stand 0.2 m inside the walls as drawn and the mouth
 // flares, so an eye "in the rock" there may still be inside the passage: its walls hide all round it, and it reads
-// dark the same.) Out of the mouth, in the chamber, the camera is as it was: the boom left at its longest there reaches out.
+// dark the same.) Out of the mouth, in the chamber, the camera is as it was:
+// the boom left at its longest there reaches out.
 // The worst views are pictured.
 //
 // What each place opens onto (`TUNNEL_SPACES`, Kenneth: "You should be able to see things if you are standing in front
@@ -72,7 +73,12 @@ export interface TrialTunnelOptions {
 interface FogParts { head: boolean; others: boolean }
 
 /** a stand in the chamber, before the mouth, facing into it: the boom there reaches out as the chamber's own */
-const CHAMBER_STAND: Stand = { name: 'in the chamber before the mouth', at: [0, TUNNEL.mouth - 3], facing: 0, opens: 1 };
+const CHAMBER_STAND: Stand = {
+  name: 'in the chamber before the mouth',
+  at: [0, TUNNEL.mouth - 3],
+  facing: 0,
+  opens: 1,
+};
 /** how long the boom must be there at the least (m) */
 const CHAMBER_BOOM = 3;
 /** a frame read only to be drawn: the engine shows a mesh's `visible` a frame late */
@@ -183,7 +189,8 @@ async function pictured(lab: Lab): Promise<Pictured[]> {
     await viewAs(lab, view);
     await stand(lab, at.at, at.facing);
     await triedAt(lab, { view, pitch, name }, at.facing + turn);
-    const where = `${at === bend ? 'bend' : at === mouth ? 'mouth' : 'steps'}${turn === Math.PI ? '-along' : ''}${pitch > 0 ? '-high' : ''}`;
+    const where = `${at === bend ? 'bend' : at === mouth ? 'mouth' : 'steps'}${turn === Math.PI ? '-along' : ''}` +
+      `${pitch > 0 ? '-high' : ''}`;
     shots.push(await lab.screen(`trialtunnel-${view}-${where}`, [name]));
   }
   return shots;

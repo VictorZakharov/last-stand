@@ -3,7 +3,8 @@
 // island's rim at its own way round, by the free camera, the eye's adaptation held, and the frame drawn with it shown
 // is held to the frame drawn with it hidden: what it adds is its light, read as the pixels it changes (by `CHANGED`
 // of white or more), their mean light over the frame drawn without it, the share of them blown past `BLOWN`, and its
-// brightest pixel. Each must stay under its own limit (`FEATURES`) and `MOST_BLOWN`: its canary doubles the seam's and the fall's
+// brightest pixel. Each must stay under its own limit (`FEATURES`) and
+// `MOST_BLOWN`: its canary doubles the seam's and the fall's
 // colour, which must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { intoChamber } from './intoChamber';

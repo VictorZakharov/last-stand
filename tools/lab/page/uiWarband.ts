@@ -49,6 +49,7 @@ const SLACK = 1;
 /** the most the cards stand off the screen's foot (css px) */
 const FOOT = 16;
 
+/** Faults planted in the Versus warband controls. */
 export const WARBAND_CANARIES: Record<'takes' | 'wish' | 'markers' | 'roll' | 'heroes', Planted> = {
   heroes: { name: HERO_CANARY, what: 'a hero\'s card behind his health' },
   roll: { name: 'the roll heeded nothing played', what: 'a roll that weighs nothing' },
@@ -109,6 +110,7 @@ async function raiseWave(lab: Lab): Promise<void> {
   plantFoes(lab);
 }
 
+/** Prepare the warband controls for the selected input mode. */
 export async function openWarband(lab: Lab, touch: boolean): Promise<void> {
   if (touch) await touchMode(lab);
   held.net = versusNetNow();
@@ -122,6 +124,7 @@ export async function openWarband(lab: Lab, touch: boolean): Promise<void> {
   await cardsPainted(lab);
 }
 
+/** Clean up the Versus warband fixture. */
 export async function closeWarband(lab: Lab): Promise<void> {
   wishFor(null);
   letGo();
@@ -333,6 +336,7 @@ export async function husksWaitedFor(lab: Lab): Promise<HTMLElement> {
   return cardOf('husk') as HTMLElement;
 }
 
+/** Check the visible warband cards and controls. */
 export async function warbandShown(canary: boolean, lab: Lab): Promise<Found> {
   const found: Found = { lines: [], problems: [] };
   CARD_TAKES.healthiest = !canary;

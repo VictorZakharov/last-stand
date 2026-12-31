@@ -14,7 +14,8 @@ const CALLED_OFF_AT = [30, 75, 110, 160, 240, 300] as const;
 /** the frames given him to reach his stroke, and to put the broom back after */
 const SWEEPS_IN = 1500, PUTS_BACK_IN = 900;
 
-/** The broom held as near him as it was before his wrists were kept straight, or as it is now: held further out, neither
+/** The broom held as near him as it was before his wrists were kept
+ * straight, or as it is now: held further out, neither
  *  the broom stood upright at once nor his hand let near reached his body, and both plants went unseen. */
 const HELD_NEAR = { carried: [0.39, -0.34, 0.06], swept: [0.36, 1.2, 0.1] };
 const holdNow = { carried: BROOM_CARRY.at, swept: SWEEP_HOLD.top };

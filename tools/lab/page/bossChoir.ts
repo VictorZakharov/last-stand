@@ -98,11 +98,16 @@ export async function bars({ lab, stand, canary, lines, problems }: ChoirMeasure
     + `"${last.name}" / "${last.sub}" with a guard first`);
   for (const [read, when] of [[first, 'first'], [last, 'last']] as const) {
     if (!read.shown) problems.push(`bars: the boss bar hidden with the Cantor ${when}`);
-    if (read.name !== ENEMIES.cantor.name) problems.push(`bars: with the Cantor ${when} the boss bar names "${read.name}"`);
-    if (!/Warded while 2 guards stand/.test(read.sub)) problems.push(`bars: with the Cantor ${when} its line reads "${read.sub}"`);
+    if (read.name !== ENEMIES.cantor.name)
+      problems.push(`bars: with the Cantor ${when} the boss bar names "${read.name}"`);
+    if (!/Warded while 2 guards stand/.test(read.sub))
+      problems.push(`bars: with the Cantor ${when} its line reads "${read.sub}"`);
   }
-  const named = guards.map((guard) => ({ name: guard.name, bar: guard.bar, shown: guard.bar?.shown ?? false }));
-  lines.push(`bars: the guards' own bars: ${named.map((each) => `"${each.name}" ${each.shown ? 'shown' : 'not shown'}`).join(', ')}`);
+  const named = guards.map(guard => ({ name: guard.name, bar: guard.bar, shown: guard.bar?.shown ?? false }));
+  lines.push(
+    `bars: the guards' own bars: ` +
+    `${named.map(each => `"${each.name}" ${each.shown ? 'shown' : 'not shown'}`).join(', ')}`
+  );
   for (const each of named) {
     if (!each.bar || !each.shown) problems.push(`bars: a guard ("${each.name}") has no bar shown over it`);
     if (each.name !== ENEMIES.bellwarden.asGuard!.name) problems.push(`bars: a guard is named "${each.name}"`);
@@ -112,7 +117,8 @@ export async function bars({ lab, stand, canary, lines, problems }: ChoirMeasure
   await lab.step(2, keepHero);
   const one = await bossBar();
   lines.push(`bars: one guard fallen, the other at half its life: "${one.sub}"`);
-  if (!/Warded while 1 guard stands/.test(one.sub)) problems.push(`bars: with one guard standing the line reads "${one.sub}"`);
+  if (!/Warded while 1 guard stands/.test(one.sub))
+    problems.push(`bars: with one guard standing the line reads "${one.sub}"`);
 }
 
 // --- dive -------------------------------------------------------------------------------------------------
@@ -132,7 +138,10 @@ interface DiveCase { diveAt: number; seizedAt: number; moved: number }
 async function diveCase(lab: Lab, stand: () => Promise<void>, away: number, dodges: boolean): Promise<DiveCase> {
   await stand();
   const hero = G.player;
-  const guard = lab.spawnFoe('bellwarden', hero.pos.clone().add(new Vec3(0, 0, -12)), { wave: WAVES.bossEvery * 2, guard: true });
+  const guard = lab.spawnFoe('bellwarden', hero.pos.clone().add(new Vec3(0, 0, -12)), {
+    wave: WAVES.bossEvery * 2,
+    guard: true,
+  });
   await lab.until(() => guard.spawning <= 0, 300, 'dive: the guard never rose');
   guard.dazed = 1e4;
   hero.pos.set(guard.pos.x, 0, guard.pos.z + away);
@@ -166,11 +175,19 @@ export async function dive({ lab, stand, canary, lines, problems }: ChoirMeasure
     const dodged = await diveCase(lab, stand, DIVE_NEAR, true);
     const off = await diveCase(lab, stand, DIVE_FAR, false);
     const at = (frame: number): string => (frame < 0 ? 'never' : `${fixed(frame / FPS, 2)} s in`);
-    lines.push(`dive: stood still ${DIVE_NEAR} m from a guard: dived at ${at(still.diveAt)}, seized ${at(still.seizedAt)}`);
-    lines.push(`dive: stepping aside as it dives: dived at ${at(dodged.diveAt)}, moved ${fixed(dodged.moved)} m, seized ${at(dodged.seizedAt)}`);
-    lines.push(`dive: ${DIVE_FAR} m off for ${DIVE_WATCH} s: dived at ${at(off.diveAt)}, seized ${at(off.seizedAt)}`);
+    lines.push(
+      `dive: stood still ${DIVE_NEAR} m from a guard: dived at ${at(still.diveAt)}, seized ${at(still.seizedAt)}`
+    );
+    lines.push(
+      `dive: stepping aside as it dives: dived at ${at(dodged.diveAt)}, moved ${fixed(dodged.moved)} m, seized ` +
+      `${at(dodged.seizedAt)}`
+    );
+    lines.push(
+      `dive: ${DIVE_FAR} m off for ${DIVE_WATCH} s: dived at ${at(off.diveAt)}, seized ${at(off.seizedAt)}`
+    );
     if (still.seizedAt < 0) problems.push(`dive: a hero stood ${DIVE_NEAR} m from a guard was never seized`);
-    else if (still.seizedAt - still.diveAt < (g.warn + g.swoop) * FPS - 2) problems.push('dive: seized before its warning and swoop were over');
+    else if (still.seizedAt - still.diveAt < (g.warn + g.swoop) * FPS - 2)
+      problems.push('dive: seized before its warning and swoop were over');
     if (dodged.diveAt < 0) problems.push('dive: the ghost never dived at the hero who was to step aside');
     if (dodged.seizedAt >= 0) problems.push(`dive: a hero who stepped ${fixed(dodged.moved)} m aside was seized`);
     if (off.diveAt >= 0 || off.seizedAt >= 0) problems.push(`dive: a hero ${DIVE_FAR} m off was dived at`);
@@ -212,7 +229,8 @@ async function ringCase(lab: Lab, cantor: Enemy, from: number, walksInAt = Infin
   return result;
 }
 
-/** The choir's ring: hurt outside it only after its warning, never inside, no more once walked in; cast in its fight. */
+/** The choir's ring: hurt outside it only after its warning, never inside,
+ * no more once walked in; cast in its fight. */
 export async function choir({ lab, stand, canary, lines, problems }: ChoirMeasure): Promise<void> {
   const c = CANTOR.choir;
   const hurt = c.hurt;
@@ -226,17 +244,28 @@ export async function choir({ lab, stand, canary, lines, problems }: ChoirMeasur
     const walksIn = await ringCase(lab, cantor, c.radius + 3, warn + 2, c.least - 1.5);
     const first = outside.hurts[0]?.at ?? -1;
     const each = outside.hurts[0]?.amount ?? 0;
-    lines.push(`choir: outside its ring (${c.radius + 3} m): hurt ${outside.hurts.length} times, the first at ${fixed(first)} s `
-      + `(its warning ${warn} s), ${fixed(each, 0)} each`);
+    lines.push(
+      `choir: outside its ring (${c.radius + 3} m): hurt ${outside.hurts.length} times, the first at ${
+        fixed(first)
+      } s ` +
+        `(its warning ${warn} s), ${fixed(each, 0)} each`
+    );
     lines.push(`choir: inside it (${c.least - 1.5} m): hurt ${inside.hurts.length} times`);
-    const after = walksIn.hurts.filter((hit) => hit.at > warn + 2 + 1 / FPS).length;
-    lines.push(`choir: outside, walked in ${fixed(warn + 2, 1)} s on: hurt ${walksIn.hurts.length} times, ${after} after walking in`);
+    const after = walksIn.hurts.filter(hit => hit.at > warn + 2 + 1 / FPS).length;
+    lines.push(
+      `choir: outside, walked in ${fixed(warn + 2, 1)} s on: hurt ${walksIn.hurts.length} times, ${
+        after
+      } after walking in`
+    );
     const ticks = Math.floor(c.lasts / c.tick);
     if (outside.hurts.length === 0) problems.push('choir: a hero outside the ring was never hurt');
     else {
-      if (first < warn - 1 / FPS) problems.push(`choir: hurt at ${fixed(first)} s, inside its warning of ${warn} s`);
-      if (Math.abs(outside.hurts.length - ticks) > 1) problems.push(`choir: hurt ${outside.hurts.length} times outside, not ${ticks}`);
-      if (Math.abs(each - cantor.damage * hurt) > 1) problems.push(`choir: a tick hurt ${fixed(each, 0)}, not ${fixed(cantor.damage * hurt, 0)}`);
+      if (first < warn - 1 / FPS)
+        problems.push(`choir: hurt at ${fixed(first)} s, inside its warning of ${warn} s`);
+      if (Math.abs(outside.hurts.length - ticks) > 1)
+        problems.push(`choir: hurt ${outside.hurts.length} times outside, not ${ticks}`);
+      if (Math.abs(each - cantor.damage * hurt) > 1)
+        problems.push(`choir: a tick hurt ${fixed(each, 0)}, not ${fixed(cantor.damage * hurt, 0)}`);
     }
     if (inside.hurts.length) problems.push(`choir: a hero inside the ring was hurt ${inside.hurts.length} times`);
     if (after) problems.push(`choir: hurt ${after} times after walking into the ring`);
@@ -268,15 +297,20 @@ async function castInFight(lab: Lab, cantor: Enemy, lines: string[], problems: s
   try {
     await lab.step(14 * FPS, () => {
       if (cantor.action?.name === 'choir') posed = true;
-      if (cast && G.time - cast.at > 4) nearest = Math.min(nearest, Math.hypot(cantor.pos.x - cast.x, cantor.pos.z - cast.z));
+      if (cast && G.time - cast.at > 4)
+        nearest = Math.min(nearest, Math.hypot(cantor.pos.x - cast.x, cantor.pos.z - cast.z));
       return keepHero();
     });
   } finally {
     setFxSink(null);
   }
   const ring = cast as { at: number } | null;
-  lines.push(`choir: in its second phase it cast its ring ${ring ? 'and' : 'never;'} `
-    + `${posed ? 'sang it with its arms spread' : 'took no pose for it'}, keeping within ${fixed(nearest)} m of the ring's middle`);
+  lines.push(
+    `choir: in its second phase it cast its ring ${ring ? 'and' : 'never;'} ` +
+      `${posed ? 'sang it with its arms spread' : 'took no pose for it'}, keeping within ${
+        fixed(nearest)
+      } m of the ring's middle`
+  );
   if (!ring) problems.push('choir: the Cantor never cast its ring in its second phase');
   if (!posed) problems.push('choir: the Cantor cast its ring with no pose of its own');
   if (ring && !(nearest < 1.5)) problems.push(`choir: the Cantor kept ${fixed(nearest)} m from its ring's middle`);
@@ -351,7 +385,8 @@ function arrowStopped(x: number, z: number): boolean {
   return !!propSurface(o, at, way.clone().negate(), new Vec3());
 }
 
-/** The Cantor fought for its stones: their most, their spots, the reach, arrows, a stone under a hero, their sinking. */
+/** The Cantor fought for its stones: their most, their spots, the reach,
+ * arrows, a stone under a hero, their sinking. */
 export async function graves({ lab, stand, canary, lines, problems }: ChoirMeasure): Promise<void> {
   const g = CANTOR.graves;
   const perVerse = g.perVerse;
@@ -380,23 +415,31 @@ export async function graves({ lab, stand, canary, lines, problems }: ChoirMeasu
     }
     cantor.dazed = 1e4;
     const after = cutOff();
-    const nearestHero = Math.min(...rolled.map((each) => each.heroAt));
-    const stopped = risenGraves.filter((grave) => arrowStopped(grave.x, grave.z)).length;
-    lines.push(`graves: ${GRAVES_FOUGHT} s of its fight: ${rolled.length} stones warned, at most ${most} standing `
-      + `(its most ${g.most}), the nearest ${fixed(nearestHero)} m from a hero as it was rolled`);
-    lines.push(`graves: ${after - before} open cells cut off by the stones (${before} before them, ${after} with them); `
-      + `an arrow at chest height met ${stopped} of the ${risenGraves.length} standing`);
+    const nearestHero = Math.min(...rolled.map(each => each.heroAt));
+    const stopped = risenGraves.filter(grave => arrowStopped(grave.x, grave.z)).length;
+    lines.push(
+      `graves: ${GRAVES_FOUGHT} s of its fight: ${rolled.length} stones warned, at most ${most} standing ` +
+        `(its most ${g.most}), the nearest ${fixed(nearestHero)} m from a hero as it was rolled`
+    );
+    lines.push(
+      `graves: ${after - before} open cells cut off by the stones (${before} before them, ${after} with them); ` +
+        `an arrow at chest height met ${stopped} of the ${risenGraves.length} standing`
+    );
     if (most === 0) problems.push('graves: no stone rose in its fight');
     if (most > g.most) problems.push(`graves: ${most} stones stood, past its most ${g.most}`);
-    if (rolled.length && nearestHero < g.fromHeroes - 0.01) problems.push(`graves: a stone rolled ${fixed(nearestHero)} m from a hero`);
-    if (after > before) problems.push(`graves: the stones cut off ${after - before} open cells from the rest of the arena`);
+    if (rolled.length && nearestHero < g.fromHeroes - 0.01)
+      problems.push(`graves: a stone rolled ${fixed(nearestHero)} m from a hero`);
+    if (after > before)
+      problems.push(`graves: the stones cut off ${after - before} open cells from the rest of the arena`);
     if (stopped < risenGraves.length) problems.push(`graves: arrows passed ${risenGraves.length - stopped} stones`);
     await underHero(lab, cantor, lines, problems);
     await walledIn(lab, canary, lines, problems);
     cantor.takeDamage(cantor.life + 1, {});
     await lab.step(Math.round((g.sink + 0.3) * FPS), keepHero);
-    const left = G.arena.obstacles.filter((o) => o.prop && risenGraves.some((grave) => grave.prop === o.prop)).length;
-    lines.push(`graves: it fell: ${risenGraves.length} stones left ${fixed(g.sink + 0.3, 1)} s on, ${left} of their circles`);
+    const left = G.arena.obstacles.filter(o => o.prop && risenGraves.some(grave => grave.prop === o.prop)).length;
+    lines.push(
+      `graves: it fell: ${risenGraves.length} stones left ${fixed(g.sink + 0.3, 1)} s on, ${left} of their circles`
+    );
     if (risenGraves.length || left) problems.push('graves: its stones stood on after it fell');
   } finally {
     g.perVerse = perVerse;
@@ -414,7 +457,9 @@ async function underHero(lab: Lab, cantor: Enemy, lines: string[], problems: str
   await lab.step(Math.round((0.3 + CANTOR.graves.rise + 0.3) * FPS), keepHero);
   const off = Math.hypot(hero.pos.x - spot.x, hero.pos.z - spot.z);
   const clear = CANTOR.graves.radius + hero.radius;
-  lines.push(`graves: a stone forced up under the hero: he stands ${fixed(off)} m from its middle (clear at ${fixed(clear)})`);
+  lines.push(
+    `graves: a stone forced up under the hero: he stands ${fixed(off)} m from its middle (clear at ${fixed(clear)})`
+  );
   if (off < clear - 0.05) problems.push(`graves: the hero stood ${fixed(off)} m into a stone risen under him`);
 }
 
@@ -470,10 +515,14 @@ export async function choirPictures({ lab, stand, lines }: ChoirMeasure): Promis
   const side = spot.clone().add(new Vec3(5, 0, 0)).setY(EYE);
   fx('graveStone', cantor.id, spot.x, spot.z, -Math.PI / 2, 0.04, 1.2);
   await lab.step(36, keepHero);
-  moments.push(await filmedFrom(lab, side, spot.clone().setY(0.8), 'stone warned', 'a gravestone\'s warning, from the side'));
+  moments.push(
+    await filmedFrom(lab, side, spot.clone().setY(0.8), 'stone warned', "a gravestone's warning, from the side")
+  );
   // (its warning over at 72 frames, then a third of its rise)
-  await lab.step(36 + Math.round(CANTOR.graves.rise * FPS / 3), keepHero);
-  moments.push(await filmedFrom(lab, side, spot.clone().setY(0.8), 'stone rising', 'the gravestone pushing up, from the side'));
+  await lab.step(36 + Math.round((CANTOR.graves.rise * FPS) / 3), keepHero);
+  moments.push(
+    await filmedFrom(lab, side, spot.clone().setY(0.8), 'stone rising', 'the gravestone pushing up, from the side')
+  );
   await lab.step(40, keepHero);
   moments.push(await filmedFrom(lab, side, spot.clone().setY(0.8), 'stone risen', 'the gravestone risen'));
   await stonesAtMost(lab, cantor);
@@ -481,7 +530,11 @@ export async function choirPictures({ lab, stand, lines }: ChoirMeasure): Promis
     `the arena late in the fight, its ${risenGraves.length} stones, from high over its edge`));
   // (the game's own camera back over the hero before the player's view is taken)
   await lab.step(3, keepHero);
-  moments.push(await lab.screen('stones view', [`the arena late in the fight, ${risenGraves.length} stones, the player's own view`]));
+  moments.push(
+    await lab.screen('stones view', [
+      `the arena late in the fight, ${risenGraves.length} stones, the player's own view`,
+    ])
+  );
   lines.push(`choirPictures: ${moments.length} moments`);
   return moments;
 }
@@ -504,7 +557,15 @@ async function nearGuard(lab: Lab, guard: Enemy): Promise<Pictured[]> {
   await lab.step(Math.round(warn * 0.8 * FPS), keepHero);
   moments.push(await filmedFrom(lab, side, between, 'dive warned', 'a guard\'s ghost risen over the hero, shrieking'));
   await lab.step(Math.round((warn * 0.2 + BELL_WARDEN.dive.swoop + 0.5) * FPS), keepHero);
-  moments.push(await filmedFrom(lab, side, between, 'dive carried', `the hero ${hero.seized ? 'seized and' : 'not'} carried off by it`));
+  moments.push(
+    await filmedFrom(
+      lab,
+      side,
+      between,
+      'dive carried',
+      `the hero ${hero.seized ? 'seized and' : 'not'} carried off by it`
+    )
+  );
   await lab.step(90, keepHero);
   return moments;
 }
@@ -513,7 +574,12 @@ async function nearGuard(lab: Lab, guard: Enemy): Promise<Pictured[]> {
 async function stonesAtMost(lab: Lab, cantor: Enemy): Promise<void> {
   cantor.takeDamage(cantor.life - 0.5 * cantor.maxLife, {});
   cantor.dazed = 0;
-  await lab.until(() => risenGraves.length >= CANTOR.graves.most, 120 * FPS, 'pictures: the stones never stood at their most', () => keepHero());
+  await lab.until(
+    () => risenGraves.length >= CANTOR.graves.most,
+    120 * FPS,
+    'pictures: the stones never stood at their most',
+    () => keepHero()
+  );
   cantor.dazed = 1e4;
   await lab.step(30, keepHero);
 }

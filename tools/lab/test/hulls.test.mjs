@@ -103,7 +103,10 @@ function alike(mesh, random, middle, what) {
     assert.equal(Boolean(hull), Boolean(plain), `${what}, ray ${at}: met`);
     if (!plain) continue;
     met++;
-    assert.ok(Math.abs(hull.distance - plain.distance) < SAME, `${what}, ray ${at}: ${hull.distance} ${plain.distance}`);
+    assert.ok(
+      Math.abs(hull.distance - plain.distance) < SAME,
+      `${what}, ray ${at}: ${hull.distance} ${plain.distance}`
+    );
   }
   assert.ok(met > RAYS / 20, `${what}: only ${met} rays met it`);
 }

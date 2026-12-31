@@ -123,7 +123,10 @@ function lieOf(floor: Floor, points: ArrayLike<number>, dx = 0, dy = 0, dz = 0):
     if (points[i + 1] > lowest + FOOT) continue;
     foot++;
     const under = floorAt(floor, points[i] + dx, points[i + 2] + dz);
-    if (under === null) { drop++; continue; }
+    if (under === null) {
+      drop++;
+      continue;
+    }
     const over = points[i + 1] + dy - under;
     gap = Math.max(gap, over);
     if (over > GAP) air++;
@@ -185,8 +188,12 @@ export async function trialRocks(lab: Lab, options: TrialRocksOptions): Promise<
     // Read the original pieces before batching combines different kinds of stone into the same draw.
     const count = (pieces: Geometry[]): number =>
       pieces.reduce((sum, g) => sum + (g.index?.count ?? g.attributes.position.count) / 3, 0);
-    lines.push(`${id} triangles: boulders and spires ${count(laid.rocks.slice(0, laid.kerbFrom))}, chips ${count(laid.chips)}, `
-      + `kerb ${count(laid.rocks.slice(laid.kerbFrom))}, flagstones ${count([laid.flags])}`);
+    lines.push(
+      `${id} triangles: boulders and spires ${count(laid.rocks.slice(0, laid.kerbFrom))}, chips ${
+        count(laid.chips)
+      }, ` +
+        `kerb ${count(laid.rocks.slice(laid.kerbFrom))}, flagstones ${count([laid.flags])}`
+    );
     if (options.canary) {
       const caught = canaryCaught(floor, laid);
       lines.push(`${id} canary: a rock lifted ${CANARY_LIFT} m ${caught.lifted ? 'caught' : 'missed'}, one pushed `
@@ -195,7 +202,8 @@ export async function trialRocks(lab: Lab, options: TrialRocksOptions): Promise<
       continue;
     }
     if (read.inAir.length) problems.push(`${id}: ${read.inAir.length} pieces in the air: ${some(read.inAir)}`);
-    if (read.overDrop.length) problems.push(`${id}: ${read.overDrop.length} pieces over the drop: ${some(read.overDrop)}`);
+    if (read.overDrop.length)
+      problems.push(`${id}: ${read.overDrop.length} pieces over the drop: ${some(read.overDrop)}`);
     if (read.sunk.length) problems.push(`${id}: ${read.sunk.length} pieces sunk whole: ${some(read.sunk)}`);
   }
   readWakeRocks(options.canary, lines, problems);

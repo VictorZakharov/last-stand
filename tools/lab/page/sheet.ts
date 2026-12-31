@@ -25,6 +25,7 @@ export interface Moment {
   framed?: Framed;
 }
 
+/** Hero states and viewpoints to include on the sheet. */
 export interface SheetOptions {
   states: string[];
   views: ViewName[];
@@ -37,6 +38,7 @@ export interface SheetOptions {
   shares?: number[];
 }
 
+/** Captured views arranged for comparison. */
 export interface Sheet {
   setup: Record<string, unknown>;
   moments: Moment[];
@@ -133,6 +135,7 @@ function drawn(lab: Lab): number {
   return Math.max(0, cast.t - (cast.nockT ?? 0)) / cast.drawT;
 }
 
+/** Hero states available for a comparison sheet. */
 export const STATES: Record<string, State> = {
   async stand(lab, snap) {
     await lab.step(70);
@@ -230,7 +233,8 @@ export const STATES: Record<string, State> = {
     const way = new Vec3(Math.sin(facing), 0, Math.cos(facing));
     const aim = lab.player.pos.clone().addScaledVector(way, CAST_AIM);
     const wanted = [...(options.shares ?? CAST_SHARES)].sort((a, b) => a - b);
-    if (def.channel) return channelled(lab, snap, [key, ...alsoHeld.map((other) => skillNamed(other).key)], aim, def, wanted);
+    if (def.channel)
+      return channelled(lab, snap, [key, ...alsoHeld.map(other => skillNamed(other).key)], aim, def, wanted);
     if (def.draw) return charged(lab, snap, key, aim, def, wanted);
     await lab.step(1, () => pressing(key, aim, true));
     for (let f = 0; f < CAST_FRAMES && wanted.length > 0; f++) {

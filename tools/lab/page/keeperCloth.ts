@@ -38,6 +38,7 @@ class Worst {
   }
 }
 
+/** Keeper readings for the cleaning cloth and broom. */
 export class ClothAndBroom {
   readonly off = new Worst();
   readonly past = new Worst();
@@ -94,7 +95,8 @@ export class ClothAndBroom {
     const inHand = rag.visible && rag.parent === keeper.joints.handR;
     // (where it was the frame before, said with its worst turn: what moved it)
     const before = this.heldBefore;
-    this.heldBefore = `${rag.parent?.name || rag.parent?.type || '-'}${rag.visible ? '' : ' (hidden)'}${keeper.ragTucked ? ' (tucked)' : ''}`;
+    this.heldBefore = `${rag.parent?.name || rag.parent?.type || '-'}${rag.visible ? '' : ' (hidden)'}` +
+      `${keeper.ragTucked ? ' (tucked)' : ''}`;
     if (!inHand) {
       this.ragWas = null;
       return;
@@ -108,8 +110,10 @@ export class ClothAndBroom {
       // (by the 60ths of a second gone since: a picture taken between two readings steps the game, and two frames' turn
       // read as one's was 22 degrees, `lab tavern --class warrior`)
       const gone = Math.max(1, (G.time - this.ragReadAt) * 60);
-      const turned = this.ragWas.angleTo(now) / gone, handTurned = this.handWas.angleTo(hand), inTurned = this.inHandWas.angleTo(inIt);
-      const deg = (a: number) => (a * 180 / Math.PI).toFixed(0);
+      const turned = this.ragWas.angleTo(now) / gone,
+        handTurned = this.handWas.angleTo(hand),
+        inTurned = this.inHandWas.angleTo(inIt);
+      const deg = (a: number) => ((a * 180) / Math.PI).toFixed(0);
       const each = `his hand ${deg(handTurned)}°, the rag in it ${deg(inTurned)}° over ${gone.toFixed(1)} frames`;
       this.turn.see(turned, () => `${deg(turned)}° in a frame (${each}; the frame before in ${before}), ${doing}`);
     }
@@ -121,7 +125,9 @@ export class ClothAndBroom {
 
   private readBroom(broom: Node, room: Node, step: string, doing: string): void {
     // (the broom within the holder his hand holds, `broom grip`: carried while that's in a hand)
-    const grip = broom.parent, sweeping = step === 'sweep', carried = !!grip?.parent && grip !== room && grip.parent !== room;
+    const grip = broom.parent,
+      sweeping = step === 'sweep',
+      carried = !!grip?.parent && grip !== room && grip.parent !== room;
     if (!sweeping && !carried) return;
     const lowest = lowestOf(broom, room);
     if (sweeping) {
@@ -136,23 +142,32 @@ export class ClothAndBroom {
     if (!this.wipeFrames) out.push('his rag was never seen laid on a top as he wiped');
     if (this.off.value > CLOTH_OFF_MOST) out.push(`his rag stood off or sank into the top it wiped: ${this.off.at}`);
     if (this.past.value > CLOTH_PAST_MOST) out.push(`his rag went off its top: ${this.past.at}`);
-    if (this.seenReads && 1 - this.unseen.value < CLOTH_SEEN_LEAST) out.push(`his rag was hidden by his hand: ${this.unseen.at}`);
+    if (this.seenReads && 1 - this.unseen.value < CLOTH_SEEN_LEAST)
+      out.push(`his rag was hidden by his hand: ${this.unseen.at}`);
     if (this.turn.value > RAG_TURN_MOST) out.push(`his rag spun in his hand: ${this.turn.at}`);
     if (!this.sweepFrames) out.push('his broom was never read sweeping');
     if (this.into.value > BROOM_INTO_MOST) out.push(`his broom went into the floor sweeping: ${this.into.at}`);
     if (this.floating.value > BROOM_OFF_MOST) out.push(`his broom swept the air: ${this.floating.at}`);
-    if (this.carriedInto.value > BROOM_INTO_MOST) out.push(`his broom went into the floor carried: ${this.carriedInto.at}`);
+    if (this.carriedInto.value > BROOM_INTO_MOST)
+      out.push(`his broom went into the floor carried: ${this.carriedInto.at}`);
     return out;
   }
 
   said(): string {
     const cm = (w: Worst, k = 100) => (w.value === -Infinity ? '-' : (w.value * k).toFixed(1));
-    return `his rag on the tops (${this.wipeFrames} frames): at most ${cm(this.off, 1000)} mm off them (${this.off.at}), `
-      + `at most ${cm(this.past)} cm past an edge (${this.past.at}), ${this.seenReads ? (this.seenSum / this.seenReads * 100).toFixed(0) : '-'}% `
-      + `of it seen on average (the least: ${this.unseen.at}); turned at most ${this.turn.value === -Infinity ? '-' : (this.turn.value * 180 / Math.PI).toFixed(0)}° `
-      + `in his hand in a frame (${this.turn.at}); his broom sweeping (${this.sweepFrames} frames): at most ${cm(this.into, 1000)} mm into the `
-      + `floor (${this.into.at}), at most ${cm(this.floating, 1000)} mm over it at its lowest (${this.floating.at}); carried, at most `
-      + `${cm(this.carriedInto, 1000)} mm into it`;
+    return (
+      `his rag on the tops (${this.wipeFrames} frames): at most ${cm(this.off, 1000)} mm off them (${this.off.at}), ` +
+      `at most ${cm(this.past)} cm past an edge (${this.past.at}), ` +
+      `${this.seenReads ? ((this.seenSum / this.seenReads) * 100).toFixed(0) : '-'}% ` +
+      `of it seen on average (the least: ${this.unseen.at}); turned at most ` +
+      `${this.turn.value === -Infinity ? '-' : ((this.turn.value * 180) / Math.PI).toFixed(0)}° ` +
+      `in his hand in a frame (${this.turn.at}); his broom sweeping (${this.sweepFrames} frames): at most ` +
+      `${cm(this.into, 1000)} mm into the ` +
+      `floor (${this.into.at}), at most ${cm(this.floating, 1000)} mm over it at its lowest (${
+        this.floating.at
+      }); carried, at most ` +
+      `${cm(this.carriedInto, 1000)} mm into it`
+    );
   }
 }
 
@@ -176,8 +191,11 @@ function pastEdge(point: Vec3, top: Top): number {
 
 /** his hands' skin and his clothes as they're drawn now, as points (world) */
 function pointsOfHim({ worn }: Keeper): Vec3[] {
-  const hands = ([0, 1] as const).flatMap((arm) =>
-    worn.real!.body.skinOfHand(arm).flatMap(({ bone, at }) => at.map((point) => point.clone().applyMatrix4(bone.matrixWorld))));
+  const hands = ([0, 1] as const).flatMap(arm =>
+    worn
+      .real!.body.skinOfHand(arm)
+      .flatMap(({ bone, at }) => at.map(point => point.clone().applyMatrix4(bone.matrixWorld)))
+  );
   return [...wornPoints(worn, CLOTHES_EVERY).map(({ at }) => at), ...hands];
 }
 

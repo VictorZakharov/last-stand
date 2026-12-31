@@ -4,9 +4,11 @@
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Found } from './keeperKit';
 
-/** his tasks about the room and at the bar, and his quiet ones behind it (the small table's wipe is none of his day's: a
+/** his tasks about the room and at the bar, and his quiet ones behind it
+ * (the small table's wipe is none of his day's: a
  *  chessboard stands on it, and his hand, kept off the pieces, hung over his rag) */
 export const ROOM_TASKS = ['wipeBar', 'sweep', 'stoke', 'longTable'] as const;
+/** Tasks to observe without interrupting the keeper. */
 export const QUIET_TASKS = ['lookBottles', 'bottles', 'count', 'checkStock', 'plates', 'cask'] as const;
 /** the frames given him to clear one mug left about first, to come to a task's work, and to do it all */
 const CLEAR_IN = 2400, COMES_IN = 1500, DONE_IN = 3600;
@@ -14,7 +16,8 @@ const CLEAR_IN = 2400, COMES_IN = 1500, DONE_IN = 3600;
 /** Frames stepped till something is so, at most this many: how many it took, or -1. */
 type Frames = (most: number, done?: () => boolean) => Promise<number>;
 
-/** Each task named done from its walk to its last step, every mug left about cleared first (he does that before any). */
+/** Each task named done from its walk to its last step, every mug left
+ * about cleared first (he does that before any). */
 export async function tasksWhole(tv: TavernKeeper, frames: Frames, names: readonly string[]): Promise<Found> {
   const lines: string[] = [], problems: string[] = [];
   const about = () => tv.mugs.mugs.filter((mug) => mug.dirty || mug.place.at === 'keeper').length;

@@ -9,6 +9,7 @@ import { labError } from './errors.mjs';
 export const AGENT_SERVER = 'wss://ls.wellscoped.dev';
 /** how long the relay is given to answer a code, and a step its answer by default (ms) */
 const HI_MS = 20_000;
+/** Time allowed for an invited agent step, in milliseconds. */
 export const STEP_MS = 30_000;
 
 /** why the relay turned a join away, in words */

@@ -116,7 +116,8 @@ async function underFinger(lab: Lab, button: HTMLElement, point: { x: number; y:
   return bare;
 }
 
-/** Tells `played` each press and lift as the browser's events make them, and each time the button `acted` (it closes the
+/** Tells `played` each press and lift as the browser's events make them,
+ * and each time the button `acted` (it closes the
  *  pause menu); stopped by what it returns. */
 function watch(played: HoldPlayed, hand: Hand, began: number, acted: () => boolean): () => void {
   const types = hand === 'key' ? ['keydown', 'keyup'] : ['pointerdown', 'pointerup'];

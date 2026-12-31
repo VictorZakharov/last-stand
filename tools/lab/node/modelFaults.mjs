@@ -40,7 +40,8 @@ export function partsOfTriangles(triangles) {
   const owner = new Map();
   triangles.forEach(({ corners }, index) => {
     for (let at = 0; at < 9; at += 3) {
-      const key = `${Math.round(corners[at] / WELD)},${Math.round(corners[at + 1] / WELD)},${Math.round(corners[at + 2] / WELD)}`;
+      const key = `${Math.round(corners[at] / WELD)},${Math.round(corners[at + 1] / WELD)},` +
+        `${Math.round(corners[at + 2] / WELD)}`;
       if (owner.has(key)) groups.join(index, owner.get(key));
       else owner.set(key, index);
     }
@@ -139,7 +140,13 @@ function describe(triangles) {
       high[at % 3] = Math.max(high[at % 3], value);
     });
   }
-  return { low, high, of: triangles, looks: [...new Set(triangles.map((triangle) => triangle.look))], triangles: triangles.length };
+  return {
+    low,
+    high,
+    of: triangles,
+    looks: [...new Set(triangles.map(triangle => triangle.look))],
+    triangles: triangles.length,
+  };
 }
 
 /** how far a loose part's gap is looked for (m), and the side of the cells it's looked for in */
@@ -190,7 +197,11 @@ function gapsOf(groups, triangles) {
       let gap = Infinity;
       for (const { corners } of group) {
         const near = new Set();
-        cellsRound(corners, reach, (key) => cells.get(key)?.forEach((other) => { if (!own.has(other)) near.add(other); }));
+        cellsRound(corners, reach, key =>
+          cells.get(key)?.forEach(other => {
+            if (!own.has(other)) near.add(other);
+          })
+        );
         for (const other of near) {
           for (let at = 0; at < 9; at += 3) {
             gap = Math.min(gap, toTriangle(corners.slice(at, at + 3), other.corners),
@@ -361,9 +372,16 @@ const LEANS = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]];
 /** Whether the middle of a shared patch can be seen from half a metre off, past what's `nearby`. */
 function inSight(middle, normal, nearby) {
   const side = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-  const a = [normal[1] * side[2] - normal[2] * side[1], normal[2] * side[0] - normal[0] * side[2],
-    normal[0] * side[1] - normal[1] * side[0]];
-  const b = [normal[1] * a[2] - normal[2] * a[1], normal[2] * a[0] - normal[0] * a[2], normal[0] * a[1] - normal[1] * a[0]];
+  const a = [
+    normal[1] * side[2] - normal[2] * side[1],
+    normal[2] * side[0] - normal[0] * side[2],
+    normal[0] * side[1] - normal[1] * side[0],
+  ];
+  const b = [
+    normal[1] * a[2] - normal[2] * a[1],
+    normal[2] * a[0] - normal[0] * a[2],
+    normal[0] * a[1] - normal[1] * a[0],
+  ];
   const from = middle.map((value, k) => value + normal[k] * 0.0005);
   return LEANS.some(([u, v]) => {
     const way = normal.map((value, k) => value + a[k] * u + b[k] * v);

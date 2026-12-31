@@ -1,5 +1,6 @@
 // `lab keeperday --trail feet`: the keeper's feet frame by frame up to the first time in each step of each part they
-// stand planted near each other, a planted one slides or swings round, or his hips sink as he walks: where each is across
+// stand planted near each other, a planted one slides or swings round, or
+// his hips sink as he walks: where each is across
 // and along him, how far it and its place are turned off him, planted or not, his hips' height, and what his legs are
 // doing. The watch says how far each went; this says which step did it.
 
@@ -36,7 +37,8 @@ export class FeetTrail {
     this.shown.clear();
   }
 
-  /** (`unread`: he's put somewhere at once, or a frame is late: kept for what follows, marked, and nothing said of it) */
+  /** (`unread`: he's put somewhere at once, or a frame is late: kept for
+   * what follows, marked, and nothing said of it) */
   read(tv, unread = false) {
     const keeper = tv.keeper(), him = keeper.root, { job, step, foot, speed, asked } = tv.doing();
     const feet = keeper.legs.feet.map((foot) => this.inHim(him, foot));
@@ -44,11 +46,16 @@ export class FeetTrail {
     const hips = him.parent.worldToLocal(keeper.joints.hips.getWorldPosition(this.at)).y;
     const footSaid = ({ across, along, turned, place, state }) =>
       `${cm(across)}${cm(along)}${degrees(turned)} to${degrees(place)} ${state.padEnd(6)}`;
-    this.frames.push(`${unread ? '* ' : '  '}${feet.map(footSaid).join('| ')}| hips${cm(hips)}, `
-      + `at ${him.position.x.toFixed(2)} ${him.position.z.toFixed(2)} facing ${him.rotation.y.toFixed(2)}, asked ${asked.toFixed(2)}, `
-      + `${speed.toFixed(2)} m/s, ${foot}`);
-    const [left, right] = feet, apart = Math.hypot(left.across - right.across, left.along - right.along);
-    const planted = feet.every((one) => one.state === 'plant'), { slid, swung } = this.moved(feet);
+    this.frames.push(
+      `${unread ? '* ' : '  '}${feet.map(footSaid).join('| ')}| hips${cm(hips)}, ` +
+        `at ${him.position.x.toFixed(2)} ${him.position.z.toFixed(2)} facing ${him.rotation.y.toFixed(2)}, asked ` +
+        `${asked.toFixed(2)}, ` +
+        `${speed.toFixed(2)} m/s, ${foot}`
+    );
+    const [left, right] = feet,
+      apart = Math.hypot(left.across - right.across, left.along - right.along);
+    const planted = feet.every(one => one.state === 'plant'),
+      { slid, swung } = this.moved(feet);
     if (this.frames.length > BEFORE) this.frames.shift();
     if (unread) return;
     if (planted && apart < NEAR) this.show(doing, `planted ${cm(apart)} cm apart at the last`, SAID_EVERY);

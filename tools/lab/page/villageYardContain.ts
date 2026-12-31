@@ -32,6 +32,7 @@ function defOf(impl: string): SkillDef | null {
 const PLACED = ['blink', 'starfall', 'strawman', 'stormcall'];
 const CHANNELS = ['arrowRain', 'voidLance'];
 
+/** Check that the yard fence contains the training encounter. */
 export async function yardContain(lab: Lab, canary: boolean): Promise<Checked> {
   holdYardOff(canary);
   const keptView = viewMode();
@@ -43,7 +44,13 @@ export async function yardContain(lab: Lab, canary: boolean): Promise<Checked> {
     const [ix, iz] = yardToWorld(0, 2);
     const facing = Math.atan2(ox - cx, oz - cz);
     const stood = await standAt(lab, new Vec3(cx, 0, cz), facing);
-    if (!stood) return { lines: ['yardContain: the hero could not stand in the yard'], problems: ['yardContain: no stand'], caught: null, moments };
+    if (!stood)
+      return {
+        lines: ['yardContain: the hero could not stand in the yard'],
+        problems: ['yardContain: no stand'],
+        caught: null,
+        moments,
+      };
     await lab.step(5);
     const player = G.player;
     const lines: string[] = [];
@@ -53,14 +60,19 @@ export async function yardContain(lab: Lab, canary: boolean): Promise<Checked> {
     // placed casts refuse outside, allow inside
     for (const impl of PLACED) {
       const def = defOf(impl);
-      const behaviour = (SKILL_IMPLS as Record<string, { canCast?: (p: unknown, d: SkillDef, t: Vec3) => boolean }>)[impl];
+      const behaviour = (
+        SKILL_IMPLS as Record<string, { canCast?: (p: unknown, d: SkillDef, t: Vec3) => boolean }>
+      )[impl];
       if (!def || !behaviour?.canCast) {
         lines.push(`yardContain: ${impl} has no canCast to hold`);
         continue;
       }
       const out = behaviour.canCast(player, def, outside);
       const inn = behaviour.canCast(player, def, inside);
-      lines.push(`yardContain: ${impl} aimed 2 m past the fence ${out ? 'casts' : 'refuses'} (inside: ${inn ? 'casts' : 'refuses'})`);
+      lines.push(
+        `yardContain: ${impl} aimed 2 m past the fence ${out ? 'casts' : 'refuses'} (inside: ` +
+        `${inn ? 'casts' : 'refuses'})`
+      );
       if (out) problems.push(`yardContain: ${impl} casts aimed outside the yard's fence`);
       if (!inn) problems.push(`yardContain: ${impl} refuses an aim inside the yard`);
     }
@@ -76,13 +88,20 @@ export async function yardContain(lab: Lab, canary: boolean): Promise<Checked> {
       const out = behaviour.canStart(player, def);
       player.aim.set(ix, 0, iz);
       const inn = behaviour.canStart(player, def);
-      lines.push(`yardContain: ${impl} starting aimed 2 m past the fence ${out ? 'starts' : 'refuses'} (inside: ${inn ? 'starts' : 'refuses'})`);
+      lines.push(
+        `yardContain: ${impl} starting aimed 2 m past the fence ${out ? 'starts' : 'refuses'} (inside: ` +
+        `${inn ? 'starts' : 'refuses'})`
+      );
       if (out) problems.push(`yardContain: ${impl} starts aimed outside the yard's fence`);
       if (!inn) problems.push(`yardContain: ${impl} refuses to start aimed inside the yard`);
     }
     // the aim helper agrees
-    const blockedOut = yardAimBlocked(ox, oz), blockedIn = yardAimBlocked(ix, iz);
-    lines.push(`yardContain: the aim 2 m past the fence is ${blockedOut ? 'blocked' : 'allowed'} (inside: ${blockedIn ? 'blocked' : 'allowed'})`);
+    const blockedOut = yardAimBlocked(ox, oz),
+      blockedIn = yardAimBlocked(ix, iz);
+    lines.push(
+      `yardContain: the aim 2 m past the fence is ${blockedOut ? 'blocked' : 'allowed'} (inside: ` +
+      `${blockedIn ? 'blocked' : 'allowed'})`
+    );
     if (!blockedOut) problems.push('yardContain: the aim outside the fence is not blocked');
     if (blockedIn) problems.push('yardContain: the aim inside the yard is blocked');
     if (!yardHarmAt(ix, iz)) problems.push('yardContain: harm inside the yard is held off');
@@ -104,9 +123,13 @@ export async function yardContain(lab: Lab, canary: boolean): Promise<Checked> {
     }
     clearProjectiles();
     const endClear = yardClearance(shot.pos.x, shot.pos.z);
-    lines.push(`yardContain: a shot fired at the fence ends ${endClear.toFixed(2)} m inside it (fade band ${YARD_FADE} m)`);
+    lines.push(
+      `yardContain: a shot fired at the fence ends ${endClear.toFixed(2)} m inside it (fade band ${YARD_FADE} m)`
+    );
     if (endClear > 0.15 || endClear < -YARD_FADE - 0.15) {
-      problems.push(`yardContain: a shot fired at the fence ended ${endClear.toFixed(2)} m inside it, past the fade band`);
+      problems.push(
+        `yardContain: a shot fired at the fence ended ${endClear.toFixed(2)} m inside it, past the fade band`
+      );
     }
     moments.push(await lab.screen('the yard fence, a shot fired at it', [
       `it ends ${endClear.toFixed(2)} m inside the fence, fading within ${YARD_FADE} m`,
@@ -131,10 +154,11 @@ export async function yardContain(lab: Lab, canary: boolean): Promise<Checked> {
     await lab.step(5);
     const dashClear = yardClearance(player.pos.x, player.pos.z);
     lines.push(`yardContain: a dash at the gate ends ${dashClear.toFixed(2)} m inside the fence`);
-    if (dashClear < 0) problems.push(`yardContain: a dash at the gate left the yard (${dashClear.toFixed(2)} m past the fence)`);
-    moments.push(await lab.screen('a dash aimed out of the yard gate', [
-      `it ends ${dashClear.toFixed(2)} m inside the fence`,
-    ]));
+    if (dashClear < 0)
+      problems.push(`yardContain: a dash at the gate left the yard (${dashClear.toFixed(2)} m past the fence)`);
+    moments.push(
+      await lab.screen('a dash aimed out of the yard gate', [`it ends ${dashClear.toFixed(2)} m inside the fence`])
+    );
 
     if (canary) return { lines, problems: [], caught: problems.length > 0, moments };
     return { lines, problems, caught: null, moments };

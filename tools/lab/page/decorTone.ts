@@ -46,7 +46,8 @@ const AROUND = 2;
 
 /** How much fine detail `shown` holds under `mask`: each pixel's brightness against its neighbourhood's mean (those
  *  of it under the mask), in fractions of white. The veins, small against the piece, show here; the light's fall
- *  across it, broad, doesn't (read as the brightness's spread, a plain white's darker shaded side outread the veins; over the mean
+ *  across it, broad, doesn't (read as the brightness's spread, a plain white's
+ * darker shaded side outread the veins; over the mean
  *  brightness, the marble's cool fill, lifting all of it alike, read as less detail). */
 function detailOf(shown: ImageData, mask: Uint8Array): number {
   const { width, height } = shown;
@@ -183,7 +184,8 @@ export function stoneToneRead(lab: Lab, f: Findings, canary: boolean): void {
         + `${tone.saturated.toFixed(2)}, against plain stone white's ${plain.warm.toFixed(2)} and `
         + `${plain.saturated.toFixed(2)} (at most ${COOLER} of them)`);
     }
-    if (tone.blown > BLOWN_MOST) f.problems.push(`the ${id} glows: ${(tone.blown * 100).toFixed(1)}% of it blown white`);
+    if (tone.blown > BLOWN_MOST)
+      f.problems.push(`the ${id} glows: ${(tone.blown * 100).toFixed(1)}% of it blown white`);
   }
 }
 

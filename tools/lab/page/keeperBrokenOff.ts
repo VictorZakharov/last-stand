@@ -30,7 +30,8 @@ export async function brokenOff(tv: TavernKeeper, day: BrokenOffDay, half: 0 | 1
   const called = async () => {
     keeperTalk.toBar = true;
     const came = await day.frames(COMES_IN, () => tv.doing().step === 'attend');
-    if (came < 0) problems.push(`broken off: a talk never brought him to the bar (${tv.doing().job}: ${tv.doing().step})`);
+    if (came < 0)
+      problems.push(`broken off: a talk never brought him to the bar (${tv.doing().job}: ${tv.doing().step})`);
     await day.frames(STANDS);
     keeperTalk.toBar = false;
     times++;
@@ -56,5 +57,11 @@ export async function brokenOff(tv: TavernKeeper, day: BrokenOffDay, half: 0 | 1
     await day.frames(after);
     await called();
   }
-  return { lines: [`broken off: ${times} times, every other of ${tasks.length} tasks every ${APART} frames through${half ? ', and after an ale' : ''}`], problems };
+  return {
+    lines: [
+      `broken off: ${times} times, every other of ${tasks.length} tasks every ${APART} frames through` +
+      `${half ? ', and after an ale' : ''}`,
+    ],
+    problems,
+  };
 }

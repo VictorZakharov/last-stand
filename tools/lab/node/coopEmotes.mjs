@@ -15,7 +15,10 @@ export async function partnerEmotes(pair, callPage, lines, { canary = false }) {
   const seenBy = async (page) => (await callPage(page, 'coopEmotesSeen')).partners;
   for (const [from, to, id, who] of [[host, guest, 'cheer', 'host'], [guest, host, 'clap', 'guest']]) {
     const began = await callPage(from, 'coopEmotePlay', { id });
-    if (!began) { problems.push(`emotes: the ${who} couldn't begin ${id}`); continue; }
+    if (!began) {
+      problems.push(`emotes: the ${who} couldn't begin ${id}`);
+      continue;
+    }
     await pair.run(HEARD_FRAMES);
     if (canary && who === 'host') await callPage(to, 'coopEmoteDropCopies');
     const seen = await seenBy(to);

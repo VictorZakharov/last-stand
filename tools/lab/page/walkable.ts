@@ -1,7 +1,9 @@
-// Where a hero can walk in a house's room, from where he comes in at its door: the room's floor in cells of 5 cm, a cell
+// Where a hero can walk in a house's room, from where he comes in at its
+// door: the room's floor in cells of 5 cm, a cell
 // free where a hero's circle (`HERO_R`) stands inside the walls and off every obstacle's circle, filled out from the
 // door's cell (eight ways round each). A place is reachable when its cell was filled; its way there is the fill's own,
-// cell by cell back to the door. Pure numbers on the room's data and obstacles, read by `lab decor` (every curio's buying
+// cell by cell back to the door. Pure numbers on the room's data and
+// obstacles, read by `lab decor` (every curio's buying
 // place in Odo's shop, the records' round table): standing clear of the obstacles alone said nothing of a place walled
 // off behind them (from play, Kenneth's: "the hero can't get round the right back table to reach the item behind it").
 import { ENTER_IN } from '../../../src/data/houses';

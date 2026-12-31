@@ -92,10 +92,12 @@ export async function coopDuelResultFit(lab: Lab, set: { screen: ResultScreen; t
   }
   await lab.step(DRAWN_FRAMES);
   const size = `${window.innerWidth}x${window.innerHeight}${set.touch ? ' (touch)' : ''}`;
-  const parts = ['#duel-result', '#duel-result .dr-score', '#duel-result .dr-back', '#duel-result .dr-now']
-    .map((selector) => $(selector));
-  if (parts.some((part) => !part)) return { line: `${size}: no card`, problems: [`${size}: the result's card is missing`] };
-  const [card, score, back, now] = parts.map((part) => shownBox(part!));
+  const parts = ['#duel-result', '#duel-result .dr-score', '#duel-result .dr-back', '#duel-result .dr-now'].map(
+    selector => $(selector)
+  );
+  if (parts.some(part => !part))
+    return { line: `${size}: no card`, problems: [`${size}: the result's card is missing`] };
+  const [card, score, back, now] = parts.map(part => shownBox(part!));
   const problems: string[] = [];
   if (!card.height) problems.push(`${size}: the result's card isn't drawn`);
   if (!within(card)) problems.push(`${size}: the result's card runs past the window`);

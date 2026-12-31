@@ -26,7 +26,8 @@ const CHANNELS = ['chromium', 'msedge', 'chrome'];
 
 /**
  * The browser's flags: muted, and the GPU's: the machine's own graphics through ANGLE (Direct3D 11 on Windows, Metal
- * on macOS; elsewhere the browser's own choice), and the GPU used even where the browser's blocklist would turn it off. A page that lost its
+ * on macOS; elsewhere the browser's own choice), and the GPU used even where the
+ * browser's blocklist would turn it off. A page that lost its
  * context isn't then refused another: with eight browsers booting at once on a lent PC, a boot lost its context and
  * Chrome blocked the page from WebGL till the browser closed ("Web page caused context loss and was blocked"), so
  * the boot tried again failed too, two shards of a check's eight.
@@ -331,5 +332,18 @@ export function freshStorage() {
   }
 }
 
-export const PAGE_SCRIPTS = [noCapture, heardFirst, labClock, seededRandom, freshStorage, capesHere, shaderCodes, gpuUse, gpuHeld,
-  passTargets, gpuLost, gpuRuns];
+/** Scripts installed before the game starts on each lab page. */
+export const PAGE_SCRIPTS = [
+  noCapture,
+  heardFirst,
+  labClock,
+  seededRandom,
+  freshStorage,
+  capesHere,
+  shaderCodes,
+  gpuUse,
+  gpuHeld,
+  passTargets,
+  gpuLost,
+  gpuRuns,
+];

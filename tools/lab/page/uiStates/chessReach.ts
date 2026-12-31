@@ -15,6 +15,7 @@ import { screenShown, SCREEN_CANARY } from '../uiScreens';
 /** how high up a piece it's pressed (m): a tap is let go there too, or it's a drag */
 export const PRESSED_AT = 0.036;
 
+/** Send a mouse event for a move on the chosen square. */
 export function mouse(type: string, square?: string, height = type === 'pointerdown' ? PRESSED_AT : 0): void {
   const p = square ? squareWorld(squareAt(square)) : new Vec3();
   p.y += height;
@@ -26,6 +27,7 @@ export function mouse(type: string, square?: string, height = type === 'pointerd
   }));
 }
 
+/** Check the hero’s grip while carrying a pawn between squares. */
 export function checkGrip(from: string, over: string, side?: 'L' | 'R'): void {
   const pawn = pieceOn(squareAt(from))!;
   const at = pawn.getWorldPosition(new Vec3()), goal = squareWorld(squareAt(over));
@@ -151,13 +153,17 @@ const STATE: Steps = {
     checkGrip('e2', 'e4', 'R');
     const at = other.getWorldPosition(new Vec3());
     at.y += 0.064;
-    opposite = lab.picture('chess-grip-e4', ['right', 'front', 'left', 'leftHigh'], ['Pawn held over e4'], { at, distance: 0.26 });
+    opposite = lab.picture('chess-grip-e4', ['right', 'front', 'left', 'leftHigh'], ['Pawn held over e4'], {
+      at,
+      distance: 0.26,
+    });
     mouse('pointermove', 'd5');
     await lab.step(28);
     checkGrip('e2', 'd5');
     mouse('pointerup', 'd5');
     await lab.until(() => !piecesMoving(), 120, 'Illegal drop never returned');
-    if (chessMatch()?.game.last || other.position.distanceTo(start) > 0.0001) throw new Error('Illegal drop changed the position');
+    if (chessMatch()?.game.last || other.position.distanceTo(start) > 0.0001)
+      throw new Error('Illegal drop changed the position');
     await lab.step(32);
     mouse('pointerdown', 'd2');
     mouse('pointermove', 'd3');
@@ -167,9 +173,11 @@ const STATE: Steps = {
     await lab.step(25);
     checkGrip('d2', 'd4', 'L');
     const over = squareWorld(squareAt('d4'));
-    const ring = G.scene.children.some(m => m.name.startsWith('chess mark ') &&
-      m.position.distanceTo(over) < 0.004 && m.scale.x > BOARD.sq * 0.5);
-    if (!ring || chessMatch()?.game.last || !G.player.sitting.sat) throw new Error('Expected the legal ring while holding d2 over d4');
+    const ring = G.scene.children.some(
+      m => m.name.startsWith('chess mark ') && m.position.distanceTo(over) < 0.004 && m.scale.x > BOARD.sq * 0.5
+    );
+    if (!ring || chessMatch()?.game.last || !G.player.sitting.sat)
+      throw new Error('Expected the legal ring while holding d2 over d4');
   },
   async check(canary, lab) {
     const report = await screenShown('chess', {
@@ -198,22 +206,33 @@ const STATE: Steps = {
     for (const hand of [j.handL, j.handR]) {
       const p = hand.getWorldPosition(new Vec3()).project(G.camera);
       report.lines.push(`Wrist in Seat at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`);
-      if (!G.player.obj.visible || Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z > 1) report.problems.push('Hand outside Seat view');
+      if (!G.player.obj.visible || Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z > 1)
+        report.problems.push('Hand outside Seat view');
     }
     return report;
   },
   pictures: async lab => {
     const at = pieceOn(squareAt('d2'))!.getWorldPosition(new Vec3());
     at.y += 0.064;
-    return [opposite, lab.picture('chess-grip', ['right', 'front', 'left', 'rightHigh'], ['Pawn held over d4'], { at, distance: 0.26 })];
+    return [
+      opposite,
+      lab.picture('chess-grip', ['right', 'front', 'left', 'rightHigh'], ['Pawn held over d4'], {
+        at,
+        distance: 0.26,
+      }),
+    ];
   },
   canary: caught(SCREEN_CANARY, HOLE, GLANCED),
   async close(lab) {
     const pawn = pieceOn(squareAt('d2'))!;
     mouse('pointerup', 'd4');
     await lab.until(() => !piecesMoving(), 120, 'Pawn never landed');
-    if (chessMatch()?.game.last?.to !== squareAt('d4') || pieceOn(squareAt('d4')) !== pawn ||
-      pawn.getWorldPosition(new Vec3()).distanceTo(squareWorld(squareAt('d4'))) > 0.001) throw new Error('Pawn missed d4');
+    if (
+      chessMatch()?.game.last?.to !== squareAt('d4') ||
+      pieceOn(squareAt('d4')) !== pawn ||
+      pawn.getWorldPosition(new Vec3()).distanceTo(squareWorld(squareAt('d4'))) > 0.001
+    )
+      throw new Error('Pawn missed d4');
     await lab.step(50);
     await closeChess(lab);
     if (viewMode() !== 'first') throw new Error('Did not return to first person');

@@ -1,7 +1,8 @@
 // A screen's switches (its tabs, its sections, its entries) each read off the engine's canvas before the click,
 // every frame after it and once nothing is left to paint or lay out: each frame between must show, pixel by pixel,
 // what was there before or what settles (a page held a frame or two till its words are painted is no flicker), so
-// any part of the screen drawn empty, laid out otherwise first or shifted after is one. From play: "in guide and in play together
+// any part of the screen drawn empty, laid out otherwise first or shifted after
+// is one. From play: "in guide and in play together
 // when switching tabs there is noticeable flicker and/or layout shift". `uiTabSwitch.ts` is the pause menu's, which
 // found the first (its pages' texts unmeasured their first frame). The canary hides the switched-to screen its first
 // frame, which must be read as a flicker.
@@ -180,7 +181,8 @@ export async function switchesShown(lab: Lab, screen: Switches, canary: boolean)
     const said = `${each.name}: ${(apart * 100).toFixed(2)}% of a frame between neither before nor settled`;
     lines.push(`  ${said}, shown in ${frames} frame${frames === 1 ? '' : 's'}`);
     if (apart > CHANGED_MOST) problems.push(`${screen.state}: ${FLICKER_CANARY.name}: ${said} (${wait})`);
-    if (frames > mostFrames(screen.cell)) problems.push(`${screen.state}: ${each.name}: shown ${frames} frames after the click (${wait})`);
+    if (frames > mostFrames(screen.cell))
+      problems.push(`${screen.state}: ${each.name}: shown ${frames} frames after the click (${wait})`);
   }
   return { lines, problems };
 }

@@ -42,7 +42,10 @@ test('each busy session said with its task, its time against its usual, what it 
   const started = progress.running.get(2).started;
   const lines = progress.lines(started + 200 * 1000);
   assert.equal(lines[0], 'progress: 0 of 4 tasks done, 2 running');
-  assert.match(lines[1], /session 1: village-ranger-1of8 3:20 \(never timed\), booting this tree \(done: the page loaded\)$/);
+  assert.match(
+    lines[1],
+    /session 1: village-ranger-1of8 3:20 \(never timed\), booting this tree \(done: the page loaded\)$/
+  );
   assert.match(lines[2], /session 2: village-ranger-2of8 3:20 \(usual 1:40\), running village on this tree, LATE$/);
   progress.end(1);
   assert.equal(progress.lines(started)[0], 'progress: 1 of 4 tasks done, 1 running');

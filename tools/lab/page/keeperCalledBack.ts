@@ -6,11 +6,13 @@ import { keeperTalk, type TavernKeeper } from '../../../src/world/tavernKeeper';
 
 /** what he's sent off to: both ways along the bar, with his rag and without */
 const SENT_TO = ['wipeBar', 'plates', 'bottles', 'stoke'];
-/** how long after he has left the bar the talk calls him (frames): his hand still beside it, at each step of its swing */
+/** how long after he has left the bar the talk calls him (frames): his
+ * hand still beside it, at each step of its swing */
 const CALLED_AFTER = [12, 24, 36, 50];
 /** and just after he has pushed an ale over, his rag at his belt as he poured */
 const CALLED_AFTER_ALE = [12, 20, 28, 40];
-/** the frames he's given to pour an ale and push it over, to come to the bar, to leave it, and to settle once he's back at it */
+/** the frames he's given to pour an ale and push it over, to come to the bar,
+ * to leave it, and to settle once he's back at it */
 const POURS_IN = 1500, COMES_IN = 1500, LEAVES_IN = 600, SETTLES = 90;
 
 /** What it gives `lab keeperday`. */
@@ -37,12 +39,14 @@ export async function calledBack(tv: TavernKeeper, frames: (most: number, done?:
     for (const after of CALLED_AFTER) {
       keeperTalk.toBar = true;
       const came = await frames(COMES_IN, () => tv.doing().step === 'attend');
-      if (came < 0) problems.push(`called back: a talk never brought him to the bar (${tv.doing().job}: ${tv.doing().step})`);
+      if (came < 0)
+        problems.push(`called back: a talk never brought him to the bar (${tv.doing().job}: ${tv.doing().step})`);
       await frames(SETTLES);
       keeperTalk.toBar = false;
       tv.setTask(task);
       const left = await frames(LEAVES_IN, () => tv.doing().job === task);
-      if (left < 0) problems.push(`called back: sent to ${task}, he never set off (${tv.doing().job}: ${tv.doing().step})`);
+      if (left < 0)
+        problems.push(`called back: sent to ${task}, he never set off (${tv.doing().job}: ${tv.doing().step})`);
       await frames(after);
       called++;
     }
@@ -62,5 +66,10 @@ export async function calledBack(tv: TavernKeeper, frames: (most: number, done?:
     }
   }
   keeperTalk.toBar = false;
-  return { lines: [`called back: ${called} times, ${CALLED_AFTER.join(', ')} frames after he set off to ${SENT_TO.join(', ')}`], problems };
+  return {
+    lines: [
+      `called back: ${called} times, ${CALLED_AFTER.join(', ')} frames after he set off to ${SENT_TO.join(', ')}`,
+    ],
+    problems,
+  };
 }

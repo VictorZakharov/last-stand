@@ -11,10 +11,20 @@ const guests = ['Rowan', 'Bramblewood', 'Ash'];
 const STATE: Steps = {
   order: 257,
   async open(lab) {
-    for (const name of guests) invitations.set(name, {
-      name, entry: 1, exhibits: { active: 'mage', outfits: [] }, layout: {}, records: ownRecords(), guests: new Set(), pieces: new Map(), turns: new Map(),
-      circlet: false, medallion: false, charge: 0,
-    });
+    for (const name of guests)
+      invitations.set(name, {
+        name,
+        entry: 1,
+        exhibits: { active: 'mage', outfits: [] },
+        layout: {},
+        records: ownRecords(),
+        guests: new Set(),
+        pieces: new Map(),
+        turns: new Map(),
+        circlet: false,
+        medallion: false,
+        charge: 0,
+      });
     showHomestead('door');
     await lab.step(16);
   },

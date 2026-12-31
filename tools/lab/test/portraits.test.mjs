@@ -8,11 +8,23 @@ import {
 const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 const values = new Map();
 let unavailable = false;
-Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-  getItem(key) { if (unavailable) throw new Error('blocked'); return values.get(key) ?? null; },
-  setItem(key, value) { if (unavailable) throw new Error('blocked'); values.set(key, value); },
-  removeItem(key) { if (unavailable) throw new Error('blocked'); values.delete(key); },
-} });
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem(key) {
+      if (unavailable) throw new Error('blocked');
+      return values.get(key) ?? null;
+    },
+    setItem(key, value) {
+      if (unavailable) throw new Error('blocked');
+      values.set(key, value);
+    },
+    removeItem(key) {
+      if (unavailable) throw new Error('blocked');
+      values.delete(key);
+    },
+  },
+});
 after(() => {
   if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
   else delete globalThis.localStorage;
@@ -30,7 +42,17 @@ test('five coordinated male portraits per class, with none for an unknown class'
 });
 
 test('URLs, unknown IDs, wrong classes and malformed values are rejected', () => {
-  for (const invalid of ['https://example.com/x.webp', '../mage-01', 'mage-00', 'mage-16', 'mage-1', 'mage-02', 'warrior-02', {}, 1]) {
+  for (const invalid of [
+    'https://example.com/x.webp',
+    '../mage-01',
+    'mage-00',
+    'mage-16',
+    'mage-1',
+    'mage-02',
+    'warrior-02',
+    {},
+    1,
+  ]) {
     assert.equal(portraitId(invalid, 'mage'), null);
   }
   assert.equal(portraitId('ranger-01', 'mage'), null);

@@ -8,6 +8,7 @@ import type { Lab, Fixture, Report, Pictured, Tile } from './lab';
 import { cameraOn, countsOf, shoot, studio } from './studio';
 import type { WeaponStyle } from '../../../src/types';
 
+/** Weapon and studio settings for isolated pictures. */
 export interface WeaponsOptions {
   fixture: Fixture;
   /** the bases pictured (the class's weapons by default) */
@@ -35,7 +36,8 @@ const VIEWS: StudioView[] = [
 /** the least share of a picture a weapon must cover to count as drawn (a blade edge on covers under 1%) */
 const LEAST_DRAWN = 0.001;
 
-/** The weapon in the hero's hand (a bow's in his left), a copy of it at its own frame (unturned in the fist), or none. */
+/** The weapon in the hero's hand (a bow's in his left), a copy of it at
+ * its own frame (unturned in the fist), or none. */
 function weaponCopy(lab: Lab): Node | null {
   // (a bow's own tip is on the bow, its limb's: its `tip` is the nocked arrow's, under the right hand, which holds no
   // weapon, and `lab weapons --class ranger` found none)

@@ -1,6 +1,7 @@
 // `carry`, which a command's work calls by name on the page (side.command: page/commands/AGENTS.md).
 import type { Lab, Fixture, Report } from '../lab';
 
+/** Page arguments for the ranger’s bow clearance check. */
 export interface CarryCommand {
   fixture: Fixture;
   canary?: boolean;

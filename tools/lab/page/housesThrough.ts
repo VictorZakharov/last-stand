@@ -37,13 +37,17 @@ async function wheel(lab: Lab, notches: number): Promise<void> {
 function read(view: string, name: string): Through {
   const eye = G.camera.getWorldPosition(new Vec3());
   const ghosts = builtRoom('home').ghostNow();
-  const line = `home across the opening in ${view}, ${name}: eye at z ${eye.z.toFixed(2)}, hero at z ${G.player.pos.z.toFixed(2)}; `
-    + `ghosts ${ghosts.join(', ') || 'none'}`;
-  const ceilings = ghosts.filter((side) => side.endsWith('ceiling'));
-  const problems = ceilings.map((side) => `${line}: the ${side} the camera stands over is a ghost, not cut away`);
-  const home = roomAt('home') + HOUSES.home.half[1], hall = roomAt('records') - HOUSES.records.half[1];
+  const line =
+    `home across the opening in ${view}, ${name}: eye at z ${eye.z.toFixed(2)}, hero at z ` +
+    `${G.player.pos.z.toFixed(2)}; ` +
+    `ghosts ${ghosts.join(', ') || 'none'}`;
+  const ceilings = ghosts.filter(side => side.endsWith('ceiling'));
+  const problems = ceilings.map(side => `${line}: the ${side} the camera stands over is a ghost, not cut away`);
+  const home = roomAt('home') + HOUSES.home.half[1],
+    hall = roomAt('records') - HOUSES.records.half[1];
   const z = G.player.pos.z;
-  if (!(z < home && eye.z > hall || z > hall && eye.z < home)) problems.push(`${line}: camera never crossed the opening`);
+  if (!((z < home && eye.z > hall) || (z > hall && eye.z < home)))
+    problems.push(`${line}: camera never crossed the opening`);
   if (ghosts.includes('front') || ghosts.includes('records back')) problems.push(`${line}: open span faded`);
   return { lines: [line], problems };
 }

@@ -183,7 +183,11 @@ class Tally {
   clear(where: string): void {
     const { onPlate, pairs, first } = overlaps();
     this.expect(onPlate === 0, `${where}, no tag on the plate`, `${where}, ${onPlate} tags lie ${PLANT_ON_PLATE}`);
-    this.expect(pairs === 0, `${where}, no tag on another`, `${where}, ${pairs} pairs of tags lie on each other${first}`);
+    this.expect(
+      pairs === 0,
+      `${where}, no tag on another`,
+      `${where}, ${pairs} pairs of tags lie on each other${first}`
+    );
     const plate = floorPlate();
     const tags = floorTagsShown().filter((t) => insideWindow({ ...t.at, w: 0, h: 0 })).map((t) => t.box);
     const out = [...tags, ...(plate ? [plate] : [])].filter((b) => !insideWindow(b));
@@ -364,8 +368,11 @@ async function runFor(lab: Lab, seconds: number): Promise<void> {
 async function checkNextToGo(lab: Lab, tally: Tally): Promise<void> {
   const drops = groundDrops();
   const first = drops[0];
-  const after = drops.find((d) => d.item.rarity !== first?.item.rarity);
-  if (!first || !after) { tally.problems.push('floorCrowd: no two drops of different rarities for the plate\'s clock'); return; }
+  const after = drops.find(d => d.item.rarity !== first?.item.rarity);
+  if (!first || !after) {
+    tally.problems.push("floorCrowd: no two drops of different rarities for the plate's clock");
+    return;
+  }
   for (const d of drops) setDropLeft(d.id, d === first ? NEXT_LEFT : d === after ? AFTER_LEFT : REST_LEFT);
   await lab.step(SETTLE);
   const said = (n: { id: string; rarity: RarityId; second: number } | null | undefined): string =>
@@ -388,7 +395,9 @@ async function checkNextToGo(lab: Lab, tally: Tally): Promise<void> {
   const then = floorPlate();
   tally.expect(gone && then?.next?.id === after.id && then.next.rarity === after.item.rarity,
     `at 0 it's gone and the next one told, in its colour (${after.item.rarity})`,
-    `at 0 the plate tells ${said(then?.next)}${gone ? '' : ', the first still there'}, ${PLANT_LATEST} (${after.item.rarity} ${after.id})`);
+    `at 0 the plate tells ${said(then?.next)}${gone ? '' : ', the first still there'}, ${PLANT_LATEST} (` +
+    `${after.item.rarity} ${after.id})`
+  );
   for (const d of groundDrops()) setDropLeft(d.id, LASTS);
   await lab.step(SETTLE);
 }
@@ -442,7 +451,8 @@ const STATE: Steps = {
     { name: PLANT_LATEST, what: 'the plate\'s clock telling the item lost last' },
   ]),
   /** each state the reviews name: folded, its next item to go a legendary 0:47 from it (its time in its colour), and
-   *  an item hovered; two rarities open (one's tag hovered, its card), the same over the shoulder, and expanded whole */
+   *  an item hovered; two rarities open (one's tag hovered, its card), the
+   * same over the shoulder, and expanded whole */
   async pictures(lab: Lab) {
     if (asked.canary) return [];
     const out: Pictured[] = [];

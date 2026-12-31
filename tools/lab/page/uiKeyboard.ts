@@ -17,7 +17,9 @@ export const KEYBOARD_CANARY: Planted = { name: 'under the faded edge', what: 't
 
 /** The keyboard diagrams shown now. */
 const shownKeyboards = (): HTMLElement[] =>
-  [...document.querySelectorAll<HTMLElement>('.kb')].filter((keyboard) => seenOf(keyboard) && boxOf(keyboard).width > 0);
+  [...document.querySelectorAll<HTMLElement>('.kb')].filter(
+    keyboard => seenOf(keyboard) && boxOf(keyboard).width > 0
+  );
 
 /** The diagrams' own zoom: 0.6 in the pause menu on a short screen (`.pause-box .controls-help.diagrams`). */
 function diagramZoom(keyboard: Element): number {

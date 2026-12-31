@@ -28,6 +28,7 @@ import {
   canaryCaught, describeHeld, heldProblems, holdingKey, holdThroughCooldown, meshReader, type PreviewReader,
 } from './heldCooldown';
 
+/** Skill and aim setup for inspecting held previews. */
 export interface HeldOptions {
   fixture: Fixture;
   /** each preview pictured as the player sees it, ready and on its cooldown */
@@ -304,7 +305,8 @@ async function countingCompiles(run: RoundsRun): Promise<Shown[]> {
   const before = lateCompiles.length;
   const rounds = await run();
   const compiled = lateCompiles.length - before;
-  if (compiled && rounds.length) rounds[rounds.length - 1].lines.push(`  shaders compiled in these rounds: ${compiled}`);
+  if (compiled && rounds.length)
+    rounds[rounds.length - 1].lines.push(`  shaders compiled in these rounds: ${compiled}`);
   return rounds;
 }
 

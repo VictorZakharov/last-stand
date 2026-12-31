@@ -79,9 +79,13 @@ function lastDrawn(): Drawn {
 /** The most of each count of `a` and `b`. */
 function mostOf(a: Drawn, b: Drawn): Drawn {
   return {
-    scene: Math.max(a.scene, b.scene), sun: Math.max(a.sun, b.sun), sunTriangles: Math.max(a.sunTriangles, b.sunTriangles),
+    scene: Math.max(a.scene, b.scene),
+    sun: Math.max(a.sun, b.sun),
+    sunTriangles: Math.max(a.sunTriangles, b.sunTriangles),
     rewritten: Math.max(a.rewritten, b.rewritten),
-    still: Math.max(a.still, b.still), movers: Math.max(a.movers, b.movers), triangles: Math.max(a.triangles, b.triangles),
+    still: Math.max(a.still, b.still),
+    movers: Math.max(a.movers, b.movers),
+    triangles: Math.max(a.triangles, b.triangles),
   };
 }
 

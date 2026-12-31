@@ -35,7 +35,13 @@ export default {
   each(side, options) {
     const device = options.device ? DEVICES[options.device] : undefined;
     return side.command('trialsCost', {
-      device: device && { name: options.device, what: device.what, gpu: device.gpu, drawn: device.drawn, readTimes: readTimes(device) },
+      device: device && {
+        name: options.device,
+        what: device.what,
+        gpu: device.gpu,
+        drawn: device.drawn,
+        readTimes: readTimes(device),
+      },
       quality: options.quality === undefined ? undefined : qualityOf(options.quality),
       canary: Boolean(options.canary),
     });

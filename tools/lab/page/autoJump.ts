@@ -43,6 +43,7 @@ const HOT = 2.1;
 
 const S25 = fromLow(22, 9.4);
 
+/** Device profiles for the first automatic quality climb. */
 export const DEVICES: Device[] = [
   {
     label: 'a desktop at 2560x1440, 144 Hz (this 4070 Ti in the village)',

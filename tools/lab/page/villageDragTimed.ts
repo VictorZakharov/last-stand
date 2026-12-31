@@ -16,6 +16,7 @@ export const PULL = 14;
  *  items held it was 24 to 28 on this PC, 13 to 17 of it the kit making every cell's panel again as the stash's list
  *  of cells changed; with the cells' panels kept (`followKeyed` in ui/kit/sheet.ts) it's 17 to 19 */
 const FRAMES_AFTER = 8;
+/** Maximum duration of an item interaction frame in milliseconds. */
 export const FRAME_MOST_MS = 30;
 /** the most panels a swap may take away and make again: only the item moving in or out of the stash and the changed
  *  equipment slot's icon (5 to 9 as it stands; with `#equip` and `.sitem.up` marks rebuilt, 44 to 61; with the whole
@@ -24,6 +25,7 @@ export const PANELS_MOST = 30;
 /** the least a part of a frame takes to be named (ms) */
 const PART_NAMED_MS = 1;
 
+/** Read elapsed time independently of the lab’s simulation clock. */
 export const realNow = (): number => window.__labClock.realNow();
 
 /** the least width and height (css px) a stash cell may be drawn at: read off an unlaid `#inventory` (e.g.

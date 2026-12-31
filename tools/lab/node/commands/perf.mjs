@@ -46,9 +46,10 @@ export default {
     coming: {
       kind: 'text',
       usage: 'foe',
-      help: 'with skills, --foes of this one kind closed in round the hero before they are cast (as the dev panel spawns '
-        + 'them); in place of skills, of this one kind (mossback, husk...) risen in a block ahead and walking at '
-        + 'the hero, every one in view, timed as they come (the hero unhurt)',
+      help:
+        'with skills, --foes of this one kind closed in round the hero before they are cast (as the dev panel spawns ' +
+        'them); in place of skills, of this one kind (mossback, husk...) risen in a block ahead and walking at ' +
+        'the hero, every one in view, timed as they come (the hero unhurt)',
     },
     pictures: {
       kind: 'switch',

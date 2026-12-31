@@ -17,7 +17,8 @@ function handClock(frameMs) {
   return { realNow, realFrame, work };
 }
 
-test('a frame faster than a phone\'s takes a phone\'s, a slower one its own, and work between frames counts', async () => {
+test("a frame faster than a phone's takes a phone's, a slower one its own, and work between frames " +
+  "counts", async () => {
   const fast = handClock(7);
   const paced = phonePaced(fast.realNow, fast.realFrame, 20);
   const start = paced.clock();

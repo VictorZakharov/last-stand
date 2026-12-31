@@ -1,5 +1,6 @@
 // `lab insights`'s read of the study corner's lectern (#964, world/scrollShelf.ts): its parts, as the room stands
-// built, clear of the west and front walls and of the scroll cabinet, standing square, and its book turned to the room's
+// built, clear of the west and front walls and of the scroll cabinet,
+// standing square, and its book turned to the room's
 // middle. From Kenneth's play: "position of the stand in the corner needs to be fixed", the lectern jammed into the
 // corner by the cabinet, its book to the wall, its candle's ledge against the cabinet's side.
 import { Box3, Mat4, Vec3, boundsOf, type Mesh, type Node } from './sceneApi.ts';

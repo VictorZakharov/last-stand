@@ -20,6 +20,7 @@ const TOUCH_FRAMES = 2;
 /** minimum tappable height for the Trade button on touch (actual css px) */
 const MIN_TOUCH_PX = 32;
 
+/** Fault used to verify the room layout checks. */
 export const COOP_ROOM_CANARY = {
   name: 'overlaps',
   what: 'Host/Trade column narrowed to 48 px overlapping stats',
@@ -34,7 +35,13 @@ let saved: {
   max: number;
 } | null = null;
 
-function mockPartner(slot: number, tag: string, clsId: string, colour: string, best: number): { id: string; peer: unknown } {
+function mockPartner(
+  slot: number,
+  tag: string,
+  clsId: string,
+  colour: string,
+  best: number
+): { id: string; peer: unknown } {
   const cls = CLASSES[clsId] ?? G.player.cls;
   const player = {
     local: false,
@@ -81,6 +88,7 @@ function addGuests(from: number, to: number): void {
   }
 }
 
+/** Set up the Play together dialog for a player in a room. */
 export async function openCoopRoom(lab: Lab, touch = false, fullVillage = false, big?: BigRoom): Promise<void> {
   if (touch && !document.body.classList.contains('touch')) {
     await lab.tap({ x: innerWidth * TAP_AT.x, y: innerHeight * TAP_AT.y });
@@ -115,6 +123,7 @@ export async function openCoopRoom(lab: Lab, touch = false, fullVillage = false,
   await lab.step(1);
 }
 
+/** Leave the room fixture and dismiss its controls. */
 export function closeCoopRoom(): void {
   session.peers.clear();
   if (saved) {
@@ -164,7 +173,10 @@ function measureRoom(state: string, touch: boolean): Found {
     const host = drawnBox(card.querySelector<HTMLElement>('.coop-card-host'));
     const trade = drawnBox(card.querySelector<HTMLElement>('.coop-trade'));
     const guests = drawnBox(card.querySelector<HTMLElement>('.coop-guests'));
-    if (card.classList.contains('own') && (!guests || guests.width <= 0 || guests.height < (touch ? MIN_TOUCH_PX : 1))) {
+    if (
+      card.classList.contains('own') &&
+      (!guests || guests.width <= 0 || guests.height < (touch ? MIN_TOUCH_PX : 1))
+    ) {
       problems.push(`${state}: Guests is missing or too small`);
     }
     if (stats && stats.width > 0) {
@@ -183,7 +195,12 @@ function measureRoom(state: string, touch: boolean): Found {
     }
     for (let i = 0; i < cols.length; i++) {
       const [nameA, rectA] = cols[i];
-      if (rectA.top < cr.top - 1 || rectA.bottom > cr.bottom + 1 || rectA.left < cr.left - 1 || rectA.right > cr.right + 1) {
+      if (
+        rectA.top < cr.top - 1 ||
+        rectA.bottom > cr.bottom + 1 ||
+        rectA.left < cr.left - 1 ||
+        rectA.right > cr.right + 1
+      ) {
         problems.push(`${state}: ${label} ${nameA} overflows its card`);
       }
       for (let j = i + 1; j < cols.length; j++) {
@@ -207,13 +224,16 @@ function measureRoom(state: string, touch: boolean): Found {
       problems.push(`${state}: stats columns misaligned across cards (${lefts.map((l) => l.toFixed(1)).join(', ')})`);
     }
   }
-  lines.push(`  party cards: ${cards.length} cards (${heights[0]?.toFixed(1) ?? 0} px tall), ${problems.length} layout problems`);
+  lines.push(
+    `  party cards: ${cards.length} cards (${heights[0]?.toFixed(1) ?? 0} px tall), ${problems.length} layout problems`
+  );
   return { lines, problems };
 }
 
 /** the frames the engine takes to lay out a fault planted in the dialog, and to put it back */
 const PLANT_FRAMES = 3;
 
+/** Check the room controls at the selected screen size. */
 export async function coopRoomShown(state: 'coopRoom' | 'coopRoomTouch' | 'coopRoomMany', canary: boolean,
   lab: Lab): Promise<Found> {
   const touch = state === 'coopRoomTouch';

@@ -22,9 +22,10 @@ const READ_MS = 50;
 /** Waits until the game holds a picture asked for from a camera of the agent's own: no frame is run meanwhile. */
 async function askedFor(game) {
   const start = Date.now();
-  while (!await callPage(game.page, 'invite', 'inviteApartAsked')) {
-    if (Date.now() - start > ASKED_MS) throw new Error('invite: the picture from a placed camera never reached the game');
-    await new Promise((resolve) => setTimeout(resolve, READ_MS));
+  while (!(await callPage(game.page, 'invite', 'inviteApartAsked'))) {
+    if (Date.now() - start > ASKED_MS)
+      throw new Error('invite: the picture from a placed camera never reached the game');
+    await new Promise(resolve => setTimeout(resolve, READ_MS));
   }
 }
 
@@ -38,11 +39,26 @@ export async function picturedBesideTheFrame(game, found, link) {
   await askedFor(game);
   const beside = await callPage(game.page, 'invite', 'inviteFrameBeside', { leak: found.canary });
   const placed = await game.whileStepping(asked, true);
-  const apart = await callPage(game.page, 'invite', 'invitePictureDiff', { type: view.type, a: view.data, b: placed.data });
-  found.say(`a picture from a camera of its own: ${(beside.changed * 100).toFixed(2)}% of the player's frame changed `
-    + `as it was drawn (the picture's middle is ${(apart * 100).toFixed(0)}% another than his view's)`);
-  found.expect(beside.taken && placed.view === 'placed', 'the picture from a placed camera wasn\'t drawn in the frame read');
-  found.expect(apart > 0.2, `the placed camera's picture is the player's view (${(apart * 100).toFixed(0)}% of its middle differs)`);
-  found.expect(beside.changed <= SAME_MOST,
-    `the player's frame changed as an agent's picture was drawn: ${(beside.changed * 100).toFixed(1)}% of it`, 'leak');
+  const apart = await callPage(game.page, 'invite', 'invitePictureDiff', {
+    type: view.type,
+    a: view.data,
+    b: placed.data,
+  });
+  found.say(
+    `a picture from a camera of its own: ${(beside.changed * 100).toFixed(2)}% of the player's frame changed ` +
+      `as it was drawn (the picture's middle is ${(apart * 100).toFixed(0)}% another than his view's)`
+  );
+  found.expect(
+    beside.taken && placed.view === 'placed',
+    "the picture from a placed camera wasn't drawn in the frame read"
+  );
+  found.expect(
+    apart > 0.2,
+    `the placed camera's picture is the player's view (${(apart * 100).toFixed(0)}% of its middle differs)`
+  );
+  found.expect(
+    beside.changed <= SAME_MOST,
+    `the player's frame changed as an agent's picture was drawn: ${(beside.changed * 100).toFixed(1)}% of it`,
+    'leak'
+  );
 }

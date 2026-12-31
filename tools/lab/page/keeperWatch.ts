@@ -21,7 +21,17 @@ export const INTO_MOST = 0.02;
 const ON_SURFACE = 0.025, IN_HAND = 0.13;
 
 /** A box his body may not go into: its footprint (room m) and its top. */
-export interface Solid { name: string; x0: number; x1: number; z0: number; z1: number; top: number; r?: number; table?: boolean; bottom?: number }
+export interface Solid {
+  name: string;
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  top: number;
+  r?: number;
+  table?: boolean;
+  bottom?: number;
+}
 
 /** the room's height (m): the chimney goes up to it */
 const HOUSES_HIGH = 3.2;
@@ -32,8 +42,18 @@ export const SOLIDS: readonly Solid[] = [
   { name: 'the bar', x0: BAR.x - BAR.half, x1: BAR.x + BAR.half, z0: BAR.from, z1: BAR.to, top: BAR.top },
   { name: 'the back counter', x0: BACK.front, x1: BACK.wall, z0: BACK.from, z1: BACK.to, top: BACK.top },
   ...Object.entries(TABLES).map(([name, t]): Solid => {
-    const hx = 'hx' in t ? t.hx : t.r, hz = 'hz' in t ? t.hz : t.r;
-    return { name: `the ${name}`, x0: t.x - hx, x1: t.x + hx, z0: t.z - hz, z1: t.z + hz, top: t.top, table: true, ...('r' in t ? { r: t.r } : {}) };
+    const hx = 'hx' in t ? t.hx : t.r,
+      hz = 'hz' in t ? t.hz : t.r;
+    return {
+      name: `the ${name}`,
+      x0: t.x - hx,
+      x1: t.x + hx,
+      z0: t.z - hz,
+      z1: t.z + hz,
+      top: t.top,
+      table: true,
+      ...('r' in t ? { r: t.r } : {}),
+    };
   }),
 ];
 /** the chimney's stone either side of the fire and over it: his hands and his tools never go into it */
@@ -127,7 +147,8 @@ export class HandsSmooth {
   }
 
   /** Reads this frame's hands. `frames` is how many of the game's went by since the last read: his moves are a frame's
-   *  share of what they came to (two frames' moves read as one's were a hand's jump of 5 and 6 cm as he took up his rag,
+   *  share of what they came to (two frames' moves read as one's were a
+   * hand's jump of 5 and 6 cm as he took up his rag,
    *  where his arm can't bring it 2 cm further in a frame, #1689). */
   read(keeper: Keeper, doing: string, asked?: HandsAsked, frames = 1): void {
     keeper.hands(this.now);
@@ -140,8 +161,10 @@ export class HandsSmooth {
     const wristAt = (hand: Node) => room.worldToLocal(hand.getWorldPosition(new Vec3()));
     const wrists = [keeper.joints.handL, keeper.joints.handR].map(wristAt);
     for (let i = 0; i < 2; i++) {
-      const at = room.worldToLocal(this.now[i].clone()), side = i === 0 ? 'left' : 'right';
-      if (this.wristWas[i]) this.wrist.see(wrists[i].distanceTo(this.wristWas[i]) * share, () => `${side} wrist, ${doing}`);
+      const at = room.worldToLocal(this.now[i].clone()),
+        side = i === 0 ? 'left' : 'right';
+      if (this.wristWas[i])
+        this.wrist.see(wrists[i].distanceTo(this.wristWas[i]) * share, () => `${side} wrist, ${doing}`);
       this.wristWas[i] = wrists[i];
       const was = this.was[i];
       if (was) {
@@ -189,7 +212,10 @@ export class HandsSmooth {
     const out: string[] = [];
     const { step, snap, elbow } = this;
     if (step.value > HAND_STEP) out.push(`a hand jumped ${cm(step.value)} in a frame (${step.at})`);
-    if (snap.value > HAND_SNAP) out.push(`a hand's speed snapped by ${cm(snap.value)} a frame (${snap.at}; the frames round it: ${this.snapTrace})`);
+    if (snap.value > HAND_SNAP)
+      out.push(
+        `a hand's speed snapped by ${cm(snap.value)} a frame (${snap.at}; the frames round it: ${this.snapTrace})`
+      );
     if (elbow.value > ELBOW_STEP) out.push(`an elbow flicked ${elbow.value.toFixed(0)}° in a frame (${elbow.at})`);
     return out;
   }
@@ -213,19 +239,27 @@ export class BodyClear {
     for (const part of PARTS) {
       room.worldToLocal(keeper.joints[part.joint].getWorldPosition(this.at));
       for (const solid of SOLIDS) {
-        const where = () => `his ${part.joint} into ${solid.name} at ${xyz(this.at)}, his root at ${xyz(room.worldToLocal(keeper.root.getWorldPosition(new Vec3())))} facing ${keeper.root.rotation.y.toFixed(2)}, ${doing}`;
+        const where = () =>
+          `his ${part.joint} into ${solid.name} at ${xyz(this.at)}, his root at ` +
+          `${xyz(room.worldToLocal(keeper.root.getWorldPosition(new Vec3())))} facing ` +
+          `${keeper.root.rotation.y.toFixed(2)}, ${doing}`;
         this.into.see(depthInto(this.at, part.r, solid), where);
       }
     }
     // (each thigh at its middle against the tables' tops)
-    for (const [thigh, knee] of [[keeper.joints.thighL, keeper.joints.kneeL], [keeper.joints.thighR, keeper.joints.kneeR]] as const) {
+    for (const [thigh, knee] of [
+      [keeper.joints.thighL, keeper.joints.kneeL],
+      [keeper.joints.thighR, keeper.joints.kneeR],
+    ] as const) {
       room.worldToLocal(thigh.getWorldPosition(this.at));
       const k = room.worldToLocal(knee.getWorldPosition(new Vec3()));
       this.at.lerp(k, 0.5);
       for (const solid of SOLIDS) {
         if (!solid.table) continue;
         const slab = { ...solid, bottom: solid.top - TOP_SLAB };
-        const where = () => `his thigh into ${solid.name}'s top at ${xyz(this.at)}, his root at ${xyz(room.worldToLocal(keeper.root.getWorldPosition(new Vec3())))}, ${doing}`;
+        const where = () =>
+          `his thigh into ${solid.name}'s top at ${xyz(this.at)}, his root at ` +
+          `${xyz(room.worldToLocal(keeper.root.getWorldPosition(new Vec3())))}, ${doing}`;
         this.into.see(depthInto(this.at, THIGH_R, slab), where);
       }
     }
@@ -263,17 +297,41 @@ export class MugsHeld {
       const inTub = Math.hypot(at.x - tubX, at.z - TUB.z) < TUB.r + 0.03 && at.y < BACK.top + 0.2;
       if (held || onTop || inTub) continue;
       this.inAir++;
-      this.first ||= `mug ${m.id} (${m.place.at}) at ${xyz(at)}, root y ${keeper.root.position.y.toFixed(2)}, body y ${keeper.joints.body.position.y.toFixed(2)} rot ${keeper.joints.body.rotation.x.toFixed(2)}, hips y ${keeper.joints.hips.position.y.toFixed(2)}, chest at ${xyz(room.worldToLocal(keeper.joints.chest.getWorldPosition(new Vec3())))}, his hands at ${xyz(room.worldToLocal(this.hands[0].clone()))} and ${xyz(room.worldToLocal(this.hands[1].clone()))}, the mug's parent ${this.parentOf(tv, m.id)}, ${doing}`;
+      this.first ||= `mug ${m.id} (${m.place.at}) at ${xyz(at)}, root y ${keeper.root.position.y.toFixed(2)}, body y ${
+        keeper.joints.body.position.y.toFixed(2)
+      } rot ${
+        keeper.joints.body.rotation.x.toFixed(2)
+      }, hips y ${
+        keeper.joints.hips.position.y.toFixed(2)
+      }, chest at ${
+        xyz(room.worldToLocal(keeper.joints.chest.getWorldPosition(new Vec3())))
+      }, his hands at ${
+        xyz(room.worldToLocal(this.hands[0].clone()))
+      } and ${
+        xyz(room.worldToLocal(this.hands[1].clone()))
+      }, the mug's parent ${
+        this.parentOf(tv, m.id)
+      }, ${
+        doing
+      }`;
     }
   }
 
   private parentOf(tv: TavernKeeper, id: number): string {
     const parent = tv.mugMesh(id).parent;
     if (!parent) return '?';
-    const w = parent.getWorldPosition(new Vec3()), sc = parent.getWorldScale(new Vec3());
-    const vis = parent.children.find((c) => c.userData.drawnHand) ?? parent.children[0];
-    const vw = vis?.getWorldPosition(new Vec3()), vs = vis?.getWorldScale(new Vec3());
-    return `${parent.name} at ${xyz(w)} scale ${xyz(sc)}, its ${vis?.name || 'first child'} at ${vw ? xyz(vw) : '-'} scale ${vs ? xyz(vs) : '-'} (${parent.children.map((c) => c.name || c.type).join('/')})`;
+    const w = parent.getWorldPosition(new Vec3()),
+      sc = parent.getWorldScale(new Vec3());
+    const vis = parent.children.find(c => c.userData.drawnHand) ?? parent.children[0];
+    const vw = vis?.getWorldPosition(new Vec3()),
+      vs = vis?.getWorldScale(new Vec3());
+    return `${parent.name} at ${xyz(w)} scale ${xyz(sc)}, its ${vis?.name || 'first child'} at ${
+      vw ? xyz(vw) : '-'
+    } scale ${
+      vs ? xyz(vs) : '-'
+    } (${
+      parent.children.map(c => c.name || c.type).join('/')
+    })`;
   }
 
   problems(): string[] {
@@ -327,9 +385,15 @@ export class LimbsClear {
         const worst = solid.name === 'hips' ? this.hips : this.into;
         worst.see(Math.max(fore, hand), () => {
           const inHim = (at: Vec3) => xyz(j.root.worldToLocal(at.clone()));
-          return `his ${fore > hand ? 'forearm' : 'hand'} ${side} into his ${solid.name} (in his own frame, x to his left: `
-            + `his elbow at ${inHim(this.a)}, his hand at ${inHim(this.b)}; his root at `
-            + `${xyz(room.worldToLocal(j.root.getWorldPosition(new Vec3())))} facing ${j.root.rotation.y.toFixed(2)}), ${doing}`;
+          return (
+            `his ${fore > hand ? 'forearm' : 'hand'} ${side} into his ${
+              solid.name
+            } (in his own frame, x to his left: ` +
+            `his elbow at ${inHim(this.a)}, his hand at ${inHim(this.b)}; his root at ` +
+            `${xyz(room.worldToLocal(j.root.getWorldPosition(new Vec3())))} facing ${j.root.rotation.y.toFixed(2)}), ${
+              doing
+            }`
+          );
         });
       }
     }
@@ -338,17 +402,34 @@ export class LimbsClear {
       if (!thing || !isHeldBy(thing, j.root)) continue;
       thing.localToWorld(this.a.set(0, tool.from, 0));
       thing.localToWorld(this.b.set(0, tool.to, 0));
-      for (const solid of this.solids.filter((s) => s.name !== 'neck')) {
-        this.tool.see(capsuleDepth(this.a, this.b, tool.r, solid), () => `the ${tool.name} into his ${solid.name} (its grip at ${xyz(room.worldToLocal(this.a.clone()))}, its far end at ${xyz(room.worldToLocal(this.b.clone()))}, his root at ${xyz(room.worldToLocal(keeper.root.getWorldPosition(new Vec3())))} facing ${keeper.root.rotation.y.toFixed(2)}), ${doing}`);
+      for (const solid of this.solids.filter(s => s.name !== 'neck')) {
+        this.tool.see(
+          capsuleDepth(this.a, this.b, tool.r, solid),
+          () =>
+            `the ${tool.name} into his ${solid.name} (its grip at ${
+              xyz(room.worldToLocal(this.a.clone()))
+            }, its far end at ${
+              xyz(room.worldToLocal(this.b.clone()))
+            }, his root at ${
+              xyz(room.worldToLocal(keeper.root.getWorldPosition(new Vec3())))
+            } facing ${
+              keeper.root.rotation.y.toFixed(2)
+            }), ${
+              doing
+            }`
+        );
       }
     }
   }
 
   problems(): string[] {
     const out: string[] = [];
-    if (this.into.value > LIMB_INTO_MOST) out.push(`his arm went ${cm(this.into.value)} into his body (${this.into.at})`);
-    if (this.hips.value > LIMB_INTO_MOST) out.push(`his arm went ${cm(this.hips.value)} into his hips (${this.hips.at})`);
-    if (this.tool.value > LIMB_INTO_MOST) out.push(`a tool went ${cm(this.tool.value)} into his body (${this.tool.at})`);
+    if (this.into.value > LIMB_INTO_MOST)
+      out.push(`his arm went ${cm(this.into.value)} into his body (${this.into.at})`);
+    if (this.hips.value > LIMB_INTO_MOST)
+      out.push(`his arm went ${cm(this.hips.value)} into his hips (${this.hips.at})`);
+    if (this.tool.value > LIMB_INTO_MOST)
+      out.push(`a tool went ${cm(this.tool.value)} into his body (${this.tool.at})`);
     return out;
   }
 

@@ -2,7 +2,8 @@
 // asked (Kenneth: much more detailed: a hood, a face, sleeves, clasped hands, a belt with a clasp, cloak folds, a
 // carved plinth with runes and weathering, the two in poses of their own). Each statue's triangles are said, its
 // parts as the builder records them (`WARDEN_PARTS`, dev builds) each held present, and the two held to differ in
-// pose; each is pictured whole and close from before it by the free camera. Its canary builds a statue again through the game's
+// pose; each is pictured whole and close from before it by the free camera.
+// Its canary builds a statue again through the game's
 // own builder with its belt left out (`wardenStatue`'s `skip`), which the parts' check must catch.
 import type { Lab, Pictured, Report } from './lab';
 import { intoChamber } from './intoChamber';
@@ -19,7 +20,19 @@ export interface TrialStatuesOptions { canary: boolean }
 /** where he stands as the statues are pictured (x, z: on the island, out of the tunnel) */
 const ON_ISLAND = [0, 6] as const;
 /** the parts every Warden must have (round 19's list) */
-const NEEDED = ['plinth', 'plinth runes', 'robe', 'cloak', 'belt', 'clasp', 'sleeves', 'hands', 'hood', 'face', 'sword'];
+const NEEDED = [
+  'plinth',
+  'plinth runes',
+  'robe',
+  'cloak',
+  'belt',
+  'clasp',
+  'sleeves',
+  'hands',
+  'hood',
+  'face',
+  'sword',
+];
 /** the shots of each statue, from before it over the drop (the free camera): how far out from it (a share of its
  *  height), and how high on it the eye stands and looks (shares of its height, from its foot) */
 const SHOTS = [
@@ -116,18 +129,22 @@ export async function trialStatues(lab: Lab, options: TrialStatuesOptions): Prom
   const poses = (walls as { WARDEN_POSES?: readonly unknown[] }).WARDEN_POSES;
   if (poses && JSON.stringify(poses[0]) === JSON.stringify(poses[1])) problems.push('the two Wardens stand alike');
   if (options.canary) {
-    const build = (walls as { wardenStatue?: (seed: number, k: number, skip?: string) => { parts: Parts } }).wardenStatue;
+    const build = (walls as { wardenStatue?: (seed: number, k: number, skip?: string) => { parts: Parts } })
+      .wardenStatue;
     if (!build) problems.push('canary: this tree has no wardenStatue to build');
     else {
       const missing = missingFrom(build(7301, 0, 'belt').parts);
-      lines.push(`canary: a Warden built without its belt: ${missing.length ? `caught, no ${missing.join(', ')}` : 'missed'}`);
+      lines.push(
+        `canary: a Warden built without its belt: ${missing.length ? `caught, no ${missing.join(', ')}` : 'missed'}`
+      );
       if (!missing.includes('belt')) problems.push('canary: the belt left out went unseen');
     }
   }
   setFreeCam(true);
   if (!freeCamOn()) throw new Error('lab: trialstatues: the free camera never came on (a dev build has it)');
   try {
-    for (const [k, mesh] of statues.entries()) if (mesh && !options.canary) moments.push(...await pictured(lab, mesh, k));
+    for (const [k, mesh] of statues.entries())
+      if (mesh && !options.canary) moments.push(...(await pictured(lab, mesh, k)));
     // (the last picture is read as a frame after it is drawn: let go at once, it was the view behind him, black)
     await lab.step(2);
   } finally {

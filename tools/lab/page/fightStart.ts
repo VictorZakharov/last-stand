@@ -41,6 +41,7 @@ async function begin(lab: Lab, biome: BiomeId): Promise<void> {
   await lab.until(() => G.mode === 'run', 600, `fightstart: the run in the ${biome} never began`);
 }
 
+/** Start a run in each battleground through the game controls. */
 export async function fightStart(lab: Lab, canary: boolean): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];

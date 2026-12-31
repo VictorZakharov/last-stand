@@ -1,4 +1,5 @@
-// `lab ui`'s `popupsTouch` state (`../uiKit.ts` `Steps`): every small card that pops up over the game, one at a time, on touch
+// `lab ui`'s `popupsTouch` state (`../uiKit.ts` `Steps`): every small card
+// that pops up over the game, one at a time, on touch
 // (`../uiPopups.ts`).
 import { closePopups, openPopupsTouch, POPUP_CANARY, popupPictures, popupsShown } from '../uiPopups';
 import { caught } from '../uiKit';

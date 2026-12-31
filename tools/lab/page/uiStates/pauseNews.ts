@@ -523,7 +523,8 @@ function newsChecked(): Found {
   if (entries !== WHATS_NEW.length) problems.push(`pause, news: ${entries} lines written of ${WHATS_NEW.length}`);
   if (!days) problems.push('pause, news: no day written');
   const badge = document.querySelector<HTMLElement>('#pause .wn-badge');
-  if (badge && !badge.classList.contains('hidden')) problems.push(`pause, news: its badge stays (${badge.textContent})`);
+  if (badge && !badge.classList.contains('hidden'))
+    problems.push(`pause, news: its badge stays (${badge.textContent})`);
   let kept = '';
   try { kept = localStorage.getItem(WHATS_NEW_SEEN_KEY) ?? ''; } catch { /* storage blocked */ }
   const seen = new Set(kept.split(','));

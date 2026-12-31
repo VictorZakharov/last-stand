@@ -43,6 +43,7 @@ export async function openBossPage(lab: Lab): Promise<void> {
   throw new Error('guide pages: no boss\'s page draws his calls for help');
 }
 
+/** Dismiss the guide after inspecting a page. */
 export function closeGuidePage(): void {
   closeGuide();
   resumeTheGame();

@@ -25,6 +25,7 @@ const CHANGES = 8;
 
 type Shown = Parameters<typeof showFurniture>[1];
 
+/** Time the phases of a visit to the Homestead. */
 export async function homePhases<P>(lab: Lab,
   time: (name: string, input: (f: number) => Frame, count?: number) => Promise<P>,
   lines: string[]): Promise<P[]> {

@@ -81,6 +81,7 @@ async function drawEach(lab: Lab, options: RoomWarmOptions, lines: string[], pro
   return caught;
 }
 
+/** Observe room warm-ups while the lobby is active. */
 export async function roomWarm(lab: Lab, options: RoomWarmOptions): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];

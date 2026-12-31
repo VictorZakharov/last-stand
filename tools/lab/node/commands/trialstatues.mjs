@@ -4,11 +4,13 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab trialstatues`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the two Wardens carved into the stone chamber\'s far wall: each statue\'s triangles, its parts as the '
-    + 'builder records them (hood, face, sleeves, clasped hands, belt and clasp, cloak, the plinth and its runes...) each '
-    + 'held present, the two held to stand in poses of their own, each pictured close from the rim; `--canary` builds '
-    + 'one again without its belt, which must be caught',
-  help: 'the Wardens\' statues: their triangles, their parts, their poses',
+  summary:
+    "the two Wardens carved into the stone chamber's far wall: each statue's triangles, its parts as the " +
+    'builder records them (hood, face, sleeves, clasped hands, belt and clasp, cloak, the plinth and its ' +
+    'runes...) each ' +
+    'held present, the two held to stand in poses of their own, each pictured close from the rim; `--canary` builds ' +
+    'one again without its belt, which must be caught',
+  help: "the Wardens' statues: their triangles, their parts, their poses",
   options: {
     canary: { kind: 'switch', help: 'a Warden built without its belt: it must be caught' },
     ...COMMON_OPTIONS,

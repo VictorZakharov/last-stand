@@ -20,6 +20,7 @@ import { fieldReader, sameArea, type Area, type FieldReader } from './windField'
 import { APART, apartOf, differenceOf, laidOver, moveOf, patchOf, pngOf, whereRested } from './windCompare';
 import type { Apart, Move, Patch } from './windCompare';
 
+/** Settings for following the loading screen into the lobby logo. */
 export interface WindOptions {
   /** the screens the window is put on as the particles fly, one after another, the last where they land */
   resize: Screen[];

@@ -239,7 +239,10 @@ async function intoChamber(lab: Lab, moments: Pictured[]): Promise<Found> {
   await lab.step(SETTLE);
   const gap = G.player.pos.z - (CRACK.z - down);
   const depth = -G.player.obj.position.y;
-  lines.push(`Sunken Stair: walked ${depth.toFixed(2)} m down, ${gap.toFixed(2)} m from the doorway, foot planted at ${low.toFixed(2)} m`);
+  lines.push(
+    `Sunken Stair: walked ${depth.toFixed(2)} m down, ${gap.toFixed(2)} m from the doorway, foot planted at ` +
+    `${low.toFixed(2)} m`
+  );
   if (Math.abs(low + STAIR.steps * STAIR.rise) > 0.15) problems.push('no foot planted on the landing');
   if (gap < 0 || gap > 1 || Math.abs(depth - STAIR.steps * STAIR.rise) > 0.08) {
     problems.push('the walk down missed the landing');

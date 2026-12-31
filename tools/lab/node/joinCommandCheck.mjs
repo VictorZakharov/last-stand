@@ -16,10 +16,15 @@ const RUN_MS = 30_000;
 
 /** `lab join` run with `words`; resolves to its exit code and what it printed. */
 function runJoin(words) {
-  return new Promise((resolve) => {
-    execFile(process.execPath, [LAB, 'join', ...words], { timeout: RUN_MS, windowsHide: true }, (error, stdout, stderr) => {
-      resolve({ code: error ? error.code ?? 1 : 0, text: `${stdout}${stderr}`.trim() });
-    });
+  return new Promise(resolve => {
+    execFile(
+      process.execPath,
+      [LAB, 'join', ...words],
+      { timeout: RUN_MS, windowsHide: true },
+      (error, stdout, stderr) => {
+        resolve({ code: error ? (error.code ?? 1) : 0, text: `${stdout}${stderr}`.trim() });
+      }
+    );
   });
 }
 
@@ -53,7 +58,10 @@ async function resentOnSave(game, found) {
   writeFileSync(file, source);
   const sender = startJoin(['make', 'resent', '--file', file, '--resend']);
   try {
-    await game.until(() => /^made: resent/m.test(sender.text) || sender.exited !== null, 'join make --resend never made its thing');
+    await game.until(
+      () => /^made: resent/m.test(sender.text) || sender.exited !== null,
+      'join make --resend never made its thing'
+    );
     writeFileSync(file, source.replace('const STONE = 0.35;', 'const STONE = 0.6;'));
     await game.until(() => /^made again: resent/m.test(sender.text) || sender.exited !== null,
       'join make --resend never sent its saved file again');
@@ -119,7 +127,10 @@ export async function joinCommandChecked(game, found, server, code) {
     await game.until(() => /let in/.test(holder.text), 'lab join never said it was let in');
     const status = await game.whileStepping(runJoin(['status']));
     found.say(`lab join <code>: held; status "${waiting.text}" at the question, "${status.text}" once let in`);
-    found.expect(/waiting/.test(waiting.text) && status.text === 'joined', 'lab join status doesn\'t tell waiting from joined');
+    found.expect(
+      /waiting/.test(waiting.text) && status.text === 'joined',
+      "lab join status doesn't tell waiting from joined"
+    );
 
     const seen = await game.whileStepping(runJoin(['look']));
     let hero = null;
@@ -127,7 +138,10 @@ export async function joinCommandChecked(game, found, server, code) {
       hero = JSON.parse(seen.text).hero?.class;
     } catch { /* said below */ }
     const page = await game.state();
-    found.expect(seen.code === 0 && hero === page.heroClass, `lab join look printed no game of a ${page.heroClass}: ${seen.text.slice(0, 200)}`);
+    found.expect(
+      seen.code === 0 && hero === page.heroClass,
+      `lab join look printed no game of a ${page.heroClass}: ${seen.text.slice(0, 200)}`
+    );
 
     const set = await game.whileStepping(runJoin(['set', 'god=true', 'wave=9']));
     const after = await game.state();
@@ -140,8 +154,11 @@ export async function joinCommandChecked(game, found, server, code) {
     const failed = await game.whileStepping(runJoin(['eval', 'nope.nope']));
     found.say(`lab join eval: printed ${value.text}; an error exits ${failed.code}`);
     // (a text prints bare, anything else as JSON)
-    found.expect(value.text === page.heroClass,`lab join eval printed ${value.text}`);
-    found.expect(failed.code !== 0 && /ReferenceError/.test(failed.text), 'lab join eval\'s error didn\'t fail the command');
+    found.expect(value.text === page.heroClass, `lab join eval printed ${value.text}`);
+    found.expect(
+      failed.code !== 0 && /ReferenceError/.test(failed.text),
+      "lab join eval's error didn't fail the command"
+    );
 
     const shot = await game.whileStepping(runJoin(['picture', '--side', '320']), true);
     const file = /^(.*\.jpg) \((\d+)x(\d+)/m.exec(shot.text);
@@ -157,7 +174,10 @@ export async function joinCommandChecked(game, found, server, code) {
     found.expect(made.code === 0 && /^made: beacon: in \w+ at .*2 meshes, 48 triangles, 1 updater/.test(made.text),
       `lab join make printed "${made.text}"`);
     found.expect(/^beacon: /.test(listed.text), `lab join makes printed "${listed.text}"`);
-    found.expect(unmade.text === 'nothing is made' && groups.length === 0, 'lab join unmake left the thing in the scene');
+    found.expect(
+      unmade.text === 'nothing is made' && groups.length === 0,
+      'lab join unmake left the thing in the scene'
+    );
 
     await resentOnSave(game, found);
     await chatByCommandLine(game, found);
@@ -166,7 +186,9 @@ export async function joinCommandChecked(game, found, server, code) {
     const exit = await game.whileStepping(holder.ended);
     const gone = await game.until((s) => !s.badge, 'the badge stayed up after lab join leave');
     const none = await runJoin(['status']);
-    found.say(`lab join leave: "${left.text}", the holder exited ${exit}, "${gone.note}"; a step after it: "${none.text}"`);
+    found.say(
+      `lab join leave: "${left.text}", the holder exited ${exit}, "${gone.note}"; a step after it: "${none.text}"`
+    );
     found.expect(exit === 0, `the holder exited ${exit} after leave: ${holder.text}`);
     found.expect(none.code !== 0 && /no game is joined/.test(none.text), 'a step with no game joined didn\'t say so');
   } finally {

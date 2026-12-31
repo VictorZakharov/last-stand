@@ -21,6 +21,7 @@ import { drawFrame, type Canvas } from './light';
 import { stylesOf } from './form';
 import { costInTurns, sure, type TurnsCost } from './gpuTurns';
 
+/** Hero and lighting setup for comparing shadow geometry. */
 export interface ShadowsOptions {
   /** the views the frames are drawn in (top, third, first by default) */
   views?: ViewMode[];
@@ -222,6 +223,7 @@ async function shadowCost(lab: Lab): Promise<Report> {
   }
 }
 
+/** Check the shadow cast by the reduced hero mesh. */
 export async function shadowsCheck(lab: Lab, options: ShadowsOptions): Promise<Report> {
   if (options.cost) return shadowCost(lab);
   const lines: string[] = [];

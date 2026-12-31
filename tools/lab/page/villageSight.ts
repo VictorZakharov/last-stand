@@ -158,7 +158,8 @@ function judged(reading: Reading, fogged: Box, clear: Box): string | null {
   // (a place already dark isn't dimmed by half: the fog holds a floor, not to fall to black;
   // its colour says it's fogged)
   // (in a building shut to him as in the open: its room is fogged as the ground is, grey and cold)
-  if (clear.light > DARK_ALREADY && kept < UNSEEN_KEEPS_LEAST) return `keeps ${kept.toFixed(2)} of its light, unseen: harsh`;
+  if (clear.light > DARK_ALREADY && kept < UNSEEN_KEEPS_LEAST)
+    return `keeps ${kept.toFixed(2)} of its light, unseen: harsh`;
   const colder = fogged.warmth <= clear.warmth - UNSEEN_COLDER * Math.max(Math.abs(clear.warmth), 0.1);
   return colder ? null : `its colour not a third colder, ${fogged.warmth.toFixed(3)} of ${clear.warmth.toFixed(3)}`;
 }

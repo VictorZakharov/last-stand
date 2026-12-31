@@ -4,7 +4,8 @@
 // API, as `require('three')` was with its three, and a module of the game's with the game's own,
 // src/dev/gameModules.ts). A relative import is written as its path from
 // the repository's root (`../props` in a file under src/world/places becomes `src/world/props`): the page has no
-// folder to read it against. The file isn't type checked here, only parsed: a syntax error is said with its line before anything is
+// folder to read it against. The file isn't type checked here, only parsed: a
+// syntax error is said with its line before anything is
 // sent, and `npm run typecheck` checks a file kept under `tools/lab/examples`. It's transpiled by rolldown, Vite's
 // bundler, the module alone (every import left as written): TypeScript 7, a native compiler, has no `transpileModule`.
 import { readFileSync } from 'node:fs';
@@ -90,7 +91,8 @@ export async function moduleText(source, file) {
 
 /** What the `make` step is sent for `name` from `file`, placed by the command's options if they say where. */
 export async function makeArgs(name, file, options) {
-  if (!name || !MAKE_NAME.test(name)) throw labError('make takes a name (letters, digits, - and _): join make <name> --file path');
+  if (!name || !MAKE_NAME.test(name))
+    throw labError('make takes a name (letters, digits, - and _): join make <name> --file path');
   if (!file) throw labError('make needs its module: join make <name> --file path/to/thing.ts');
   const args = { name, code: await moduleText(readFileSync(file, 'utf8'), file) };
   if (options.at) {
@@ -107,6 +109,10 @@ export function madeLine(thing) {
   const size = `${thing.meshes} meshes, ${thing.triangles} triangles`;
   const moves = thing.updaters ? `, ${thing.updaters} updater${thing.updaters === 1 ? '' : 's'}` : '';
   const stands = thing.obstacles ? `, ${thing.obstacles} obstacle${thing.obstacles === 1 ? '' : 's'} named` : '';
-  const state = thing.error ? `  [its updaters stopped: ${thing.error}]` : thing.shown === false ? '  [hidden: not this place]' : '';
+  const state = thing.error
+    ? `  [its updaters stopped: ${thing.error}]`
+    : thing.shown === false
+      ? '  [hidden: not this place]'
+      : '';
   return `${thing.name}: in ${thing.place} at ${thing.at.join(', ')} (${size}${moves}${stands})${state}`;
 }

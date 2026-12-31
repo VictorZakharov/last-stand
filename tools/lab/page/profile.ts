@@ -28,6 +28,7 @@ import { asPlayed, ladderAsk, ladderMade, ladderProblems } from './profileLadder
 import { waveCome, waveLine, type WaveCome } from './perfWave';
 import { budgetFound } from './profileBudget';
 
+/** Scene and sampling arguments for the in-game profiler. */
 export interface ProfileCommand {
   biome: BiomeId;
   view: ViewMode;
@@ -357,7 +358,8 @@ async function idleProblems(found: Awaited<ReturnType<typeof profile>>,
   if (found.idle === undefined) return [];
   const problems: string[] = [];
   const share = (idle: number): string => `${(idle * 100).toFixed(0)}%`;
-  if (found.idle > IDLE_MOST) problems.push(`the GPU idle in ${share(found.idle)} of the profile's frames (most ${share(IDLE_MOST)})`);
+  if (found.idle > IDLE_MOST)
+    problems.push(`the GPU idle in ${share(found.idle)} of the profile's frames (most ${share(IDLE_MOST)})`);
   if (!options?.canary) return problems;
   const left = await profile({ ...options, canary: false, parts: [], idleBetween: true });
   if (!((left.idle ?? 0) >= IDLE_CANARY_LEAST)) {
@@ -385,7 +387,9 @@ async function aheadProblems(found: Awaited<ReturnType<typeof profile>>,
   const behind = await profile({ ...options, canary: false, parts: [], turns, pageParts: undefined,
     drawsBetween: CANARY_DRAWS_BETWEEN, aheadMost: Infinity });
   if (!((behind.ahead ?? 0) > AHEAD_MOST)) {
-    problems.push(`canary: ${CANARY_DRAWS_BETWEEN} frames drawn between timed ones read the GPU ${behind.ahead} behind`);
+    problems.push(
+      `canary: ${CANARY_DRAWS_BETWEEN} frames drawn between timed ones read the GPU ${behind.ahead} behind`
+    );
   }
   return problems;
 }
@@ -514,7 +518,9 @@ async function timeProblems(options: Parameters<typeof profile>[0]): Promise<str
   const problems: string[] = [];
   const out = (await profile({ ...short, parts: [noisyPart()], budgetMs: 0 })).parts[0];
   if (!out?.cut || !((out.rounds ?? turns.rounds) < turns.rounds)) {
-    problems.push(`with no time left, a part never known took ${out?.rounds} rounds, ${out?.cut ? '' : 'not '}said cut`);
+    problems.push(
+      `with no time left, a part never known took ${out?.rounds} rounds, ${out?.cut ? '' : 'not '}said cut`
+    );
   }
   const all = (await profile({ ...short, parts: [noisyPart()], budgetMs: Infinity })).parts[0];
   if (all?.cut) problems.push('canary: with all the time there is, a part was said cut short');

@@ -222,7 +222,8 @@ async function checkLostCapture(scenario: TouchCase): Promise<void> {
   }
   await window.__labClock.realFrame();
   await lab.step(1);
-  const held = `the key ${input.touch.has('mouse2') ? 'held' : 'let go'}, ${blocking(hero) ? 'blocking' : 'not blocking'}`;
+  const held = `the key ${input.touch.has('mouse2') ? 'held' : 'let go'}, ` +
+    `${blocking(hero) ? 'blocking' : 'not blocking'}`;
   const heard = lost ? 'its loss heard' : 'its loss never heard';
   check(!input.touch.has('mouse2') && !blocking(hero), `touch: lost capture left block held (${held}; ${heard})`);
   await lab.touchUp(1);

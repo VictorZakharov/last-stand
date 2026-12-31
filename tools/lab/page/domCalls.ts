@@ -9,7 +9,8 @@
 // mutations they made. A phase fails on any query in its steady frames (a `getElementById`, a `querySelector`: the
 // issue's own bar), on reads a frame past `READS_A_FRAME`, on writes a frame past `WRITES_A_FRAME` (a toggle that
 // changes nothing still crosses into the page), and on mutations a frame past `MUTATIONS_A_FRAME` (a
-// change wakes the kit's sheets, `kit/sheetDirty.ts`; a write that leaves the page as it was mutates nothing). `--canary` plants a `getElementById` a
+// change wakes the kit's sheets, `kit/sheetDirty.ts`; a write that leaves the page as it was
+// mutates nothing). `--canary` plants a `getElementById` a
 // frame in a kit follower (`onFrame`), which must be caught. The same frames are timed first with nothing counted,
 // the main thread's time a frame by the browser's clock (`__labClock.realNow`).
 import type { Lab, Report } from './lab';
@@ -22,6 +23,7 @@ import { addPartners } from './perfPartners';
 import { role } from '../../../src/net/role';
 import { updateCoopHud } from '../../../src/ui/coop';
 
+/** Frame setup for counting browser DOM calls during play. */
 export interface DomCallsOptions {
   /** frames counted a phase */
   frames?: number;
@@ -219,6 +221,7 @@ function plantPoller(): () => void {
   });
 }
 
+/** Count DOM operations made by a frame of the game. */
 export async function domCalls(lab: Lab, options: DomCallsOptions): Promise<Report> {
   const frames = options.frames ?? FRAMES;
   const rows = options.rows ?? ROWS;

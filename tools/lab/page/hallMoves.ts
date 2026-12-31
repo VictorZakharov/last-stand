@@ -312,7 +312,8 @@ export async function hallMoves(lab: Lab, options: HallOptions): Promise<Report>
       if (planted && point.name === 'handR') canaryJerk = jerk;
       parts.push(traced(point, jerk));
     }
-    if (frame >= traceFrom && frame <= traceTo) trace.push(`  frame ${frame} (${since}, ${acting}): ${parts.join('; ')}`);
+    if (frame >= traceFrom && frame <= traceTo)
+      trace.push(`  frame ${frame} (${since}, ${acting}): ${parts.join('; ')}`);
     if (planted) model.joints!.shoulderR.rotateX(-CANARY_TURN);
     frame++;
   };

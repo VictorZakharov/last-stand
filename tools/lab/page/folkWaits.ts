@@ -1,5 +1,6 @@
 // `lab folkheads --slow`: Bertram on a device slow to compile what his head is drawn with, or one that refuses it: his
-// tavern must open all the same, and he mustn't be seen in it till all of him can be drawn. Shown sooner, he was hair and
+// tavern must open all the same, and he mustn't be seen in it till all of
+// him can be drawn. Shown sooner, he was hair and
 // eyes with no face.
 import type { Node } from './sceneApi.ts';
 import { realWait, type Lab, type Pictured, type Report } from './lab';

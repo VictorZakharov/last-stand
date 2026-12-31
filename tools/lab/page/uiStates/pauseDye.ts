@@ -12,6 +12,7 @@ import { caught, type Steps } from '../uiKit';
 
 const hidden = { name: 'preview missing', what: 'a colour preview with no visible picture' };
 const menu = () => document.querySelector<HTMLElement>('#pause')!;
+/** Find the rendered hero in the dye menu preview. */
 export const preview = () => drawnFor(menu())?.parent?.inside.find(p => p.said.startsWith('pause-colour-'));
 // Unlike a synchronous kit layout, the portrait needs a GPU readback
 // and a task on the matte worker before a picture can be put on screen.

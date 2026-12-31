@@ -127,7 +127,10 @@ export async function portalReturn(lab: Lab, canary: boolean): Promise<LightsChe
       lines.push(`${where}: ${percent(share)} of the ground round him covered from the camera${most}`);
       if (share <= MOST_COVERED) continue;
       if (old) caught = true;
-      else problems.push(`portalReturn: back from the ${biome}, ${percent(share)} of the ground round him covered${most}`);
+      else
+        problems.push(
+          `portalReturn: back from the ${biome}, ${percent(share)} of the ground round him covered${most}`
+        );
     }
     if (!canary) moments.push(await lab.screen(`back from the ${biome}`, []));
   }

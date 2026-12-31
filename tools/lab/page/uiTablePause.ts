@@ -14,6 +14,7 @@ export async function checkTableMusic(playing: boolean, slider = volumeSettings(
   }
 }
 
+/** Exercise pause from the selected table game. */
 export async function pauseAtTable(lab: Lab, id: 'chess' | 'wordwatch', picture?: string) {
   const root = document.getElementById(id)!;
   const pause = root.querySelector('button[aria-label="Pause"]')!;
@@ -28,7 +29,8 @@ export async function pauseAtTable(lab: Lab, id: 'chess' | 'wordwatch', picture?
   check(true);
   const time = G.time;
   await lab.step(105);
-  if (time !== G.time || boxOf(resume).width < 1 || boxOf(pause).width > 0) throw new Error(id + ' did not freeze behind Pause');
+  if (time !== G.time || boxOf(resume).width < 1 || boxOf(pause).width > 0)
+    throw new Error(id + ' did not freeze behind Pause');
   const shot = picture ? await lab.screen(picture) : undefined;
   const { music } = volumeSettings();
   await checkTableMusic(true, music);

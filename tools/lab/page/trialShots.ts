@@ -201,7 +201,8 @@ function readFrame(read: Read): void {
     }
   }
   // (drawn in, he's carried into the stone: how far the camera stands from it then)
-  if (step.kind !== 'drawn' && step.kind !== 'cracking') read.nearest = Math.min(read.nearest, G.camera.position.distanceTo(chest));
+  if (step.kind !== 'drawn' && step.kind !== 'cracking')
+    read.nearest = Math.min(read.nearest, G.camera.position.distanceTo(chest));
 }
 
 /** The frames till `done`, each read; at each moment `at` says is due, the frame pictured and his share read. */
@@ -226,7 +227,8 @@ async function readWay(lab: Lab, seen: Seen, read: Read, done: () => boolean, la
   return frames;
 }
 
-/** Once a shot's over, the camera's move this frame (from the shot's last frame on: the views' first frame may jump). */
+/** Once a shot's over, the camera's move this frame (from the shot's last
+ * frame on: the views' first frame may jump). */
 function movedSinceShot(read: Read): void {
   if (!read.lastShot || read.since >= GLIDE_FRAMES) return;
   read.since++;
@@ -288,15 +290,17 @@ function judge(seen: Seen, name: string, read: Read, canary: boolean, back: bool
   if (!read.shot) seen.problems.push(`${name}: no frame of a shot`);
   const tooClose = read.nearest < WIDE, jumped = back && read.jump > JUMP;
   if (canary) {
-    if (tooClose || jumped) seen.lines.push(`canary caught (${name}): ${tooClose ? 'too close' : ''} ${jumped ? 'jumped' : ''}`);
+    if (tooClose || jumped)
+      seen.lines.push(`canary caught (${name}): ${tooClose ? 'too close' : ''} ${jumped ? 'jumped' : ''}`);
     else seen.problems.push(`canary missed (${name}): the old shots read wide and glided back`);
     return;
   }
   if (read.worst > EDGE) seen.problems.push(`${name}: ${read.worstAt} at ${read.worst.toFixed(2)} of the half frame`);
   if (tooClose) seen.problems.push(`${name}: the camera ${read.nearest.toFixed(1)} m off him, under ${WIDE}`);
   if (jumped) seen.problems.push(`${name}: given back, the camera moved ${read.jump.toFixed(2)} m in a frame`);
-  const hidden = read.shares.filter((share) => share < HERO_SHARE).length;
-  if (hidden) seen.problems.push(`${name}: he showed at ${read.shares.length - hidden} of its ${read.shares.length} moments`);
+  const hidden = read.shares.filter(share => share < HERO_SHARE).length;
+  if (hidden)
+    seen.problems.push(`${name}: he showed at ${read.shares.length - hidden} of its ${read.shares.length} moments`);
 }
 
 /** The way there, whole: its moments pictured. */
@@ -375,10 +379,15 @@ function judgeEmerge(seen: Seen, e: Emerge, canary: boolean): void {
     seen.lines.push('the return: no burst in this tree');
     return;
   }
-  const bursts = hold.bursts - e.bursts, standing = G.player.land;
-  seen.lines.push(`the return: cracked to ${e.crack.toFixed(2)}, ${bursts} burst, landed to ${e.land.toFixed(2)} `
-    + `(feet ${(e.landedHigh * 100).toFixed(1)} cm off the floor held), ${standing.toFixed(2)} after; the light held on `
-    + `him to ${e.peak.toFixed(1)}, ${e.turns} turns`);
+  const bursts = hold.bursts - e.bursts,
+    standing = G.player.land;
+  seen.lines.push(
+    `the return: cracked to ${e.crack.toFixed(2)}, ${bursts} burst, landed to ${e.land.toFixed(2)} ` +
+      `(feet ${(e.landedHigh * 100).toFixed(1)} cm off the floor held), ${
+        standing.toFixed(2)
+      } after; the light held on ` +
+      `him to ${e.peak.toFixed(1)}, ${e.turns} turns`
+  );
   const plain = e.crack < CRACKED && bursts === 0 && e.land < 0.99;
   if (canary) {
     if (plain) seen.lines.push('canary caught (the return): no crack, no burst, no landing');
@@ -418,12 +427,18 @@ async function skipped(lab: Lab, seen: Seen): Promise<void> {
   const backRead = fresh();
   await readWay(lab, seen, backRead, () => pressed && !wayStep(), 'skip-back', null, skipThrow);
   if (wayStep()) seen.problems.push(`the throw skipped by E held: still ${wayStep()!.kind}`);
-  if (G.player.land > 0 || crackedNow() > 0) seen.problems.push(`the return skipped: left landed ${G.player.land.toFixed(2)}, `
-    + `cracked ${crackedNow().toFixed(2)}`);
+  if (G.player.land > 0 || crackedNow() > 0)
+    seen.problems.push(
+      `the return skipped: left landed ${G.player.land.toFixed(2)}, ` + `cracked ${crackedNow().toFixed(2)}`
+    );
   await glideBack(lab, backRead);
-  seen.lines.push(`the return skipped by E held as the stone cracked: done, the camera given back moving ${backRead.jump.toFixed(2)} m a frame `
-    + 'at the most');
-  if (backRead.jump > JUMP) seen.problems.push(`the throw skipped: the camera moved ${backRead.jump.toFixed(2)} m in a frame`);
+  seen.lines.push(
+    `the return skipped by E held as the stone cracked: done, the camera given back moving ` +
+    `${backRead.jump.toFixed(2)} m a frame ` +
+      'at the most'
+  );
+  if (backRead.jump > JUMP)
+    seen.problems.push(`the throw skipped: the camera moved ${backRead.jump.toFixed(2)} m in a frame`);
 }
 
 /** The ways to the Trial and back read as shots, and skipped. */

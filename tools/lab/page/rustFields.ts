@@ -37,13 +37,18 @@ export async function grassPlacedOnce(lab: Lab, bridge: Bridge): Promise<Checked
     }
     RUST.tune.fieldsPlaced = 0;
     const each = await counted(lab, bridge);
-    if (each.of !== 0) return failed(`the canary: with blades placed at their vertices the pass still counted ${each.of}`);
+    if (each.of !== 0)
+      return failed(`the canary: with blades placed at their vertices the pass still counted ${each.of}`);
     if (each.triangles <= once.triangles) {
-      return failed(`the canary: placed at their vertices the frame drew ${each.triangles} triangles, placed once ${once.triangles}`);
+      return failed(
+        `the canary: placed at their vertices the frame drew ${each.triangles} triangles, placed once ${once.triangles}`
+      );
     }
     const share = Math.round((once.kept / once.of) * 100);
-    return passed(`the grass placed once: ${once.kept} blades kept of ${once.of} (${share}%), the frame ${once.triangles} `
-      + `triangles (placed at every vertex: ${each.triangles})`);
+    return passed(
+      `the grass placed once: ${once.kept} blades kept of ${once.of} (${share}%), the frame ${once.triangles} ` +
+        `triangles (placed at every vertex: ${each.triangles})`
+    );
   } finally {
     RUST.tune.fieldsPlaced = 1;
     await lab.step(2);

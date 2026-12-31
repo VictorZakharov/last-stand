@@ -14,7 +14,19 @@ import { keepFurniture, furnitureOf } from '../../../src/loot/decor';
 const homeTable = { x: HOME_WORDWATCH.x, z: HOME_WORDWATCH.z, turn: 0 };
 import { cells, part, sitDown } from './uiStates/wordwatch';
 
-export function coopWordwatch(_lab: Lab, action: { cup?: 'order' | 'grab' | 'sip' | 'down'; sit?: boolean; go?: boolean; clue?: string; pick?: number; leave?: boolean; role?: number }) {
+/** Play one step at the party’s Wordwatch table. */
+export function coopWordwatch(
+  _lab: Lab,
+  action: {
+    cup?: 'order' | 'grab' | 'sip' | 'down';
+    sit?: boolean;
+    go?: boolean;
+    clue?: string;
+    pick?: number;
+    leave?: boolean;
+    role?: number;
+  }
+) {
   if (action.sit) sitDown();
   if (action.role !== undefined) part('roles').querySelectorAll('button')[action.role].click();
   if (action.clue) {
@@ -29,7 +41,10 @@ export function coopWordwatch(_lab: Lab, action: { cup?: 'order' | 'grab' | 'sip
   } else if (action.cup) part(action.cup).click();
   if (action.go) part('go').click();
   if (action.pick !== undefined) cells()[action.pick].click();
-  if (action.leave) { part('leave').click(); part('end').click(); }
+  if (action.leave) {
+    part('leave').click();
+    part('end').click();
+  }
   return {
     drink: part('drinks-label').textContent,
     here: G.arena.room === 'tavern',
@@ -46,6 +61,7 @@ export function coopWordwatch(_lab: Lab, action: { cup?: 'order' | 'grab' | 'sip
 
 let chimes = 0;
 const playChime = watchSounds.yourTurn;
+/** Perform one home table action on the current party page. */
 export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwatch>[1] & {
   invite?: boolean; enter?: boolean; visitor?: boolean; stand?: boolean; endCheck?: boolean; review?: boolean;
 }) {
@@ -68,7 +84,10 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
     // The lab normally holds off ordinary sitting.
     G.player.sits = true;
     chimes = 0;
-    watchSounds.yourTurn = () => { chimes++; return playChime(); };
+    watchSounds.yourTurn = () => {
+      chimes++;
+      return playChime();
+    };
     const chair = G.arena.seats.find(s => s.wordwatch === (visitedHome() ? 3 : 2));
     if (!chair?.entry) throw Error('No placed Wordwatch chair');
     G.player.place(new Vec3(chair.entry.x, 0, chair.entry.z), 0);

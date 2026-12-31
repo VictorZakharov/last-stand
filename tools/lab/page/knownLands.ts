@@ -5,7 +5,8 @@
 // room's light does to its colour: the frame as drawn against the same frame with the chart lit by its own glow alone
 // (its colour black), its warmth (red over blue) and brightness. Read against the picture's own, through the eyes
 // it's warmer and dimmer with no room light at all (the grade's warm highlights, the eye adapting to a screen it
-// fills), which is said beside. Pictured close and with the wall round it. Its canaries: the chart written at half its size (blurred),
+// fills), which is said beside. Pictured close and with the wall round it. Its
+// canaries: the chart written at half its size (blurred),
 // and its material tinted the firelight's orange (washed).
 import { Mesh, Vec3, type Texture } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';

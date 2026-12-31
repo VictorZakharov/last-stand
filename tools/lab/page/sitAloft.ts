@@ -86,7 +86,11 @@ export function aloftInOne(holds: Holds): boolean {
 export function aloftCanary(): boolean {
   const up: Holds = { over: 0.6, shoulder: 0.5, left: false };
   const caught = aloftInOne(up);
-  const passed = [{ ...up, over: 0 }, { ...up, shoulder: 0.1 }, { ...up, left: true }].every((each) => !aloftInOne(each));
+  const passed = [
+    { ...up, over: 0 },
+    { ...up, shoulder: 0.1 },
+    { ...up, left: true },
+  ].every(each => !aloftInOne(each));
   return caught && passed;
 }
 
@@ -162,10 +166,13 @@ export class HeldAloft {
   describeBunched(name: string): string {
     const bunched = this.bunched;
     if (bunched.frames === 0) return '';
-    const [right, left] = bunched.fromButt.map((along) => (along * 100).toFixed(0));
-    return `sit: by the ${name}, taking his two-hander up off the floor with his fists ${(bunched.least * 100).toFixed(0)} `
-      + `cm apart on its handle on ${bunched.frames} frames, the right ${right} cm and the left ${left} cm up it from `
-      + `its butt (${bunched.at})`;
+    const [right, left] = bunched.fromButt.map(along => (along * 100).toFixed(0));
+    return (
+      `sit: by the ${name}, taking his two-hander up off the floor with his fists ` +
+      `${(bunched.least * 100).toFixed(0)} ` +
+      `cm apart on its handle on ${bunched.frames} frames, the right ${right} cm and the left ${left} cm up it from ` +
+      `its butt (${bunched.at})`
+    );
   }
 
   /** How he took it off the floor as words: his left fist on it how long, his fists' nearest along it. */

@@ -7,7 +7,8 @@ import { RUST } from '../../../src/engine';
 import { type Checked, blocksChanged, failed, passed, pictureIn } from './rustPixels';
 
 /** the least share of the frame the sun's shadows must darken at noon in the village (a tree's, a lamp post's, a
- *  house's: 4% of the blocks of the square's frame read here), and how many times the frame's own change from one frame to the next */
+ *  house's: 4% of the blocks of the square's frame read here), and how many times
+ * the frame's own change from one frame to the next */
 const SHADOWED_LEAST = 0.02;
 const OVER_NOISE = 4;
 /** the frames the stand is given to settle before it's read */
@@ -36,8 +37,10 @@ export async function sunCastsShadows(lab: Lab): Promise<Checked> {
   }
   const noise = blocksChanged(one, again);
   const shadowed = blocksChanged(one, none);
-  const said = `the sun's shadows change ${(shadowed * 100).toFixed(1)}% of the village's frame at noon `
-    + `(two frames alike differ in ${(noise * 100).toFixed(1)}%)`;
-  if (shadowed < SHADOWED_LEAST || shadowed < noise * OVER_NOISE) return failed(`the sun casts next to no shadow: ${said}`);
+  const said =
+    `the sun's shadows change ${(shadowed * 100).toFixed(1)}% of the village's frame at noon ` +
+    `(two frames alike differ in ${(noise * 100).toFixed(1)}%)`;
+  if (shadowed < SHADOWED_LEAST || shadowed < noise * OVER_NOISE)
+    return failed(`the sun casts next to no shadow: ${said}`);
   return passed(said);
 }

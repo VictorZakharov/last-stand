@@ -12,6 +12,7 @@ import { plantLayout } from './kitPlant';
 import * as columnsKept from '../../../src/ui/whatsNewColumns';
 import { WIDE } from '../../../src/ui/whatsNewSheet';
 
+/** Planted layout fault for checking the fit of news columns. */
 export const FITS_CANARY = {
   name: 'the list a hair too short',
   what: 'a line let half a pixel past the foot of What\'s new\'s list',

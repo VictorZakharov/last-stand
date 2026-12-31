@@ -29,6 +29,7 @@ export function standHeroes(): void {
   aiHeroes().forEach((hero, at) => { hero.life = hero.stats.maxLife * HEROES[at].share; });
 }
 
+/** Clear the hero cards after the Versus check. */
 export function heroesGone(): void {
   PARTY_UP.on = true;
   endAiHeroes();

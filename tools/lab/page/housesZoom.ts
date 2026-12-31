@@ -51,11 +51,16 @@ export async function zoomInRoom(lab: Lab, id: RoomId, moments: Pictured[], cana
   if (canary) holdZoom(null, false);
   await wheel(lab, TURNS);
   const outMost = cameraZoom();
-  moments.push(await lab.screen(`houses-${id}-zoomed-out`, [`the wheel turned out ${TURNS} notches: zoom ${outMost.toFixed(2)}`]));
+  moments.push(
+    await lab.screen(`houses-${id}-zoomed-out`, [
+      `the wheel turned out ${TURNS} notches: zoom ${outMost.toFixed(2)}`,
+    ])
+  );
   await wheel(lab, -TURNS * 2);
   const inMost = cameraZoom();
   const outside = outMost > ROOM_ZOOM.most + SLACK;
-  if (outside) problems.push(`${id}: the wheel turned out took the zoom to ${outMost.toFixed(2)}, past ${ROOM_ZOOM.most}`);
+  if (outside)
+    problems.push(`${id}: the wheel turned out took the zoom to ${outMost.toFixed(2)}, past ${ROOM_ZOOM.most}`);
   if (inMost < ROOM_ZOOM.least - SLACK) {
     problems.push(`${id}: the wheel turned in took the zoom to ${inMost.toFixed(2)}, under ${ROOM_ZOOM.least}`);
   }
@@ -75,10 +80,13 @@ export function ownZoom(): void {
 /** Out again: the zoom he had outside given back, or what's wrong. */
 export function zoomGivenBack(id: RoomId): string[] {
   const now = cameraTargetZoom();
-  return Math.abs(now - OWN_ZOOM) > 1e-6 ? [`${id}: out again, his zoom is ${now.toFixed(3)}, not his own ${OWN_ZOOM}`] : [];
+  return Math.abs(now - OWN_ZOOM) > 1e-6
+    ? [`${id}: out again, his zoom is ${now.toFixed(3)}, not his own ${OWN_ZOOM}`]
+    : [];
 }
 
-/** What the camera over the shoulder did coming in: its line and problems, and whether the canary's fault was caught. */
+/** What the camera over the shoulder did coming in: its line and problems,
+ * and whether the canary's fault was caught. */
 export interface RoomBoom { line: string; problems: string[]; caught: boolean }
 
 /**
@@ -100,7 +108,9 @@ export async function boomInRoom(lab: Lab, id: RoomId, canary: boolean): Promise
   if (entry !== null && out !== null && back !== null) {
     if (out <= entry) problems.push(`${id}: the wheel turned out left the camera at ${out.toFixed(2)} m`);
     if (Math.abs(back - entry) > SLACK) {
-      problems.push(`${id}: the wheel turned in came to ${back.toFixed(2)} m, not the ${entry.toFixed(2)} he came in at`);
+      problems.push(
+        `${id}: the wheel turned in came to ${back.toFixed(2)} m, not the ${entry.toFixed(2)} he came in at`
+      );
     }
   }
   const line = `${id} over the shoulder: in with the camera ${(-past).toFixed(2)} m inside the front wall, `

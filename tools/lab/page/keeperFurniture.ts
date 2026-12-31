@@ -1,7 +1,8 @@
 // What `lab tavern` reads of the keeper against the furniture Kenneth's round 8 pictures found him in, every frame of
 // his day: sweeping, his body and his broom's head through the bar stools ("the broom and parts of him pass through the
 // bar stools"); the bar wiped along its length, his hand and towel in under the cask lying on it ("his hand and cloth
-// go in under the barrel"); and looking up at the plates' shelf, his leg and hip in the kegs lying on their rack against
+// go in under the barrel"); and looking up at the plates' shelf, his leg
+// and hip in the kegs lying on their rack against
 // the wall and his shoulder by the corner post ("the barrel's end cuts through his trouser leg"). Read off what's
 // drawn: each barrel by its own profile along its axis, each stool by its drawn box, the cask by its drum and stands.
 import { Box3, boundsOf, Mat4, Mesh, Node, Vec3 } from './sceneApi.ts';
@@ -23,6 +24,7 @@ export const CASK_INTO_MOST = 0.005;
 /** a part of his body as a ball round a joint (m), from his head to his ankles */
 type Part = 'hips' | 'spine' | 'chest' | 'head' | 'shoulderL' | 'shoulderR' | 'elbowL' | 'elbowR' | 'handL' | 'handR'
   | 'thighL' | 'thighR' | 'kneeL' | 'kneeR' | 'ankleL' | 'ankleR';
+/** Keeper joints and contact radii used to check furniture clearance. */
 export const PARTS: readonly { joint: Part; r: number }[] = [
   { joint: 'hips', r: 0.14 }, { joint: 'spine', r: 0.13 }, { joint: 'chest', r: 0.14 }, { joint: 'head', r: 0.1 },
   { joint: 'shoulderL', r: 0.07 }, { joint: 'shoulderR', r: 0.07 }, { joint: 'elbowL', r: 0.05 },
@@ -86,11 +88,19 @@ export function furnitureOf(room: Node): { barrels: Barrel[]; stools: Stool[] } 
   room.traverse((o) => {
     if (o.name === 'barrel') {
       const toLocal = o.matrixWorld.clone().invert().multiply(room.matrixWorld);
-      barrels.push({ name: `the barrel at ${xyz(new Vec3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(toRoom))}`, toLocal });
+      barrels.push({
+        name: `the barrel at ${xyz(new Vec3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(toRoom))}`,
+        toLocal,
+      });
     } else if (o.name === 'stool' && shownIn(room, o)) {
       boundsOf(o, box).applyMatrix4(toRoom);
       const middle = box.getCenter(new Vec3());
-      stools.push({ x: middle.x, z: middle.z, r: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, top: box.max.y });
+      stools.push({
+        x: middle.x,
+        z: middle.z,
+        r: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2,
+        top: box.max.y,
+      });
     }
   });
   return { barrels, stools };
@@ -106,17 +116,33 @@ const CASK_STANDS: readonly Box[] = KEEPER_CASK.stands.map((s) => ({
 /** the room's posts' footprints from its half sizes, as solids to the ceiling */
 export function postsOf(hx: number, hz: number, high: number): Box[] {
   const posts: Box[] = [];
-  const along = (length: number) => [-length / 2 + 0.1, length / 2 - 0.1, ...(length > 8 ? [-length / 4, length / 4] : [])];
+  const along = (length: number) => [
+    -length / 2 + 0.1,
+    length / 2 - 0.1,
+    ...(length > 8 ? [-length / 4, length / 4] : []),
+  ];
   for (const sz of [-1, 1]) {
     for (const x of along(hx * 2)) {
-      const wall = sz * hz, z0 = Math.min(wall, wall - sz * POST_OUT), z1 = Math.max(wall, wall - sz * POST_OUT);
-      posts.push({ name: `the post at ${x.toFixed(1)}, ${wall.toFixed(1)}`, min: new Vec3(x - POST_WIDE / 2, 0, z0), max: new Vec3(x + POST_WIDE / 2, high, z1) });
+      const wall = sz * hz,
+        z0 = Math.min(wall, wall - sz * POST_OUT),
+        z1 = Math.max(wall, wall - sz * POST_OUT);
+      posts.push({
+        name: `the post at ${x.toFixed(1)}, ${wall.toFixed(1)}`,
+        min: new Vec3(x - POST_WIDE / 2, 0, z0),
+        max: new Vec3(x + POST_WIDE / 2, high, z1),
+      });
     }
   }
   for (const sx of [-1, 1]) {
     for (const z of along(hz * 2)) {
-      const wall = sx * hx, x0 = Math.min(wall, wall - sx * POST_OUT), x1 = Math.max(wall, wall - sx * POST_OUT);
-      posts.push({ name: `the post at ${wall.toFixed(1)}, ${z.toFixed(1)}`, min: new Vec3(x0, 0, z - POST_WIDE / 2), max: new Vec3(x1, high, z + POST_WIDE / 2) });
+      const wall = sx * hx,
+        x0 = Math.min(wall, wall - sx * POST_OUT),
+        x1 = Math.max(wall, wall - sx * POST_OUT);
+      posts.push({
+        name: `the post at ${wall.toFixed(1)}, ${z.toFixed(1)}`,
+        min: new Vec3(x0, 0, z - POST_WIDE / 2),
+        max: new Vec3(x1, high, z + POST_WIDE / 2),
+      });
     }
   }
   return posts;
@@ -164,7 +190,8 @@ export class FurnitureWatch {
    *  run after the turn back, the walks' minute held no sweep, and they failed on it) */
   sweepAsked = true;
 
-  /** what's been read forgotten, to read a stretch of his day alone (each of `lab tavern --parts broomback`'s rounds) */
+  /** what's been read forgotten, to read a stretch of his day alone (each
+   * of `lab tavern --parts broomback`'s rounds) */
   forget(): void {
     for (const worst of [this.stoolRoom, this.into, this.barrelRoom, this.postRoom, this.inCask]) {
       worst.value = -Infinity;
@@ -197,8 +224,17 @@ export class FurnitureWatch {
       room.worldToLocal(keeper.joints[part.joint].getWorldPosition(this.at));
       for (const stool of stools) {
         const room_ = this.stoolOutside(this.at, stool) - part.r;
-        this.into.see(-room_, () => `his ${part.joint} ${cm(-room_)} into the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`);
-        if (sweeping) this.stoolRoom.see(-room_, () => `his ${part.joint} ${cm(room_)} from the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`);
+        this.into.see(
+          -room_,
+          () =>
+            `his ${part.joint} ${cm(-room_)} into the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`
+        );
+        if (sweeping)
+          this.stoolRoom.see(
+            -room_,
+            () =>
+              `his ${part.joint} ${cm(room_)} from the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`
+          );
       }
       for (const barrel of barrels) {
         const out = outsideBarrel(this.local.copy(this.at).applyMatrix4(barrel.toLocal)) - part.r;
@@ -232,8 +268,15 @@ export class FurnitureWatch {
     const size = box.getSize(new Vec3()), r = Math.max(size.x, size.z) / 2;
     for (const stool of stools) {
       const out = this.stoolOutside(middle, stool) - r;
-      this.into.see(-out, () => `his broom's head ${cm(-out)} into the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`);
-      this.stoolRoom.see(-out, () => `his broom's head ${cm(out)} from the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`);
+      this.into.see(
+        -out,
+        () =>
+          `his broom's head ${cm(-out)} into the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`
+      );
+      this.stoolRoom.see(
+        -out,
+        () => `his broom's head ${cm(out)} from the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`
+      );
     }
   }
 
@@ -251,7 +294,8 @@ export class FurnitureWatch {
       for (const [x, z] of [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.max.x, b.max.z], [b.min.x, b.max.z], [0, 0]]) {
         points.push(['the towel', room.worldToLocal(pad.localToWorld(new Vec3(x, b.max.y, z)))]);
       }
-    } else if (keeper.rag.visible) points.push(['the towel\'s bunch', room.worldToLocal(keeper.rag.getWorldPosition(new Vec3()))]);
+    } else if (keeper.rag.visible)
+      points.push(["the towel's bunch", room.worldToLocal(keeper.rag.getWorldPosition(new Vec3()))]);
     for (const [what, p] of points) {
       // (its drum lies along the room's x: its own frame's y)
       const inDrum = -outsideCylinder(this.local.set(p.z - KEEPER_CASK.z, p.x - KEEPER_CASK.x, p.y - KEEPER_CASK.y));
@@ -266,26 +310,36 @@ export class FurnitureWatch {
   problems(): string[] {
     const out: string[] = [];
     if (!this.found?.barrels.length || !this.found.stools.length) {
-      out.push(`furniture: the furniture wasn't found to read him against (${this.found?.barrels.length ?? 0} barrels, ${this.found?.stools.length ?? 0} stools)`);
+      out.push(
+        `furniture: the furniture wasn't found to read him against (${this.found?.barrels.length ?? 0} barrels, ` +
+        `${this.found?.stools.length ?? 0} stools)`
+      );
     }
     if (this.sweepAsked && !this.sweepFrames) out.push('furniture: he was never read sweeping by the stools');
     if (this.asked && !this.shelfFrames) out.push('furniture: he was never read at the plates\' shelf');
     if (this.asked && !this.caskFrames) out.push('furniture: he was never read wiping the bar by the cask');
     if (this.into.value > INTO_MOST) out.push(`furniture: he went into a barrel or a stool: ${this.into.at}`);
-    if (-this.stoolRoom.value < STOOL_CLEAR_LEAST) out.push(`furniture: sweeping, he or his broom came near a stool: ${this.stoolRoom.at}`);
-    if (-this.barrelRoom.value < BARREL_CLEAR_LEAST) out.push(`furniture: at the plates' shelf he stood near a barrel: ${this.barrelRoom.at}`);
-    if (-this.postRoom.value < POST_CLEAR_LEAST) out.push(`furniture: at the plates' shelf he stood by a post: ${this.postRoom.at}`);
-    if (this.inCask.value > CASK_INTO_MOST) out.push(`furniture: wiping the bar, his hand or towel went into the cask: ${this.inCask.at}`);
+    if (-this.stoolRoom.value < STOOL_CLEAR_LEAST)
+      out.push(`furniture: sweeping, he or his broom came near a stool: ${this.stoolRoom.at}`);
+    if (-this.barrelRoom.value < BARREL_CLEAR_LEAST)
+      out.push(`furniture: at the plates' shelf he stood near a barrel: ${this.barrelRoom.at}`);
+    if (-this.postRoom.value < POST_CLEAR_LEAST)
+      out.push(`furniture: at the plates' shelf he stood by a post: ${this.postRoom.at}`);
+    if (this.inCask.value > CASK_INTO_MOST)
+      out.push(`furniture: wiping the bar, his hand or towel went into the cask: ${this.inCask.at}`);
     return out;
   }
 
   said(): string {
     const least = (w: Worst) => (w.value === -Infinity ? '-' : `${cm(-w.value)} (${w.at})`);
     const most = (w: Worst) => (w.value === -Infinity ? '-' : `${cm(w.value)} (${w.at})`);
-    return `furniture: sweeping (${this.sweepFrames} frames) the least room to a stool ${least(this.stoolRoom)}; at the `
-      + `plates' shelf (${this.shelfFrames} frames) to a barrel ${least(this.barrelRoom)}, to a post `
-      + `${least(this.postRoom)}; wiping the bar (${this.caskFrames} frames) into the cask at most ${most(this.inCask)}; `
-      + `into a barrel or a stool at most ${most(this.into)}`;
+    return (
+      `furniture: sweeping (${this.sweepFrames} frames) the least room to a stool ${least(this.stoolRoom)}; at the ` +
+      `plates' shelf (${this.shelfFrames} frames) to a barrel ${least(this.barrelRoom)}, to a post ` +
+      `${least(this.postRoom)}; wiping the bar (${this.caskFrames} frames) into the cask at most ` +
+      `${most(this.inCask)}; ` +
+      `into a barrel or a stool at most ${most(this.into)}`
+    );
   }
 }
 

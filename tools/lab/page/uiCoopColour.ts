@@ -10,7 +10,10 @@ import type { Found } from './uiKit';
 /** what the canary's palette in the column is found as, and what it plants */
 export const COLOUR_DROP_CANARY = { name: 'the colour dropdown', what: 'colour palette laid in the column' };
 /** what the canary's dropdown left open by a pick is found as, and what it plants */
-export const PICKED_CANARY = { name: 'a picked colour left the dropdown open', what: 'dropdown folded after the pick\'s render' };
+export const PICKED_CANARY = {
+  name: 'a picked colour left the dropdown open',
+  what: "dropdown folded after the pick's render",
+};
 /** the frames a press takes to be drawn */
 const DRAWN_FRAMES = 3;
 /** how far a box may move or stand past another's edge and still count as still or inside (px) */
@@ -87,14 +90,17 @@ async function foldSwitch(): Promise<{ first: boolean } | null> {
 async function foldsAsPicked(lab: Lab): Promise<Found> {
   const list = document.querySelector('#coop details.colour-drop .cc-drop-list');
   const swatch = document.querySelector<HTMLElement>('#coop details.colour-drop .cc-swatch:not(.on)');
-  if (!list || !swatch) return { lines: [], problems: [`coopColourDrop: no colour to pick in ${COLOUR_DROP_CANARY.name}`] };
+  if (!list || !swatch)
+    return { lines: [], problems: [`coopColourDrop: no colour to pick in ${COLOUR_DROP_CANARY.name}`] };
   const palette = boxOf(list);
   await lab.clickOn(swatch);
   await lab.step(DRAWN_FRAMES);
   const open = !!document.querySelector<HTMLDetailsElement>('#coop details.colour-drop')?.open;
   const under = elementUnder(palette.left + palette.width / 2, palette.top + palette.height / 2);
   const drawn = !!under?.closest('.cc-drop-list');
-  const lines = [`  a colour picked: the dropdown ${open ? 'open' : 'folded'}, its palette ${drawn ? 'drawn' : 'gone'}`];
+  const lines = [
+    `  a colour picked: the dropdown ${open ? 'open' : 'folded'}, its palette ${drawn ? 'drawn' : 'gone'}`,
+  ];
   const problems = open || drawn ? [`coopColourDrop: ${PICKED_CANARY.name}`] : [];
   return { lines, problems };
 }

@@ -25,6 +25,7 @@ import { bindKnown, holdFor, pressing, skillNamed, type BoundSkill } from './cas
 import { FACING, SPOT } from './death';
 import { duckedDeathOf } from './duckedDeath';
 
+/** Attack setup for testing enemy shooters’ evasions. */
 export interface EvadeOptions {
   fixture: Fixture;
   /** the attacks: their keys, behaviours or names (the hero's that a foe evades, by default) */
@@ -317,7 +318,8 @@ async function measureAttack(lab: Lab, options: EvadeOptions, wanted: string): P
     // the shot graze past it)
     const fixture: Fixture = { at: SPOT, facing: (FACING * Math.PI) / 180, view: 'third', ...options.fixture };
     // (a skill that needs only something in a hand is cast as the boot dressed him)
-    fixture.gear = def.needs === 'armed' || def.needs === 'weapon' ? undefined : def.needs === 'fist' ? 'bare' : def.needs;
+    fixture.gear =
+      def.needs === 'armed' || def.needs === 'weapon' ? undefined : def.needs === 'fist' ? 'bare' : def.needs;
     if (def.holds) fixture.gear = def.holds === 'crossbow' ? 'crossbow' : 'twoHanded';
     await lab.setup(fixture);
     bindKnown(wanted);

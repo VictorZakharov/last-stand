@@ -19,7 +19,8 @@ export async function tavernTouch(lab: Lab, tv: TavernKeeper, canary: boolean,
     await lab.tap(middleOf(leave));
     await lab.step(20);
   }
-  if (talkOpen()) return { text: 'touch: talk still open', problems: ['touch: could not close the talk before pickup'] };
+  if (talkOpen())
+    return { text: 'touch: talk still open', problems: ['touch: could not close the talk before pickup'] };
   const room = builtRoom('tavern');
   room.serveAle?.(G.player);
   for (let frame = 0; frame < 900 && waitingMug(tv) < 0; frame++) await lab.step(1);
@@ -38,7 +39,9 @@ export async function tavernTouch(lab: Lab, tv: TavernKeeper, canary: boolean,
     const at = mugOnPage(tv, id);
     const hit = document.elementFromPoint(at.x, at.y);
     if (hit !== G.renderer.domElement) {
-      problems.push(`touch: mug ${id} at ${at.x},${at.y} did not hit the canvas (${hit?.tagName ?? 'off screen'} ${hit?.id ?? ''})`);
+      problems.push(
+        `touch: mug ${id} at ${at.x},${at.y} did not hit the canvas (${hit?.tagName ?? 'off screen'} ${hit?.id ?? ''})`
+      );
       return null;
     }
     await lab.tap(at);

@@ -25,8 +25,14 @@ export default {
     },
     lantern: { kind: 'switch', help: 'check the worn Mage Lantern flame and save 60 frames at 15 fps (--class mage)' },
     orb: { kind: 'switch', help: 'check a turn of the worn Mage Orb and save 60 frames at 15 fps (--class mage)' },
-    regalia: { kind: 'switch', help: 'show all seven Mage outfit tiers without rarity glow, front and back (--class mage)' },
-    wardrobe: { kind: 'switch', help: 'show equipment bases or all seven Ranger tiers without glow, with finger and chest close-ups' },
+    regalia: {
+      kind: 'switch',
+      help: 'show all seven Mage outfit tiers without rarity glow, front and back (--class mage)',
+    },
+    wardrobe: {
+      kind: 'switch',
+      help: 'show equipment bases or all seven Ranger tiers without glow, with finger and chest close-ups',
+    },
     headwear: { kind: 'switch', help: 'show the bare head and every head item on each preset' },
     switches: { kind: 'switch', help: 'time a first and second round through the Look page buttons' },
     canary: {
@@ -37,7 +43,18 @@ export default {
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('herolooks', { classes: options.classes, brims: Boolean(options.brims), orb: Boolean(options.orb), lantern: Boolean(options.lantern), regalia: Boolean(options.regalia), jewelry: Boolean(options.jewelry), wardrobe: Boolean(options.wardrobe), headwear: Boolean(options.headwear), switches: Boolean(options.switches), canary: Boolean(options.canary) });
+    return side.command('herolooks', {
+      classes: options.classes,
+      brims: Boolean(options.brims),
+      orb: Boolean(options.orb),
+      lantern: Boolean(options.lantern),
+      regalia: Boolean(options.regalia),
+      jewelry: Boolean(options.jewelry),
+      wardrobe: Boolean(options.wardrobe),
+      headwear: Boolean(options.headwear),
+      switches: Boolean(options.switches),
+      canary: Boolean(options.canary),
+    });
   },
   finish(results, options, session) {
     if (options.orb || options.lantern) {

@@ -160,7 +160,10 @@ async function invited(game, found, server) {
   const code = /join (\S+)/.exec(state.command)?.[1] ?? '';
   found.say(`invited: the panel shows "${state.command.replace(code, '<code>')}"`);
   found.expect(/^[\w-]{32}$/.test(code), `the code shown isn't 24 random bytes: "${code}"`);
-  found.expect(state.command.includes(`--server ${server}`), 'the command doesn\'t name the relay the page was pointed at');
+  found.expect(
+    state.command.includes(`--server ${server}`),
+    "the command doesn't name the relay the page was pointed at"
+  );
   return code;
 }
 
@@ -172,8 +175,10 @@ async function heldAtTheQuestion(game, found, server, code, dir) {
   found.expect(!asked.badge, 'the badge is up before the player answered');
   await game.picture(dir, '1-asked');
   // (a step before the answer: sent past the link's own guard, as a hostile agent would)
-  link.sendRaw({ d: { id: 9001, step: 'eval', code: '(window.__invite = [...(window.__invite ?? []), "early"]).length' } });
-  await new Promise((resolve) => setTimeout(resolve, EARLY_MS));
+  link.sendRaw({
+    d: { id: 9001, step: 'eval', code: '(window.__invite = [...(window.__invite ?? []), "early"]).length' },
+  });
+  await new Promise(resolve => setTimeout(resolve, EARLY_MS));
   await game.step(FRAMES_A_READ);
   const early = (await game.state()).marks.includes('early');
   found.say(`a step sent before the answer: ${early ? 'RAN' : 'not run'}`);
@@ -200,10 +205,15 @@ async function stepsAnswered(game, found, link, dir) {
   const before = await game.state();
   const seen = await game.whileStepping(link.step('look'));
   const controls = seen.settings?.panel ?? [];
-  found.say(`look: a ${seen.hero?.class} in ${seen.biome} (${seen.mode}), the ${seen.camera?.view} view, `
-    + `${controls.length} controls, ${seen.frame?.parts?.length ?? 0} parts of the frame, the crosshair on `
-    + `${seen.crosshair ? 'something' : 'nothing'}`);
-  found.expect(seen.hero?.class === before.heroClass, `look says the hero is a ${seen.hero?.class}, the page a ${before.heroClass}`);
+  found.say(
+    `look: a ${seen.hero?.class} in ${seen.biome} (${seen.mode}), the ${seen.camera?.view} view, ` +
+      `${controls.length} controls, ${seen.frame?.parts?.length ?? 0} parts of the frame, the crosshair on ` +
+      `${seen.crosshair ? 'something' : 'nothing'}`
+  );
+  found.expect(
+    seen.hero?.class === before.heroClass,
+    `look says the hero is a ${seen.hero?.class}, the page a ${before.heroClass}`
+  );
   found.expect(Array.isArray(seen.camera?.at) && seen.camera.at.length === 3, 'look gives no camera');
   found.expect('crosshair' in seen, 'look says nothing of the crosshair');
   found.expect(controls.some((c) => c.name === 'god') && controls.some((c) => c.name.startsWith('part:')),
@@ -237,10 +247,21 @@ async function stepsAnswered(game, found, link, dir) {
   const placed = await game.whileStepping(link.step('picture', { side: SIDE, camera, format: 'png' }), true);
   for (const [name, shot] of [['2-view', view], ['3-placed', placed]]) {
     const stats = await callPage(game.page, 'invite', 'invitePictureStats', { type: shot.type, data: shot.data });
-    writeFileSync(join(dir, `${name}.${shot.type === 'image/png' ? 'png' : 'jpg'}`), Buffer.from(shot.data, 'base64'));
-    found.say(`picture (${shot.view}): ${stats.width}x${stats.height} ${shot.type}, its brightness ranging ${stats.range}`);
-    found.expect(Math.max(stats.width, stats.height) === SIDE, `the ${shot.view} picture is ${stats.width}x${stats.height}`);
-    found.expect(stats.range >= RANGE_LEAST, `the ${shot.view} picture is blank (its brightness ranges ${stats.range})`);
+    writeFileSync(
+      join(dir, `${name}.${shot.type === 'image/png' ? 'png' : 'jpg'}`),
+      Buffer.from(shot.data, 'base64')
+    );
+    found.say(
+      `picture (${shot.view}): ${stats.width}x${stats.height} ${shot.type}, its brightness ranging ${stats.range}`
+    );
+    found.expect(
+      Math.max(stats.width, stats.height) === SIDE,
+      `the ${shot.view} picture is ${stats.width}x${stats.height}`
+    );
+    found.expect(
+      stats.range >= RANGE_LEAST,
+      `the ${shot.view} picture is blank (its brightness ranges ${stats.range})`
+    );
   }
   found.expect(view.data !== placed.data, 'the placed camera\'s picture is the player\'s view');
   await game.step(FRAMES_A_READ);
@@ -303,7 +324,12 @@ export async function runInvite(side, { canary = false } = {}) {
   const relayLog = [];
   const log = (...words) => relayLog.push(`${new Date().toISOString()} ${words.join(' ')}`);
   const relay = await startRelay({
-    port: 0, origins: origin, agentOrigins: origin, grace: GRACE_MS, faults: canary ? { agentReuse: true, agentUngated: true } : {}, log,
+    port: 0,
+    origins: origin,
+    agentOrigins: origin,
+    grace: GRACE_MS,
+    faults: canary ? { agentReuse: true, agentUngated: true } : {},
+    log,
   });
   const server = `ws://127.0.0.1:${relay.address().port}`;
   const screen = await side.page.evaluate(() => `${innerWidth}x${innerHeight}`);
@@ -318,9 +344,14 @@ export async function runInvite(side, { canary = false } = {}) {
     await game.press('accept');
     await game.whileStepping(link.accepted);
     const inside = await game.state();
-    found.say(`let in: the badge ${inside.badge ? 'up' : 'NOT up'}, the question ${inside.asked ? 'still up' : 'gone'}`);
-    found.expect(inside.badge && !inside.asked,'let in, the badge isn\'t up or the question still is');
-    found.expect(!(await game.state()).marks.includes('early'), 'the step sent before the answer ran once the agent was let in');
+    found.say(
+      `let in: the badge ${inside.badge ? 'up' : 'NOT up'}, the question ${inside.asked ? 'still up' : 'gone'}`
+    );
+    found.expect(inside.badge && !inside.asked, "let in, the badge isn't up or the question still is");
+    found.expect(
+      !(await game.state()).marks.includes('early'),
+      'the step sent before the answer ran once the agent was let in'
+    );
     await stepsAnswered(game, found, link, dir);
     await picturedBesideTheFrame(game, found, link);
     await madeInTheScene(game, found, link, dir);

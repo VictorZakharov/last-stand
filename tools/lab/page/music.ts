@@ -30,6 +30,7 @@ declare global {
   }
 }
 
+/** Scenes in which to check music playback. */
 export interface MusicOptions {
   biomes: BiomeId[];
   /** play a round again with faults planted that the judge must catch */
@@ -44,7 +45,8 @@ const EXPECTED: Record<BiomeId, { lobby: TrackId; battle: TrackId }> = {
 const SHOP_TRACK: TrackId = 'merchants-cozy-satchel';
 
 /** the hour the village is held at for each biome's round: its lobby's music is the hour's (`biomeOfHour` in
- *  data/village.ts, the Thornwood's by day and the crypt's at dusk and by night), and the lab's own hour left the forest's
+ *  data/village.ts, the Thornwood's by day and the crypt's at dusk and by
+ * night), and the lab's own hour left the forest's
  *  lobby playing the crypt's track */
 const HOUR_OF: Record<BiomeId, number> = { forest: 12, crypt: 0 };
 

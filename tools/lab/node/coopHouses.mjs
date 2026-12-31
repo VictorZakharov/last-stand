@@ -25,7 +25,9 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
   const [host, guest] = pair.pages;
   const guests = pair.pages.slice(1);
   const guestTag = tags[1];
-  const picture = async (name) => { if (pictures) lines.push(`pictured ${(await pair.picture(`houses-${name}`)).join(', ')}`); };
+  const picture = async name => {
+    if (pictures) lines.push(`pictured ${(await pair.picture(`houses-${name}`)).join(', ')}`);
+  };
   await callPage(host, 'coopFaceHouse', { id: HOUSE });
   await pair.run(HEARD_FRAMES);
   const before = await callPage(host, 'coopHouseSeen', { id: HOUSE });
@@ -47,7 +49,8 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
   await callPage(host, 'coopVillageMap', { on: true });
   await pair.run(MAP_FRAMES);
   const mapped = await callPage(host, 'coopHouseSeen', { id: HOUSE });
-  if (!mapped.map.includes(guestTag)) found.push(`the village's map names no one inside the ${HOUSE} ("${mapped.map}")`);
+  if (!mapped.map.includes(guestTag))
+    found.push(`the village's map names no one inside the ${HOUSE} ("${mapped.map}")`);
   lines.push(`the host's village map under the ${HOUSE}: "${mapped.map}"`);
   await picture('map');
   await callPage(host, 'coopVillageMap', { on: false });
@@ -93,11 +96,15 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
     if (s.room !== HOUSE) spawnFound.push(`${tag} spawned outside ${HOUSE} (room=${s.room})`);
     if (!s.zoomHeld) spawnFound.push(`${tag}'s zoom was not locked inside ${HOUSE}`);
     if (s.partnersAway > 0 || s.partnersVisible < pair.pages.length - 1) {
-      spawnFound.push(`${tag} inside ${HOUSE} sees ${s.partnersVisible}/${pair.pages.length - 1} partners (${s.partnersAway} away)`);
+      spawnFound.push(
+        `${tag} inside ${HOUSE} sees ${s.partnersVisible}/${pair.pages.length - 1} partners (${s.partnersAway} away)`
+      );
     }
   });
   if (hostIn.partnersAway > 0 || hostIn.partnersVisible < guests.length) {
-    spawnFound.push(`host inside ${HOUSE} sees ${hostIn.partnersVisible}/${guests.length} guests (${hostIn.partnersAway} away)`);
+    spawnFound.push(
+      `host inside ${HOUSE} sees ${hostIn.partnersVisible}/${guests.length} guests (${hostIn.partnersAway} away)`
+    );
   }
   const allIn = [hostIn, ...guestsIn];
   for (let i = 0; i < allIn.length; i++) {
@@ -109,8 +116,11 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
       }
     }
   }
-  lines.push(`party created in ${HOUSE}: guests in ${guestsIn.map((s) => s.room ?? 'village').join(', ')}, `
-    + `host sees ${hostIn.partnersVisible}/${guests.length}, ${guestTag} sees ${guestsIn[0].partnersVisible}/${pair.pages.length - 1}`);
+  lines.push(
+    `party created in ${HOUSE}: guests in ${guestsIn.map(s => s.room ?? 'village').join(', ')}, ` +
+      `host sees ${hostIn.partnersVisible}/${guests.length}, ${guestTag} sees ${guestsIn[0].partnersVisible}/` +
+      `${pair.pages.length - 1}`
+  );
   await picture('party-in-house');
 
   // leaving the building back to the village must compile nothing (village loaded at boot)
@@ -124,7 +134,10 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
     if (left.lateCompiles !== compilesBefore) {
       spawnFound.push(`leaving ${HOUSE} compiled ${left.lateCompiles - compilesBefore} shader program(s)`);
     }
-    lines.push(`${guestTag} left ${HOUSE}: back in ${left.room ?? 'village'}, ${left.lateCompiles - compilesBefore} late compiles`);
+    lines.push(
+      `${guestTag} left ${HOUSE}: back in ${left.room ?? 'village'}, ${left.lateCompiles - compilesBefore}` +
+      ` late compiles`
+    );
   }
 
   // --- reverse: host outside in the village, guest joins from inside a building -> guest leaves building ---
@@ -146,7 +159,10 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
   if (guestOut.room !== null) problems.push(`houses: ${guestTag} stayed in ${guestOut.room} when joining host outside`);
   if (guestOut.zoomHeld) problems.push(`houses: ${guestTag}'s zoom stayed locked when joining host outside`);
   if (hostOut.partnersAway > 0 || guestOut.partnersAway > 0) {
-    problems.push(`houses: host/guest away after joining outside host (host away=${hostOut.partnersAway}, guest away=${guestOut.partnersAway})`);
+    problems.push(
+      `houses: host/guest away after joining outside host (host away=${hostOut.partnersAway}, guest away=` +
+      `${guestOut.partnersAway})`
+    );
   }
   lines.push(`party outside, ${guestTag} joined from ${HOUSE}: now in ${guestOut.room ?? 'village'}, `
     + `host sees ${hostOut.partnersVisible}, ${guestTag} sees ${guestOut.partnersVisible}`);
@@ -160,9 +176,12 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
   lines.push(`canary: the yard kept going in the ${HOUSE} ${caughtYard ? 'caught' : 'went unseen'}`);
   if (!caughtYard) problems.push('houses canary: the yard kept going in a house went unseen');
   problems.push(...missed);
-  const caughtMark = found.some((p) => p.includes('shows no marker'));
-  const caughtSpawn = spawnFound.some((p) => p.includes('spawned outside'));
-  lines.push(`canary: the marker taken away ${caughtMark ? 'caught' : 'went unseen'}; guest outside ${HOUSE} ${caughtSpawn ? 'caught' : 'went unseen'}`);
+  const caughtMark = found.some(p => p.includes('shows no marker'));
+  const caughtSpawn = spawnFound.some(p => p.includes('spawned outside'));
+  lines.push(
+    `canary: the marker taken away ${caughtMark ? 'caught' : 'went unseen'}; guest outside ${HOUSE} ` +
+    `${caughtSpawn ? 'caught' : 'went unseen'}`
+  );
   if (!caughtMark) problems.push('houses: canary: the lost marker went unseen');
   if (!caughtSpawn) problems.push(`houses: canary: guest outside ${HOUSE} went unseen`);
   lines.push(`canary: partners in their own caves shown ${cave.length ? 'caught' : 'went unseen'}`);

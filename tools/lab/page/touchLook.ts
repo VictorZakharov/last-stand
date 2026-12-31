@@ -8,6 +8,7 @@ import { cameraYaw, viewMode } from '../../../src/core/renderer';
 import type { ViewMode } from '../../../src/core/renderer';
 import { input } from '../../../src/core/input';
 
+/** Close camera views for testing touch look. */
 export interface TouchLookOptions {
   fixture: Fixture;
   canary?: boolean;

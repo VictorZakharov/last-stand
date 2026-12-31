@@ -1,10 +1,12 @@
 // `lab coop --scenarios tavern`: the tavern's keeper and his mugs as two games share them (src/world/tavern.ts,
 // src/game/mugs.ts): the host's game runs the keeper and rules the mugs, a guest's asks of it and takes its word.
 // Both heroes go into the tavern and stand at the bar. The guest asks for ale: the host's keeper must serve it, the
-// mug wait on the bar until the guest takes it up by E and drinks it, and the host see him drink. Then both ask at once:
+// mug wait on the bar until the guest takes it up by E and drinks it, and
+// the host see him drink. Then both ask at once:
 // each must take up and drink a mug of his own, never the same one. Then a mug served to the guest is pressed for by
 // both, the host beside him: one alone has it, on both games (the host rules who took it first; any hero may take up
-// any mug, from Kenneth's round 3: "make it possible for another player to drink it too"). Every look both games' mugs must add up to their count, and once settled (the guest's drink done, and at the
+// any mug, from Kenneth's round 3: "make it possible for another player to drink it too"). Every look both
+// games' mugs must add up to their count, and once settled (the guest's drink done, and at the
 // end) agree mug for mug (between, the guest hears the host a ping late); in the end every mug must be back on the
 // back counter on both. `--canary`: the host stops telling its guest of the mugs, so the guest's
 // mug never reaches it, which must be found.
@@ -46,7 +48,9 @@ export async function tavernRecovery(pair, callPage, lines, { code, late, canary
   const from = (await ledger(host))[id];
   if (from?.place.at !== 'bar' || from.full <= 0.5) return ['tavern recovery: the host had no full mug on the bar'];
   await callPage(guest, 'coopTavernTake', { id });
-  if (!(await waitFor(async () => (await ledger(host))[id]?.place.at === 'hero' && (await guestSeen()).choosing, 240))) {
+  if (
+    !(await waitFor(async () => (await ledger(host))[id]?.place.at === 'hero' && (await guestSeen()).choosing, 240))
+  ) {
     return ['tavern recovery: the first guest did not hold the full mug'];
   }
   const before = await ledger(host);
@@ -118,8 +122,10 @@ async function putDownShared(pair, callPage, host, guest, seen, until, lines) {
     lines.push(`  as each game had it: host "${h.downSaid}" | guest "${g2.downSaid}"`);
   }
   lines.push(`put down by the guest: ${down < 0 ? 'NOT agreed' : 'agreed'} (host: ${at[0]} | guest: ${at[1]})`);
-  if (down < 0 || at[0] !== at[1]) found.push(`the guest put his mug down and the games disagreed where (host: ${at[0]} | guest: ${at[1]})`);
-  if (!at[0].startsWith('table')) found.push(`the guest put his mug down by the small table and it went to ${at[0]}`);
+  if (down < 0 || at[0] !== at[1])
+    found.push(`the guest put his mug down and the games disagreed where (host: ${at[0]} | guest: ${at[1]})`);
+  if (!at[0].startsWith('table'))
+    found.push(`the guest put his mug down by the small table and it went to ${at[0]}`);
   // (anyone's to take again: the host, come round the table to it, takes it up)
   await callPage(host, 'coopTavernStandAt', BY_TABLE.host);
   await pair.run(STEP);
@@ -180,12 +186,16 @@ export async function aleBesidePartner(pair, callPage, lines, { canary, pictures
       await pair.run(STEP);
     }
   }
-  lines.push(`beside his partner: E on the mug ${held ? 'took it' : 'took no mug'}${card ? ', his partner card up' : ''}`);
+  lines.push(
+    `beside his partner: E on the mug ${held ? 'took it' : 'took no mug'}${card ? ', his partner card up' : ''}`
+  );
   if (canary) {
     lines.push(`canary: E taken by an open Inspect card ${held ? 'went unseen' : 'caught'}`);
     return held ? ['tavern: canary: E taken by Inspect went unseen'] : [];
   }
-  return held ? [] : ['tavern: the guest beside his partner pressed E on his mug and took none (Inspect took the press)'];
+  return held
+    ? []
+    : ['tavern: the guest beside his partner pressed E on his mug and took none (Inspect took the press)'];
 }
 
 /**
@@ -194,7 +204,9 @@ export async function aleBesidePartner(pair, callPage, lines, { canary, pictures
 export async function drinkTogether(pair, callPage, lines, { canary = false, pictures = false }) {
   const problems = [];
   const [host, guest] = pair.pages;
-  const picture = async (name) => { if (pictures) lines.push(`pictured ${(await pair.picture(`tavern-${name}`)).join(', ')}`); };
+  const picture = async name => {
+    if (pictures) lines.push(`pictured ${(await pair.picture(`tavern-${name}`)).join(', ')}`);
+  };
   const seen = async () => [await callPage(host, 'coopTavernSeen'), await callPage(guest, 'coopTavernSeen')];
   /** frames run until `done(host, guest)` or `most` frames, each look's ledgers compared; the frames it took, or -1 */
   let disagreed = '', badSum = '';
@@ -236,9 +248,24 @@ export async function drinkTogether(pair, callPage, lines, { canary = false, pic
   await callPage(guest, 'coopTavernAsk', { brew: 'cider' });
   let hostSaw = false;
   const took = await takeAndDrink(guest, 'guest');
-  const poured = took >= 0 ? [await callPage(host, 'coopTavernBeer', { id: took }), await callPage(guest, 'coopTavernBeer', { id: took })] : null;
-  const served = took >= 0 ? await until((h, g) => { hostSaw ||= h.partnerDrinking; return g.drinking >= 0 && hostSaw; }, SERVED_IN) : -1;
-  lines.push(`the guest asked: ${served < 0 ? 'never served' : `drinking ${(served / 60).toFixed(1)} s after, seen drinking on the host's game`}`);
+  const poured =
+    took >= 0
+      ? [
+          await callPage(host, 'coopTavernBeer', { id: took }),
+          await callPage(guest, 'coopTavernBeer', { id: took }),
+        ]
+      : null;
+  const served =
+    took >= 0
+      ? await until((h, g) => {
+          hostSaw ||= h.partnerDrinking;
+          return g.drinking >= 0 && hostSaw;
+        }, SERVED_IN)
+      : -1;
+  lines.push(
+    `the guest asked: ` +
+    `${served < 0 ? 'never served' : `drinking ${(served / 60).toFixed(1)} s after, seen drinking on the host's game`}`
+  );
   const found = [];
   if (served < 0) found.push('the guest asked for ale, and never drank (or the host never saw him drink)');
   await picture('guest-drinking');
@@ -247,9 +274,14 @@ export async function drinkTogether(pair, callPage, lines, { canary = false, pic
   if (served >= 0) {
     await until((_, g) => g.drinking < 0, 600);
     await agree('after the guest drank');
-    const mine = await callPage(guest, 'coopTavernBeer', { id: took }), hosts = await callPage(host, 'coopTavernBeer', { id: took });
-    lines.push(`the guest's cider: host's mug ${poured[0].poured}, guest's mug ${poured[1].poured}; drunk by the guest ${mine.drunk}, by the host ${hosts.drunk}`);
-    if (poured.some((p) => p.poured !== 'cider') || mine.drunk !== 'cider') found.push('the guest asked for cider and did not get it');
+    const mine = await callPage(guest, 'coopTavernBeer', { id: took }),
+      hosts = await callPage(host, 'coopTavernBeer', { id: took });
+    lines.push(
+      `the guest's cider: host's mug ${poured[0].poured}, guest's mug ${poured[1].poured}; drunk by the guest ` +
+      `${mine.drunk}, by the host ${hosts.drunk}`
+    );
+    if (poured.some(p => p.poured !== 'cider') || mine.drunk !== 'cider')
+      found.push('the guest asked for cider and did not get it');
     if (hosts.drunk !== 'none') found.push('the guest drank, and the host has a beer waiting');
     await callPage(host, 'coopTavernAsk');
     await callPage(guest, 'coopTavernAsk');
@@ -262,11 +294,16 @@ export async function drinkTogether(pair, callPage, lines, { canary = false, pic
       if (g.myMug >= 0) mugs.guest.add(g.myMug);
       return mugs.host.size > 0 && mugs.guest.size > 0 && h.drinking < 0 && g.drinking < 0;
     }, BOTH_IN);
-    const shared = [...mugs.host].filter((id) => mugs.guest.has(id));
-    lines.push(`both asked: the host drank mug ${[...mugs.host].join(',') || 'none'}, the guest mug ${[...mugs.guest].join(',') || 'none'}${both < 0 ? ' (not both done)' : ''}`);
+    const shared = [...mugs.host].filter(id => mugs.guest.has(id));
+    lines.push(
+      `both asked: the host drank mug ${[...mugs.host].join(',') || 'none'}, the guest mug ` +
+      `${[...mugs.guest].join(',') || 'none'}${both < 0 ? ' (not both done)' : ''}`
+    );
     if (both < 0) {
       const [h, g] = await seen();
-      lines.push(`  then: host's mugs ${h.places}, keeper ${h.doing}; guest's ${g.places}, drinking ${g.drinking.toFixed(2)}`);
+      lines.push(
+        `  then: host's mugs ${h.places}, keeper ${h.doing}; guest's ${g.places}, drinking ${g.drinking.toFixed(2)}`
+      );
       found.push('both asked at once, and not both drank');
     }
     if (shared.length) found.push(`both heroes drank mug ${shared.join(', ')}`);
@@ -276,7 +313,10 @@ export async function drinkTogether(pair, callPage, lines, { canary = false, pic
       const [h, g] = await seen();
       lines.push(`  then: host's mugs ${h.places}, keeper ${h.doing}; guest's ${g.places}`);
     }
-    lines.push(`cleared: ${cleared < 0 ? 'not every mug back' : `every mug back on the shelf on both in ${(cleared / 60).toFixed(1)} s`}`);
+    lines.push(
+      `cleared: ` +
+      `${cleared < 0 ? 'not every mug back' : `every mug back on the shelf on both in ${(cleared / 60).toFixed(1)} s`}`
+    );
     if (cleared < 0) found.push('not every mug came back to the shelf on both games');
     await agree('at the end');
     // --- one mug, two takers: the host stood by the guest, both press E on the guest's mug; one alone has it ---
@@ -290,11 +330,17 @@ export async function drinkTogether(pair, callPage, lines, { canary = false, pic
       const [h2, g2] = await seen();
       const holders = [h2.myMug === g.waiting ? 'host' : '', g2.myMug === g.waiting ? 'guest' : ''].filter(Boolean);
       lines.push(`one mug, two takers: mug ${g.waiting} taken by ${holders.join(' and ') || 'no one'}`);
-      if (holders.length !== 1) found.push(`both heroes pressed for mug ${g.waiting}: ${holders.length ? 'both had it' : 'no one had it'}`);
-      for (const [page, sawIt] of [[host, h2], [guest, g2]]) if (sawIt.choosing) await callPage(page, 'coopTavernDrink');
+      if (holders.length !== 1)
+        found.push(`both heroes pressed for mug ${g.waiting}: ${holders.length ? 'both had it' : 'no one had it'}`);
+      for (const [page, sawIt] of [
+        [host, h2],
+        [guest, g2],
+      ])
+        if (sawIt.choosing) await callPage(page, 'coopTavernDrink');
       await until((h, g) => h.drinking < 0 && g.drinking < 0, 600);
     } else found.push('the mug for the race never waited within both heroes\' reach');
-    // --- carried and lost at the door (Kenneth's round 4): the guest takes one up, the host sees him hold it; he leaves
+    // --- carried and lost at the door (Kenneth's round 4): the guest
+    // takes one up, the host sees him hold it; he leaves
     // the tavern with it, and both games have it back on the bar, every mug counted ---
     await callPage(guest, 'coopTavernAsk');
     if (await until((h, g) => g.waiting >= 0, SERVED_IN) >= 0) {
@@ -303,14 +349,23 @@ export async function drinkTogether(pair, callPage, lines, { canary = false, pic
       lines.push(`carried: the host ${held < 0 ? 'NEVER saw' : 'saw'} the guest holding his mug`);
       if (held < 0) found.push('the host never saw the guest holding his mug');
       await callPage(guest, 'coopTavernLeave');
-      const back = await until((h, g) => !g.choosing && !h.partnerHolding && h.places === g.places && h.sum === h.count, 300);
+      const back = await until(
+        (h, g) => !g.choosing && !h.partnerHolding && h.places === g.places && h.sum === h.count,
+        300
+      );
       const [h, g] = await seen();
-      lines.push(`left with it: ${back < 0 ? `NOT agreed (host ${h.places} | guest ${g.places})` : 'the mug back off his hand on both games, every mug counted'}`);
-      if (back < 0) found.push('the guest left the tavern with a mug, and the games didn\'t agree it was put back');
-    } else found.push('the guest\'s mug to carry never waited');
-    found.push(...await putDownShared(pair, callPage, host, guest, seen, until, lines));
+      lines.push(
+        `left with it: ${back < 0 ? `NOT agreed (host ${h.places} | guest ${g.places})` : 'the mug back off his ' +
+          'hand on both games, every mug counted'}`
+      );
+      if (back < 0) found.push("the guest left the tavern with a mug, and the games didn't agree it was put back");
+    } else found.push("the guest's mug to carry never waited");
+    found.push(...(await putDownShared(pair, callPage, host, guest, seen, until, lines)));
   }
-  lines.push(`the ledgers: ${disagreed ? `disagreed (${disagreed})` : 'agreed once settled'}, ${badSum ? `didn't add up (${badSum})` : 'added up at every look'}`);
+  lines.push(
+    `the ledgers: ${disagreed ? `disagreed (${disagreed})` : 'agreed once settled'}, ` +
+    `${badSum ? `didn't add up (${badSum})` : 'added up at every look'}`
+  );
   if (disagreed) found.push(`the two games' mugs disagreed: ${disagreed}`);
   if (badSum) found.push(`the mugs didn't add up: ${badSum}`);
   if (!canary) return [...problems, ...found.map((p) => `tavern: ${p}`)];

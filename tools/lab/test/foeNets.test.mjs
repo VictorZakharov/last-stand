@@ -1,5 +1,6 @@
 // The foe studio's holes and the kit's sealed hollows, each on a ball whose faults are planted: a triangle left out, a
-// side cut by the box, another ball within it. And what makes a sculpt quick, held to what it is whole: the parts near a
+// side cut by the box, another ball within it. And what makes a sculpt
+// quick, held to what it is whole: the parts near a
 // place alone, and the surface followed from block to block of the grid.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

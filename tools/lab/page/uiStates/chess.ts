@@ -19,7 +19,11 @@ import type { Steps } from '../uiKit';
 
 /** the chess panel, a game on: its views and its row's buttons, each side's bar and the moves' frame */
 const CHESS: ScreenShown = {
-  named: 'the chess panel', root: '#chess', box: '#chess .ch-box', controls: '#chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view, #chess .btn', least: 5,
+  named: 'the chess panel',
+  root: '#chess',
+  box: '#chess .ch-box',
+  controls: '#chess .ch-eye, #chess .ch-min, #chess .ch-x, #chess .ch-view, #chess .btn',
+  least: 5,
   also: ['#chess .ch-them', '#chess .ch-moves', '#chess .ch-us'],
 };
 /** the moves made in the game shown, each from and to: 1. e4 e5 2. Bc4 Nc6 3. Bxf7+ */

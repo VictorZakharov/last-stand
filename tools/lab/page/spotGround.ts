@@ -70,7 +70,8 @@ export function plantUnderStack(): Mesh {
   return slab;
 }
 
-/** Each stack's floor read: `room` the room's meshes as chunks for rays (`rayChunks`), the stacks' ledgers among them. */
+/** Each stack's floor read: `room` the room's meshes as chunks for rays
+ * (`rayChunks`), the stacks' ledgers among them. */
 export function underStacks(room: Mesh[]): UnderStack[] {
   const stacks = stacksNode();
   if (!stacks) throw new Error('spotview: the ledger stacks are not in the scene');

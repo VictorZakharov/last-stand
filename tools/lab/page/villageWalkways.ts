@@ -11,6 +11,7 @@ import type { LightsChecked } from './villageLights';
 /** the least walkway between two things built (m, wall to wall: four men abreast), and between one and the
  *  palisade's logs */
 export const WALKWAY = 3;
+/** Clearance reserved beside fences along village walkways. */
 export const FENCE_ROOM = 2.5;
 
 /** a point of the plan (m: x, z) */
@@ -129,7 +130,11 @@ export function narrowGaps(built: readonly Built[], fence: readonly Point[]): Ga
       }
       gaps.push({ between: `${built[i].name} and ${built[j].name}`, wide, least: WALKWAY });
     }
-    gaps.push({ between: `${built[i].name} and the palisade`, wide: gapToFence(built[i].outline, fence), least: FENCE_ROOM });
+    gaps.push({
+      between: `${built[i].name} and the palisade`,
+      wide: gapToFence(built[i].outline, fence),
+      least: FENCE_ROOM,
+    });
   }
   return gaps.filter((gap) => gap.wide < gap.least * 2).sort((a, b) => a.wide / a.least - b.wide / b.least);
 }

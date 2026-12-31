@@ -49,7 +49,13 @@ async function mix(cues: Cue[], frames: number) {
   }
 }
 
-const boards = { tavern: 'bertram', merchant: 'odo', library: 'hollis', home: 'wisp', castleKeep: 'wisp' } as const satisfies Record<Venue, string>;
+const boards = {
+  tavern: 'bertram',
+  merchant: 'odo',
+  library: 'hollis',
+  home: 'wisp',
+  castleKeep: 'wisp',
+} as const satisfies Record<Venue, string>;
 type Options = { film: boolean; canary: boolean; venue?: Venue };
 /** how long a castle room may take to open, by the browser's clock (ms): it's built on the browser's time, and
  *  counted as 3000 frames it ran out on a lent PC busy with other jobs */
@@ -103,6 +109,7 @@ export async function sitWithOpponent(lab: Lab, room: Venue): Promise<void> {
     throw Error('Wrong match in ' + room);
 }
 
+/** Exercise the reaction controls at the selected board. */
 export async function reactionsAtBoard(lab: Lab, options: Options) {
   const venues = options.venue ? [options.venue] : Object.keys(boards) as Venue[];
   const lines: string[] = [], problems: string[] = [];
@@ -156,7 +163,10 @@ async function playAtBoard(lab: Lab, room: Venue, index: number, record: boolean
       const length = Math.ceil((emoteOf(id)!.lasts! + .55) * FPS);
       for (let frame = 0; frame < length; frame++) {
         if (record) frames.push(filmFrame(lab, aim, true));
-        await lab.step(60 / FPS, () => { tick++; return {}; });
+        await lab.step(60 / FPS, () => {
+          tick++;
+          return {};
+        });
         const lips = measure();
         if (lips.moved > .1 || lips.open > .05) moving++;
         gap = Math.max(gap, lips.open);

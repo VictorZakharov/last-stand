@@ -72,6 +72,7 @@ function browserOptions(worker, scale) {
  */
 export const scaleFor = (command, screen) => (command.ownScale ? screen?.ratio ?? 1 : 1);
 
+/** Manage the browser and game instances for one lab session. */
 export class LabSession {
   /**
    * Opens a session: the browser launched, nothing served or booted until a command needs it. A check's sessions run
@@ -107,7 +108,8 @@ export class LabSession {
     this.doing = null;
     /** given up by a check as hung (check.mjs `work`): what its task still ends with is said nowhere */
     this.abandoned = false;
-    /** the running command's pictures held on disk, for one that takes too many to keep (`lab ui`), let go as it ends */
+    /** the running command's pictures held on disk, for one that takes too
+     * many to keep (`lab ui`), let go as it ends */
     this.pictures = new PictureHold(join(OUT, 'tmp'));
   }
 

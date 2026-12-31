@@ -109,10 +109,14 @@ async function holdDoor(found: Found, lab: Lab, planted: readonly Design[]): Pro
     await frameAtPace(lab, holdStart, frame);
   }
   const holdMs = window.__labClock.realNow() - holdStart;
-  const built = before.filter((id) => unpacked(id));
-  const fromWorker = WORKER_BUILT.slice(sent).map(({ id, ms, kept }) => `${id} ${ms.toFixed(0)} ms${kept ? ' kept' : ''}`);
-  found.lines.push(`the door's hold of ${frames} frames built ${built.length} of ${planted.length} in ${holdMs.toFixed(0)} ms, ` +
-    `its longest frame ${longest.toFixed(1)} ms (at most ${HOLD_FRAME_MOST})`);
+  const built = before.filter(id => unpacked(id));
+  const fromWorker = WORKER_BUILT.slice(sent).map(
+    ({ id, ms, kept }) => `${id} ${ms.toFixed(0)} ms${kept ? ' kept' : ''}`
+  );
+  found.lines.push(
+    `the door's hold of ${frames} frames built ${built.length} of ${planted.length} in ${holdMs.toFixed(0)} ms, ` +
+      `its longest frame ${longest.toFixed(1)} ms (at most ${HOLD_FRAME_MOST})`
+  );
   found.lines.push(`the worker sent ${fromWorker.join(', ') || 'none'}`);
   if (longest > HOLD_FRAME_MOST) {
     found.problems.push(`A frame of the hold over its budget: ${longest.toFixed(1)} ms`);

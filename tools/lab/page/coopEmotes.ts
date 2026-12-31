@@ -18,6 +18,7 @@ export function coopEmoteStop(): void {
 /** The emote each partner's copy plays on this game ('' for none), and this hero's own. */
 export interface EmotesSeen { own: string; partners: string[] }
 
+/** Collect the emotes visible on this client. */
 export function coopEmotesSeen(): EmotesSeen {
   return {
     own: emotePlayingOf(G.player) ?? '',

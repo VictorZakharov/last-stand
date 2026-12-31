@@ -117,6 +117,7 @@ function isCrop(crop) {
   return shares && left < right && top < bottom;
 }
 
+/** Keep a game page open between interactive lab steps. */
 export class LiveSession {
   /** the server's session: its side of this tree serves the live page too */
   constructor(session) {

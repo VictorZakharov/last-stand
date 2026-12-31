@@ -6,7 +6,8 @@ const BUDGET_MS = 500, MEMORY_BYTES = 512_000;
 const ARENAS = ['crypt', 'forest'];
 
 /** The rooms to measure, 64 players in each: an arena each with one hero and 63 mob players, or one room of two groups,
- *  4 heroes and 28 mob players in each arena. With `ai` every hero is an AI one, four a group, and every player a mob. */
+ *  4 heroes and 28 mob players in each arena. With `ai` every hero is an
+ * AI one, four a group, and every player a mob. */
 function rooms({ biome, groups, wave, ai, full }) {
   const party = (heroes, mobs) => (ai ? { heroes: 0, ai: 4, mobs: heroes + mobs } : { heroes, ai: 0, mobs });
   if (groups === 2) {
@@ -32,16 +33,21 @@ function report(name, result) {
     + `${whole(w.handlers)} ms in handlers`
     + ` (${whole(w.input)} input, ${whole(w.step)} tick), plus ${whole(w.delivery)} in local send checks.`;
   const lines = [
-    `${name}: joins ${whole(joins)}, start ${whole(start)}, arenas up in ${loading} ticks. Busiest second `
-      + `${whole(setup.second)} in all, ${whole(combat.second)} in combat (the whole process ${whole(setup.process)} and `
-      + `${whole(combat.process)}); worst tick ${whole(setup.tick)} and ${whole(combat.tick)}.`,
-    cost('All', setup), cost('Combat', combat),
+    `${name}: joins ${whole(joins)}, start ${whole(start)}, arenas up in ${loading} ticks. Busiest second ` +
+      `${whole(setup.second)} in all, ${whole(combat.second)} in combat (the whole process ${whole(setup.process)}` +
+      ` and ` +
+      `${whole(combat.process)}); worst tick ${whole(setup.tick)} and ${whole(combat.tick)}.`,
+    cost('All', setup),
+    cost('Combat', combat),
     `  ${whole(result.streams / result.seconds)} outgoing stream calls a second.`,
-    ...groups.map((group) => `  ${group.biome}: ${group.worlds} worlds, up to ${group.most} foes, ${group.held} possessed at the end`
-      + (group.ai ? `, ${group.ai} reports of its AI heroes.` : '.')),
-    `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms median tick difference. `
-      + `${whole(sends.second)} sends a second, the largest ${sends.largest} bytes, `
-      + `${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
+    ...groups.map(
+      group =>
+        `  ${group.biome}: ${group.worlds} worlds, up to ${group.most} foes, ${group.held} possessed at the end` +
+        (group.ai ? `, ${group.ai} reports of its AI heroes.` : '.')
+    ),
+    `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms median tick difference. ` +
+      `${whole(sends.second)} sends a second, the largest ${sends.largest} bytes, ` +
+      `${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
   ];
   for (const { biome, controls, full } of groups) {
     lines.push(`  ${biome}: up to ${controls.peak} foes steered together, ${controls.heroes} AI heroes reporting.`);
@@ -93,17 +99,35 @@ export default {
     active: { kind: 'switch', help: 'every player moves, strikes or steers a possessed foe at the game\'s send rate' },
     built: { kind: 'text', usage: 'folder', help: 'use a saved build containing room.js, skipping the server build' },
     unseen: { kind: 'switch', help: 'with --active, send hidden heroes less often but steer at full rate' },
-    biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
+    biome: {
+      kind: 'choice',
+      choices: ['forest', 'crypt'],
+      usage: 'forest|crypt',
+      help: 'only this arena (default both)',
+    },
     core: { kind: 'number', usage: 'n', help: 'add Docker affinity to one logical CPU, keeping the one-CPU quota' },
     cpus: { kind: 'number', usage: 'n', help: 'Docker CPU quota in cores (default 1)' },
     deadlines: { kind: 'switch', help: 'fail a Docker run on any combat tick over 1/30 second' },
     docker: { kind: 'switch', help: 'pace the local fight at 30 Hz in an offline node:24-alpine container' },
     full: { kind: 'switch', help: 'require 64 players steering and attacking four live Expert AI heroes together' },
-    groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
+    groups: {
+      kind: 'number',
+      usage: '1|2',
+      default: 1,
+      help: '2: one room with a group in each arena at once, 32 players each',
+    },
     pool: { kind: 'number', usage: 'n', help: 'set the number of V8 background workers in Docker' },
     period: { kind: 'number', usage: 'ms', help: 'Docker CPU quota refill interval in ms for a one-CPU run' },
-    player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
-    part: { kind: 'choice', choices: ['bank', 'party', 'room', 'versus'], usage: 'bank|party|room|versus', help: 'with --player, only this part of it' },
+    player: {
+      kind: 'switch',
+      help: 'after build and build:patch, play a private room in two browser pages and compare the web build',
+    },
+    part: {
+      kind: 'choice',
+      choices: ['bank', 'party', 'room', 'versus'],
+      usage: 'bank|party|room|versus',
+      help: 'with --player, only this part of it',
+    },
     poses: { kind: 'switch', help: 'count enemy pose scripts and bodies in the checkpoints, by kind' },
     profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per room under out/profile' },
     recover: { kind: 'switch', help: 'then restart in a fresh process and compare the next second' },
@@ -144,9 +168,16 @@ export default {
     const run = promisify(execFile);
     if (unseen && !active) throw Error('--unseen requires --active');
     if (built && profile) throw Error('--profile requires a fresh readable build');
-    if (!built) await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'server/patch/vite.config.ts'], {
-      cwd: REPO, timeout: 60000, env: { ...process.env, FIGHT_READABLE: profile ? '1' : '0' },
-    });
+    if (!built)
+      await run(
+        process.execPath,
+        ['node_modules/vite/bin/vite.js', 'build', '--config', 'server/patch/vite.config.ts'],
+        {
+          cwd: REPO,
+          timeout: 60000,
+          env: { ...process.env, FIGHT_READABLE: profile ? '1' : '0' },
+        }
+      );
     const { pathToFileURL } = await import('node:url');
     const entry = pathToFileURL(resolve(REPO, built || 'server/patch/dist/server', 'room.js')).href;
     if (built) console.log('Using existing handlers from ' + entry);
@@ -159,7 +190,11 @@ export default {
     let failed = false;
     for (const room of rooms({ biome, groups, wave, ai, full })) {
       const flags = profile
-        ? ['--cpu-prof', '--cpu-prof-dir=' + join(OUT, 'profile'), `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`]
+        ? [
+            '--cpu-prof',
+            '--cpu-prof-dir=' + join(OUT, 'profile'),
+            `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`,
+          ]
         : [];
       const plan = { groups: room.groups, seconds, active, recover, unseen, entry, poses };
       let result;

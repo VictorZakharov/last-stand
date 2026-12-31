@@ -24,7 +24,11 @@ interface Flat { joint: Node; hull: [number, number][]; near: number; far: numbe
 interface Shell { joint: Node; side: 'L' | 'R'; inside: Map<number, number>; top: number; bottom: number }
 
 /** What hangs over a guardian's legs, read once from its model at rest. */
-export interface Skirts { flats: Flat[]; shells: Shell[]; legs: { mesh: Node; joint: string; side: 'L' | 'R'; every: number }[] }
+export interface Skirts {
+  flats: Flat[];
+  shells: Shell[];
+  legs: { mesh: Node; joint: string; side: 'L' | 'R'; every: number }[];
+}
 
 /** A frame's read: the deepest a leg's point stood through each, in metres of the world. */
 export interface ClipFrame { tabard: number; tasset: number; where: string }
@@ -35,8 +39,9 @@ const _p = new Vec3();
 function pointsOn(joint: Node): Vec3[] {
   const points: Vec3[] = [];
   for (const child of joint.children) {
-    const position = (child as { geometry?: { attributes: { position?: { count: number } } } }).geometry
-      ?.attributes.position as { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number }
+    const position = (child as { geometry?: { attributes: { position?: { count: number } } } }).geometry?.attributes
+      .position as
+      | { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number }
       | undefined;
     if (!position) continue;
     child.updateMatrix();
@@ -78,7 +83,10 @@ export function insideHull(hull: [number, number][], x: number, y: number): bool
 function binOf(shell: { top: number; bottom: number }, p: Vec3): number | null {
   if (p.y > shell.top || p.y < shell.bottom) return null;
   const around = Math.floor(((Math.atan2(p.x, p.z) + Math.PI) / (Math.PI * 2)) * AROUND_BINS) % AROUND_BINS;
-  const height = Math.min(HEIGHT_BINS - 1, Math.floor(((p.y - shell.bottom) / (shell.top - shell.bottom)) * HEIGHT_BINS));
+  const height = Math.min(
+    HEIGHT_BINS - 1,
+    Math.floor(((p.y - shell.bottom) / (shell.top - shell.bottom)) * HEIGHT_BINS)
+  );
   return height * AROUND_BINS + around;
 }
 
@@ -113,7 +121,11 @@ export function skirtsOf(foe: Enemy): Skirts | null {
     const joint = named(root, name)!;
     const points = pointsOn(joint);
     const shell: Shell = {
-      joint, side: name.endsWith('L') ? 'L' : 'R', inside: new Map(), top: Math.max(...points.map((p) => p.y)), bottom: Math.min(...points.map((p) => p.y)),
+      joint,
+      side: name.endsWith('L') ? 'L' : 'R',
+      inside: new Map(),
+      top: Math.max(...points.map(p => p.y)),
+      bottom: Math.min(...points.map(p => p.y)),
     };
     for (const p of points) {
       const bin = binOf(shell, p);
@@ -125,10 +137,18 @@ export function skirtsOf(foe: Enemy): Skirts | null {
   });
   const joints = foe.model.joints as Record<string, Node> | undefined;
   if (!joints) throw new Error('lab: trialWalkClip: the foe has no joints');
-  const meshes = LEG_JOINTS.flatMap((name) => joints[name].children.filter((c) => 'geometry' in c)
-    .map((mesh) => ({ mesh, joint: name, side: name.endsWith('L') ? 'L' as const : 'R' as const })));
-  const count = meshes.reduce((sum, { mesh }) => sum
-    + (mesh as unknown as { geometry: { attributes: { position: { count: number } } } }).geometry.attributes.position.count, 0);
+  const meshes = LEG_JOINTS.flatMap(name =>
+    joints[name].children
+      .filter(c => 'geometry' in c)
+      .map(mesh => ({ mesh, joint: name, side: name.endsWith('L') ? ('L' as const) : ('R' as const) }))
+  );
+  const count = meshes.reduce(
+    (sum, { mesh }) =>
+      sum +
+      (mesh as unknown as { geometry: { attributes: { position: { count: number } } } }).geometry.attributes
+        .position.count,
+    0
+  );
   const every = Math.max(1, Math.ceil(count / LEG_POINTS));
   return { flats, shells, legs: meshes.map((leg) => ({ ...leg, every })) };
 }
@@ -159,8 +179,10 @@ export function clipNow(skirts: Skirts): ClipFrame {
         if (!insideHull(flat.hull, _p.x, _p.y)) return;
         const through = flat.bodyBelow ? _p.z - flat.near : flat.far - _p.z;
         if (through > 0 && through * scaleOf(flat.joint) > Math.max(tabard, tasset)) {
-          where = `${flat.joint.name} at ${at(_p)} of its joint, its faces ${flat.near.toFixed(3)} to ${flat.far.toFixed(3)}, `
-            + `a point at ${at(new Vec3(position.getX(i), position.getY(i), position.getZ(i)))} of its ${joint}`;
+          where =
+            `${flat.joint.name} at ${at(_p)} of its joint, its faces ${flat.near.toFixed(3)} to ` +
+            `${flat.far.toFixed(3)}, ` +
+            `a point at ${at(new Vec3(position.getX(i), position.getY(i), position.getZ(i)))} of its ${joint}`;
         }
         if (through > 0) tabard = Math.max(tabard, through * scaleOf(flat.joint));
       });

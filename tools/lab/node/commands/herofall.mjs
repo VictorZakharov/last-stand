@@ -7,7 +7,10 @@ export default {
   summary: 'a lethal hit on the hero: early knee bend, backward landing and rebound, settled pose and floor clearance',
   help: 'give the hero a lethal hit in a solo run and follow the fall through landing and floor clearance',
   options: {
-    canary: { kind: 'switch', help: 'put the settled hero through the floor and require the geometry check to catch it' },
+    canary: {
+      kind: 'switch',
+      help: 'put the settled hero through the floor and require the geometry check to catch it',
+    },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },

@@ -66,7 +66,8 @@ export const WORK_FILMS = {
     task: 'longTable', from: 'wipe table', after: 60, long: 4, then: { at: 20, task: 'stoke' },
     view: 'left', facing: 0, distance: 3.6, height: 0.9,
   },
-  // (the fire stoked, and the poker carried back to its place: from behind his right shoulder, between the table and the
+  // (the fire stoked, and the poker carried back to its place: from behind
+  // his right shoulder, between the table and the
   // bar's stools, as from his side the camera stood in the bar)
   poker: {
     task: 'stoke', from: 'stoke fire', after: 200, long: 6,
@@ -103,6 +104,7 @@ export const WORK_FILMS = {
   },
 } as const satisfies Record<string, Clip>;
 
+/** Keeper work sequence available for recording. */
 export type WorkFilm = keyof typeof WORK_FILMS;
 
 /** What a film gives `lab tavern`. */

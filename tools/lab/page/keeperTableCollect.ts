@@ -17,8 +17,11 @@ export async function tablePickups(tv: TavernKeeper, frames: (most: number, done
   const lines: string[] = [], problems: string[] = [];
   for (const { top, toward } of places) {
     const spot = sideSpot(top, toward);
-    const id = tv.mugs.mugs.find((m) => m.place.at === 'shelf')?.id;
-    if (id === undefined) { problems.push('collecting: no clean mug on the shelf to leave on a table'); break; }
+    const id = tv.mugs.mugs.find(m => m.place.at === 'shelf')?.id;
+    if (id === undefined) {
+      problems.push('collecting: no clean mug on the shelf to leave on a table');
+      break;
+    }
     tv.mugs.move(id, { at: 'table', x: spot.x, z: spot.z, y: top.top }, { full: 0.03, dirty: true });
     forget();
     // (one at a time: each washed, dried and shelved before the next is left)
@@ -32,10 +35,26 @@ export async function tablePickups(tv: TavernKeeper, frames: (most: number, done
       return tv.mugs.get(id).place.at === 'keeper';
     });
     const where = `the ${top.name} at ${spot.x.toFixed(2)}, ${spot.z.toFixed(2)}`;
-    lines.push(`collecting: a mug at ${where}: ${took < 0 ? 'NEVER collected' : `collected in ${(took / RATE).toFixed(1)} s, his middle at least ${(nearest * 100).toFixed(0)} cm past its edge`}`);
+    lines.push(
+      `collecting: a mug at ${where}: ${
+        took < 0
+          ? 'NEVER collected'
+          : `collected in ${(took / RATE).toFixed(1)} s, his middle at least ${
+              (nearest * 100).toFixed(0)
+            } cm past its edge`
+      }`
+    );
     await frames(wait, () => tv.mugs.get(id).place.at === 'shelf');
-    if (took < 0) problems.push(`collecting: a mug at ${where} was never collected (${tv.doing().job}: ${tv.doing().step})`);
-    else if (nearest < STAND_OFF_LEAST) problems.push(`collecting: he stood in the ${top.name}'s top collecting a mug: his middle ${(nearest * 100).toFixed(0)} cm past its edge at ${where}`);
+    if (took < 0)
+      problems.push(`collecting: a mug at ${where} was never collected (${tv.doing().job}: ${tv.doing().step})`);
+    else if (nearest < STAND_OFF_LEAST)
+      problems.push(
+        `collecting: he stood in the ${top.name}'s top collecting a mug: his middle ${
+          (nearest * 100).toFixed(0)
+        } cm past its edge at ${
+          where
+        }`
+      );
   }
   return { lines, problems };
 }

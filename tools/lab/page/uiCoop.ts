@@ -63,7 +63,11 @@ let wornBefore = 0;
 const COLOUR_KEY = 'last-stand.colour.v1';
 
 /** The hero's colour, and his cloth as drawn (none in an older tree). */
-type Dyed = { colour?: string | null; setColour?(colour: string | null): void; model: { dye?: { shown: number; native?: string } } };
+type Dyed = {
+  colour?: string | null;
+  setColour?(colour: string | null): void;
+  model: { dye?: { shown: number; native?: string } };
+};
 const dyed = (player: Player): Dyed => player as unknown as Dyed;
 const wornNow = (): number => dyed(G.player).model.dye?.shown ?? 0;
 
@@ -162,8 +166,10 @@ async function waitingFound(lab: Lab): Promise<void> {
   const other = document.querySelector<HTMLButtonElement>('#btn-coop-host');
   const status = document.querySelector('#coop .coop-checking')?.textContent ?? '';
   seen.lines.push(`  ${state}: "${pressed?.textContent}", "${status}"`);
-  if (!pressed?.textContent?.includes('Joining')) seen.problems.push(`${state}: the button reads "${pressed?.textContent}"`);
-  if (!pressed?.disabled || !other?.disabled) seen.problems.push(`${state}: Open the room and Join don't both wait`);
+  if (!pressed?.textContent?.includes('Joining'))
+    seen.problems.push(`${state}: the button reads "${pressed?.textContent}"`);
+  if (!pressed?.disabled || !other?.disabled)
+    seen.problems.push(`${state}: Open the room and Join don't both wait`);
   if (!coopField('coop-tag')?.disabled || !coopField('coop-code')?.disabled) {
     seen.problems.push(`${state}: the name tag and the code can still be changed while it waits`);
   }
@@ -386,6 +392,7 @@ export async function openCoopTouch(lab: Lab): Promise<void> {
   await lab.step(1);
 }
 
+/** Dismiss the Play together dialog. */
 export function closeCoopDialog(): void {
   session.status = 'off';
   session.renameAsked = false;
@@ -410,7 +417,9 @@ function reachable(element: HTMLElement, name: string, state: string): string[] 
   }
   const hit = elementUnder(box.left + box.width / 2, box.top + box.height / 2);
   if (!hit || !(hit === element || element.contains(hit))) {
-    const over = hit ? `${hit.tagName.toLowerCase()}${hit.id ? `#${hit.id}` : ''}.${[...hit.classList].join('.')}` : 'nothing';
+    const over = hit
+      ? `${hit.tagName.toLowerCase()}${hit.id ? `#${hit.id}` : ''}.${[...hit.classList].join('.')}`
+      : 'nothing';
     return [`${state}: something lies over ${name} (${over})`];
   }
   return [];
@@ -493,7 +502,8 @@ function renameFound(state: string): CoopFound {
   if (!said.includes(TAKEN.tag)) problems.push(`${state}: the refusal doesn't name the taken tag`);
   if (!renameOpened.atEnd) problems.push(`${state}: the taken tag's caret wasn't at its end as the dialog opened`);
   if (document.activeElement !== field) problems.push(`${state}: the name tag field isn't focused to retype`);
-  if (field?.value !== RETYPED) problems.push(`${state}: retyped "${RETYPED}", rendered again it reads "${field?.value}"`);
+  if (field?.value !== RETYPED)
+    problems.push(`${state}: retyped "${RETYPED}", rendered again it reads "${field?.value}"`);
   if (code?.value !== TAKEN.code) problems.push(`${state}: the room's code wasn't kept (${code?.value ?? 'none'})`);
   problems.push(...(renameOpened.problems ?? []));
   return { lines: [`  asked to rename: "${said}"`, `  retyped and rendered again: "${field?.value}"`], problems };

@@ -82,12 +82,20 @@ async function madeAndSeen(game, found, link, dir) {
   writeFileSync(join(dir, '6-made.png'), Buffer.from(shown.data, 'base64'));
   const alone = await differs(game, empty, still);
   const changed = await differs(game, still, shown);
-  found.say(`make ${NAME}: ${thing.meshes} meshes, ${thing.triangles} triangles in ${thing.place} at `
-    + `${thing.at.join(', ')}; the picture's middle changed by ${(changed * 100).toFixed(1)}% `
-    + `(the scene alone over as many frames: ${(alone * 100).toFixed(1)}%)`);
-  found.expect(thing.meshes === 2 && thing.triangles > 20, `make answered ${thing.meshes} meshes of ${thing.triangles} triangles`);
-  found.expect(changed >= SEEN_LEAST && changed >= alone * SEEN_OVER_STILL,
-    `the made thing isn't drawn: the picture's middle changed by ${(changed * 100).toFixed(1)}%`, 'unseen');
+  found.say(
+    `make ${NAME}: ${thing.meshes} meshes, ${thing.triangles} triangles in ${thing.place} at ` +
+      `${thing.at.join(', ')}; the picture's middle changed by ${(changed * 100).toFixed(1)}% ` +
+      `(the scene alone over as many frames: ${(alone * 100).toFixed(1)}%)`
+  );
+  found.expect(
+    thing.meshes === 2 && thing.triangles > 20,
+    `make answered ${thing.meshes} meshes of ${thing.triangles} triangles`
+  );
+  found.expect(
+    changed >= SEEN_LEAST && changed >= alone * SEEN_OVER_STILL,
+    `the made thing isn't drawn: the picture's middle changed by ${(changed * 100).toFixed(1)}%`,
+    'unseen'
+  );
   return thing;
 }
 
@@ -97,7 +105,10 @@ async function turns(game, found, link) {
   await game.step(TURN_FRAMES);
   const after = await game.whileStepping(stoneTurn(link));
   found.say(`its updater: the stone turned ${(after - before).toFixed(2)} rad over ${TURN_FRAMES} frames`);
-  found.expect(after - before >= TURN_LEAST, `the made thing's updater didn't run (the stone turned ${after - before} rad)`);
+  found.expect(
+    after - before >= TURN_LEAST,
+    `the made thing's updater didn't run (the stone turned ${after - before} rad)`
+  );
 }
 
 /** Made again in its place; a module that throws and one that imports the game's own are refused, the thing left. */
@@ -105,10 +116,18 @@ async function madeAgain(game, found, link, thing) {
   const larger = exampleSource(false).replace('const STONE = 0.35;', 'const STONE = 0.6;');
   const again = await game.whileStepping(link.step('make', { name: NAME, code: await moduleText(larger, EXAMPLE) }));
   const groups = (await game.state()).groups;
-  found.say(`made again from a changed file: ${again.replaced ? 'in its place' : 'NOT replaced'} at `
-    + `${again.at.join(', ')}, the scene holding ${groups.join(', ') || 'none'}`);
-  found.expect(again.replaced && again.at.join() === thing.at.join(), 'made again, the thing didn\'t take its earlier place');
-  found.expect(groups.length === 1 && groups[0] === `agent:${NAME}`, `made again, the scene holds ${groups.join(', ')}`);
+  found.say(
+    `made again from a changed file: ${again.replaced ? 'in its place' : 'NOT replaced'} at ` +
+      `${again.at.join(', ')}, the scene holding ${groups.join(', ') || 'none'}`
+  );
+  found.expect(
+    again.replaced && again.at.join() === thing.at.join(),
+    "made again, the thing didn't take its earlier place"
+  );
+  found.expect(
+    groups.length === 1 && groups[0] === `agent:${NAME}`,
+    `made again, the scene holds ${groups.join(', ')}`
+  );
 
   const refusals = [];
   const broken = [
@@ -118,26 +137,41 @@ async function madeAgain(game, found, link, thing) {
   ];
   for (const [what, source, said] of broken) {
     const code = await moduleText(source, EXAMPLE);
-    const error = await game.whileStepping(link.step('make', { name: NAME, code })).then(() => 'built', (e) => e.message);
+    const error = await game.whileStepping(link.step('make', { name: NAME, code })).then(
+      () => 'built',
+      e => e.message
+    );
     refusals.push(`one that ${what}: "${error}"`);
     found.expect(said.test(error), `a module that ${what} was answered "${error}"`);
   }
   const standing = await game.whileStepping(link.step('makes'));
   found.say(`a module refused (${refusals.join('; ')}): ${standing.length} thing left standing`);
-  found.expect(standing.length === 1 && standing[0].name === NAME && !standing[0].error, 'a refused module took the standing thing down');
+  found.expect(
+    standing.length === 1 && standing[0].name === NAME && !standing[0].error,
+    'a refused module took the standing thing down'
+  );
 }
 
 /** A place of the game's built as a made thing, as its module stands: the rack, with the village's own materials. */
 async function placeBuilt(game, found, link) {
   const code = await moduleText(readFileSync(PLACE, 'utf8'), PLACE);
   const rack = await game.whileStepping(link.step('make', { name: 'rack', code, at: [0, 0, 0] }));
-  const own = await game.whileStepping(link.step('eval', {
-    code: `(() => { const made = new Set(); G.scene.getObjectByName('agent:rack').traverse((o) => { if (o.material) made.add(o.material); });
-      const village = new Set(Object.values(G.arena.village.mats)); return [...made].filter((m) => village.has(m)).length + ' of ' + made.size; })()`,
-  }));
-  found.say(`a place's module (src/world/places/rack.ts) made as it stands: ${rack.meshes} meshes, ${rack.triangles} `
-    + `triangles, obstacles named: ${rack.obstacles}, ${own} of its materials the village's own`);
-  found.expect(rack.meshes > 0 && rack.triangles > 500, `the rack built ${rack.meshes} meshes of ${rack.triangles} triangles`);
+  const own = await game.whileStepping(
+    link.step('eval', {
+      code: `(() => { const made = new Set(); G.scene.getObjectByName('agent:rack').` +
+        `traverse((o) => { if (o.material) made.add(o.material); });
+      const village = new Set(Object.values(G.arena.village.mats)); ` +
+        `return [...made].filter((m) => village.has(m)).length + ' of ' + made.size; })()`,
+    })
+  );
+  found.say(
+    `a place's module (src/world/places/rack.ts) made as it stands: ${rack.meshes} meshes, ${rack.triangles} ` +
+      `triangles, obstacles named: ${rack.obstacles}, ${own} of its materials the village's own`
+  );
+  found.expect(
+    rack.meshes > 0 && rack.triangles > 500,
+    `the rack built ${rack.meshes} meshes of ${rack.triangles} triangles`
+  );
   found.expect(rack.obstacles >= 1, 'the rack named no obstacle through the place kit');
   found.expect(/^[1-9]\d* of /.test(own), `the rack's materials aren't the village's (${own})`);
   await game.whileStepping(link.step('unmake', { name: 'rack' }));

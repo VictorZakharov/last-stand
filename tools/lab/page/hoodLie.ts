@@ -44,7 +44,8 @@ const NAMED = 3;
 /** with --canary: how far the capelet is lifted off him (cm), and how much further off the measure must read it */
 const CANARY_LIFT = 4;
 const CANARY_LEAST_LIFT = 3;
-/** with --canary: how deep its back is sunk (cm: past where it stands off him, `MOST_OFF.far`, and on into him), and how
+/** with --canary: how deep its back is sunk (cm: past where it stands off
+ * him, `MOST_OFF.far`, and on into him), and how
  *  deep the measure must read him come through */
 const CANARY_SINK = 7;
 const CANARY_LEAST_SINK = 2;
@@ -89,6 +90,7 @@ interface RegionLie {
   bare: number;
 }
 
+/** How the hood’s capelet rests on the body. */
 export interface Lie {
   regions: Record<Region, RegionLie>;
   rows: number;
@@ -217,9 +219,11 @@ export function lieLines(lie: Lie, problems: string[]): string[] {
       continue;
     }
     const bare = region.bare ? `, ${region.bare} over nothing` : '';
-    lines.push(`  ${name}: ${read.typical.toFixed(1)} as a rule (${off.typical} at most), ${read.far.toFixed(1)} at its `
-      + `tenth farthest (${off.far}), through it ${read.through.toFixed(1)} at worst (${region.points.length} `
-      + `points${bare})`);
+    lines.push(
+      `  ${name}: ${read.typical.toFixed(1)} as a rule (${off.typical} at most), ${read.far.toFixed(1)} at its ` +
+        `tenth farthest (${off.far}), through it ${read.through.toFixed(1)} at worst (${region.points.length} ` +
+        `points${bare})`
+    );
     problems.push(...regionProblems(name, off, read));
   }
   const overNone = REGIONS.every(({ name }) => !lie.regions[name].points.length);
@@ -250,6 +254,7 @@ export interface Deepest {
   point: LiePoint;
 }
 
+/** Find the deepest contact between the capelet and the body. */
 export function deepestOf(lie: Lie): Deepest | null {
   let deepest: Deepest | null = null;
   for (const { name } of REGIONS) {
@@ -309,7 +314,11 @@ export function hoodThroughOf(lab: Lab, hood: CapeletMesh, held: Node[]): Deepes
     if (!read || read.off >= 0 || read.facing < LEAST_FACING) continue;
     if (deepest && -read.off <= deepest.through) continue;
     const inChest = point.at.clone().applyMatrix4(toChest);
-    deepest = { through: -read.off, region: regionOf(inChest), point: { off: read.off, over: read.over, row: point.row, inChest } };
+    deepest = {
+      through: -read.off,
+      region: regionOf(inChest),
+      point: { off: read.off, over: read.over, row: point.row, inChest },
+    };
   }
   return deepest;
 }
@@ -340,7 +349,8 @@ export function hoodThroughCanary(lab: Lab, hood: CapeletMesh, held: Node[], pro
   }
 }
 
-/** The capelet's outside moved along its normals by `cm` where `moved` says (in the chest's space); returns the undo. */
+/** The capelet's outside moved along its normals by `cm` where `moved`
+ * says (in the chest's space); returns the undo. */
 function moveCapelet(lab: Lab, hood: CapeletMesh, cm: number, moved: (inChest: Vec3) => boolean): () => void {
   return moveRows(lab, hood, cm, capeletRows(hood), moved);
 }

@@ -16,7 +16,10 @@ test('each worker is summed apart, its first build first', () => {
     { model: 'warrior', ms: 2000, engineMs: 0, asked: 0, at: 4000, worker: 1 },
   ]);
   assert.match(line, /worker 0: 1 built in 0\.5 s \(the first 0\.5 s, the rest 0 ms/);
-  assert.match(line, /worker 1: 3 built in 6\.0 s \(the first 3\.0 s, the rest 2000 ms each in the median; the engine's load 40 ms/);
+  assert.match(
+    line,
+    /worker 1: 3 built in 6\.0 s \(the first 3\.0 s, the rest 2000 ms each in the median; the engine's load 40 ms/
+  );
   assert.ok(line.indexOf('worker 0') < line.indexOf('worker 1'));
 });
 

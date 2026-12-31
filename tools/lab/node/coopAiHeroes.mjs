@@ -121,20 +121,25 @@ async function intoTheRun(pair, call, lines, canary) {
   }
   if (cardProblems.length) return cardProblems;
   await pair.run(SETTLE_FRAMES);
-  const seen = await Promise.all(pair.pages.map((page) => step(call, page, { step: 'seen' })));
-  const said = (game) => `${game.mob ? 'a mob player' : 'no mob player'}, its hero out ${game.out || 'no: in the run'}, `
-    + `AI heroes ${game.heroes.map((hero) => `${hero.tag}${hero.driven ? ' (driven here)' : ''}`).join(', ') || 'none'}`;
+  const seen = await Promise.all(pair.pages.map(page => step(call, page, { step: 'seen' })));
+  const said = game =>
+    `${game.mob ? 'a mob player' : 'no mob player'}, its hero out ${game.out || 'no: in the run'}, ` +
+    `AI heroes ${game.heroes.map(hero => `${hero.tag}${hero.driven ? ' (driven here)' : ''}`).join(', ') || 'none'}`;
   lines.push(`in the run: the host ${said(seen[0])}; the guest ${said(seen[1])}`);
   const problems = [];
   for (const [index, game] of seen.entries()) {
     const who = index ? 'guest' : 'host';
     if (!game.mob) problems.push(`ai-heroes: the ${who} went into the run as no mob player`);
-    if (game.out !== 'watching') problems.push(`ai-heroes: the ${who}'s own hero was in the run (out "${game.out}")`);
-    if (game.heroes.length !== AI_ROOM.ai) problems.push(`ai-heroes: the ${who}'s game had ${game.heroes.length} AI heroes`);
+    if (game.out !== 'watching')
+      problems.push(`ai-heroes: the ${who}'s own hero was in the run (out "${game.out}")`);
+    if (game.heroes.length !== AI_ROOM.ai)
+      problems.push(`ai-heroes: the ${who}'s game had ${game.heroes.length} AI heroes`);
   }
-  if (seen[0].heroes[0]?.tag !== seen[1].heroes[0]?.tag) problems.push('ai-heroes: the two games named the AI hero apart');
-  if (!seen[0].heroes[0]?.driven) problems.push('ai-heroes: the host\'s game, the fight\'s simulator, didn\'t drive the AI hero');
-  if (seen[1].heroes[0]?.driven) problems.push('ai-heroes: the guest\'s game drove an AI hero of its own');
+  if (seen[0].heroes[0]?.tag !== seen[1].heroes[0]?.tag)
+    problems.push('ai-heroes: the two games named the AI hero apart');
+  if (!seen[0].heroes[0]?.driven)
+    problems.push("ai-heroes: the host's game, the fight's simulator, didn't drive the AI hero");
+  if (seen[1].heroes[0]?.driven) problems.push("ai-heroes: the guest's game drove an AI hero of its own");
   return problems;
 }
 
@@ -220,13 +225,18 @@ async function handedOn(pair, call, lines, ended) {
   const end = await step(call, pair.guest, { step: 'seen' });
   const dealt = end.foesLost - start.foesLost;
   const walked = hero && end.heroes[0] ? Math.hypot(end.heroes[0].x - hero.x, end.heroes[0].z - hero.z) : 0;
-  lines.push(`the host left the run: ${met.met ? 'back in the village' : 'not back'}; the guest ${start.mode === 'run' ? 'fights on' : 'out of the run'}, `
-    + `the AI hero ${taken ? 'driven on its game' : 'not driven there'}, walked ${walked.toFixed(1)} m and the foes lost `
-    + `${Math.round(dealt)} life there in ${HANDED_FRAMES / 60} s`);
+  lines.push(
+    `the host left the run: ${met.met ? 'back in the village' : 'not back'}; the guest ` +
+    `${start.mode === 'run' ? 'fights on' : 'out of the run'}, ` +
+      `the AI hero ${taken ? 'driven on its game' : 'not driven there'}, walked ${walked.toFixed(1)}` +
+      ` m and the foes lost ` +
+      `${Math.round(dealt)} life there in ${HANDED_FRAMES / 60} s`
+  );
   if (!met.met) problems.push('ai-heroes: the host stayed in the run it left');
   if (!taken) return [...problems, `ai-heroes: ${HAND_ON_CANARY}`];
   if (end.mode !== 'run') problems.push('ai-heroes: the run the guest took on ended at once');
-  if (dealt <= 0 && walked < WALKS) problems.push('ai-heroes: the AI hero did nothing once the guest took his fight on');
+  if (dealt <= 0 && walked < WALKS)
+    problems.push('ai-heroes: the AI hero did nothing once the guest took his fight on');
   return problems;
 }
 

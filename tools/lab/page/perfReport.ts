@@ -74,9 +74,12 @@ function bootRead(report: string): { lines: string[]; problems: string[] } {
   for (let index = at + 1; index < lines.length && lines[index].startsWith('  '); index++) frames.push(lines[index]);
   const named = frames.filter((frame) => / at [\d.]+s \(.+\):/.test(frame));
   const problems = [];
-  if (!frames.length) problems.push('the report\'s boot lists no long frame');
-  if (named.length < frames.length) problems.push('the report\'s boot has a frame without its time and step');
-  return { lines: [`the report's boot: ${lines[at]}`, ...frames.slice(0, 2).map((frame) => `  ${frame.trim()}`)], problems };
+  if (!frames.length) problems.push("the report's boot lists no long frame");
+  if (named.length < frames.length) problems.push("the report's boot has a frame without its time and step");
+  return {
+    lines: [`the report's boot: ${lines[at]}`, ...frames.slice(0, 2).map(frame => `  ${frame.trim()}`)],
+    problems,
+  };
 }
 
 /** Each history's count of buckets, and a problem for one that hasn't `BUCKETS`. */

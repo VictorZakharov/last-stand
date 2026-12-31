@@ -78,12 +78,14 @@ const shotsSaid = (shots: number[]): string => {
   return `${shots.length} shots at ${mean.toFixed(2)} drawn`;
 };
 
-export const lineOf = (fought: Fought): string => `${AI_LEVELS[fought.level].label}: dealt ${Math.round(fought.dealt)}, `
-  + `felled ${fought.felled} of ${fought.faced}, ${fought.blows} blows taken (${Math.round(fought.hurt)} Health), `
-  + `casts ${castsSaid(fought.casts)}, ${shotsSaid(fought.shots)}, `
-  + `walked up to ${fought.walked.toFixed(1)} m, traded ${Math.round(tradeOf(fought))}`
-  + `\n  struck: ${hitsSaid(fought.struck)}`
-  + `\n  dealt less lost a second: ${doingSaid(fought.doing)}`;
+/** Summarise one AI fight for the command report. */
+export const lineOf = (fought: Fought): string =>
+  `${AI_LEVELS[fought.level].label}: dealt ${Math.round(fought.dealt)}, ` +
+  `felled ${fought.felled} of ${fought.faced}, ${fought.blows} blows taken (${Math.round(fought.hurt)} Health), ` +
+  `casts ${castsSaid(fought.casts)}, ${shotsSaid(fought.shots)}, ` +
+  `walked up to ${fought.walked.toFixed(1)} m, traded ${Math.round(tradeOf(fought))}` +
+  `\n  struck: ${hitsSaid(fought.struck)}` +
+  `\n  dealt less lost a second: ${doingSaid(fought.doing)}`;
 
 /** The levels played, the lowest first. */
 const inOrder = (levels: Iterable<AiLevelId>): AiLevelId[] =>
@@ -112,7 +114,8 @@ const NOT_PLAY = new Set(['label', 'says', 'gear']);
 export const partsBetween = (lower: AiLevel, higher: AiLevel): (keyof AiLevel)[] =>
   (Object.keys(higher) as (keyof AiLevel)[]).filter((key) => !NOT_PLAY.has(key) && lower[key] !== higher[key]);
 
-/** How far under the strongest hero of a level another may trade there: a third of it. A ring of eight that closes in is
+/** How far under the strongest hero of a level another may trade there: a
+ * third of it. A ring of eight that closes in is
  *  the warrior's own fight, each of his blows striking several, so he leads here; the ranger trades 0.36 to 0.52 of
  *  his and the mage 0.65 to 0.81, Easy to Expert, over six deals. Before, the mage traded next to nothing at Easy and
  *  the ranger lost more than he dealt: which hero a player met mattered more than the level chosen. */

@@ -164,8 +164,11 @@ export async function settleBeforeTiming(lab: Lab, inWorker = false): Promise<{ 
   }
   if (still < STILL_FRAMES) {
     const left = undone().join(', ') || 'done, but not for long';
-    const asked = `asked for in all: ${askedSince(atFirst)}; in the last 100 frames: ${askedSince(lastHundred) || 'none'}`;
-    const line = `the heroes' first work not done after ${MOST_FRAMES} frames (${left}; ${asked}): the phases timed with it`;
+    const asked = `asked for in all: ${askedSince(atFirst)}; in the last 100 frames: ` +
+      `${askedSince(lastHundred) || 'none'}`;
+    const line = `the heroes' first work not done after ${MOST_FRAMES} frames (${left}; ${
+      asked
+    }): the phases timed with it`;
     return { line, problems: [`perf: ${line}`] };
   }
   const line = `the heroes' fewer triangles made and the partners' mirrors built first, untimed: ${frames} frames`;

@@ -130,7 +130,10 @@ export async function wholeFrames(lab: Lab, state: string): Promise<Found> {
     const why = kept < WHOLE_FRAMES && said ? `, drawn because ${said}` : '';
     lines.push(`  kept as drawn: ${kept} of ${WHOLE_FRAMES} frames${why}`);
   }
-  const problems = median > WHOLE_MOST ? [`${state}: its frame ${median.toFixed(1)} ms (${WHOLE_MOST.toFixed(2)} at most, 144 a second)`] : [];
+  const problems =
+    median > WHOLE_MOST
+      ? [`${state}: its frame ${median.toFixed(1)} ms (${WHOLE_MOST.toFixed(2)} at most, 144 a second)`]
+      : [];
   return { lines, problems };
 }
 

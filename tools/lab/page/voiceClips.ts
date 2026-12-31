@@ -19,7 +19,11 @@ import { realWait, type Lab, type Report } from './lab';
 import { toVillage } from './village';
 import { recordWalk } from './walkClip';
 
-export async function voiceClips(lab: Lab, { id, greetings }: { id: Villager; greetings: boolean }): Promise<Report & { clips: Record<string, string> }> {
+/** Compare voice levels or record the selected villager’s greetings. */
+export async function voiceClips(
+  lab: Lab,
+  { id, greetings }: { id: Villager; greetings: boolean }
+): Promise<Report & { clips: Record<string, string> }> {
   await toVillage(lab);
   await lab.useView('third');
   const { home, speaker } = PLAYERS[id];

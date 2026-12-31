@@ -1,5 +1,6 @@
 // `lab winding`: which way the game's faces point (tools/lab). Every model (the heroes, the foes, the dummy) built
-// afresh, the library's scholar as he sits, and every biome's props, each mesh split into its parts and each part judged by its signed volume
+// afresh, the library's scholar as he sits, and every biome's props, each mesh split
+// into its parts and each part judged by its signed volume
 // (page/windingParts.ts): out, in, or open. A part wound inside out shows its inside wherever its material draws one
 // side only: the forest's roots, `taperTube`s wound inwards, drew as black lines on the floor (#289). On a
 // double-sided material three turns a back face's normal to the camera, which hides it, so those are listed apart
@@ -14,6 +15,7 @@ import { MODELS } from '../../../src/entities/models';
 import { facingOf, isLining, partsOf } from './windingParts';
 import { builtRoom } from './roomFrame';
 
+/** Models to inspect for incorrectly oriented faces. */
 export interface WindingOptions {
   /** the models read (every one by default) */
   models?: string[];

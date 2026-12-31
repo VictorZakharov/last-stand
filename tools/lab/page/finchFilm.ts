@@ -47,8 +47,13 @@ async function soundtrack(cues: Cue[]): Promise<string> {
   }
 }
 
-export async function finchFilm(lab: Lab, room: Node): Promise<Report & { frames: string[]; fps: number; wav: string }> {
-  const cage = room.getObjectByName('Hearthfinch cage'), pip = cage?.getObjectByName('Pip');
+/** Record the finch in its room at normal speed. */
+export async function finchFilm(
+  lab: Lab,
+  room: Node
+): Promise<Report & { frames: string[]; fps: number; wav: string }> {
+  const cage = room.getObjectByName('Hearthfinch cage'),
+    pip = cage?.getObjectByName('Pip');
   if (!cage || !pip) throw new Error('dressing: missing hearthfinch');
   await stand(lab, [3.51, 3.45], 1.54);
   const frames: string[] = [], cues: Cue[] = [], problems: string[] = [];

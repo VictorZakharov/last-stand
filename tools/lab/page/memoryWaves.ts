@@ -193,7 +193,8 @@ function growthOf(readings: WaveReading[]): { lines: string[]; over: string[] } 
 /** `lab memory`: the run played wave after wave, the page's memory read at each wave's end and held to not growing. */
 export async function memoryWaves(lab: Lab, options: MemoryOptions): Promise<MemoryReport> {
   const waves = options.waves ?? WAVES;
-  if (waves < WARMING + 3) throw new Error(`lab: memory: at least ${WARMING + 3} waves, to judge ${3} past the warm-up`);
+  if (waves < WARMING + 3)
+    throw new Error(`lab: memory: at least ${WARMING + 3} waves, to judge ${3} past the warm-up`);
   await lab.setup({});
   lab.letWavesCome();
   if (G.run?.wave !== 1) throw new Error(`lab: memory: the run began at wave ${G.run?.wave}, not 1`);

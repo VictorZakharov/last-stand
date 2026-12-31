@@ -84,7 +84,10 @@ export async function runGoogleWindow(side, { canary = false, pictures = true } 
     if (path.endsWith('/signout')) body = {};
     else if (path.endsWith('/health')) body = { google: true };
     else if (path.endsWith('/auth/google')) {
-      if (holdBegin) { heldBegin = route; return; }
+      if (holdBegin) {
+        heldBegin = route;
+        return;
+      }
       if (failBegin) {
         expectedServiceError = true;
         await route.fulfill({ status: 503, body: 'Sign-in temporarily unavailable',

@@ -52,8 +52,16 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
 
   const [first] = await now();
   if (!first.present) return ['no trading in this tree'];
-  const hostItems = await callPage(pair.host, 'coopTradeStock', { tag: 'Host', count: STOCK.host, filler: FILLER.host });
-  const guestItems = await callPage(pair.guest, 'coopTradeStock', { tag: 'Guest', count: STOCK.guest, filler: FILLER.guest });
+  const hostItems = await callPage(pair.host, 'coopTradeStock', {
+    tag: 'Host',
+    count: STOCK.host,
+    filler: FILLER.host,
+  });
+  const guestItems = await callPage(pair.guest, 'coopTradeStock', {
+    tag: 'Guest',
+    count: STOCK.guest,
+    filler: FILLER.guest,
+  });
   lines.push(`stocked: the host's stash ${listed(hostItems)}; the guest's ${listed(guestItems)}`);
 
   // --- asked and opened -------------------------------------------------------------------------------
@@ -67,13 +75,16 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
   lines.push(`the guest asked: "${asked[1].ask}"`);
   await picture('asked');
   await callPage(pair.guest, 'coopTradeAnswer', { yes: true });
-  if (!await waitFor((host, guest) => host.window && guest.window)) throw labError('coop: the trade window never opened on both');
+  if (!(await waitFor((host, guest) => host.window && guest.window)))
+    throw labError('coop: the trade window never opened on both');
 
   // --- offers, the host's accept, and the guest's change taking it back -------------------------------------
   await callPage(pair.host, 'coopTradeOffer', { names: [hostItems[0]] });
   await callPage(pair.guest, 'coopTradeOffer', { names: [guestItems[0]] });
-  const offered = await waitFor((host, guest) => sameNames(host.theirs, [guestItems[0]]) && sameNames(guest.theirs, [hostItems[0]]));
-  if (!offered) throw labError('coop: the two offers never showed on the other\'s screen');
+  const offered = await waitFor(
+    (host, guest) => sameNames(host.theirs, [guestItems[0]]) && sameNames(guest.theirs, [hostItems[0]])
+  );
+  if (!offered) throw labError("coop: the two offers never showed on the other's screen");
   await callPage(pair.host, 'coopTradeAccept');
   const accepted = await waitFor((host, guest) => host.accepted && guest.theirAccept);
   if (!accepted) problems.push('the host\'s accept never showed on the guest\'s screen');
@@ -86,9 +97,14 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
   const reset = await waitFor((host, guest) => sameNames(host.theirs, changed) && !host.accepted && !guest.theirAccept);
   if (!reset) {
     const [host, guest] = await now();
-    problems.push(`the guest's changed offer didn't take the host's accept back on both screens (the host shows `
-      + `${listed(host.theirs)}, accepting: ${host.accepted}; the guest shows the host accepting: ${guest.theirAccept})`);
-  } else lines.push(`the guest adds ${guestItems[1]}: the host shows ${listed(reset[0].theirs)}, both accepts taken back`);
+    problems.push(
+      `the guest's changed offer didn't take the host's accept back on both screens (the host shows ` +
+        `${listed(host.theirs)}, accepting: ${host.accepted}; the guest shows the host accepting: ${guest.theirAccept})`
+    );
+  } else
+    lines.push(
+      `the guest adds ${guestItems[1]}: the host shows ${listed(reset[0].theirs)}, both accepts taken back`
+    );
   if (canary) return tradeCanaries(pair, callPage, lines, problems);
 
   await callPage(pair.host, 'coopTradeOffer', { names: ['furniture:wing'] });
@@ -109,8 +125,10 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
     problems.push('A stored design was duplicated or lost');
   } else lines.push('Stored furniture swapped with gear on both profiles.');
   if (!traded) problems.push('the trade both accepted never ended in a trade done on both games');
-  if (!sameNames(hostDone.stash, hostAfter)) problems.push(`the host's stash after the trade isn't ${listed(hostAfter)}`);
-  if (!sameNames(guestDone.stash, guestAfter)) problems.push(`the guest's stash after the trade isn't ${listed(guestAfter)}`);
+  if (!sameNames(hostDone.stash, hostAfter))
+    problems.push(`the host's stash after the trade isn't ${listed(hostAfter)}`);
+  if (!sameNames(guestDone.stash, guestAfter))
+    problems.push(`the guest's stash after the trade isn't ${listed(guestAfter)}`);
   problems.push(...countProblems([...hostItems, ...guestItems], [...hostDone.stash, ...guestDone.stash]));
   if (hostDone.locked || guestDone.locked) problems.push('items stayed locked after the trade was done');
   problems.push(...shownProblems('host', hostDone), ...shownProblems('guest', guestDone));
@@ -123,7 +141,8 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
   await callPage(pair.guest, 'coopTradeAsk', { by: 'tap' });
   if (!await waitFor((host) => host.phase === 'asked')) throw labError('coop: the host was never asked to trade');
   await callPage(pair.host, 'coopTradeAnswer', { yes: true, by: 'tap' });
-  if (!await waitFor((host, guest) => host.window && guest.window)) throw labError('coop: the second trade never opened');
+  if (!(await waitFor((host, guest) => host.window && guest.window)))
+    throw labError('coop: the second trade never opened');
   await callPage(pair.guest, 'coopTradeOffer', { names: [hostItems[0]], by: 'tap' });
   // (the host's stash full: taking the guest's item with nothing given back must be refused, and say why)
   const full = await waitFor((host) => sameNames(host.theirs, [hostItems[0]]));
@@ -140,14 +159,19 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
   const ready = await waitFor((host, guest) => guest.theirAccept && host.accepted);
   if (!ready) problems.push('the second trade\'s offers and the host\'s accept never showed across');
   await callPage(pair.guest, 'coopTradeDrop');
-  const dropped = await waitFor((host) => !host.window && host.phase === null);
-  const [hostLeft, guestLeft] = dropped ?? await now();
-  lines.push(`the guest's link lost mid-trade: the host's stash ${listed(hostLeft.stash)}, "${hostLeft.note}"; `
-    + `the guest's ${listed(guestLeft.stash)}`);
-  if (!dropped) problems.push('the host\'s trade window stayed open with its partner gone');
-  if (!sameNames(hostLeft.stash, hostAfter)) problems.push('the host\'s stash changed with the guest gone mid-trade');
-  if (!sameNames(guestLeft.stash, guestAfter)) problems.push('the guest\'s stash changed as its link went mid-trade');
-  if (!sameNames(hostLeft.furniture, ['atlas']) || !sameNames(guestLeft.furniture, ['wing'])) problems.push('Furniture changed on disconnect');
+  const dropped = await waitFor(host => !host.window && host.phase === null);
+  const [hostLeft, guestLeft] = dropped ?? (await now());
+  lines.push(
+    `the guest's link lost mid-trade: the host's stash ${listed(hostLeft.stash)}, "${hostLeft.note}"; ` +
+      `the guest's ${listed(guestLeft.stash)}`
+  );
+  if (!dropped) problems.push("the host's trade window stayed open with its partner gone");
+  if (!sameNames(hostLeft.stash, hostAfter))
+    problems.push("the host's stash changed with the guest gone mid-trade");
+  if (!sameNames(guestLeft.stash, guestAfter))
+    problems.push("the guest's stash changed as its link went mid-trade");
+  if (!sameNames(hostLeft.furniture, ['atlas']) || !sameNames(guestLeft.furniture, ['wing']))
+    problems.push('Furniture changed on disconnect');
   if (hostLeft.locked || guestLeft.locked) problems.push('items stayed locked after the trade broke off');
   return problems;
 }

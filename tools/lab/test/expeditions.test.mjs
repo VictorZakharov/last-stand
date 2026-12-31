@@ -4,7 +4,8 @@ import { Departures } from '../../../src/net/expeditions.ts';
 
 test('portal reservations are atomic and independent, including stale returns', () => {
   const runs = new Departures();
-  const reserve = (key, ...party) => runs.reserve({ key, party, biome: 'forest', wave: 1, seed: 1 }, id => id !== 'away');
+  const reserve = (key, ...party) =>
+    runs.reserve({ key, party, biome: 'forest', wave: 1, seed: 1 }, id => id !== 'away');
   assert.equal(reserve('empty'), false);
   assert.equal(reserve('full', 'a','b','c','d','e'), false);
   assert.equal(reserve('duplicate', 'a','a'), false);

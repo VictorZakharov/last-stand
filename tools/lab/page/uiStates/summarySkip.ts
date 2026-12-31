@@ -70,7 +70,10 @@ const STATE: Steps = {
     const problems: string[] = [];
     if (lastDelay > MOST_S) problems.push(`summarySkip: the last of ${BAG} items opens at ${lastDelay.toFixed(2)} s`);
     if (!wasRevealing) problems.push('summarySkip: the reveal never said it was under way');
-    if (opening) problems.push(`summarySkip: ${opening} chips still opening after the click${asked.canary ? ` (${PLANT})` : ''}`);
+    if (opening)
+      problems.push(
+        `summarySkip: ${opening} chips still opening after the click${asked.canary ? ` (${PLANT})` : ''}`
+      );
     return { lines, problems };
   },
   canary: (found, state) => plantsCaught(found, state, [{ name: PLANT, what: PLANT }]),

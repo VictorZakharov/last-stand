@@ -51,6 +51,7 @@ import { yard } from './hedgewardYard';
 import { HEDGEWARD } from '../../../src/data/retired';
 import { SKILL_IMPLS } from '../../../src/combat/skills';
 
+/** Fixture for checking the ranger’s Hedgeward. */
 export interface HedgewardOptions {
   fixture: Fixture;
   /** plant the faults the checks must catch: its body made a tall prop's (which stops a bolt and an arrow), and the
@@ -266,8 +267,12 @@ async function placed(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   if (!G.arena.obstacles.includes(ward.prop.parts[0])) problems.push('placed: its body is in no one\'s way');
   const facing = facesOut >= 0.99 ? 'away from him' : 'NOT away from him';
   const lines = [
-    `placed: aimed ${metres(AIM_OUT)} out, its line ${metres(off)} off the aim, ${skewDegrees.toFixed(2)}° off square,`
-      + ` its front ${facing}; ${ward.prop.max} life, ${ward.prop.parts.length} circles ${ward.prop.parts[0].r * 2} m thick`,
+    `placed: aimed ${metres(AIM_OUT)} out, its line ${metres(off)} off the aim, ${
+      skewDegrees.toFixed(2)
+    }° off square,` +
+      ` its front ${facing}; ${ward.prop.max} life, ${ward.prop.parts.length} circles ${
+        ward.prop.parts[0].r * 2
+      } m thick`,
   ];
   return { lines, problems, moments: [] };
 }
@@ -285,7 +290,8 @@ function plantAsProp(ward: Ward): () => void {
   return () => { for (const circle of planted) G.arena.obstacles.splice(G.arena.obstacles.indexOf(circle), 1); };
 }
 
-/** bolts: a boss beyond the wall fires at him over it, a bolt at a time, as at any low prop: each flies over it or meets
+/** bolts: a boss beyond the wall fires at him over it, a bolt at a time,
+ * as at any low prop: each flies over it or meets
  *  it and wears it. */
 async function bolts(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   const { way, skill } = await setUp(lab, options.fixture);
@@ -294,7 +300,10 @@ async function bolts(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   const kind = G.arena.biome === 'forest' ? 'thornheart' : 'colossus';
   const boss = lab.spawnFoe(kind, from.clone().addScaledVector(way, BOSS_OUT));
   await lab.until(() => boss.spawning <= 0, RISE_FRAMES, `the ${kind} never rose`);
-  const release = pin(lab, boss, (foe) => { foe.cd = 1e3; foe.brain.summonT = 1e3; });
+  const release = pin(lab, boss, foe => {
+    foe.cd = 1e3;
+    foe.brain.summonT = 1e3;
+  });
   const watch = hurtsFrom(lab);
   const lines: string[] = [], problems: string[] = [];
   const { middle } = lineOf(ward);
@@ -304,9 +313,18 @@ async function bolts(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
     for (let fired = 1; fired <= BOLTS; fired++) {
       const bolt = fireAt(boss, way, hero.pos);
       let past = -Infinity;
-      await lab.until(() => { past = Math.max(past, pastLine(bolt.pos)); return !bolt.alive; }, BOLT_FRAMES, 'a bolt flew on and on');
-      lines.push(`bolts: bolt ${fired} (${Math.round(boss.damage)}) flew ${metres(past)} past the wall's line,`
-        + ` the wall's life ${Math.round(ward.prop.life)} of ${ward.prop.max}`);
+      await lab.until(
+        () => {
+          past = Math.max(past, pastLine(bolt.pos));
+          return !bolt.alive;
+        },
+        BOLT_FRAMES,
+        'a bolt flew on and on'
+      );
+      lines.push(
+        `bolts: bolt ${fired} (${Math.round(boss.damage)}) flew ${metres(past)} past the wall's line,` +
+          ` the wall's life ${Math.round(ward.prop.life)} of ${ward.prop.max}`
+      );
     }
   } finally {
     release();
@@ -315,8 +333,12 @@ async function bolts(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   const hurts = watch.hurts.length ? watch.hurts.map(Math.round).join(', ') : 'none';
   lines.push(`bolts: ${BOLTS} fired over it; hurts to him ${hurts}`);
   // (an ordinary low prop: a bolt over its top flies on, one that meets it wears it as a foe's bolt wears any prop)
-  const worn = ward.prop.max - ward.prop.life, met = BOLTS - watch.hurts.length;
-  lines.push(`bolts: ${watch.hurts.length} flew over it to him, ${met} met it; its life ${worn ? `worn by ${worn}` : 'untouched'}`);
+  const worn = ward.prop.max - ward.prop.life,
+    met = BOLTS - watch.hurts.length;
+  lines.push(
+    `bolts: ${watch.hurts.length} flew over it to him, ${met} met it; its life ` +
+    `${worn ? `worn by ${worn}` : 'untouched'}`
+  );
   if (met > 0 && worn <= 0) problems.push('bolts: met it and wore nothing');
   return { lines, problems, moments: [] };
 }
@@ -402,7 +424,10 @@ async function round(lab: Lab, options: HedgewardOptions, canary: boolean): Prom
         rounded = frame;
         if (options.pictures) shots.push(await lab.screen('round: a husk going round the end of the wall'));
       }
-      mostInto = Math.max(mostInto, ward.prop.parts[0].r + foe.radius - nearestOnWard(ward, foe.pos.x, foe.pos.z, near));
+      mostInto = Math.max(
+        mostInto,
+        ward.prop.parts[0].r + foe.radius - nearestOnWard(ward, foe.pos.x, foe.pos.z, near)
+      );
     }
   } finally {
     hero.takeDamage = takeDamage;
@@ -471,7 +496,8 @@ async function arrows(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   const through: string[] = [];
   let loosed = 0;
   // (pictured standing, half worn and as it breaks, over the shoulder)
-  if (options.pictures) moments.push(await lab.screen('arrows: the wall standing', [`life ${ward.prop.life} of ${ward.prop.max}`]));
+  if (options.pictures)
+    moments.push(await lab.screen('arrows: the wall standing', [`life ${ward.prop.life} of ${ward.prop.max}`]));
   let halfShown = false;
   for (const aim of arrowAims(ward)) {
     if (ward.prop.broken) break;
@@ -484,7 +510,11 @@ async function arrows(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
     }
     if (options.pictures && !halfShown && ward.prop.life <= ward.prop.max / 2 && !ward.prop.broken) {
       halfShown = true;
-      moments.push(await lab.screen('arrows: worn half way, arrows standing in it', [`life ${ward.prop.life} of ${ward.prop.max}`]));
+      moments.push(
+        await lab.screen('arrows: worn half way, arrows standing in it', [
+          `life ${ward.prop.life} of ${ward.prop.max}`,
+        ])
+      );
     }
   }
   if (options.pictures && ward.prop.broken) {
@@ -728,11 +758,19 @@ async function trampled(lab: Lab, options: HedgewardOptions, canary: boolean): P
   } finally {
     undo();
   }
-  const lines = [`trampled: the ${kind} (${big.radius} m round) ${frames >= 0 ? `walked through it, breaking it in ${frames} frames` : 'never broke it'}`];
-  return { lines, problems: frames >= 0 ? [] : [`trampled: never broke it (the ${kind} walked ${TRAMPLE_FRAMES} frames)`], moments };
+  const lines = [
+    `trampled: the ${kind} (${big.radius} m round) ` +
+    `${frames >= 0 ? `walked through it, breaking it in ${frames} frames` : 'never broke it'}`,
+  ];
+  return {
+    lines,
+    problems: frames >= 0 ? [] : [`trampled: never broke it (the ${kind} walked ${TRAMPLE_FRAMES} frames)`],
+    moments,
+  };
 }
 
-/** stays: it stands long after it rose; struck to none it breaks at once; a newer one past `most` takes the oldest down. */
+/** stays: it stands long after it rose; struck to none it breaks at once; a
+ * newer one past `most` takes the oldest down. */
 async function stays(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   const { way, skill } = await setUp(lab, options.fixture);
   const lines: string[] = [], problems: string[] = [];
@@ -814,7 +852,8 @@ async function arrow(lab: Lab, options: HedgewardOptions, canary: boolean): Prom
   const lines = [`arrow: ${flew} (the dummy ${metres(DUMMY_BEYOND)} past it)`];
   const problems: string[] = [];
   if (!loosed) problems.push('arrow: no arrow was loosed');
-  else if (past < ward.prop.parts[0].r + 0.5) problems.push(`arrow: stopped by his own wall (${metres(past)} past its line)`);
+  else if (past < ward.prop.parts[0].r + 0.5)
+    problems.push(`arrow: stopped by his own wall (${metres(past)} past its line)`);
   return { lines, problems, moments: [] };
 }
 
@@ -831,8 +870,12 @@ async function studio(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   try {
     // (a close-up turns with his facing: turned so, its front view is the wall's front from the foes' side)
     const shots: [string, number, 'front' | 'above' | 'plan'][] = [
-      ['model front', 0, 'front'], ['model three-quarter', -Math.PI / 4, 'front'], ['model side', -Math.PI / 2, 'front'],
-      ['model back', Math.PI, 'front'], ['model above', Math.PI - 0.35, 'above'], ['model plan', 0, 'plan'],
+      ['model front', 0, 'front'],
+      ['model three-quarter', -Math.PI / 4, 'front'],
+      ['model side', -Math.PI / 2, 'front'],
+      ['model back', Math.PI, 'front'],
+      ['model above', Math.PI - 0.35, 'above'],
+      ['model plan', 0, 'plan'],
     ];
     for (const [label, turn, view] of shots) {
       hero.facing = yaw + turn;
@@ -869,9 +912,16 @@ async function inBiome(lab: Lab, options: HedgewardOptions, biome: BiomeId): Pro
 /** reach: aimed far past its range it rises at its range; aimed onto a foe, before it; behind a prop, not at all. */
 async function reach(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   const { way, skill } = await setUp(lab, options.fixture);
-  const hero = G.player, from = hero.pos.clone(), range = skill.def.range ?? 0;
-  const lines: string[] = [], problems: string[] = [];
-  const ready = (): void => { clearEffects(); hero.cooldowns.clear(); hero.energy = hero.stats.maxEnergy; };
+  const hero = G.player,
+    from = hero.pos.clone(),
+    range = skill.def.range ?? 0;
+  const lines: string[] = [],
+    problems: string[] = [];
+  const ready = (): void => {
+    clearEffects();
+    hero.cooldowns.clear();
+    hero.energy = hero.stats.maxEnergy;
+  };
   const far = await raiseAt(lab, skill, from.clone().addScaledVector(way, range + 6));
   const out = flat(lineOf(far).middle, from);
   lines.push(`reach: aimed ${metres(range + 6)} out, it rose ${metres(out)} out (its range ${metres(range)})`);
@@ -896,13 +946,23 @@ async function reach(lab: Lab, options: HedgewardOptions): Promise<Outcome> {
   const was = new Set(wards), energy = hero.energy;
   let red = 0;
   try {
-    await lab.step(HOLD_FRAMES, () => pressing(skill.key, spot, true), () => { red = Math.max(red, readinessOf('hedgeward')?.red ?? 0); });
+    await lab.step(
+      HOLD_FRAMES,
+      () => pressing(skill.key, spot, true),
+      () => {
+        red = Math.max(red, readinessOf('hedgeward')?.red ?? 0);
+      }
+    );
     await lab.step(RAISE_FRAMES, () => ({ aim: spot }));
   } finally {
     G.arena.obstacles.splice(G.arena.obstacles.indexOf(block), 1);
   }
-  const rose = wards.some((ward) => !was.has(ward)), spent = energy - hero.energy;
-  lines.push(`reach: behind a prop, ${rose ? 'RAISED' : 'not raised'}, its outline ${red > 0.9 ? 'red' : 'NOT red'}, ${Math.round(spent)} energy spent`);
+  const rose = wards.some(ward => !was.has(ward)),
+    spent = energy - hero.energy;
+  lines.push(
+    `reach: behind a prop, ${rose ? 'RAISED' : 'not raised'}, its outline ${red > 0.9 ? 'red' : 'NOT red'}, ` +
+    `${Math.round(spent)} energy spent`
+  );
   if (rose) problems.push('reach: raised behind a prop standing in the way');
   if (red <= 0.9) problems.push('reach: its outline was not red behind a prop');
   if (spent > 0.5) problems.push(`reach: the refused press spent ${Math.round(spent)} energy`);

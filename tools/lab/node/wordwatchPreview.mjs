@@ -68,12 +68,54 @@ async function record(page, i) {
 
 async function encode(frames, first, end, name) {
   const file = join(out, name + '.mp4');
-  const video = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', '24',
-    '-vcodec', 'mjpeg', '-i', '-', '-i', join(out, name + '.webm'), '-c:a', 'aac', '-b:a', '128k',
-    ...(name === 'mixed-table' ? ['-vf',
-      "pad=iw:ih+40:0:0:color=0x111827,drawtext=font=Arial:text='WORDWATCH     /     LIVE PREVIEW     +     LOCAL RELAY                         2 GAME CLIENTS     +     6 SIMULATED GUESTS':fontcolor=0xffdf9e:fontsize=15:x=(w-tw)/2:y=h-26"] : []),
-    '-c:v', 'libx264', '-threads', '3', '-crf', '19', '-maxrate', '2300k', '-bufsize', '3500k', '-preset', 'veryfast',
-    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });
+  const video = spawn(
+    'ffmpeg',
+    [
+      '-loglevel',
+      'error',
+      '-y',
+      '-f',
+      'image2pipe',
+      '-framerate',
+      '24',
+      '-vcodec',
+      'mjpeg',
+      '-i',
+      '-',
+      '-i',
+      join(out, name + '.webm'),
+      '-c:a',
+      'aac',
+      '-b:a',
+      '128k',
+      ...(name === 'mixed-table'
+        ? [
+            '-vf',
+            "pad=iw:ih+40:0:0:color=0x111827,drawtext=font=Arial:text='WORDWATCH     /     LIVE PREVIEW     +   " +
+            "  LOCAL RELAY                         2 GAME CLIENTS     +     6 SIMULATED " +
+            "GUESTS':fontcolor=0xffdf9e:fontsize=15:x=(w-tw)/2:y=h-26",
+          ]
+        : []),
+      '-c:v',
+      'libx264',
+      '-threads',
+      '3',
+      '-crf',
+      '19',
+      '-maxrate',
+      '2300k',
+      '-bufsize',
+      '3500k',
+      '-preset',
+      'veryfast',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      file,
+    ],
+    { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true }
+  );
   const ended = once(video, 'exit');
   let i = 0;
   for (let t = first; t < end; t += 1000 / 24) {
@@ -91,17 +133,25 @@ const click = (page, name, index = 0) => page.evaluate(([name, i]) => {
   b.click();
 }, [name, index]);
 
-const state = page => page.evaluate(() => {
-  const el = s => document.querySelector('#wordwatch .ww-' + s);
-  const playing = document.getElementById('wordwatch');
-  const cards = [...document.querySelectorAll('#wordwatch .ww-card')];
-  const game = window.__pr1468?.state();
-  if (game) delete game.code;
-  return { ...game, open: !!playing && !playing.classList.contains('hidden'),
-    score: el('score')?.textContent, turn: el('turn')?.textContent, drinks: el('drinks')?.textContent,
-    roles: el('roles')?.textContent, canDeal: el('go')?.textContent === 'Deal' && !el('go').classList.contains('hidden'),
-    cards: cards.map(c => c.ariaLabel || ''), active: cards.filter(c => !c.disabled).length };
-});
+const state = page =>
+  page.evaluate(() => {
+    const el = s => document.querySelector('#wordwatch .ww-' + s);
+    const playing = document.getElementById('wordwatch');
+    const cards = [...document.querySelectorAll('#wordwatch .ww-card')];
+    const game = window.__pr1468?.state();
+    if (game) delete game.code;
+    return {
+      ...game,
+      open: !!playing && !playing.classList.contains('hidden'),
+      score: el('score')?.textContent,
+      turn: el('turn')?.textContent,
+      drinks: el('drinks')?.textContent,
+      roles: el('roles')?.textContent,
+      canDeal: el('go')?.textContent === 'Deal' && !el('go').classList.contains('hidden'),
+      cards: cards.map(c => c.ariaLabel || ''),
+      active: cards.filter(c => !c.disabled).length,
+    };
+  });
 
 async function wait(pages, check, name, ms = 10000) {
   const limit = Date.now() + ms;
@@ -113,7 +163,10 @@ async function wait(pages, check, name, ms = 10000) {
       ready = count;
       console.log('Ready', ready, 'of', pages.length);
     }
-    if (check(all)) { console.log(name, 'OK'); return all; }
+    if (check(all)) {
+      console.log(name, 'OK');
+      return all;
+    }
     await pause(200);
   } while (Date.now() < limit);
   throw Error('Timed out at ' + name);
@@ -125,7 +178,8 @@ async function wait(pages, check, name, ms = 10000) {
 function joinStools({ url, names, roles, spots, directed = false }) {
   const room = new URL(url);
   if (room.hostname !== '127.0.0.1' || room.protocol !== 'ws:') throw Error('Local relay required');
-  if (spots && new Set(spots.map(s => s.x.toFixed(1) + '/' + s.z.toFixed(1))).size !== 8) throw Error('Duplicate stool');
+  if (spots && new Set(spots.map(s => s.x.toFixed(1) + '/' + s.z.toFixed(1))).size !== 8)
+    throw Error('Duplicate stool');
   window.stools ??= [];
   names.forEach((tag, i) => {
     const id = crypto.randomUUID().replaceAll('-', '').slice(0, 12);
@@ -185,11 +239,18 @@ async function fullTable(reader, keeper, socketUrl) {
   await Promise.all(pages.map(p => p.evaluate(() => window.__pr1468.enter())));
   await wait(pages, list => list.every(s => s.here === 1), 'Initial party at table', 24000);
   for (const p of pages) await p.evaluate(() => window.__pr1468.sit());
-  await wait(pages, list => list.every(s => s.seated && s.guided && s.score.includes('2 / 4')), 'First two seated', 16000);
+  await wait(
+    pages,
+    list => list.every(s => s.seated && s.guided && s.score.includes('2 / 4')),
+    'First two seated',
+    16000
+  );
   // Keep socket clients on a separate blank page at the local origin.
   const guests = await reader.context().newPage();
   const spots = await reader.evaluate(() => window.__pr1468.spots());
-  await guests.route('**/wordwatch-guests', route => route.fulfill({ contentType: 'text/html', body: '<title>Wordwatch guests</title>' }));
+  await guests.route('**/wordwatch-guests', route =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Wordwatch guests</title>' })
+  );
   await guests.goto(new URL('/wordwatch-guests', reader.url()).href);
   await guests.evaluate(joinStools, { url: socketUrl, spots, names: tags.slice(2, 4), roles: [2, 3] });
   await wait(pages, list => list.every(s => s.score.includes('4 / 4')), 'Four stools');
@@ -200,15 +261,27 @@ async function fullTable(reader, keeper, socketUrl) {
   await click(reader, 'limit', 4);
   await wait(pages, list => list.every(s => s.score.includes('4 / 8')), 'Host opens extra seats');
   await guests.evaluate(joinStools, { url: socketUrl, spots, names: tags.slice(4), roles: [1, 0, 2, 3] });
-  await wait(pages, list => list.every(s => s.peers === 7 && s.here === 7 && s.score.includes('8 / 8')), 'Eight seated', 18000);
+  await wait(
+    pages,
+    list => list.every(s => s.peers === 7 && s.here === 7 && s.score.includes('8 / 8')),
+    'Eight seated',
+    18000
+  );
   await click(reader, 'role', 1);
   await click(keeper, 'role', 0);
   await wait([reader], ([s]) => s.canDeal, 'Two per role');
   await pause(850);
   await reader.screenshot({ path: join(out, 'eight-roles.png') });
   await click(reader, 'go');
-  const deals = await wait(pages, list => list.every(s => s.cards.length === 25 && s.cards.every(Boolean)), 'Rendered deals');
-  assert.deepEqual(deals.map(s => s.cards.filter(c => c.includes(',')).length), [0, 25]);
+  const deals = await wait(
+    pages,
+    list => list.every(s => s.cards.length === 25 && s.cards.every(Boolean)),
+    'Rendered deals'
+  );
+  assert.deepEqual(
+    deals.map(s => s.cards.filter(c => c.includes(',')).length),
+    [0, 25]
+  );
   await guests.waitForFunction(() => window.stools.every(g => g.key >= 0), null, { timeout: 8000 });
   const seats = await guests.evaluate(() => window.stools);
   assert.deepEqual(seats.map(s => s.chair).sort(), [2, 3, 4, 5, 6, 7]);
@@ -250,11 +323,15 @@ async function battles(pages, socketUrl, errors) {
     await p.evaluate(b => window.__pr1468.portal(b), biome);
     await pause(450);
     await button(p, '#btn-start');
-    await p.waitForFunction(() => !document.querySelector('#expedition').classList.contains('hidden'), null, { timeout: 18000 });
+    await p.waitForFunction(() => !document.querySelector('#expedition').classList.contains('hidden'), null, {
+      timeout: 18000,
+    });
   };
   await wait(pages, list => list.every(s => s.peers === 2), 'Three in the village');
   const guests = await host.context().newPage();
-  await guests.route('**/wordwatch-guests', route => route.fulfill({ contentType: 'text/html', body: '<title>Village guests</title>' }));
+  await guests.route('**/wordwatch-guests', route =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Village guests</title>' })
+  );
   await guests.goto(new URL('/wordwatch-guests', host.url()).href);
   await guests.evaluate(joinStools, { url: socketUrl, names: tags.slice(3), roles: [], spots: null });
   await wait(pages, list => list.every(s => s.peers === 7), 'Eight village connections', 14000);
@@ -279,7 +356,12 @@ async function battles(pages, socketUrl, errors) {
   await shot(host, 'party-two');
   assert.equal(await host.locator('.chosen.trail-member').count(), 2, 'drag added a hero');
   await button(host, '.trail-go');
-  await wait(pages, ([a,b,c]) => a.mode === 'run' && b.mode === 'run' && c.mode === 'menu', 'Two left for the forest', 18000);
+  await wait(
+    pages,
+    ([a, b, c]) => a.mode === 'run' && b.mode === 'run' && c.mode === 'menu',
+    'Two left for the forest',
+    18000
+  );
   await picker(third, 'crypt');
   await shot(third, 'party-busy');
   assert.equal(await third.locator('.busy.trail-member:disabled').count(), 2);
@@ -290,9 +372,17 @@ async function battles(pages, socketUrl, errors) {
   await pause(4200);
   await Promise.all([shot(host, 'forest-party'), shot(third, 'crypt-solo')]);
   await third.evaluate(() => window.__pr1468.back());
-  await wait(pages, ([a,b,c]) => a.mode === 'run' && b.mode === 'run' && c.mode === 'menu' && c.slots.length === 8, 'Solo return');
+  await wait(
+    pages,
+    ([a, b, c]) => a.mode === 'run' && b.mode === 'run' && c.mode === 'menu' && c.slots.length === 8,
+    'Solo return'
+  );
   await Promise.all([host, guest].map(p => p.evaluate(() => window.__pr1468.back())));
-  await wait(pages, list => list.every(s => s.mode === 'menu' && s.slots.length === 8 && s.busy === 0), 'Village reunited');
+  await wait(
+    pages,
+    list => list.every(s => s.mode === 'menu' && s.slots.length === 8 && s.busy === 0),
+    'Village reunited'
+  );
   assert.deepEqual(errors, []);
 }
 
@@ -306,8 +396,11 @@ async function releaseColdPages(browser) {
     const tabs = processInfo.filter(p => ['renderer', 'gpu', 'gpu-process'].includes(p.type)).map(p => p.id);
     if (process.platform !== 'win32' || !parent || !tabs.length) return;
     const file = fileURLToPath(new URL('./wordwatchMemory.ps1', import.meta.url));
-    const trim = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', file, String(parent.id), tabs.join(',')],
-      { windowsHide: true, stdio: ['ignore', 'inherit', 'inherit'], timeout: 4800 });
+    const trim = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-File', file, String(parent.id), tabs.join(',')],
+      { windowsHide: true, stdio: ['ignore', 'inherit', 'inherit'], timeout: 4800 }
+    );
     if ((await once(trim, 'exit'))[0] !== 0) console.warn('Cold pages kept');
   } finally { await cdp.detach(); }
 }
@@ -365,8 +458,16 @@ export async function filmTable(count = 8, mixed = false) {
       }, !paired && i > 0);
       const page = await context.newPage();
       pages[i] = page;
-      page.on('pageerror', e => { errors.push(e.message); console.log(i, e.message.slice(0, 150)); });
-      page.on('websocket', ws => { if (ws.url().startsWith(server + '/room/')) { links.add(i); socketUrl = ws.url(); } });
+      page.on('pageerror', e => {
+        errors.push(e.message);
+        console.log(i, e.message.slice(0, 150));
+      });
+      page.on('websocket', ws => {
+        if (ws.url().startsWith(server + '/room/')) {
+          links.add(i);
+          socketUrl = ws.url();
+        }
+      });
       console.log('Loading', tags[i], ram().toFixed(2), 'GiB free');
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 32000 });
       await lowerProcesses(browser);
@@ -380,8 +481,15 @@ export async function filmTable(count = 8, mixed = false) {
         await page.evaluate(() => window.__pr1468.host(8));
         assert.ok(await page.evaluate(() => window.__pr1468.state().code), 'Preview relay unavailable');
       }
-      if (clients === 8 || paired && i === 0) await releaseColdPages(browser);
-      console.log('Boot complete', i + 1, ram().toFixed(2), 'GiB free', Math.round((deadline - Date.now()) / 1000), 'seconds left');
+      if (clients === 8 || (paired && i === 0)) await releaseColdPages(browser);
+      console.log(
+        'Boot complete',
+        i + 1,
+        ram().toFixed(2),
+        'GiB free',
+        Math.round((deadline - Date.now()) / 1000),
+        'seconds left'
+      );
     };
     if (mixed) await Promise.all([boot(0), boot(1)]);
     else for (let i = 0; i < clients; i++) await boot(i);
@@ -402,11 +510,19 @@ export async function filmTable(count = 8, mixed = false) {
     }
     if (mixed) {
       extras = await host.context().newPage();
-      await extras.route('**/wordwatch-guests', route => route.fulfill({ contentType: 'text/html', body: '<title>Guests</title>' }));
+      await extras.route('**/wordwatch-guests', route =>
+        route.fulfill({ contentType: 'text/html', body: '<title>Guests</title>' })
+      );
       await extras.goto(new URL('/wordwatch-guests', host.url()).href);
       const spots = await host.evaluate(() => window.__pr1468.spots());
       for (let i = 2; i < 8; i++) {
-        await extras.evaluate(joinStools, { url: socketUrl, names: [tags[i]], roles: [[1,0,2,3][i % 4]], spots, directed: true });
+        await extras.evaluate(joinStools, {
+          url: socketUrl,
+          names: [tags[i]],
+          roles: [[1, 0, 2, 3][i % 4]],
+          spots,
+          directed: true,
+        });
         await pause(620);
       }
     }
@@ -545,6 +661,7 @@ export async function filmTable(count = 8, mixed = false) {
   return 0;
 }
 
+/** Run a local Wordwatch table with the requested seats. */
 export async function localTable(mode = 8) {
   const deadline = Date.now() + 109000;
   const { build, preview: serve } = await import('vite');
@@ -557,32 +674,60 @@ export async function localTable(mode = 8) {
     const origin = 'http://127.0.0.1:' + site.httpServer.address().port;
     const relay = await startRelay({ port: 0, origins: origin, log: () => {} });
     try {
-      return await liveGame(origin + '/?at=wordwatch-lab&bootPace=0&server=ws://127.0.0.1:' + relay.address().port, mode, deadline);
-    } finally { relay.close(); }
-  } finally { await site.close(); }
+      return await liveGame(
+        origin + '/?at=wordwatch-lab&bootPace=0&server=ws://127.0.0.1:' + relay.address().port,
+        mode,
+        deadline
+      );
+    } finally {
+      relay.close();
+    }
+  } finally {
+    await site.close();
+  }
 }
 
+/** Exercise a private party on a deployed preview. */
 export async function liveGame(url = preview, size = 4, deadline = Date.now() + 117000) {
   mkdirSync(out, { recursive: true });
   useLocalTemp(out);
   const browser = await launchBrowser();
   const pages = [];
-  const timer = setTimeout(() => { console.error('Preview time budget'); void browser.close(); }, deadline - Date.now());
-  const sockets = new Set(), errors = [];
+  const timer = setTimeout(() => {
+    console.error('Preview time budget');
+    void browser.close();
+  }, deadline - Date.now());
+  const sockets = new Set(),
+    errors = [];
   let localRoom;
   let clips, first, end;
   try {
     for (let i = 0; i < (size === 8 ? 2 : size); i++) {
-      const context = await browser.newContext({ viewport: size === 8 && i ? { width: 640, height: 400 } : i < 2 ? { width: 1152, height: 720 } : { width: 760, height: 480 } });
-      await context.addCookies(Object.entries({ 'last-stand-class': ['mage','ranger','warrior','mage'][i % 4],
-        'last-stand-biome': 'forest', 'last-stand-quality': size === 4 && i < 2 ? 'high' : 'low' }).map(([name, value]) => ({ name, value, url })));
+      const context = await browser.newContext({
+        viewport:
+          size === 8 && i
+            ? { width: 640, height: 400 }
+            : i < 2
+              ? { width: 1152, height: 720 }
+              : { width: 760, height: 480 },
+      });
+      await context.addCookies(
+        Object.entries({
+          'last-stand-class': ['mage', 'ranger', 'warrior', 'mage'][i % 4],
+          'last-stand-biome': 'forest',
+          'last-stand-quality': size === 4 && i < 2 ? 'high' : 'low',
+        }).map(([name, value]) => ({ name, value, url }))
+      );
       await context.addInitScript(noCapture);
       if (i < 2) await context.addInitScript(listen);
       // These are temporary test profiles. Decline slow-load reports rather than exposing a popup in the film.
       await context.addInitScript(() => localStorage.setItem('last-stand-perf-traces',
         JSON.stringify({ consent: 'off', refusals: 0, sent: [] })));
       const page = await context.newPage();
-      page.on('pageerror', e => { errors.push(e.message); console.log('Page', i, e.message.slice(0, 180)); });
+      page.on('pageerror', e => {
+        errors.push(e.message);
+        console.log('Page', i, e.message.slice(0, 180));
+      });
       page.on('websocket', ws => {
         if (ws.url().startsWith('ws://127.0.0.1:') && ws.url().includes('/room/')) localRoom = ws.url();
         if (ws.url().startsWith('wss://')) sockets.add(i);
@@ -594,7 +739,12 @@ export async function liveGame(url = preview, size = 4, deadline = Date.now() + 
     console.log('Booting isolated pages on', new URL(url).host);
     await Promise.all(pages.map(p => p.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 })));
     await lowerProcesses(browser);
-    await wait(pages, list => list.every(s => s.ready), 'Preview open', size === 8 ? deadline - Date.now() - 30000 : 68000);
+    await wait(
+      pages,
+      list => list.every(s => s.ready),
+      'Preview open',
+      size === 8 ? deadline - Date.now() - 30000 : 68000
+    );
     await Promise.all([reader, keeper].map(p => p.keyboard.press('Shift')));
     if (size === 3) {
       await reader.evaluate(() => window.__pr1468.camp(true));
@@ -611,7 +761,10 @@ export async function liveGame(url = preview, size = 4, deadline = Date.now() + 
       await pages[i].evaluate(([room, name]) => window.__pr1468.join(room, name), [code, tags[i]]);
       await wait([pages[i]], ([s]) => s.status === 'joined', 'Joined ' + tags[i]);
     }
-    if (size === 3) { await battles(pages, localRoom, errors); return 0; }
+    if (size === 3) {
+      await battles(pages, localRoom, errors);
+      return 0;
+    }
     if (size === 8) {
       await fullTable(reader, keeper, localRoom);
       assert.deepEqual(errors, []);
@@ -640,7 +793,11 @@ export async function liveGame(url = preview, size = 4, deadline = Date.now() + 
     await pause(900);
     await keeper.screenshot({ path: join(out, 'roles.png') });
     await click(reader, 'go');
-    const hands = await wait(pages, list => list.every(s => s.cards.length === 25 && s.cards.every(Boolean)), 'Private deals');
+    const hands = await wait(
+      pages,
+      list => list.every(s => s.cards.length === 25 && s.cards.every(Boolean)),
+      'Private deals'
+    );
     const seals = hands.map(s => s.cards.filter(c => c.includes(',')).length);
     console.log('Visible seals by seat', seals);
     assert.deepEqual(seals, [0, 25, 25, 0]);
@@ -704,7 +861,10 @@ export async function liveGame(url = preview, size = 4, deadline = Date.now() + 
     await pause(850);
     await keeper.screenshot({ path: join(out, 'emotes.png') });
     await keeper.evaluate(() => document.querySelectorAll('.table-emote')[1].click());
-    assert.ok(await keeper.evaluate(() => document.querySelector('.ww-cover').classList.contains('hidden')), 'Emote started');
+    assert.ok(
+      await keeper.evaluate(() => document.querySelector('.ww-cover').classList.contains('hidden')),
+      'Emote started'
+    );
     await pause(1250);
     await reader.screenshot({ path: join(out, 'room.png') });
     await wait([reader], ([s]) => s.drinks === 'Served', 'Cider served at the table', 50000);
@@ -735,11 +895,16 @@ export async function liveGame(url = preview, size = 4, deadline = Date.now() + 
     await wait([keeper, moon, other], list => list.every(s => s.score.includes('seated')), 'Standing breaks deal');
     assert.deepEqual(errors, []);
   } catch (error) {
-    await Promise.all(pages.map(async (p, i) => {
-      const s = await state(p).catch(() => null);
-      if (s) { delete s.cards; console.log(i, s); }
-      await p.screenshot({ path: join(out, 'check-' + i + '.png'), timeout: 2500 }).catch(() => {});
-    }));
+    await Promise.all(
+      pages.map(async (p, i) => {
+        const s = await state(p).catch(() => null);
+        if (s) {
+          delete s.cards;
+          console.log(i, s);
+        }
+        await p.screenshot({ path: join(out, 'check-' + i + '.png'), timeout: 2500 }).catch(() => {});
+      })
+    );
     throw error;
   } finally {
     clearTimeout(timer);

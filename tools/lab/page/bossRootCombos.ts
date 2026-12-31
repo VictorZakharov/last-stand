@@ -201,7 +201,8 @@ export async function combos(lab: Lab, options: BossOptions, lines: string[], pr
     const pair = await volleyCase(lab, options, 'pair', 1, 'strafe', 'on');
     judge('a pair, him running on', pair, 'some', lines, problems, true);
     const turn = await volleyCase(lab, options, 'pair', 1, 'strafe', 'back');
-    // (straight back takes him over the spot he stood on: a light hero is past it as her first lands there, the Warrior,
+    // (straight back takes him over the spot he stood on: a light hero is
+    // past it as her first lands there, the Warrior,
     // whose weight takes him longer to turn, may still be on it. The way out is off the mark)
     judge('a pair, him turning straight back as it leaves her hand', turn, 'any', lines, problems);
     const slant = await volleyCase(lab, options, 'pair', 1, 'strafe', 'slant');

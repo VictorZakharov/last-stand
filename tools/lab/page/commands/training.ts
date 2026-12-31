@@ -15,7 +15,15 @@ export async function training(lab: Lab, command: {
   }
   if (command.gift !== undefined) {
     const { medallionGift } = await import('../medallionGift');
-    return medallionGift(lab, command.gift, command.canary, command.film, command.skip, command.preview, command.finest);
+    return medallionGift(
+      lab,
+      command.gift,
+      command.canary,
+      command.film,
+      command.skip,
+      command.preview,
+      command.finest
+    );
   }
   if (command.table) return (await import('../tableApproach')).tableApproach(lab, command.canary);
   if (command.preview) return (await import('../customBattle')).checkTableSpawn(lab, command.canary);

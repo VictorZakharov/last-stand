@@ -8,22 +8,26 @@ import { closeStatus, openStatus } from './uiStatus';
 import type { Lab } from './lab';
 import type { Found, Planted } from './uiKit';
 
+/** Fault that changes the order of status indicators. */
 export const ORDER_CANARY: Planted = { name: 'not first of the row', what: 'the mark put after the effects' };
 
 /** frames for the mark to come and be drawn, and for a tooltip to open */
 const SETTLE = 3;
 
+/** Prepare the autopickup indicator for mouse or touch inspection. */
 export async function openStatusAuto(lab: Lab, touch: boolean): Promise<void> {
   await openStatus(lab, touch);
   setAutoPickup(true, false);
   await lab.step(SETTLE);
 }
 
+/** Restore the page after the autopickup indicator check. */
 export async function closeStatusAuto(lab: Lab): Promise<void> {
   setAutoPickup(false, false);
   await closeStatus(lab);
 }
 
+/** Check the position and visibility of the autopickup mark. */
 export async function statusAutoShown(canary: boolean, touch: boolean, lab: Lab): Promise<Found> {
   const lines: string[] = [];
   const problems: string[] = [];

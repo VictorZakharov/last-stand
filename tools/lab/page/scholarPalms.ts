@@ -4,7 +4,8 @@
 import { Mat4, Vec3 } from './sceneApi.ts';
 import type { Scholar } from '../../../src/entities/models/scholar';
 
-/** the squares the coat is read in over his thigh (m: its points lie 2 cm apart), and how far over his skin it hides it */
+/** the squares the coat is read in over his thigh (m: its points lie 2 cm
+ * apart), and how far over his skin it hides it */
 const NEARBY = 0.022;
 const HIDDEN_UNDER = 0.004;
 /** a hand with an aim is on his thigh from this share of the way there (`HandAim.lap`); one with none is held there by
@@ -51,7 +52,8 @@ export function handOverCoat(scholar: Scholar, arm: 0 | 1): { share: number; off
   return { share: read ? hidden / read : 0, off };
 }
 
-/** The share of the more hidden hand's skin that his coat lies over, and which hand, and how far the one farther off the
+/** The share of the more hidden hand's skin that his coat lies over, and
+ * which hand, and how far the one farther off the
  *  coat hangs over it (m, where it's nearest); none laid on a thigh, or no body of his own worn, reads 0. */
 export function handsOnCoat(scholar: Scholar): { share: number; hand: string; off: number; offHand: string } {
   const worst = { share: 0, hand: '', off: 0, offHand: '' };

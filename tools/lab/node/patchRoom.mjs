@@ -78,9 +78,17 @@ for (let i = 0, before = points(); i < seconds * TICK_RATE; i++) {
 const elapsed = (clock() - fighting) / 1000;
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 const result = {
-  cpu: process.threadCpuUsage ? 'thread' : 'process', streams: load.streams,
-  joins, start, loading, seconds: load.ticks.length / TICK_RATE, setup: load.busiest(), combat: load.busiest(loading + TICK_RATE), saved,
-  write: middle(wrote) - middle(stepped), heap: process.memoryUsage().heapUsed,
+  cpu: process.threadCpuUsage ? 'thread' : 'process',
+  streams: load.streams,
+  joins,
+  start,
+  loading,
+  seconds: load.ticks.length / TICK_RATE,
+  setup: load.busiest(),
+  combat: load.busiest(loading + TICK_RATE),
+  saved,
+  write: middle(wrote) - middle(stepped),
+  heap: process.memoryUsage().heapUsed,
   sends: { ...load.sends, second: load.sends.count / (load.ticks.length / TICK_RATE) },
   groups: load.groups.map(group => ({
     biome: group.biome, most: group.most, worlds: group.worlds.length, held: group.held.size,

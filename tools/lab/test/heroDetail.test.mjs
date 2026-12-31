@@ -5,10 +5,17 @@ import { atHeroDetail, heroDetail, setHeroDetail } from '../../../src/entities/m
 
 test('interleaved model builds keep their detail and restore the current Auto level after each piece', () => {
   const seen = [];
-  function* model() { seen.push(heroDetail()); yield; seen.push(heroDetail()); return heroDetail(); }
-  const low = atHeroDetail(model(), 0.35), high = atHeroDetail(model(), 1);
+  function* model() {
+    seen.push(heroDetail());
+    yield;
+    seen.push(heroDetail());
+    return heroDetail();
+  }
+  const low = atHeroDetail(model(), 0.35),
+    high = atHeroDetail(model(), 1);
   setHeroDetail(0.6);
-  low.next(); high.next();
+  low.next();
+  high.next();
   assert.equal(heroDetail(), 0.6);
   setHeroDetail(0.2);
   assert.equal(low.next().value, 0.35);

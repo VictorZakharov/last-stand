@@ -14,6 +14,7 @@ import type { Fixture, Lab, Report } from './lab';
 import type { Item, Profile, RarityId } from '../../../src/types';
 import { saveSlot } from '../../../src/loot/saveSlots';
 
+/** Store and loot setup for banking with full storage. */
 export interface BankFullOptions {
   fixture: Fixture;
   /** Reintroduce a drop on return, which the regression check must catch. */
@@ -28,9 +29,12 @@ export const WAIT = 900;
 /** `count` items of the hero's class, every rarity in turn. */
 export function itemsOf(count: number, ilvl: number, rarity?: RarityId): Item[] {
   const cls = CLASSES[G.profile.classId];
-  return Array.from({ length: count }, (_, i) => makeItem({ cls, rarity: rarity ?? RARITIES[i % RARITIES.length].id, ilvl }));
+  return Array.from({ length: count }, (_, i) =>
+    makeItem({ cls, rarity: rarity ?? RARITIES[i % RARITIES.length].id, ilvl })
+  );
 }
 
+/** Click the page element selected by the bank scenario. */
 export async function click(lab: Lab, selector: string): Promise<void> {
   await lab.until(() => !!document.querySelector<HTMLElement>(selector)?.checkVisibility(), WAIT,
     `bankfull: ${selector} never showed`);
@@ -66,7 +70,9 @@ function checkLoad(p: Profile, stashCount: number, problems: string[]): string {
   const cls = CLASSES[p.classId];
   const original = {
     ...p,
-    inventory: Array.from({ length: RUN.stores.inventory }, () => makeItem({ cls, slot: 'chest', rarity: 'common', ilvl: 100 })),
+    inventory: Array.from({ length: RUN.stores.inventory }, () =>
+      makeItem({ cls, slot: 'chest', rarity: 'common', ilvl: 100 })
+    ),
     stash: itemsOf(stashCount, 1, 'rare'),
   };
   saveProfile(original);
@@ -168,7 +174,8 @@ export async function bankFull(lab: Lab, options: BankFullOptions): Promise<Repo
     problems.push('the save did not reload both stores exactly');
   }
 
-  const result = `${loads.join('\n')}\n${bag.length} spoils banked into 40/53 stored items: ${expectedReceipt}, ${overflow.length} discarded, ${floor.length} items on the floor`;
+  const result = `${loads.join('\n')}\n${bag.length} spoils banked into 40/53 stored items: ${expectedReceipt}, ` +
+    `${overflow.length} discarded, ${floor.length} items on the floor`;
   if (!options.canary) return { text: result, problems };
   return {
     text: `${result}\ncanary: ${problems.join(', ')}`,

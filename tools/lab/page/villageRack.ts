@@ -27,7 +27,8 @@ const WALKED_OFF = 6;
 
 const rack = VILLAGE_OBJECTS.find((object) => object.id === 'rack');
 const card = (): HTMLElement | null => document.getElementById('vcard');
-const menuOpen = (): boolean => Boolean(card()) && !card()!.classList.contains('hidden') && card()!.dataset.page === 'pvp';
+const menuOpen = (): boolean =>
+  Boolean(card()) && !card()!.classList.contains('hidden') && card()!.dataset.page === 'pvp';
 const fromRack = (): number => Math.hypot(G.player.pos.x - RACK.x, G.player.pos.z - RACK.z);
 /** a place `out` m before the rack, `aside` m along it */
 const before = (out: number, aside = 0): Spot => [
@@ -50,7 +51,8 @@ async function standBefore(lab: Lab, spot: Spot): Promise<void> {
 function menuProblems(): string[] {
   const problems: string[] = [];
   const box = boxOf(card()!);
-  if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) problems.push('rack: its menu reaches past the window');
+  if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
+    problems.push('rack: its menu reaches past the window');
   for (const row of ['#pvp-ground', '#pvp-size', '#pvp-wins']) {
     for (const button of document.querySelectorAll<HTMLElement>(`${row} button`)) {
       const at = boxOf(button);
@@ -64,7 +66,13 @@ function menuProblems(): string[] {
 
 /** The rack walked to and used, its menu, its name on the map. */
 export async function rackOpensDuel(lab: Lab, canary: boolean): Promise<LightsChecked> {
-  if (!rack) return { lines: ['rack: the village has no weapons rack'], problems: ['rack: the village has no weapons rack'], caught: canary ? true : null, moments: [] };
+  if (!rack)
+    return {
+      lines: ['rack: the village has no weapons rack'],
+      problems: ['rack: the village has no weapons rack'],
+      caught: canary ? true : null,
+      moments: [],
+    };
   const problems: string[] = [];
   const moments: Pictured[] = [];
   await viewBy(lab, 'third');
@@ -78,15 +86,25 @@ export async function rackOpensDuel(lab: Lab, canary: boolean): Promise<LightsCh
 }
 
 /** `rackOpensDuel`'s steps, at the hour it holds. */
-async function sentToTheRack(lab: Lab, canary: boolean, problems: string[], moments: Pictured[]): Promise<LightsChecked> {
-  const rack = VILLAGE_OBJECTS.find((object) => object.id === 'rack')!;
+async function sentToTheRack(
+  lab: Lab,
+  canary: boolean,
+  problems: string[],
+  moments: Pictured[]
+): Promise<LightsChecked> {
+  const rack = VILLAGE_OBJECTS.find(object => object.id === 'rack')!;
   await standBefore(lab, before(SENT_FROM, 1.6));
   if (canary) {
     goTo(rack.stand[0], rack.stand[1]);
     await lab.step(WALK_FRAMES / 2);
     const opened = menuOpen();
     G.player.walkTo = null;
-    return { lines: [`rack: walked to as a place, its menu ${opened ? 'opened' : 'stayed shut'}`], problems: [], caught: !opened, moments: [] };
+    return {
+      lines: [`rack: walked to as a place, its menu ${opened ? 'opened' : 'stayed shut'}`],
+      problems: [],
+      caught: !opened,
+      moments: [],
+    };
   }
   // (a body kept off it: walked straight at its middle, he stops short of it)
   const kept = G.arena.obstacles.filter((obstacle) => Math.hypot(obstacle.x - RACK.x, obstacle.z - RACK.z) < RACK.half);
@@ -98,13 +116,17 @@ async function sentToTheRack(lab: Lab, canary: boolean, problems: string[], mome
   await standBefore(lab, before(SENT_FROM, 1.6));
   goUse(rack);
   let frames = 0;
-  while (!menuOpen() && frames < WALK_FRAMES) { await lab.step(10); frames += 10; }
+  while (!menuOpen() && frames < WALK_FRAMES) {
+    await lab.step(10);
+    frames += 10;
+  }
   await lab.step(SETTLE);
   const opened = menuOpen();
   const openedAt = fromRack();
   if (!opened) problems.push(`rack: sent to it, its menu never opened (he stands ${fromRack().toFixed(1)} m off it)`);
   else {
-    if (fromRack() > rack.reach) problems.push(`rack: its menu opened ${fromRack().toFixed(1)} m off it, past its reach`);
+    if (fromRack() > rack.reach)
+      problems.push(`rack: its menu opened ${fromRack().toFixed(1)} m off it, past its reach`);
     problems.push(...menuProblems());
     moments.push(await lab.screen('rack used, the duel menu', []));
   }
@@ -126,14 +148,20 @@ async function sentToTheRack(lab: Lab, canary: boolean, problems: string[], mome
     name.click();
     await lab.step(MAP_FRAMES);
     frames = 0;
-    while (!menuOpen() && frames < WALK_FRAMES) { await lab.step(10); frames += 10; }
+    while (!menuOpen() && frames < WALK_FRAMES) {
+      await lab.step(10);
+      frames += 10;
+    }
     if (!menuOpen()) problems.push('rack: its name on the map never brought him to its menu');
   }
   if (villageMapOpen()) setVillageMap(false);
   const leave = card()?.querySelector<HTMLElement>('.vc-close');
   if (menuOpen()) leave?.click();
   await lab.step(SETTLE);
-  const line = `rack: ${kept.length} obstacles keep a body off it; sent to it, its menu ${opened ? `opened ${openedAt.toFixed(1)} m off it` : 'never opened'}`
-    + `, ${left ? 'gone' : 'still up'} as he walked off; the map ${name ? 'names it and walks him there' : 'has no name for it'}`;
+  const line =
+    `rack: ${kept.length} obstacles keep a body off it; sent to it, its menu ` +
+    `${opened ? `opened ${openedAt.toFixed(1)} m off it` : 'never opened'}` +
+    `, ${left ? 'gone' : 'still up'} as he walked off; the map ` +
+    `${name ? 'names it and walks him there' : 'has no name for it'}`;
   return { lines: [line], problems, caught: null, moments };
 }

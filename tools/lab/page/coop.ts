@@ -41,45 +41,131 @@ import { lobbyCastInput, practiseInTheYard, watchHall, watchTags } from './coopL
 import { endInput, watchOut } from './coopEnd';
 import { pingInput, pingsNow, resetPings, PINGS, PING_FOE, type PingSample } from './coopPing';
 import { chatInput, chatNow, SAID, ESC_AT, QUIET, type ChatSample } from './coopChat';
-import { afkGuestInput, afkHostInput, afkNow, afkQuiet, AFK_HIDDEN_AT, AFK_SHOWN_AT, type AfkSample } from './coopAfk';
+import {
+  afkGuestInput,
+  afkHostInput,
+  afkNow,
+  afkQuiet,
+  AFK_HIDDEN_AT,
+  AFK_SHOWN_AT,
+  type AfkSample,
+} from './coopAfk';
 import { duelInput, duelNow, pickLost, type DuelNow } from './coopDuel';
 import { tradeLost, tradeNow, type TradeNow } from './coopTrade';
 import { StruckTally } from './coopStruck';
 export {
-  coopTradeAccept, coopTradeAnswer, coopTradeAsk, coopTradeBack, coopTradeDrop, coopTradeFit, coopTradeHiddenItem,
-  coopTradeList, coopTradeLoseChanges, coopTradeOffer, coopTradeScreens, coopTradeStock,
+  coopTradeAccept,
+  coopTradeAnswer,
+  coopTradeAsk,
+  coopTradeBack,
+  coopTradeDrop,
+  coopTradeFit,
+  coopTradeHiddenItem,
+  coopTradeList,
+  coopTradeLoseChanges,
+  coopTradeOffer,
+  coopTradeScreens,
+  coopTradeStock,
 } from './coopTrade';
 export {
-  coopDuelAnswer, coopDuelFit, coopDuelGo, coopDuelLosePicks, coopDuelMenu, coopDuelMouseBack, coopDuelParts,
-  coopDuelDeal, coopDuelPart, coopDuelPlace, coopDuelRound, coopDuelSetUp, coopDuelTaken,
+  coopDuelAnswer,
+  coopDuelFit,
+  coopDuelGo,
+  coopDuelLosePicks,
+  coopDuelMenu,
+  coopDuelMouseBack,
+  coopDuelParts,
+  coopDuelDeal,
+  coopDuelPart,
+  coopDuelPlace,
+  coopDuelRound,
+  coopDuelSetUp,
+  coopDuelTaken,
 } from './coopDuel';
 export {
-  coopDuelBackNow, coopDuelFreezeCountdown, coopDuelResultFit, coopDuelResultNow, coopDuelResultScreenBack,
+  coopDuelBackNow,
+  coopDuelFreezeCountdown,
+  coopDuelResultFit,
+  coopDuelResultNow,
+  coopDuelResultScreenBack,
 } from './coopDuelResult';
-export { coopDuelGround, coopDuelOldWays, coopDuelReady, coopDuelSpawnFrames, coopDuelWatchSpawns } from './coopDuelSpawns';
+export {
+  coopDuelGround,
+  coopDuelOldWays,
+  coopDuelReady,
+  coopDuelSpawnFrames,
+  coopDuelWatchSpawns,
+} from './coopDuelSpawns';
 export { coopCastleSeen, coopCastleUnheld, coopChooseCastle, coopPressCastle } from './coopBetas';
 import { joinNow, watchJoin, type JoinState } from './coopJoin';
 export {
-  coopCoverJoining, coopHideJoining, coopJoinAfresh, coopJoinSeen, coopReadyingShare, coopShowJoining,
+  coopCoverJoining,
+  coopHideJoining,
+  coopJoinAfresh,
+  coopJoinSeen,
+  coopReadyingShare,
+  coopShowJoining,
 } from './coopJoin';
 export {
-  coopCastEveryInLobby, coopCastInLobby, coopCloseHall, coopHallSeen, coopHoldInLobby, coopLeaveRun, coopLobbyBar,
-  coopOpenHall, coopPractiseAgain, coopSummaryDone, coopTagsSeen,
+  coopCastEveryInLobby,
+  coopCastInLobby,
+  coopCloseHall,
+  coopHallSeen,
+  coopHoldInLobby,
+  coopLeaveRun,
+  coopLobbyBar,
+  coopOpenHall,
+  coopPractiseAgain,
+  coopSummaryDone,
+  coopTagsSeen,
 } from './coopLobby';
 export {
-  coopChairDeaf, coopChairFilm, coopChairLog, coopChairNow, coopChairPush, coopChairRise, coopChairSit, coopChairStand,
-  coopChairStop, coopChairWatch,
+  coopChairDeaf,
+  coopChairFilm,
+  coopChairLog,
+  coopChairNow,
+  coopChairPush,
+  coopChairRise,
+  coopChairSit,
+  coopChairStand,
+  coopChairStop,
+  coopChairWatch,
 } from './coopChair';
 export {
-  coopCastleMapChanged, coopCastleMapPing, coopCastleMapSeen, coopCastleMapStand, coopLargeMapSeen, coopMapKey,
+  coopCastleMapChanged,
+  coopCastleMapPing,
+  coopCastleMapSeen,
+  coopCastleMapStand,
+  coopLargeMapSeen,
+  coopMapKey,
 } from './coopCastleMap';
 export { coopChess } from './coopChess';
 export {
-  coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopIntoCave, coopKeepVillage,
+  coopEnterHouse,
+  coopFaceHouse,
+  coopHouseMarkLost,
+  coopHousePartyState,
+  coopHouseSeen,
+  coopIntoCave,
+  coopKeepVillage,
   coopLeaveHouse,
-  coopPartyHost, coopPartyJoin, coopPartyLeave, coopPlacesIgnored, coopVillageMap, coopYardSeen,
+  coopPartyHost,
+  coopPartyJoin,
+  coopPartyLeave,
+  coopPlacesIgnored,
+  coopVillageMap,
+  coopYardSeen,
 } from './coopHouses';
-export { coopOutlineBattle, coopOutlineBlind, coopOutlineCost, coopOutlineFoe, coopOutlineSeen, coopOutlineSetting, coopOutlineStand, coopOutlineWhere } from './coopOutline';
+export {
+  coopOutlineBattle,
+  coopOutlineBlind,
+  coopOutlineCost,
+  coopOutlineFoe,
+  coopOutlineSeen,
+  coopOutlineSetting,
+  coopOutlineStand,
+  coopOutlineWhere,
+} from './coopOutline';
 export { coopChoirCast, coopChoirSamples, coopChoirSetup, coopChoirSpawn } from './coopChoir';
 export { coopEmoteDropCopies, coopEmotePlay, coopEmoteStop, coopEmotesSeen } from './coopEmotes';
 export { coopLodgersSeen, coopLodgersUse, coopLodgersWatch } from './coopLodgers';
@@ -87,7 +173,14 @@ export { coopPointAtSeat, coopSeatsSeen, coopSitOn, coopStandBySeat, coopStandUp
 import { wallTouchInput } from './coopWallTouch';
 import { loadInput, watchLoadFrame } from './coopLoad';
 export {
-  coopLoadBegin, coopLoadCrowd, coopLoadEnd, coopLoadFrame, coopLoadPortal, coopLoadTimes, coopLoadWantServer, coopLoadWho,
+  coopLoadBegin,
+  coopLoadCrowd,
+  coopLoadEnd,
+  coopLoadFrame,
+  coopLoadPortal,
+  coopLoadTimes,
+  coopLoadWantServer,
+  coopLoadWho,
 } from './coopLoad';
 import { touchReviveEnd, touchReviveNow, touchReviveSetUp, touchReviveTurn } from './coopTouchRevive';
 import { HITCH_FRAMES, inHitch } from './coopHitches';
@@ -95,30 +188,79 @@ export { coopWallTouchKey, coopWallTouchSeen, coopWallTouchStand, coopWallTouchW
 export { coopHeroFireAttack, coopHeroFireStyles, coopHeroFireWhole } from './coopHeroFireAttacks';
 export { coopHeroFireRooted, coopHeroFireSnare } from './coopHeroFireVines';
 export {
-  coopColossusHits, coopColossusHusk, coopColossusHuskHere, coopColossusReady, coopColossusSeen, coopColossusStep,
+  coopColossusHits,
+  coopColossusHusk,
+  coopColossusHuskHere,
+  coopColossusReady,
+  coopColossusSeen,
+  coopColossusStep,
 } from './coopColossus';
 export { coopStumbleHusk, coopStumbleSeen, coopStumbleThrow } from './coopStumble';
 export { coopDuelFeintBegin, coopDuelFeintSeen, coopDuelArm } from './coopDuelFeint';
 import { feintInput } from './coopDuelFeint';
 export {
-  coopTurnaboutArm, coopTurnaboutBegin, coopTurnaboutHusks, coopTurnaboutRisen, coopTurnaboutSeen, coopTurnaboutThrow,
+  coopTurnaboutArm,
+  coopTurnaboutBegin,
+  coopTurnaboutHusks,
+  coopTurnaboutRisen,
+  coopTurnaboutSeen,
+  coopTurnaboutThrow,
   coopTurnaboutThrown,
 } from './coopTurnabout';
 import { turnaboutInput } from './coopTurnabout';
-export { coopCrossbowHusk, coopCrossbowHuskHere, coopCrossbowLetGo, coopCrossbowPress,
-  coopCrossbowReady, coopCrossbowSeen } from './coopCrossbow';
+export {
+  coopCrossbowHusk,
+  coopCrossbowHuskHere,
+  coopCrossbowLetGo,
+  coopCrossbowPress,
+  coopCrossbowReady,
+  coopCrossbowSeen,
+} from './coopCrossbow';
 export { coopMarksReady, coopMarksSeen } from './coopMarks';
 export {
-  coopHeroFireDeal, coopHeroFireFramed, coopHeroFireHead, coopHeroFireHold, coopHeroFireShare, coopHeroFireTaken,
+  coopHeroFireDeal,
+  coopHeroFireFramed,
+  coopHeroFireHead,
+  coopHeroFireHold,
+  coopHeroFireShare,
+  coopHeroFireTaken,
 } from './coopHeroFire';
 export {
-  coopTavernAim, coopTavernAsk, coopTavernBeer, coopTavernDisconnect, coopTavernDrink, coopTavernInspect, coopTavernLeave, coopTavernLedger, coopTavernMug,
-  coopTavernMute, coopTavernPutDown, coopTavernSeen, coopTavernStand, coopTavernStandAt, coopTavernTake,
+  coopTavernAim,
+  coopTavernAsk,
+  coopTavernBeer,
+  coopTavernDisconnect,
+  coopTavernDrink,
+  coopTavernInspect,
+  coopTavernLeave,
+  coopTavernLedger,
+  coopTavernMug,
+  coopTavernMute,
+  coopTavernPutDown,
+  coopTavernSeen,
+  coopTavernStand,
+  coopTavernStandAt,
+  coopTavernTake,
 } from './coopTavern';
 export { coopHomeWordwatch, coopWordwatch } from './coopWordwatch';
 export {
-  coopBarBack, coopBarFit, coopBarScreens, coopCanvasCover, coopClick, coopDrag, coopDragEnd, coopFloor, coopFlyingFree,
-  coopHold, coopOutCanary, coopOutSeen, coopOutWatch, coopSummaryCanary, coopTapBar, coopThrowItem, coopTwist,
+  coopBarBack,
+  coopBarFit,
+  coopBarScreens,
+  coopCanvasCover,
+  coopClick,
+  coopDrag,
+  coopDragEnd,
+  coopFloor,
+  coopFlyingFree,
+  coopHold,
+  coopOutCanary,
+  coopOutSeen,
+  coopOutWatch,
+  coopSummaryCanary,
+  coopTapBar,
+  coopThrowItem,
+  coopTwist,
   coopWatching,
   coopWorldAngle,
 } from './coopEnd';
@@ -129,27 +271,63 @@ export { coopFloorHeld, coopPickWithAlt, coopThrowBeforePartner } from './coopFl
 export { coopGearSeen, coopInspectTrade, coopPickFromAbove } from './coopGearBetween';
 export { coopChatEnterBetween, coopChatSendTyped, coopChatType } from './coopChatKeys';
 export {
-  coopInspectAim, coopInspectClick, coopInspectHold, coopInspectLetGo, coopInspectPress, coopInspectPutAway,
-  coopInspectSeen, coopInspectSpots, coopInspectStand, coopInspectSteady, coopInspectView,
+  coopInspectAim,
+  coopInspectClick,
+  coopInspectHold,
+  coopInspectLetGo,
+  coopInspectPress,
+  coopInspectPutAway,
+  coopInspectSeen,
+  coopInspectSpots,
+  coopInspectStand,
+  coopInspectSteady,
+  coopInspectView,
 } from './coopInspect';
 export {
-  coopForgetRaised, coopHelperAim, coopHelperAt, coopHelperCloseIn, coopHelperHold, coopHelperShowsDown, coopHelperSlot,
-  coopHelperStand, coopOutlinedDown, coopRaiseLog, coopRaiseWatch,
+  coopForgetRaised,
+  coopHelperAim,
+  coopHelperAt,
+  coopHelperCloseIn,
+  coopHelperHold,
+  coopHelperShowsDown,
+  coopHelperSlot,
+  coopHelperStand,
+  coopOutlinedDown,
+  coopRaiseLog,
+  coopRaiseWatch,
 } from './coopHelpers';
 export { coopRaisedSeen, coopStandByPartner, coopVoteForDowned } from './coopRaised';
 export { coopRestoreSeen, coopWound } from './coopRestore';
 export { coopCode, coopFall, coopLeaveAgain, coopQuitCanary } from './coopEnds';
 export {
-  coopButtonOn, coopHideSpectateButton, coopSpectateButton, coopSpectateKey, coopStay,
+  coopButtonOn,
+  coopHideSpectateButton,
+  coopSpectateButton,
+  coopSpectateKey,
+  coopStay,
 } from './coopSpectateButton';
-export { coopInProgress, coopLeaveWatching, coopPopupOn, coopScreenPicture, coopSpectate, coopWatchSeen, coopWatchUnsaid } from './coopWatchJoin';
 export {
-  coopWaveDownBank, coopWaveDownBledOut, coopWaveDownFall, coopWaveDownFill, coopWaveDownGearAnyway,
-  coopWaveDownOldRule, coopWaveDownSeen,
+  coopInProgress,
+  coopLeaveWatching,
+  coopPopupOn,
+  coopScreenPicture,
+  coopSpectate,
+  coopWatchSeen,
+  coopWatchUnsaid,
+} from './coopWatchJoin';
+export {
+  coopWaveDownBank,
+  coopWaveDownBledOut,
+  coopWaveDownFall,
+  coopWaveDownFill,
+  coopWaveDownGearAnyway,
+  coopWaveDownOldRule,
+  coopWaveDownSeen,
 } from './coopWaveDown';
 // (the server's steps loaded as they're called: they import game modules an older commit hasn't got, and imported
 // here at once they stopped every scenario loading on main's side of an A/B)
 const serverSteps = (): Promise<typeof import('./coopServer')> => import('./coopServer');
+/** Read the current page’s view of the server scenario. */
 export const coopServerSeen = async (): Promise<ServerSeen> => (await serverSteps()).coopServerSeen();
 /** a step of `ai-heroes` (coopAiHeroes.ts), loaded as it's called as the server's are */
 export const coopAiHeroes = async (_lab: Lab, step: AiHeroesStep): Promise<AiHeroesSeen> =>
@@ -160,20 +338,28 @@ export const coopKeeperChess = async (_lab: Lab, { step }: { step: KeeperChessSt
 /** a step of `versus` (coopVersus.ts), loaded as it's called as the server's are */
 export const coopVersus = async (lab: Lab, step: VersusStep): Promise<VersusAfter> =>
   (await import('./coopVersus')).versusStep(lab, step);
+/** Apply the requested strike in the server scenario. */
 export const coopServerStrike = async (lab: Lab, strike: { on: boolean }): Promise<void> =>
   (await serverSteps()).coopServerStrike(lab, strike);
+/** Trigger a fall on this party page. */
 export const coopServerFall = async (): Promise<void> => (await serverSteps()).coopServerFall();
+/** Raise the fallen player for the server check. */
 export const coopServerRaise = async (lab: Lab, raise: { on: boolean }): Promise<void> =>
   (await serverSteps()).coopServerRaise(lab, raise);
+/** Apply the requested server scenario state. */
 export const coopWantServer = async (lab: Lab, want: { on: boolean }): Promise<void> =>
   (await serverSteps()).coopWantServer(lab, want);
 
 // The swarm steps are opt-in and loaded here so every other co-op scenario works on older commits.
 export const coopSwarmSetUp: typeof import('./coopSwarm').coopSwarmSetUp = async (lab, args) =>
   (await import('./coopSwarm')).coopSwarmSetUp(lab, args);
+/** Read the swarm visible to this client. */
 export const coopSwarmRead = async () => (await import('./coopSwarm')).coopSwarmRead();
+/** Clear the swarm for the isolated co-op check. */
 export const coopSwarmClear = async () => (await import('./coopSwarm')).coopSwarmClear();
+/** Restore the swarm after the isolated check. */
 export const coopSwarmRestore = async () => (await import('./coopSwarm')).coopSwarmRestore();
+/** Apply the test hit to the co-op swarm. */
 export const coopSwarmHit = async (lab: Lab, args: Parameters<typeof import('./coopSwarm').coopSwarmHit>[1]) =>
   (await import('./coopSwarm')).coopSwarmHit(lab, args);
 
@@ -341,7 +527,8 @@ export interface CoopState extends Together {
   partnerColours?: (string | null)[];
   worn?: number | null;
   partnerWorn?: (number | null)[];
-  /** its own hero's look and its partners', by slot, as each is built here (`look/hair`, data/heroLooks.ts; undefined in
+  /** its own hero's look and its partners', by slot, as each is built here
+   * (`look/hair`, data/heroLooks.ts; undefined in
    *  an older tree), and the colour each one's hair is drawn in (its hairs' mean, rounded) */
   look?: string;
   partnerLooks?: string[];
@@ -428,7 +615,10 @@ const STAG_CLOSE = 1.6;
 export const GHOSTS_KILLED_AT = 60;
 
 /** where the party's other heroes stand through every scenario, off its action (`--party`: the third and fourth) */
-const EXTRA_SPOTS: XZ[] = [[-22, 2], [-22, 6]];
+const EXTRA_SPOTS: XZ[] = [
+  [-22, 2],
+  [-22, 6],
+];
 
 /** the frames a scenario plays before it is recorded: the heroes on their spots, their copies arrived */
 export const SETTLE_FRAMES = 90;
@@ -527,7 +717,7 @@ const RAISE_FROM = 1.4;
 /** The raiser in `down` (the host) and `down-host` (the guest): he stands until he sees his partner down, then
  *  goes to him and holds the revive key. */
 function raiseInput(): Frame {
-  const partner = G.players.find((player) => !player.local);
+  const partner = G.players.find(player => !player.local);
   if (!partner?.downed) {
     stickToward(0, 0);
     return {};
@@ -568,7 +758,7 @@ const EVADE_EVERY = 40;
 
 /** The guest in `evade`: a tap at one foe and then the other, aimed where its screen shows it, its bow ready. */
 function evadeInput(frame: number): Frame {
-  const foes = G.enemies.filter((foe) => foe.alive && !foe.standIn).sort((a, b) => a.id - b.id);
+  const foes = G.enemies.filter(foe => foe.alive && !foe.standIn).sort((a, b) => a.id - b.id);
   const foe = foes[Math.floor(frame / EVADE_EVERY) % Math.max(1, foes.length)];
   if (!foe) return {};
   const aim = foe.pos.clone();
@@ -578,7 +768,10 @@ function evadeInput(frame: number): Frame {
 
 /** the guest's two spots in `blink`, 7 m apart in the open (the lab's `blink` lands there), and the frames between its
  *  blinks from one to the other */
-const BLINK_SPOTS: XZ[] = [[12, 22], [8.65, 15.85]];
+const BLINK_SPOTS: XZ[] = [
+  [12, 22],
+  [8.65, 15.85],
+];
 const BLINK_EVERY = 200;
 /** the frames the guest holds the blink's key, aimed at the other spot, before it lets go, and the frames it keeps
  *  aiming there after, as a player's cursor stays where it was (the lab's own aim is a step ahead of the hero) */
@@ -587,7 +780,7 @@ const BLINK_AIMED = 40;
 
 /** The key the local hero's skill `impl` is on (none: it hasn't got it). */
 function keyOf(impl: string): SkillKey | null {
-  return SKILL_KEYS.find((key) => G.player.skillAt(key)?.def.impl === impl) ?? null;
+  return SKILL_KEYS.find(key => G.player.skillAt(key)?.def.impl === impl) ?? null;
 }
 
 /** `wall`: the guest's spot, the Sporecaller's, where the guest aims its Hedgeward between them, and the frame it
@@ -676,7 +869,17 @@ function rushInput(frame: number): Frame {
 
 /** `staffs` (#402): the foes the guest burns and the frames of its two halves. The guest holds a fire staff and
  *  casts at the foes until `STAFFS.mend`, then a healing staff, its beam held on the host from `STAFFS.beam`. */
-const STAFFS = { foes: [[14, 17], [16, 16.5], [15, 15.5]] as XZ[], mend: 300, beam: 320, hostLife: 800, hostHurt: 300 };
+const STAFFS = {
+  foes: [
+    [14, 17],
+    [16, 16.5],
+    [15, 15.5],
+  ] as XZ[],
+  mend: 300,
+  beam: 320,
+  hostLife: 800,
+  hostHurt: 300,
+};
 
 /** The local hero holding a staff of `school`, as equipping one would have him (his bar and his look). */
 function holdStaff(school: School): void {
@@ -704,7 +907,7 @@ function staffsGuestInput(frame: number): Frame {
     const [x, z] = STAFFS.foes[0];
     return { m0: true, aim: new Vec3(x, 0, z) };
   }
-  const host = G.players.find((other) => !other.local);
+  const host = G.players.find(other => !other.local);
   if (frame < STAFFS.beam || !host) return {};
   return { m0: true, aim: host.pos.clone() };
 }
@@ -721,12 +924,13 @@ function staffsHostInput(frame: number): Frame {
 
 const SCENARIOS: Record<string, Scenario> = {
   staffs: {
-    about: 'the guest, a mage, sets three dazed foes alight with a fire staff, then heals the hurt host with a '
-      + 'healing staff\'s beam',
+    about:
+      'the guest, a mage, sets three dazed foes alight with a fire staff, then heals the hurt host with a ' +
+      "healing staff's beam",
     frames: 600,
     host: [9, 19],
     guest: [15, 23],
-    foes: STAFFS.foes.map((at) => ({ type: 'mossback' as EnemyId, at, dazed: true })),
+    foes: STAFFS.foes.map(at => ({ type: 'mossback' as EnemyId, at, dazed: true })),
     skill: 'voidLance',
     pictures: [200, 450],
     hostInput: staffsHostInput,
@@ -738,8 +942,8 @@ const SCENARIOS: Record<string, Scenario> = {
     host: [9, 19],
     guest: [15, 23],
     foes: [],
-    hostInput: (frame) => ({ keys: roundAt(frame, 12) }),
-    guestInput: (frame) => ({ keys: zigzagAt(frame) }),
+    hostInput: frame => ({ keys: roundAt(frame, 12) }),
+    guestInput: frame => ({ keys: zigzagAt(frame) }),
   },
   foes: {
     about: 'five foes chase the heroes, the host running back and forth',
@@ -753,7 +957,7 @@ const SCENARIOS: Record<string, Scenario> = {
       { type: 'mossback', at: [17, 14] },
       { type: 'mossback', at: [19, 19] },
     ],
-    hostInput: (frame) => ({ keys: Math.floor(frame / 50) % 2 ? ['a'] : ['d'] }),
+    hostInput: frame => ({ keys: Math.floor(frame / 50) % 2 ? ['a'] : ['d'] }),
     guestInput: () => ({}),
   },
   shoot: {
@@ -763,7 +967,7 @@ const SCENARIOS: Record<string, Scenario> = {
     guest: [16, 25],
     foes: [{ type: 'mossback', at: [10, 12] }],
     pictures: [590],
-    hostInput: (frame) => ({ keys: frame >= SCORES_FROM ? [...roundAt(frame, 22), 'tab'] : roundAt(frame, 22) }),
+    hostInput: frame => ({ keys: frame >= SCORES_FROM ? [...roundAt(frame, 22), 'tab'] : roundAt(frame, 22) }),
     guestInput: shootInput,
   },
   dodge: {
@@ -787,8 +991,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: () => ({}),
   },
   'down-host': {
-    about: 'a foe brings the host down across the arena, and the guest comes and raises it: the guest\'s revive key '
-      + 'reaches the host\'s game as the guest\'s state, which counts it',
+    about:
+      "a foe brings the host down across the arena, and the guest comes and raises it: the guest's revive key " +
+      "reaches the host's game as the guest's state, which counts it",
     frames: 900,
     host: [12, 22],
     guest: [-10, -12],
@@ -798,8 +1003,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: raiseInput,
   },
   'down-touch': {
-    about: 'a foe brings the guest down across the arena, and the host, on a touch screen, walks to it by the stick '
-      + 'and holds the revive button the engine draws with a finger, never E',
+    about:
+      'a foe brings the guest down across the arena, and the host, on a touch screen, walks to it by the stick ' +
+      'and holds the revive button the engine draws with a finger, never E',
     frames: 900,
     host: [-10, -12],
     guest: [12, 22],
@@ -811,7 +1017,8 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: () => ({}),
   },
   evade: {
-    about: 'the guest shoots at a Rift Witch and a Sporecaller in turn, each of which may blink or duck out of the way',
+    about:
+      'the guest shoots at a Rift Witch and a Sporecaller in turn, each of which may blink or duck out of the way',
     frames: 900,
     host: [-4, 22],
     guest: [16, 25],
@@ -824,8 +1031,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: evadeInput,
   },
   throws: {
-    about: 'a Cinder Brute throws lava and a Barkhide Hulk sends vines at the guest from afar, the guest standing and '
-      + 'walking only while a vine holds it, the host standing off',
+    about:
+      'a Cinder Brute throws lava and a Barkhide Hulk sends vines at the guest from afar, the guest standing and ' +
+      'walking only while a vine holds it, the host standing off',
     frames: 900,
     host: [-14, -10],
     guest: [16, 25],
@@ -839,9 +1047,10 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: () => ({ keys: (G.player as { rooted?: boolean }).rooted ? ['d'] : [] }),
   },
   belt: {
-    about: 'the Ossuary Twins throw their belt skulls at the guest from where they stand, bombs and poison, the guest '
-      + 'standing in them, the host standing off: the same skulls landing in one place on both screens, the belts\' '
-      + 'counts alike on both, the guest alone hurt',
+    about:
+      'the Ossuary Twins throw their belt skulls at the guest from where they stand, bombs and poison, the guest ' +
+      "standing in them, the host standing off: the same skulls landing in one place on both screens, the belts' " +
+      'counts alike on both, the guest alone hurt',
     frames: 1100,
     host: [-14, -10],
     guest: [16, 25],
@@ -850,7 +1059,7 @@ const SCENARIOS: Record<string, Scenario> = {
       { type: 'twinslab', at: [15, 7] },
       { type: 'twinreliquary', at: [19, 8] },
     ],
-    hostInput: (frame) => {
+    hostInput: frame => {
       belt?.holdTwins(frame);
       return {};
     },
@@ -861,14 +1070,15 @@ const SCENARIOS: Record<string, Scenario> = {
     },
   },
   rootcage: {
-    about: 'the Rootmother cages the guest standing still off her, the host comes up beside the cage and strikes the '
-      + 'root nearest it till it breaks, and the guest walks out through its gap: the cage, its roots and their lives '
-      + 'alike on both screens, the guest out before her blow',
+    about:
+      'the Rootmother cages the guest standing still off her, the host comes up beside the cage and strikes the ' +
+      'root nearest it till it breaks, and the guest walks out through its gap: the cage, its roots and their lives ' +
+      'alike on both screens, the guest out before her blow',
     frames: 1500,
     host: [15, 16],
     guest: [11, 12],
     foes: [{ type: 'rootmother', at: [0, 0] }],
-    hostInput: (frame) => {
+    hostInput: frame => {
       // (her burrow held off: the guest stands far off her, and it's `rootburrow`'s)
       for (const foe of G.enemies) {
         if (foe.def.ai !== 'rootmother') continue;
@@ -880,8 +1090,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: () => rootCage?.guestInput() ?? {},
   },
   rootburrow: {
-    about: 'the Rootmother, both heroes far off her and standing still, burrows: her sink, her depth under the floor, '
-      + 'the spot she rises on and her rise alike on both screens, struck-proof on both while under',
+    about:
+      'the Rootmother, both heroes far off her and standing still, burrows: her sink, her depth under the floor, ' +
+      'the spot she rises on and her rise alike on both screens, struck-proof on both while under',
     frames: 900,
     host: [-17, -15],
     guest: [11, 12],
@@ -893,9 +1104,10 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: () => ({}),
   },
   rootmother: {
-    about: 'the Rootmother in the arena\'s middle throws her branches and sends her vines at the guest standing far '
-      + 'off, the host standing further off: each branch landing in one place on both screens, the guest hurt by its '
-      + 'own game alone',
+    about:
+      "the Rootmother in the arena's middle throws her branches and sends her vines at the guest standing far " +
+      'off, the host standing further off: each branch landing in one place on both screens, the guest hurt by its ' +
+      'own game alone',
     frames: 900,
     host: [-17, -15],
     guest: [11, 12],
@@ -914,33 +1126,36 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: () => ({}),
   },
   stag: {
-    about: 'the Stag of Ash at the guest up close, a log behind the guest along its facing: its toss throws the guest '
-      + 'at the log (short of it), its breath over the log sets it alight; at half its life on the host\'s word it '
-      + 'sheds its antlers as stakes, and the host\'s game strikes one: both screens show the guest thrown up, the '
-      + 'stakes in one place with one life each, and the same wood alight',
+    about:
+      'the Stag of Ash at the guest up close, a log behind the guest along its facing: its toss throws the guest ' +
+      "at the log (short of it), its breath over the log sets it alight; at half its life on the host's word it " +
+      "sheds its antlers as stakes, and the host's game strikes one: both screens show the guest thrown up, the " +
+      'stakes in one place with one life each, and the same wood alight',
     frames: 1300,
     host: [-17, 15],
     // (a fallen log at (0.4, -11): the stag rising facing +z, the guest before its head and the log behind him)
     guest: [0.4, -14.2],
     foes: [{ type: 'stag', at: [0.4, -17.6] }],
     pictures: [120, 640, 960],
-    hostInput: (frame) => {
+    hostInput: frame => {
       stagPlay?.stagHostFrame(frame);
       return {};
     },
     // (walking back up to it when it threw or knocked him off: its toss comes up close alone)
     guestInput: () => {
-      const stag = G.enemies.find((e) => e.type === 'stag' && e.alive);
+      const stag = G.enemies.find(e => e.type === 'stag' && e.alive);
       const self = G.player;
-      const dx = stag ? stag.pos.x - self.pos.x : 0, dz = stag ? stag.pos.z - self.pos.z : 0;
+      const dx = stag ? stag.pos.x - self.pos.x : 0,
+        dz = stag ? stag.pos.z - self.pos.z : 0;
       const far = stag && Math.hypot(dx, dz) > stag.radius + STAG_CLOSE && !self.flying;
       stickToward(far ? dx : 0, far ? dz : 0);
       return {};
     },
   },
   wall: {
-    about: 'the guest, a ranger, raises its Hedgeward between it and a Sporecaller shooting at it, the host standing '
-      + 'off: the wall on both screens in one place, the bolts flying over it, and standing on both to the end',
+    about:
+      'the guest, a ranger, raises its Hedgeward between it and a Sporecaller shooting at it, the host standing ' +
+      'off: the wall on both screens in one place, the bolts flying over it, and standing on both to the end',
     frames: 600,
     host: [-4, 22],
     guest: WALL.guest,
@@ -967,8 +1182,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: blinkInput,
   },
   chat: {
-    about: 'the guest says a line with markup, the host answers and later says one too long, the guest says seven in '
-      + 'a breath, and opens the box and shuts it with Esc; quiet, the chat fades, and a line brings it back',
+    about:
+      'the guest says a line with markup, the host answers and later says one too long, the guest says seven in ' +
+      'a breath, and opens the box and shuts it with Esc; quiet, the chat fades, and a line brings it back',
     frames: 1160,
     host: [9, 19],
     guest: [15, 23],
@@ -976,12 +1192,13 @@ const SCENARIOS: Record<string, Scenario> = {
     // (the guest's line come; the host's answer typed in its open box; both after it, the box as small as short lines
     // leave it; the guest's burst told it's too fast; faded for quiet; back)
     pictures: [70, 220, 250, 448, 1100, 1145],
-    hostInput: (frame) => chatInput('host', frame),
-    guestInput: (frame) => chatInput('guest', frame),
+    hostInput: frame => chatInput('host', frame),
+    guestInput: frame => chatInput('guest', frame),
   },
   afk: {
-    about: 'the guest\'s page is hidden for 3 s, as a player switching tabs hides it, and shown again: the '
-      + 'host\'s screen must say Idle over its name tag meanwhile (#847)',
+    about:
+      "the guest's page is hidden for 3 s, as a player switching tabs hides it, and shown again: the " +
+      "host's screen must say Idle over its name tag meanwhile (#847)",
     frames: 360,
     host: [9, 19],
     guest: [11, 19],
@@ -991,8 +1208,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: afkGuestInput,
   },
   ghosts: {
-    about: 'the host kills three dazed foes by the guest, whose game never hears of their deaths: its copies must go '
-      + 'as the host\'s snapshots no longer name them',
+    about:
+      'the host kills three dazed foes by the guest, whose game never hears of their deaths: its copies must go ' +
+      "as the host's snapshots no longer name them",
     frames: 240,
     host: [-4, 22],
     guest: [12, 22],
@@ -1003,7 +1221,7 @@ const SCENARIOS: Record<string, Scenario> = {
     ],
     diesLost: 1000,
     pictures: [30, 170],
-    hostInput: (frame) => {
+    hostInput: frame => {
       // (killed on the host alone, as its own hits would: its death reports dropped on the way to the guest)
       if (frame === GHOSTS_KILLED_AT) for (const foe of G.enemies) if (foe.alive && !foe.standIn) foe.die();
       return {};
@@ -1011,8 +1229,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: () => ({}),
   },
   wave: {
-    about: 'the host lets wave 4 come, its foes rising at the gates and fighting, both heroes standing by the dais; '
-      + 'the guest hears of no spawn for its first 6 s, as a guest whose run started late',
+    about:
+      'the host lets wave 4 come, its foes rising at the gates and fighting, both heroes standing by the dais; ' +
+      'the guest hears of no spawn for its first 6 s, as a guest whose run started late',
     frames: 900,
     host: [-1.5, 3],
     guest: [1.5, 3],
@@ -1038,20 +1257,23 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: rushInput,
   },
   ping: {
-    about: 'the guest pings a foe and a spot with Left Shift, then a foe held first over the floor, then a spot by a finger held on the minimap, and the '
-      + 'host a spot: each shown on the other game\'s screen, in the world and on its minimap; then the guest in '
-      + 'first person, the host\'s ping off to its side',
+    about:
+      'the guest pings a foe and a spot with Left Shift, then a foe held first over the floor, then a spot by a ' +
+      'finger held on the minimap, and the ' +
+      "host a spot: each shown on the other game's screen, in the world and on its minimap; then the guest in " +
+      "first person, the host's ping off to its side",
     frames: 520,
     host: [9, 19],
     guest: [15, 23],
     foes: [{ type: 'mossback', at: PING_FOE, dazed: true }],
     pictures: [40, 175, 290, 440],
-    hostInput: (frame) => pingInput('host', frame),
-    guestInput: (frame) => pingInput('guest', frame),
+    hostInput: frame => pingInput('host', frame),
+    guestInput: frame => pingInput('guest', frame),
   },
   strike: {
-    about: 'the guest, a warrior, holds a Power Strike and casts Bull Rush over it through three dazed foes, the '
-      + 'strike let go in the charge and landing at its end, the host standing off',
+    about:
+      'the guest, a warrior, holds a Power Strike and casts Bull Rush over it through three dazed foes, the ' +
+      'strike let go in the charge and landing at its end, the host standing off',
     frames: 360,
     host: [-4, 22],
     guest: RUSH_FROM,
@@ -1067,27 +1289,29 @@ const SCENARIOS: Record<string, Scenario> = {
   },
   // (last: the scenarios run on from each other, so one added before them moved every reading after it)
   hitches: {
-    about: 'as walk, and from 15 s on each game holds the messages come to it for 150 ms every 2 s (the guest half way '
-      + 'between the host\'s), as a long frame does: the play-out must wait no longer for them',
+    about:
+      'as walk, and from 15 s on each game holds the messages come to it for 150 ms every 2 s (the guest half way ' +
+      "between the host's), as a long frame does: the play-out must wait no longer for them",
     frames: HITCH_FRAMES,
     host: [9, 19],
     guest: [15, 23],
     foes: [],
     hitches: true,
-    hostInput: (frame) => ({ keys: roundAt(frame, 12) }),
-    guestInput: (frame) => ({ keys: zigzagAt(frame) }),
+    hostInput: frame => ({ keys: roundAt(frame, 12) }),
+    guestInput: frame => ({ keys: zigzagAt(frame) }),
   },
   // (after hitches: the scenarios run on from each other)
   slow: {
-    about: 'as walk, the guest\'s device drawing a frame a second (1 fps): its hero must still go as fast and show on '
-      + 'the host\'s screen as smoothly, its keys read and its reports sent between its frames',
+    about:
+      "as walk, the guest's device drawing a frame a second (1 fps): its hero must still go as fast and show on " +
+      "the host's screen as smoothly, its keys read and its reports sent between its frames",
     frames: 600,
     host: [9, 19],
     guest: [15, 23],
     foes: [],
     guestDrawsEvery: 60,
-    hostInput: (frame) => ({ keys: roundAt(frame, 12) }),
-    guestInput: (frame) => ({ keys: zigzagAt(frame) }),
+    hostInput: frame => ({ keys: roundAt(frame, 12) }),
+    guestInput: frame => ({ keys: zigzagAt(frame) }),
   },
 };
 
@@ -1191,8 +1415,9 @@ function loseSpawns(message: Arriving): void {
   const packet = message.data as Packet;
   if (packet.ch !== 'w' || !packet.data?.x) return;
   const lost = (kind: string, frames = 0) => play.frame < frames && kind;
-  const spawns = lost('spawn', scenario.spawnsLost), dies = lost('die', scenario.diesLost);
-  if (spawns || dies) packet.data.x = packet.data.x.filter((event) => event.k !== spawns && event.k !== dies);
+  const spawns = lost('spawn', scenario.spawnsLost),
+    dies = lost('die', scenario.diesLost);
+  if (spawns || dies) packet.data.x = packet.data.x.filter(event => event.k !== spawns && event.k !== dies);
 }
 
 /**
@@ -1340,7 +1565,7 @@ export async function coopOpen(lab: Lab, open: CoopOpening): Promise<string> {
   link.jitter = open.jitter;
   // (an older tree's network log has no round trips to keep)
   if (typeof netlog.serverPings === 'function') {
-    netlog.watchServer('the lab\'s link');
+    netlog.watchServer("the lab's link");
     lab.beforeFrame.push(reportRtt);
   }
   watchArrows();
@@ -1352,7 +1577,9 @@ export async function coopOpen(lab: Lab, open: CoopOpening): Promise<string> {
   // (four, the game's default, where only Versus is asked for)
   const max = open.max ?? (open.versus ? 4 : 0);
   const ai = open.ai ? { ai: open.ai, aiLevel: open.aiLevel } : {};
-  const plan = max ? { kind: 'private' as const, name: '', max, password: '', versus: open.versus, ...ai } : undefined;
+  const plan = max
+    ? { kind: 'private' as const, name: '', max, password: '', versus: open.versus, ...ai }
+    : undefined;
   if (role === 'host') await hostRoom(open.tag ?? 'Host', plan);
   else await joinRoom(code!, open.tag ?? 'Guest');
   return session.code;
@@ -1392,7 +1619,8 @@ export function coopWearColour(_lab: Lab, { colour }: { colour: string }): void 
 
 /** A live picker click, or a competing request whose swatch became occupied while it was in flight. */
 export async function coopPickColour(
-  lab: Lab, { colour, request = false }: { colour: HeroColourId | null; request?: boolean },
+  lab: Lab,
+  { colour, request = false }: { colour: HeroColourId | null; request?: boolean }
 ): Promise<void> {
   if (request) {
     const choose = (colourSession as { chooseColour?: (id: HeroColourId | null) => void }).chooseColour;
@@ -1402,7 +1630,10 @@ export async function coopPickColour(
   }
   const root = G.mode === 'run' ? '#hero-colour-settings' : '#coop';
   if (G.mode === 'run') {
-    if (!G.menuOpen) { await lab.press('Escape'); await lab.step(1); }
+    if (!G.menuOpen) {
+      await lab.press('Escape');
+      await lab.step(1);
+    }
     pauseTab('settings');
   } else openFromLobby();
   const swatch = document.querySelector<HTMLButtonElement>(`${root} .cc-swatch[data-colour="${colour ?? ''}"]`);
@@ -1425,14 +1656,14 @@ function lookOf(player: Player): string | undefined {
 /** The colour his scalp's hair is drawn in: its points' mean, rounded to a hundredth (none before he has a head). */
 function hairDrawnOf(player: Player): string | undefined {
   let drawn: string | undefined;
-  player.model.root.traverse((child) => {
+  player.model.root.traverse(child => {
     const colours = child.name.endsWith('grown hair') ? (child as Mesh).geometry.attributes.color : undefined;
     if (!colours || drawn) return;
     const sum = [0, 0, 0];
     for (let at = 0; at < colours.count; at++) {
       for (let c = 0; c < 3; c++) sum[c] += colours.getComponent(at, c) / colours.count;
     }
-    drawn = sum.map((channel) => channel.toFixed(2)).join(',');
+    drawn = sum.map(channel => channel.toFixed(2)).join(',');
   });
   return drawn;
 }
@@ -1444,7 +1675,8 @@ function hairDrawnOf(player: Player): string | undefined {
  * room never told. `best`: the save's best wave set first, which the room is told with the look (`Look.best`).
  */
 export async function coopPickLook(
-  lab: Lab, { preset, hair, quiet = false, best }: { preset: string; hair: string | null; quiet?: boolean; best?: number },
+  lab: Lab,
+  { preset, hair, quiet = false, best }: { preset: string; hair: string | null; quiet?: boolean; best?: number }
 ): Promise<void> {
   if (best !== undefined) G.profile.records.bestWave = best;
   const select = await import('../../../src/ui/heroSelect');
@@ -1456,7 +1688,7 @@ export async function coopPickLook(
   const deadline = window.__labClock.realNow() + RESTYLE_MS;
   while (hall.hallHeroRestyling(G.profile.classId)) {
     if (window.__labClock.realNow() > deadline) throw new Error('lab: the hall never built the look picked');
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise(resolve => setTimeout(resolve, 50));
     await lab.step(1);
   }
   // (the canary's look kept and worn here, its messages dropped on the way out: the room is never told)
@@ -1469,9 +1701,13 @@ export async function coopPickLook(
 export async function coopFacePartner(lab: Lab, { on }: { on: boolean }): Promise<void> {
   const { stageCamera } = await import('../../../src/core/renderer');
   lab.drawing = on;
-  const partner = G.players.find((player) => !player.local);
-  if (!on || !partner) { stageCamera(null, true); return; }
-  const at = partner.obj.position, facing = partner.facing;
+  const partner = G.players.find(player => !player.local);
+  if (!on || !partner) {
+    stageCamera(null, true);
+    return;
+  }
+  const at = partner.obj.position,
+    facing = partner.facing;
   const pos = new Vec3(at.x + Math.sin(facing) * 3.2, at.y + 1.75, at.z + Math.cos(facing) * 3.2);
   stageCamera({ pos, look: new Vec3(at.x, at.y + 1.45, at.z), fov: 30 }, true);
 }
@@ -1495,7 +1731,7 @@ export function coopStart(): void {
 }
 
 function stateNow(): CoopState {
-  const partners = G.players.filter((player) => !player.local).sort((a, b) => a.slot - b.slot);
+  const partners = G.players.filter(player => !player.local).sort((a, b) => a.slot - b.slot);
   const known = session as { tag?: string; renameAsked?: boolean };
   return {
     mode: G.mode,
@@ -1505,19 +1741,19 @@ function stateNow(): CoopState {
     free: G.player.sandbox,
     slot: G.player.slot,
     tag: known.tag ?? '',
-    partnerTags: partners.map((player) => (player as { tag?: string }).tag ?? ''),
-    partnerSlots: partners.map((player) => player.slot),
+    partnerTags: partners.map(player => (player as { tag?: string }).tag ?? ''),
+    partnerSlots: partners.map(player => player.slot),
     renameAsked: Boolean(known.renameAsked),
     colour: colourOf(G.player),
-    partnerColours: partners.map((player) => colourOf(player) ?? null),
+    partnerColours: partners.map(player => colourOf(player) ?? null),
     worn: wornOf(G.player),
     partnerWorn: partners.map(wornOf),
     look: lookOf(G.player),
-    partnerLooks: partners.map((player) => lookOf(player) ?? ''),
+    partnerLooks: partners.map(player => lookOf(player) ?? ''),
     hairDrawn: hairDrawnOf(G.player),
-    partnersHairDrawn: partners.map((player) => hairDrawnOf(player) ?? ''),
+    partnersHairDrawn: partners.map(player => hairDrawnOf(player) ?? ''),
     best: G.profile.records.bestWave,
-    partnerBests: roomLookOf ? partners.map((player) => roomLookOf(player)?.best ?? null) : undefined,
+    partnerBests: roomLookOf ? partners.map(player => roomLookOf(player)?.best ?? null) : undefined,
     out: Boolean(G.player.out),
     phase: G.run?.phase ?? '',
     runOver: !G.run || G.run.phase === 'over',
@@ -1567,7 +1803,9 @@ export function coopReady(): void {
 export function coopForgetReadying(lab: Lab): void {
   // (an older tree, whose host never waits, has none to tell)
   const readying = (netRole as { readying?: { guests: string[] } }).readying;
-  const forget = (): void => { if (readying) readying.guests = []; };
+  const forget = (): void => {
+    if (readying) readying.guests = [];
+  };
   if (!lab.beforeFrame.includes(forget)) lab.beforeFrame.push(forget);
   forgetting = forget;
 }
@@ -1743,7 +1981,7 @@ export function coopSamples(): Sample[] {
 /** What this game shows this frame (called once a frame: it notes each foe's attack as it goes). */
 function sampleNow(): Sample {
   const self = G.player;
-  const partner = G.players.find((player) => !player.local);
+  const partner = G.players.find(player => !player.local);
   const sample: Sample = {
     self: [self.pos.x, self.pos.z],
     time: G.time,
@@ -1753,7 +1991,7 @@ function sampleNow(): Sample {
     partner: partner ? [partner.pos.x, partner.pos.z] : null,
     shown: { self: self.obj.visible, partner: partner ? partner.obj.visible : null },
     playout: playoutNow(),
-    foes: G.enemies.filter((foe) => foe.alive && !foe.standIn).map((foe) => foeSample(foe, self)),
+    foes: G.enemies.filter(foe => foe.alive && !foe.standIn).map(foe => foeSample(foe, self)),
     struck: play.struck.take(),
     loosed: loosedArrows(),
     acts: { self: actOf(self), partner: partner ? actOf(partner) : null },
@@ -1792,7 +2030,8 @@ const COILED_NEAR = 0.3;
  *  `vine`, `vine coils`: an older tree has none): a chunk gone from it since last frame landed where it last was. */
 function thrownNow(self: Player, partner: Player | undefined): Sample['thrown'] {
   const chunks = new Map<Node, XZ>();
-  let vines = 0, coiled = false;
+  let vines = 0,
+    coiled = false;
   for (const object of G.scene.children) {
     if (object.name === 'lava chunk') chunks.set(object, [object.position.x, object.position.z]);
     if (object.name === 'vine' && !play.vines.has(object)) {
@@ -1841,8 +2080,21 @@ function foeSample(foe: Enemy, hero: Player): FoeSample {
   const risen = !foe.spawning;
   const hidden = hiddenWhy(foe);
   return {
-    id: foe.id, x: foe.pos.x, z: foe.pos.z, life: foe.life, blow, inReach, dazed, burning, carried, up, ducked, gone,
-    risen, drawn: !hidden, hidden,
+    id: foe.id,
+    x: foe.pos.x,
+    z: foe.pos.z,
+    life: foe.life,
+    blow,
+    inReach,
+    dazed,
+    burning,
+    carried,
+    up,
+    ducked,
+    gone,
+    risen,
+    drawn: !hidden,
+    hidden,
   };
 }
 
@@ -1937,7 +2189,10 @@ function loosedArrows(): number {
 }
 
 /** Focused Training grounds steps, loaded only by the training co-op command. */
-export async function coopTraining(lab: Lab, command: import('./trainingCoop').TrainingStep): Promise<import('./lab').Report> {
+export async function coopTraining(
+  lab: Lab,
+  command: import('./trainingCoop').TrainingStep
+): Promise<import('./lab').Report> {
   const { trainingCoop } = await import('./trainingCoop');
   return trainingCoop(lab, command);
 }

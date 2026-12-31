@@ -35,17 +35,36 @@ function fixture({ blocked = false, unavailable = false } = {}) {
     location: { href: 'https://game.example/subpath/?server=private' },
     document: { hasFocus: () => focused },
     Date: { now: () => now },
-    setTimeout: (callback) => { timers.set(callback, callback); return callback; },
-    clearTimeout: (callback) => timers.delete(callback),
-    setInterval: (callback) => { intervals.set(callback, callback); return callback; },
-    clearInterval: (callback) => intervals.delete(callback),
+    setTimeout: callback => {
+      timers.set(callback, callback);
+      return callback;
+    },
+    clearTimeout: callback => timers.delete(callback),
+    setInterval: callback => {
+      intervals.set(callback, callback);
+      return callback;
+    },
+    clearInterval: callback => intervals.delete(callback),
   };
   const open = runInNewContext(`const googleReply = ${googleReply.toString()};
     (${openGoogleWindow.toString()})`, scope);
   const controller = new AbortController();
-  return { open: () => open(controller.signal), controller, popup, channels, timers, intervals, navigations,
-    focused: (value) => { focused = value; },
-    tick: (ms) => { now += ms; for (const callback of intervals.values()) callback(); } };
+  return {
+    open: () => open(controller.signal),
+    controller,
+    popup,
+    channels,
+    timers,
+    intervals,
+    navigations,
+    focused: value => {
+      focused = value;
+    },
+    tick: ms => {
+      now += ms;
+      for (const callback of intervals.values()) callback();
+    },
+  };
 }
 
 test('opens before any await, severs opener and uses a unique channel without the nonce or server query', async () => {
@@ -168,8 +187,13 @@ test('the lightweight return page clears its URL, relays only the code, acknowle
     document: { getElementById: (id) => elements[id] },
     window: { close() { closed = true; } },
     BroadcastChannel: class {
-      postMessage(value) { assert.ok(cleared); sent.push(value); }
-      set onmessage(callback) { listener = callback; }
+      postMessage(value) {
+        assert.ok(cleared);
+        sent.push(value);
+      }
+      set onmessage(callback) {
+        listener = callback;
+      }
       close() {}
     },
     URLSearchParams,

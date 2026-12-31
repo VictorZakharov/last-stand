@@ -27,6 +27,7 @@ const FALL_AT = -2.13;
 const IN_FROM_FOOT = 2;
 /** a share the fog must give a spot he sees at the least, and one he can't at the most */
 const SEEN_LEAST = 0.5;
+/** Largest tolerated visible share of a region hidden by fog. */
 export const UNSEEN_MOST = 0.05;
 /** the most light the frame may have round a spot he can't see (linear; the room's background is some 0.003) */
 export const DARK_MOST = 0.01;

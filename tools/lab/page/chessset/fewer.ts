@@ -32,7 +32,8 @@ export interface Part { x: number; y: number; width: number; height: number }
 /** Whether the tree draws a set from fewer triangles at all. */
 export const drawsFewer = (): boolean => CHESS_FAR !== undefined;
 
-/** Every set drawn whole, or from its fewer triangles once they're made, wherever the camera stands, till what this gives
+/** Every set drawn whole, or from its fewer triangles once they're made,
+ * wherever the camera stands, till what this gives
  *  back is called. */
 export function holdSets(as: 'whole' | 'fewer'): () => void {
   if (!drawsFewer()) return () => {};

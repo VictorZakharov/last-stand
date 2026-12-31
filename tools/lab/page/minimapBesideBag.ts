@@ -39,6 +39,7 @@ const EARLY = 6;
 const UNDER_WAY = 1;
 /** the canaries: a problem's words must hold its name */
 export const MINIMAP_BESIDE_CANARY = { name: 'not beside the bag', what: 'the minimap left at the window\'s corner' };
+/** Planted minimap movement while the inventory is open. */
 export const MINIMAP_GLIDE_CANARY = { name: 'minimap jumped', what: 'the minimap placed with no glide' };
 
 /** How the bag is shut and opened again for the glide's read: the village's panels, or the inventory between waves. */
@@ -69,7 +70,8 @@ function placeRead(say: Say, tag: string): string | null {
   const into = right - panel.left;
   if (into > 0.5) say(`the minimap lies ${Math.round(into)} px under the bag, ${MINIMAP_BESIDE_CANARY.name}${tag}`);
   if (box.x < 0 || box.y < 0) say(`the minimap leaves the window${tag}`);
-  return `  the minimap: ${Math.round(box.x)} to ${Math.round(right)} px, the bag's panel from ${Math.round(panel.left)}`;
+  return `  the minimap: ${Math.round(box.x)} to ${Math.round(right)} px, the bag's panel from ` +
+    `${Math.round(panel.left)}`;
 }
 
 /** The bag shut and opened again: the minimap's middle before, `EARLY` frames into its glide and at rest. */

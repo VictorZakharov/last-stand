@@ -8,6 +8,7 @@ import { dirname } from 'node:path';
 /** the kinds of step a page is brought back by, in the order they ran */
 export const REPLAYED = ['eval', 'frames', 'command'];
 
+/** Record live steps for inspection and replay. */
 export class LiveLog {
   /** what the session started with (`{ heroClass, fixture }`), null before it starts */
   start = null;

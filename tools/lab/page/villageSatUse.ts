@@ -21,7 +21,8 @@ const SITS_BY = 1000;
 const REACT = 10;
 /** the frames for the campfire's name to come over it once he's sat */
 const NAME_SHOWS = 40;
-/** the frames the stick is held forward, and those for him to be up after it (he stands, then takes his things up again) */
+/** the frames the stick is held forward, and those for him to be up after
+ * it (he stands, then takes his things up again) */
 const STEP = 20;
 const UP_BY = 330;
 
@@ -81,7 +82,9 @@ async function sitAndUse(lab: Lab): Promise<Sat> {
   // (the campfire's name fades in as he sits whole: on his way down E was the sit's, and nothing was named)
   await lab.step(NAME_SHOWS);
   const offered = usedWhileSat();
-  const moments = [await lab.screen('sat on the campfire\'s log', [offered ? 'E is the campfire\'s' : 'E is the sit\'s'])];
+  const moments = [
+    await lab.screen("sat on the campfire's log", [offered ? "E is the campfire's" : "E is the sit's"]),
+  ];
   await lab.press('KeyE');
   await lab.step(REACT);
   const opened = coopOpen();

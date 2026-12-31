@@ -9,7 +9,13 @@ import { startRun, abandonRun, updateRun, gainLoot, hostLeft } from '../../../sr
 import { hurtPlayer, hitEnemy } from '../../../src/combat/damage';
 import { clearEnemies } from '../../../src/entities/enemy';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
-import { renderMenu, renderLobbyOptions, selectedWave, selectedTrainingOpts, trainingSelected } from '../../../src/ui/menus';
+import {
+  renderMenu,
+  renderLobbyOptions,
+  selectedWave,
+  selectedTrainingOpts,
+  trainingSelected,
+} from '../../../src/ui/menus';
 import type { DamageType } from '../../../src/types';
 import { checkWarTable } from './warTable';
 
@@ -65,14 +71,18 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   await openCustomBattle(lab);
   check(shown('#vcard') && shown('#vcard .vc-grounds'), 'the War Table never showed the practice controls');
   check(trainingSelected() && !!selectedTrainingOpts().knobs, 'Custom Battle was not selected');
-  check(shown('#btn-start') && element('#btn-start').textContent === 'Begin the Battle', 'Custom Battle offered no way in');
+  check(
+    shown('#btn-start') && element('#btn-start').textContent === 'Begin the Battle',
+    'Custom Battle offered no way in'
+  );
   // (the other battleground picked, where no wave was reached: its first offered, then back)
   await lab.clickOn(element(`#opt-biome [data-b="${other}"]`));
   check(G.arena.biome === other && selectedWave() === 1, 'the War Table never picked the other battleground');
   await lab.clickOn(element(`#opt-biome [data-b="${biome}"]`));
   check(G.arena.biome === biome, 'the War Table never picked the battleground back');
   check(selectedWave() === 4, 'Training did not offer the failed wave');
-  // (Custom Battle options, the host's in a party: foe damage on, no cheats, ghostly shades; any wave up to the training's most)
+  // (Custom Battle options, the host's in a party: foe damage on, no cheats,
+  // ghostly shades; any wave up to the training's most)
   check(element('#opt-harm [data-v="1"]').classList.contains('active'), 'foe damage is not on by default');
   check(element('#opt-nocd [data-v="0"]').classList.contains('active'), 'cooldowns are off by default');
   check(element('#opt-inf [data-v="0"]').classList.contains('active'), 'infinite energy is off by default');
@@ -186,7 +196,14 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   lab.player.guardUntil = 0;
   hurtPlayer(lab.player, 1e9);
   check(!lab.player.alive, 'a lethal blow did not fell the training hero');
-  check(shown('#summary') && shown('#btn-fall-revive') && shown('#fall-duo') && shown('#btn-fall-restart') && shown('#btn-fall-next'), 'the fall offered no rise, restart or continue');
+  check(
+    shown('#summary') &&
+      shown('#btn-fall-revive') &&
+      shown('#fall-duo') &&
+      shown('#btn-fall-restart') &&
+      shown('#btn-fall-next'),
+    'the fall offered no rise, restart or continue'
+  );
   check(element('#summary .sm-title').textContent === 'You Have Fallen', 'the fall showed an ordinary summary');
   moments.push(await lab.screen('training-fall'));
   const beforeRevive = G.run;
@@ -224,7 +241,10 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   renderLobbyOptions();
   lines.push('migration, failed-wave reload, banked-only Arena and reached-wave Training: checked');
   lines.push('live and harmless shades, projection kill, late loot and wave rewards: checked');
-  lines.push('repeat, the fall (revive, restart, continue to the next wave), host disconnect and abandon: no score, loot or profile changes');
+  lines.push(
+    'repeat, the fall (revive, restart, continue to the next wave), host disconnect and abandon: no score, loot ' +
+    'or profile changes'
+  );
   await checkWarTable(lab, check, moments);
   lines.push('War Table damage, visibility in three views, timeout, retry and medallion charge: checked');
   return { text: lines.join('\n'), problems, moments };

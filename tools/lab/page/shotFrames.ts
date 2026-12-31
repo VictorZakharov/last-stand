@@ -136,13 +136,22 @@ async function wrongWith(lab: Lab, shots: readonly ShotToRead[], plant: (on: boo
 
 /** The shot frames' canary: every camera turned away from its subject (`SHOTS_HELD.away`), and the frame darkened
  *  near black; each must read wrong in some shot. */
-export async function shotFramesCanary(lab: Lab, shots: readonly ShotToRead[], lines: string[], problems: string[]):
-Promise<void> {
-  const seen = shots.filter((shot) => shot.subject);
-  const away = await wrongWith(lab, seen, (on) => { SHOTS_HELD.away = on; });
-  const dark = await wrongWith(lab, shots, (on) => darkenFrame(on ? CANARY_DARK : 0));
-  lines.push(`canary: every camera turned away: ${away} of ${seen.length} shot(s) wrong, `
-    + `${away ? 'caught' : 'missed'}; the frame darkened: ${dark} of ${shots.length} wrong, ${dark ? 'caught' : 'missed'}`);
+export async function shotFramesCanary(
+  lab: Lab,
+  shots: readonly ShotToRead[],
+  lines: string[],
+  problems: string[]
+): Promise<void> {
+  const seen = shots.filter(shot => shot.subject);
+  const away = await wrongWith(lab, seen, on => {
+    SHOTS_HELD.away = on;
+  });
+  const dark = await wrongWith(lab, shots, on => darkenFrame(on ? CANARY_DARK : 0));
+  lines.push(
+    `canary: every camera turned away: ${away} of ${seen.length} shot(s) wrong, ` +
+      `${away ? 'caught' : 'missed'}; the frame darkened: ${dark} of ${shots.length} wrong, ` +
+      `${dark ? 'caught' : 'missed'}`
+  );
   if (!away) problems.push('canary: shots turned away from their subjects read as seeing them');
   if (!dark) problems.push('canary: shots darkened near black read as lit');
 }

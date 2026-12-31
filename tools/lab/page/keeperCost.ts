@@ -1,6 +1,8 @@
 // What the tavern's keeper costs a frame (`lab tavern`): his body's pose each frame (the gait, his arms reaching and
-// kept off his body, his clothes), timed by the browser's own clock (`__labClock.realNow`: the lab's stands still within
-// a frame), and the draws his mugs and he add to the room's frame, counted by the engine (the frame drawn with them, and
+// kept off his body, his clothes), timed by the browser's own clock
+// (`__labClock.realNow`: the lab's stands still within
+// a frame), and the draws his mugs and he add to the room's frame, counted
+// by the engine (the frame drawn with them, and
 // again with them hidden). Said, not judged: a phone's cost is `lab perf`'s to play back.
 import type { Lab } from './lab';
 import type { Keeper } from '../../../src/entities/models/keeper';
@@ -35,7 +37,8 @@ export class PoseTimes {
 
 /** The room's frame drawn with his mugs and him, without the mugs, and without him too: the draws each adds. */
 export function drawsSaid(lab: Lab, tv: TavernKeeper, keeper: Keeper, problems: string[]): string {
-  if (G.arena.room !== 'tavern' || !keeper.root.visible) throw new Error('lab: tavern: costs require the keeper in the room');
+  if (G.arena.room !== 'tavern' || !keeper.root.visible)
+    throw new Error('lab: tavern: costs require the keeper in the room');
   const mugs = Array.from({ length: MUG_COUNT }, (_, id) => tv.mugMesh(id));
   const shown = mugs.map((mug) => mug.visible);
   const whole = countedFrame(lab);

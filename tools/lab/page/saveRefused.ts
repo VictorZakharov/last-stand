@@ -16,6 +16,7 @@ import { screenClear } from './uiPerfAsk';
 import type { Fixture, Lab, Pictured, Report } from './lab';
 import type { Profile } from '../../../src/types';
 
+/** Storage failure to simulate when saving the hero. */
 export interface SaveRefusedOptions {
   fixture: Fixture;
   /** The card never told of a refusal, which the check must catch. */

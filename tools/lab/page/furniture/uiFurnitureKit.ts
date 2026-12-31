@@ -51,7 +51,8 @@ const POSE_FRAMES = 30;
 
 /**
  * `frames` of the game stepped, then the browser let go till the worker's pose is in: a moving piece (a bird, a
- * fountain) is posed by the furniture's worker, its answer a message (src/furniture/world/furnitureWorker.ts), and `lab.step`
+ * fountain) is posed by the furniture's worker, its answer a message
+ * (src/furniture/world/furnitureWorker.ts), and `lab.step`
  * never lets the browser go, so read after it alone every joint stood at its first pose. Waited for, not given a
  * frame: the worker's answer may take more than one, and the readings then depend on the machine.
  */

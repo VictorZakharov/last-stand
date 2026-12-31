@@ -33,8 +33,14 @@ function aimAtHands(): void {
   const hand = p.model.joints?.handR?.getWorldPosition(new Vec3()) ?? p.pos.clone().setY(p.pos.y + 1.1);
   const chest = p.model.joints?.chest?.getWorldPosition(new Vec3()) ?? p.pos.clone().setY(p.pos.y + 1.3);
   const at = hand.clone().lerp(chest, 0.35);
-  const eye = new Vec3(at.x + fx * CLOSE.before - fz * CLOSE.right, at.y + CLOSE.up, at.z + fz * CLOSE.before + fx * CLOSE.right);
-  const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+  const eye = new Vec3(
+    at.x + fx * CLOSE.before - fz * CLOSE.right,
+    at.y + CLOSE.up,
+    at.z + fz * CLOSE.before + fx * CLOSE.right
+  );
+  const dx = at.x - eye.x,
+    dy = at.y - eye.y,
+    dz = at.z - eye.z;
   placeFreeCam(eye, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
 }
 
@@ -52,13 +58,16 @@ export async function handsClose(lab: Lab, label: string, moments: readonly Hand
     const curl = curlOf();
     const said = curl ? `left ${curl.L.toFixed(2)}, right ${curl.R.toFixed(2)} rad` : 'no hands';
     lines.push(`  hands at ${moment.at} s (${moment.name}): fingers curled ${said}`);
-    if (curl && curl.R > RELAXED_CURL) problems.push(`${moment.name}: his right hand is curled shut (${curl.R.toFixed(2)})`);
+    if (curl && curl.R > RELAXED_CURL)
+      problems.push(`${moment.name}: his right hand is curled shut (${curl.R.toFixed(2)})`);
     setFreeCam(true);
     if (!freeCamOn()) throw new Error('lab: the free camera never came on (a dev build has it)');
     try {
       aimAtHands();
       await lab.step(4);
-      shots.push(await lab.screen(`${label}-hands-${moment.name}`, [`his hands at ${moment.at} s (${moment.name}): ${said}`]));
+      shots.push(
+        await lab.screen(`${label}-hands-${moment.name}`, [`his hands at ${moment.at} s (${moment.name}): ${said}`])
+      );
     } finally {
       setFreeCam(false);
     }

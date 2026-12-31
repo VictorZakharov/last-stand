@@ -94,7 +94,8 @@ export async function doorwayStays(lab: Lab): Promise<[Checked, Pictured[]]> {
   RUST.tune.leavesStay = 0;
   try {
     const [gone] = await readDoorway(lab);
-    if (gone.left > CANARY_MOST) wrong.push(`canary: gone with its wall, ${percent(gone.left)} of the doorway still reads left`);
+    if (gone.left > CANARY_MOST)
+      wrong.push(`canary: gone with its wall, ${percent(gone.left)} of the doorway still reads left`);
   } finally {
     RUST.tune.leavesStay = 1;
   }

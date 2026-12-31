@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { UnseenReports } from '../../../src/net/unseenReports.ts';
 import { FIGHTS } from '../../../server/patch/frames.ts';
 
+/** Room simulation ticks per second. */
 export const TICK_RATE = 30;
 /** a page's reports a second (COOP.sendRate), sent on two ticks of three */
 const REPORTS_ON = 3;
@@ -192,8 +193,12 @@ class LoadGroup {
     this.fs = FIGHTS[index];
     this.key = 'trial-' + index;
     // (ids as long as a signed-in player's)
-    this.players = Array.from({ length: heroes + mobs }, (_, i) => ({ id: `${this.key}-player-${String(i).padStart(20, '0')}` }));
-    this.partners = new Map(this.players.map(({ id }) => [id, this.players.map((p) => p.id).filter((other) => other !== id)]));
+    this.players = Array.from({ length: heroes + mobs }, (_, i) => ({
+      id: `${this.key}-player-${String(i).padStart(20, '0')}`,
+    }));
+    this.partners = new Map(
+      this.players.map(({ id }) => [id, this.players.map(p => p.id).filter(other => other !== id)])
+    );
     this.ready = false;
     this.notices = [];
     this.worlds = [];
@@ -280,8 +285,24 @@ class LoadGroup {
     return this.players.map((player, i) => {
       const angle = tick / 40 + i;
       const state = {
-        t: Math.round(tick * 1000 / TICK_RATE), x: round(Math.sin(angle) * 6), z: round(Math.cos(angle) * 6), vx: 0.4,
-        vz: 1.2, f: round(angle % 6), ax: 1, az: 0, run: 1, e: 0.9, l: 100, av: 1, rm: 0, sw: 0, sh: 0, sf: 0, sb: 0, sa: 0,
+        t: Math.round((tick * 1000) / TICK_RATE),
+        x: round(Math.sin(angle) * 6),
+        z: round(Math.cos(angle) * 6),
+        vx: 0.4,
+        vz: 1.2,
+        f: round(angle % 6),
+        ax: 1,
+        az: 0,
+        run: 1,
+        e: 0.9,
+        l: 100,
+        av: 1,
+        rm: 0,
+        sw: 0,
+        sh: 0,
+        sf: 0,
+        sb: 0,
+        sa: 0,
       };
       const mob = i >= this.heroes;
       if (mob) state.vm = 1;

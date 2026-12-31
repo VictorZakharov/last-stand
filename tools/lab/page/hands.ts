@@ -1,5 +1,6 @@
 // tools/lab hands: the hero's right hand alone in the studio, as it's sculpted: laid flat, open, relaxed, strained (a
-// caster's, `strainHand`), in a fist and closed round a handle, each from the back, the palm, the thumb's side, the little finger's, the fingertips and
+// caster's, `strainHand`), in a fist and closed round a handle, each from the back, the palm,
+// the thumb's side, the little finger's, the fingertips and
 // three-quarters, with its size against a man's and how many triangles it's drawn with. A hand is judged here as it's
 // made, before it's seen holding anything: through the eyes the fist fills a corner of the frame, and close up its
 // fingers were tubes with rounded ends round the grip.
@@ -23,6 +24,7 @@ import { fistContact, wristBend } from './fistContact';
 /** The game's hand code as far as it goes: `--ab` runs this on main's game, whose hands may not be sculpted yet. */
 const sculpting = handsCode as Partial<typeof handsCode>;
 
+/** Studio setup for inspecting the hero’s right hand. */
 export interface HandsOptions {
   fixture: Fixture;
   /** the poses and the views pictured (all by default) */
@@ -295,7 +297,8 @@ function sizeOf(hand: Hand, wrist: Node): Size {
  *  even tube (from play: "fingers same thickness is lame"), over the most its joints are swollen ("a hand of 90
  *  year old, with bones problems") */
 const KNOB = { man: 1.1, least: 1.04, most: 1.16 };
-/** how far along a finger's first segment its shaft is read (clear of the glove's sleeve over its near half), and its second */
+/** how far along a finger's first segment its shaft is read (clear of the
+ * glove's sleeve over its near half), and its second */
 const SHAFT_AT = [0.8, 0.5];
 /** how far along a finger from a station its points count as at it (m, the hand's own) */
 const STATION = 0.002;
@@ -579,7 +582,8 @@ export async function hands(lab: Lab, options: HandsOptions): Promise<Report> {
       const seen = await seeThroughOf(lab, hand, root, name);
       lines.push(seen.line);
       problems.push(...seen.problems);
-      if (seen.tiles.length) moments.push({ label: `${name}: seen through, holes magenta`, tiles: seen.tiles, notes: [] });
+      if (seen.tiles.length)
+        moments.push({ label: `${name}: seen through, holes magenta`, tiles: seen.tiles, notes: [] });
     }
     const handCounts = countsOf(hand.vis);
     const { triangles, meshes } = wrapped ? countsOf(root) : handCounts;

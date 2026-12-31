@@ -41,6 +41,7 @@ export interface HoodReference {
   chin: [number, number];
 }
 
+/** Reference settings for measuring the mage’s hood. */
 export interface HoodOptions {
   fixture: Fixture;
   /** the reference's pictures from the front, his left and the back, each with its marks */
@@ -96,7 +97,8 @@ const WAIST = { top: 0, bottom: -2.2 };
 const WAIST_SLACK = 0.1;
 /** the heights the hood's reach ahead of his body is read over from his left (`E` over the eyes: from under the chin
  *  down past the capelet's hem), and the most it may reach ahead of him there (`E`: 0.1, 1.2 cm, its front edge's own
- *  thickness, rolled and piped, as the reference's is, lying on his chest; 0.2 the shape the owner kept, 0.15, #711). (What puffed out over the fronts of his
+ *  thickness, rolled and piped, as the reference's is, lying on his chest; 0.2 the shape the owner kept, 0.15,
+ * #711). (What puffed out over the fronts of his
  *  shoulders, "reference does not overhang over shoulder, ours does", lay inside his outline from the side: the
  *  capelet's lie over them, `hoodLie.ts`, reads it) */
 const OVERHANG = { top: -1.4, bottom: -2.6, most: 0.2 };
@@ -1063,6 +1065,7 @@ async function shallowCanary(lab: Lab, read: ViewsRead, problems: string[]): Pro
   }
 }
 
+/** Compare the mage’s hood with its reference. */
 export async function hood(lab: Lab, options: HoodOptions): Promise<Report> {
   await lab.setup(options.fixture);
   const lines: string[] = [];
@@ -1096,8 +1099,11 @@ export async function hood(lab: Lab, options: HoodOptions): Promise<Report> {
   const { moved, cost } = swayed;
   lines.push(walkingLine(walk.deepest, walk.moments, problems));
   lines.push(hoodThroughLine(walk.hood, 'walking', problems));
-  lines.push(`walking, its top half moved at most ${moved.toFixed(1)} cm from its standing shape (${MOST_SWAY} at most)`);
-  if (moved > MOST_SWAY) problems.push(`hood: its top half moved ${moved.toFixed(1)} cm from its shape as he walked`);
+  lines.push(
+    `walking, its top half moved at most ${moved.toFixed(1)} cm from its standing shape (${MOST_SWAY} at most)`
+  );
+  if (moved > MOST_SWAY)
+    problems.push(`hood: its top half moved ${moved.toFixed(1)} cm from its shape as he walked`);
   lines.push(...kinkLines(swayed, hoodOf(lab), Boolean(options.canary), problems));
   lines.push(`its cloth a frame, standing and walking: ${cost.median.toFixed(2)} ms at the median, `
     + `${cost.p90.toFixed(2)} at the 90th percentile (${cost.calls} frames, by the browser's clock)`);
