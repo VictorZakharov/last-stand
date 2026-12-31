@@ -3574,7 +3574,9 @@ export class LegIK {
           // side of the riser until it can clear it.
           if (level - p.y > 0.018 && level > f.low) {
             const lip = f.start + f.up * (Math.round((level - f.low) / f.rise) - 1) * f.run;
-            gap = Math.min(gap, (lip - p.z) * f.up - 0.003);
+            // Leave room for the toe to turn as the thigh swings clear.
+            // At the loft reversal the last few millimetres caught the edge.
+            gap = Math.min(gap, (lip - p.z) * f.up - 0.01);
           }
         } else gap = Math.min(gap, p.y - level);
       }

@@ -26,7 +26,7 @@ export class LegEase {
    *  boot is `down` or will be before the ease is over (his left, his right): eased, the boot he stood on was dragged
    *  10 cm as the other stepped, and both of them 11 cm as his hips were thrown into the next cut. */
   update(j: Joints, dt: number, eases: boolean, down: readonly boolean[] = NEITHER, stairs = false): void {
-    // Finish the first ordinary stride with the same joint speed limit.
+    // Limit joint speed through both contacts of the first ordinary stride.
     // A key release on the short loft landing can otherwise shut a knee
     // by 30 degrees in a frame as the support foot changes.
     this.landing = stairs ? 0.65 : Math.max(0, this.landing - dt);
