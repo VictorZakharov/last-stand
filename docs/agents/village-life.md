@@ -68,6 +68,9 @@ and says where a plot fits).
   people in party"). One game leads (`leadsVillage`) and thinks for them, about every hero alike; the others are told what
   each is about as it changes its mind (its bout, its way, what it does there) and walk it there themselves
   (`shareLife('a', ...)`), some 1.7 messages a second in all. The roosters' scuffle (`'s'`) and the birds (`'b'`) go the same way.
+  The lowest slot outdoors leads. It sends changes in `vl` messages and a full update every four seconds,
+  about 250 bytes per second in total. Fish, feeding spots and swallows follow the shared `villageClock`
+  and need no individual messages.
 - **Getting out of the way** (`stepsAside`): look ahead 0.52 s and share an escape path. Pushing an animal's root
   away from boots every frame made the animal slide sideways without taking a step. `scatter` gives a chicken
   more warning for a sprint directly at it. It tries the nearer verge first, turning across the runner's path only
