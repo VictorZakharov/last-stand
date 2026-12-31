@@ -48,6 +48,42 @@ test('a room of 64 delivers a Versus update to all 63 guests and refuses the 65t
   } finally { for (const p of peers) p.ws.close(1000); }
 });
 
+test('saved recipients stay private, ordered and scoped to the sending socket', async () => {
+  const code = newCode();
+  const a = connect(code, 'a'), b = connect(code, 'b'), c = connect(code, 'c');
+  const peers = [a, b, c];
+  try {
+    await Promise.all(peers.map(peer => peer.t('hi')));
+    const next = async peer => (await peer.next(m => m.ch === 'w')).d;
+    const both = async () => Promise.all([next(b), next(c)]);
+    a.send({ ch: 'w', d: 1, to: ['a', 'b', 'b'], saveTo: 1 });
+    assert.equal((await a.t('savedTo')).n, 1);
+    a.send({ ch: 'w', d: 2, to: [], useTo: 1 });
+    a.send({ ch: 'w', d: 3, to: 'c' });
+    a.send({ ch: 'w', d: 4, to: ['c'], saveTo: 2 });
+    assert.equal((await a.t('savedTo')).n, 2);
+    a.send({ ch: 'w', d: 'stale', to: [], useTo: 1 });
+    a.send({ ch: 'w', d: 'ambiguous', to: ['b'], useTo: 2 });
+    a.send({ ch: 'w', d: 'missing', useTo: 2 });
+    a.send({ ch: 'w', d: 5, to: [], useTo: 2 });
+    b.send({ ch: 'w', d: 'another socket', to: [], useTo: 2 });
+    a.send({ ch: 'w', d: 6 });
+    assert.deepEqual(await both(), [1, 3]);
+    assert.deepEqual(await both(), [2, 4]);
+    assert.equal(await next(c), 5);
+    assert.deepEqual(await both(), [6, 6]);
+
+    a.ws.terminate();
+    await a.closed;
+    const back = connect(code, 'a');
+    peers.push(back);
+    await back.t('hi');
+    back.send({ ch: 'w', d: 'previous socket', to: [], useTo: 2 });
+    back.send({ ch: 'w', d: 7 });
+    assert.deepEqual(await both(), [7, 7]);
+  } finally { for (const peer of peers) peer.ws.close(1000); }
+});
+
 test('a room asked for more than the most opens for four, as one asked for none', () => {
   const asked = (max) => openingOf(new URLSearchParams({ max: String(max) }), ROOM_MOST).max;
   assert.equal(asked(64), 64);

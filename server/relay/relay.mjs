@@ -32,8 +32,9 @@ import { siblingRelays } from './siblings.mjs';
 
 /** what this relay can do, said in its hi: 2 has hosts, public rooms and passwords (rooms.mjs), 3 a fight server
  *  (fights.mjs), 4 a room handed on as its host leaves (heirs.mjs), 5 a message sent to a list of peers (`to`: a
- *  group's fight, one send of its leader's in place of one a member) and more than one fight server a room */
-export const RELAY_VERSION = 5;
+ *  group's fight, one send of its leader's in place of one a member) and more than one fight server a room,
+ *  6 a socket can reuse an acknowledged list and share a position or action with its referee */
+export const RELAY_VERSION = 6;
 
 /** Origins from a comma-separated list, a `*` standing for one DNS label's worth (`https://pr-*.ls.wellscoped.dev`:
  *  each PR's preview, at a host of its own), as something with `has(origin)` and the list as `names`. */
@@ -206,9 +207,8 @@ export function startRelay({
     for (const [pid, p] of room.peers) if (pid !== id) pass(p, frame);
   }
   /** A Versus group can name the whole room. Skip the sender and send once per peer. */
-  function toEach(peers, id, to, msg) {
+  function toEach(peers, named, msg) {
     const frame = framed(msg);
-    const named = new Set(to.slice(0, ROOM_MOST).filter((pid) => typeof pid === 'string' && pid !== id));
     for (const pid of named) {
       const p = peers.get(pid);
       if (p) pass(p, frame);
@@ -322,6 +322,9 @@ export function startRelay({
     const hi = { t: 'hi', self: id, peers: [...peers.keys()].filter((p) => p !== id), v: RELAY_VERSION, table: ROOM_MOST };
     ws.send(JSON.stringify(servers.length ? { ...hi, fs: servers } : hi));
     const bucket = { msgs: RATE.msgs * 2, bytes: RATE.bytes * 2, at: Date.now() };
+    // Local to this socket, even when the same peer returns inside the grace period.
+    // Keep ids only. A disconnected peer's socket must never receive new frames.
+    let saved;
     ws.alive = true;
     // (each pong timed: the round trip a room's heir is judged by, heirs.mjs; the first asked for at once)
     ws.on('pong', () => {
@@ -349,9 +352,30 @@ export function startRelay({
         return;
       }
       if (typeof m?.ch !== 'string') return;
+      let named;
+      if ('useTo' in m) {
+        if (!saved || m.useTo !== saved.n || !Array.isArray(m.to) || m.to.length || 'saveTo' in m) return;
+        named = saved.ids;
+      } else if (Array.isArray(m.to)) {
+        named = new Set(m.to.slice(0, ROOM_MOST).filter(pid => typeof pid === 'string' && pid !== id));
+        if ('saveTo' in m) {
+          if (!Number.isSafeInteger(m.saveTo) || m.saveTo <= 0 || m.to.length > ROOM_MOST ||
+              !m.to.every(pid => typeof pid === 'string' && NAME.test(pid))) return;
+          saved = { n: m.saveTo, ids: named };
+          ws.send(JSON.stringify({ t: 'savedTo', n: saved.n }));
+        }
+      } else if ('saveTo' in m) return;
+      if ('referee' in m) {
+        // Never unwrap for another player or turn a missing group into a broadcast.
+        if (!named || (m.ch !== 'pl' && m.ch !== 'ev') || !m.d?.packet) return;
+        const referee = peers.get(m.referee);
+        if (referee?.fight && !named.has(m.referee)) {
+          send(referee, JSON.stringify({ ch: m.ch, d: m.d.packet, from: id }));
+        }
+      }
       const out = JSON.stringify({ ch: m.ch, d: m.d, from: id });
       if (typeof m.to === 'string') { const p = peers.get(m.to); if (p) send(p, out); }
-      else if (Array.isArray(m.to)) toEach(peers, id, m.to, out);
+      else if (named) toEach(peers, named, out);
       else others(room, id, out);
     });
     ws.on('close', (code) => {

@@ -1028,12 +1028,13 @@ const groupOf = (d: Departure): string[] => [...d.party, ...(d.mobs ?? [])];
 
 function send(ch: Parameters<Link['send']>[0], data: unknown, to?: string | readonly string[]): void {
   if (active && scoped(ch, data)) {
-    // (the group's server hears its fight as a room's server does: unwrapped, a hero's state and actions among it)
-    const server = active.fs;
-    if (server && names(to, server) && ch !== 'st') link?.send(ch, data, server);
-    // (the group's own, in one send to them all: one to each made a leader's upload three times a party host's)
+    const server = active.fs && names(to, active.fs) && ch !== 'st' ? active.fs : undefined;
     const party = groupOf(active).filter((id) => id !== selfId() && names(to, id) && alongside(id));
-    if (party.length) link?.send(ch, { expedition: active.key, packet: data }, party);
+    const report = party.length ? { expedition: active.key, packet: data } : undefined;
+    if (server && report && (ch === 'pl' || ch === 'ev') && link?.shareReport?.(ch, report, party, server)) return;
+    // Without relay support, the fight still gets the raw packet before the party hears it.
+    if (server) link?.send(ch, data, server);
+    if (report) link?.send(ch, report, party);
   } else link?.send(ch, data, to);
 }
 

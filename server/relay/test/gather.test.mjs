@@ -48,6 +48,21 @@ test('a small room waits for nothing, but never passes what waits already', () =
   assert.deepEqual(wire.all, Buffer.concat([frames[0], frames[1], frames[2], frames[2], frames[3]]));
 });
 
+test('sixty-four identical queues need one buffer, private and reordered messages get their own', () => {
+  const gather = new Gather(1000);
+  const wires = Array.from({ length: 66 }, () => ({ writable: true, write(bytes) { this.last = bytes; } }));
+  const [start, a, b, c, privateWord] = ['start', 'a', 'b', 'c', 'private'].map(framed);
+  for (const [i, wire] of wires.entries()) {
+    gather.send(wire, start);
+    for (const word of i === 64 ? [a, privateWord, c] : i === 65 ? [b, a, c] : [a, b, c]) gather.send(wire, word);
+  }
+  gather.flush();
+  assert.equal(new Set(wires.slice(0, 64).map(w => w.last)).size, 1);
+  assert.deepEqual(wires[0].last, Buffer.concat([a, b, c]));
+  assert.deepEqual(wires[64].last, Buffer.concat([a, privateWord, c]));
+  assert.deepEqual(wires[65].last, Buffer.concat([b, a, c]));
+});
+
 test('a peer gone while its messages wait is let go', async () => {
   const gather = new Gather(5);
   const wire = new Wire();

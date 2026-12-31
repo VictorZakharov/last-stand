@@ -3,6 +3,7 @@
 // rest is parsed and handed to whoever plays the seat (seatPlay.mjs).
 import { createRequire } from 'node:module';
 import { mulberry } from '../../../src/util.ts';
+import { RelayTargets } from '../../../src/net/relayTargets.ts';
 
 const { WebSocket } = createRequire(new URL('../../../server/relay/package.json', import.meta.url))('ws');
 
@@ -136,6 +137,7 @@ export class Seat {
     const url = `ws://127.0.0.1:${this.port}/room/${APP}/${this.code}?${query}`;
     const socket = new WebSocket(url, { headers: { Origin: ORIGIN } });
     this.socket = socket;
+    const targets = this.targets = new RelayTargets();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`${this.id} was never let in`)), OPEN_MS);
       const settle = (done, value) => {
@@ -145,8 +147,14 @@ export class Seat {
       socket.on('error', (error) => settle(reject, error));
       socket.on('message', (raw) => {
         const text = raw.toString();
-        if (text.startsWith('{"t":"hi"')) settle(resolve, JSON.parse(text));
-        else if (text.startsWith('{"t":"denied"')) settle(reject, new Error(JSON.parse(text).why));
+        if (text.startsWith('{"t":"hi"')) {
+          const hi = JSON.parse(text);
+          targets.version = hi.v ?? 0;
+          settle(resolve, hi);
+        } else if (text.startsWith('{"t":"savedTo"')) {
+          targets.saved(JSON.parse(text).n);
+          return;
+        } else if (text.startsWith('{"t":"denied"')) settle(reject, new Error(JSON.parse(text).why));
         if (socket === this.socket) this.got(text, raw.length);
       });
     });
@@ -194,8 +202,8 @@ export class Seat {
   }
 
   /** A message sent, as the game's own link frames it. A report is numbered, and stamped as it leaves. */
-  send(ch, d, to) {
-    this.out.push({ ch, d, ...(to ? { to } : {}) });
+  send(ch, d, to, referee) {
+    this.out.push({ ch, d, to, referee });
   }
 
   /** A state report's number and the place of its stamp, first among its fields. `to` where it goes to some alone. */
@@ -210,8 +218,10 @@ export class Seat {
     this.turns = {};
   }
 
-  put(message) {
+  put({ ch, d, to, referee }) {
     if (this.socket.readyState !== WebSocket.OPEN) return;
+    const message = this.targets.packet(ch, d, to);
+    if (referee) message.referee = referee;
     const text = JSON.stringify(message).replace('"sent":0,', () => `"sent":${clock().toFixed(1)},`);
     this.counts.up.messages++;
     this.counts.up.bytes += text.length;

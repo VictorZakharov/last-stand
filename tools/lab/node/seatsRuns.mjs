@@ -182,6 +182,7 @@ export function measure({ seats, late }, before, after, { groups, ids, duel, hos
     othersUp: middle(seats.filter((seat) => seat !== hostSeat).map(({ up }) => up.bytes)) / seconds / 1000,
     down: Math.max(...seats.map(({ down }) => down.bytes)) / seconds / 1000,
     fanOut: sum(seats.map(({ down }) => down.messages)) / seconds,
+      fightUp: (after.relay.fightBytes - before.relay.fightBytes) / between / 1000,
     relay: cpu('relay'), service: cpu('service'),
     leader: Math.max(...seats.map((seat) => seat.fightMs / seat.seconds)),
     step: Math.max(0, ...steps.map(([, , p90]) => p90)),

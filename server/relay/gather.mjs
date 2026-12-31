@@ -43,11 +43,27 @@ export class Gather {
     clearTimeout(this.timer);
     this.timer = null;
     const now = performance.now();
+    // Broadcast recipients usually entered the queue together. Share a write
+    // buffer only for exactly the same sequence, including private frames.
+    let previous, joined;
     for (const [wire, frames] of this.waiting) {
       if (!wire.writable) continue;
-      wire.write(frames.length === 1 ? frames[0] : Buffer.concat(frames));
+      if (frames.length === 1) wire.write(frames[0]);
+      else {
+        if (!previous || !sameFrames(previous, frames)) {
+          previous = frames;
+          joined = Buffer.concat(frames);
+        }
+        wire.write(joined);
+      }
       this.wrote.set(wire, now);
     }
     this.waiting.clear();
   }
+}
+
+function sameFrames(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }

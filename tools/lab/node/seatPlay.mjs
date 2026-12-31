@@ -72,10 +72,11 @@ export class Play {
   /** To the fight and to the group, as the game's `send` splits it. */
   toGroup(ch, d) {
     const { key, fs, party } = this.plan;
-    if (fs) this.seat.send(ch, d, fs);
-    this.seat.fight?.hear(ch, d, this.seat.id);
     const others = party.filter((id) => id !== this.seat.id);
-    if (others.length) this.seat.send(ch, { expedition: key, packet: d }, others);
+    const shared = fs && others.length && this.seat.targets.groups;
+    if (fs && !shared) this.seat.send(ch, d, fs);
+    this.seat.fight?.hear(ch, d, this.seat.id);
+    if (others.length) this.seat.send(ch, { expedition: key, packet: d }, others, shared ? fs : undefined);
   }
 
   /** To whoever runs the fight alone. */

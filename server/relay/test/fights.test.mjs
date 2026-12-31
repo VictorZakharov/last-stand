@@ -110,6 +110,35 @@ test('the service\'s answer reaches the host, and its peer joins marked and coun
   for (const socket of [host, guest, peer, fights]) socket.ws.close();
 });
 
+test('one upload sends the raw report only to the referee and the expedition packet to the named party', async () => {
+  const fights = await service();
+  answering(fights, { ok: true });
+  const code = newCode(), host = game(code, 'h', '&host=1&max=4');
+  const sockets = [fights, host];
+  try {
+    await host.t('hi');
+    host.send({ t: 'fight?' });
+    await host.t('fight');
+    const referee = await serverPeer(code, 'srv');
+    const guest = game(code, 'g'), villager = game(code, 'v');
+    sockets.push(referee, guest, villager);
+    await Promise.all([referee, guest, villager].map(peer => peer.t('hi')));
+    const packet = { t: 17, x: 2, z: 3 }, report = { expedition: 'one', packet };
+    const word = peer => peer.next(m => m.ch);
+    for (const [ch, address] of [['pl', { to: ['g'], saveTo: 1 }], ['ev', { to: [], useTo: 1 }]]) {
+      host.send({ ch, d: report, ...address, referee: 'srv' });
+      assert.deepEqual(await word(referee), { ch, d: packet, from: 'h' });
+      assert.deepEqual(await word(guest), { ch, d: report, from: 'h' });
+    }
+    host.send({ ch: 'pl', d: report, to: ['g'], referee: 'v' });
+    host.send({ ch: 'ctl', d: report, to: ['g'], referee: 'srv' });
+    host.send({ ch: 'ev', d: report, referee: 'srv' });
+    host.send({ ch: 'st', d: 'end' });
+    assert.deepEqual(await word(guest), { ch: 'pl', d: report, from: 'h' });
+    for (const peer of [referee, guest, villager]) assert.equal((await word(peer)).d, 'end');
+  } finally { for (const peer of sockets) peer.ws.close(1000); }
+});
+
 test('the service\'s refusal reaches the host with its reason', async () => {
   const fights = await service();
   answering(fights, { ok: false, why: 'busy: its cores' });
