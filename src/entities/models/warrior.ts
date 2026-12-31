@@ -5424,7 +5424,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       const recover = (lone || chainedLast) && t - cutT < 1 && stood && a?.under?.name !== 'charge';
       const down = st.chairStep ? undefined : legs.feet.map((foot) => legs.downWithin(foot, EASED_OVER));
       const stairs = j.root.userData.onStairs && !a && !st.sit && !st.over && !st.puts;
-      legEase.update(j, dt, !fp && (!!st.chairStep || recover), down, stairs);
+      if (!stairs) legEase.update(j, dt, !fp && (!!st.chairStep || recover), down);
       // (eased between two poses an ankle bent past what either asks)
       if (!fp && lone && ROM_ON) {
         clampAnkle(j.ankleL.quaternion, true, true, true);
@@ -5435,6 +5435,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       if (stairs) {
         legs.clearSole(0, 0);
         legs.clearSole(1, 0);
+        legEase.update(j, dt, false, down, true);
       }
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)

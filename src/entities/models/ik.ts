@@ -3540,14 +3540,16 @@ export class LegIK {
     const half = (shape.heel + shape.toe) * SOLE_HALF;
     const a = j.P.thighL, b = j.P.shinL;
     const stairs = j.root.userData.onStairs;
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0; pass < (stairs ? 5 : 3); pass++) {
       ankle.updateWorldMatrix(true, false);
       const target = ankle.getWorldPosition(_target);
       const hip = thigh.getWorldPosition(_stepHip);
-      const high = hip.y - 0.45 * (a + b) * this.frame.scale;
+      const high = hip.y - 0.42 * (a + b) * this.frame.scale;
       let lift = 0;
-      for (let c = 0; c < 4; c++) {
-        const p = _corner.set(c & 1 ? half : -half, -shape.sole, c & 2 ? shape.toe : -shape.heel);
+      // On a short tread the middle can hit the edge with both ends clear.
+      for (let c = 0; c < (stairs ? 10 : 4); c++) {
+        const along = c < 4 ? (c & 2 ? shape.toe : -shape.heel) : (shape.toe + shape.heel) * ((c >> 1) - 1) / 4 - shape.heel;
+        const p = _corner.set(c & 1 ? half : -half, -shape.sole, along);
         p.applyMatrix4(ankle.matrixWorld);
         lift = Math.max(lift, groundHeight(p.x, p.z) + margin - p.y);
       }

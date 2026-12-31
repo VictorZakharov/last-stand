@@ -86,9 +86,10 @@ export function stairPace(goal: Flat, pos: Flat, footing: Footing, height: (x: n
   const ux = goal.x / speed, uz = goal.z / speed;
   const sample = (d: number) => height(pos.x + d * ux, pos.z + d * uz);
   const step = 0.4;
-  let previous = sample(-1.2), last = 0, at = -10;
+  // Keep the shorter step until both boots have reached the landing.
+  let previous = sample(-2), last = 0, at = -10;
   const look = Math.min(6, stoppingRoom(speed, footing)) + 1.6;
-  for (let i = -2; i * step < look; i++) {
+  for (let i = -4; i * step < look; i++) {
     const here = sample(i * step), rise = here - previous;
     previous = here;
     if (Math.abs(rise) < 0.09) continue;
