@@ -88,8 +88,9 @@ class Catch {
   private seen = false;
 
   constructor(private readonly j: Joints, readonly style: StopLoad, private readonly origin: Vec3,
-    private readonly forward: Vec3, private readonly speed: number, feet: FootShape[],
+    private readonly forward: Vec3, private readonly speed: number, private readonly legs: LegIK,
     private readonly ground: (x: number, z: number) => number) {
+    const feet = legs.measureFeet();
     this.soles = { L: feet[0], R: feet[1] };
     this.scale = j.root.getWorldScale(new Vec3()).y;
     this.yaw = Math.atan2(forward.x, forward.z);
@@ -185,7 +186,7 @@ class Catch {
     while (marks[index + 2]?.frame <= frame) index += 2;
     const last = marks[index], next = marks[index + 2];
     const at = last.at.clone(), turn = last.turn.clone();
-    const point = { side, frame, at, turn };
+    const point = { side, frame, at, turn, from: last.at, to: next?.at ?? last.at, phase: 0 };
     const { sole, toe } = this.soles[side];
     if (index === 1) {
       const plant = ease(frame, last.frame, last.frame + 3);
@@ -197,6 +198,7 @@ class Catch {
     const start = index === 0 ? last.frame : marks[index + 1].frame;
     const duration = next.frame - start;
     const t = clamp((frame - start) / duration, 0, 1);
+    point.phase = t;
     if (index === 0) {
       // Match the trailing ankle's velocity. One arc down from a raised heel.
       const phase = smooth(t) + 0.5 * t * t * (1 - t) ** 2;
@@ -279,6 +281,9 @@ class Catch {
         const start = last + (foot.side === marks[marks.length - 1].side ? 14 : 4);
         const t = clamp((frame - start) / 12, 0, 1);
         const distance = ankle.at.distanceTo(foot.at);
+        foot.phase = t;
+        foot.to = ankle.at;
+        if (t >= 1) foot.from = ankle.at;
         foot.at.lerp(ankle.at, smooth(smooth(t)));
         foot.turn.slerp(ankle.turn, smooth(smooth(t)));
         foot.at.y += Math.min(0.048, distance * 0.5) * Math.sin(Math.PI * t) ** 1.35;
@@ -291,7 +296,9 @@ class Catch {
       j.body.position.y -= Math.max(0, d.y - high) / scale;
     }
     const inverse = j.hips.getWorldQuaternion(new Quat()).invert();
-    for (const { side, at, turn } of [left, right]) {
+    const contacts = this.legs.poseFeet();
+    for (const foot of [left, right]) {
+      const { side, at, turn } = foot;
       const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
       // Start in the knee's own plane. A raised boot points nearly down at takeover.
       const pole = forward.clone().addScaledVector(this.across, side === 'L' ? 0.08 : -0.08);
@@ -312,6 +319,20 @@ class Catch {
         ankle.quaternion.copy(knee.getWorldQuaternion(new Quat()).invert().multiply(turn));
         clampAnkle(ankle.quaternion, side === 'L', true);
       }
+      // Report this step's support, including the toe roll. The gait underneath can
+      // already be standing with both feet down while this boot is still swinging.
+      const contact = contacts[side === 'L' ? 0 : 1];
+      const air = (foot.phase > 0 && foot.phase < 1) || (frame === first && side === marks[0].side);
+      contact.state = air ? 'timed' : 'plant';
+      contact.stance = air ? 0 : (frame === first ? 0 : contact.stance) + this.dt / ticks;
+      contact.t = air ? foot.phase : 0;
+      contact.P.set(foot.from.x, this.origin.y, foot.from.z);
+      contact.A.copy(contact.P);
+      contact.B.set(foot.to.x, this.origin.y, foot.to.z);
+      ankle.getWorldPosition(contact.pos);
+      const ahead = new Vec3(0, 0, 1).applyQuaternion(ankle.getWorldQuaternion(new Quat()));
+      contact.yaw = Math.atan2(ahead.x, ahead.z);
+      contact.pitch = Math.asin(clamp(-ahead.y, -1, 1));
     }
   }
 
@@ -320,6 +341,7 @@ class Catch {
   apply(root: Vec3, dt: number) {
     const { j, fade, frame } = this;
     if (fade || (dt === 0 && this.seen)) {
+      if (!fade && this.marks.length) this.legs.poseFeet();
       const keep = 1 - ease(fade, 0, 7);
       for (const { node, turn } of this.saved) node.quaternion.slerp(turn, keep);
       j.body.position.lerp(this.body, keep);
@@ -371,7 +393,7 @@ export class WarriorStop {
       const speed = this.step.dot(this.facing) / dt;
       if (speed > 1.25 && speed < 16) {
         const style = balance(j, weapon, off, grip, gripL, shield, cased, two);
-        this.active = new Catch(j, style, this.here.clone(), this.facing.clone(), speed, legs.measureFeet(), ground);
+        this.active = new Catch(j, style, this.here.clone(), this.facing.clone(), speed, legs, ground);
       }
     } else if (this.active && !this.active.advance(dt, this.here, this.facing, released)) this.active = undefined;
     this.was.copy(this.here);

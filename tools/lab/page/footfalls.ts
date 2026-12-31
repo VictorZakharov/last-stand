@@ -27,7 +27,7 @@ export class FootfallWatch {
 
   /** A frame of the feet: each one down (planted) or not, and in its window (`Foot.window` 0 to 1) while moving. */
   observe(legs: LegIK, moving: boolean): void {
-    const feet = legs.feet;
+    const feet = legs.contacts;
     const within = (window: number) => moving && window >= 0 && window <= 1;
     this.frames.push({
       down: [feet[0].state === 'plant', feet[1].state === 'plant'],

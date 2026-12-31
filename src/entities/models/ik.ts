@@ -839,6 +839,17 @@ export interface LegOpts {
 
 export class LegIK {
   readonly feet = [new Foot(), new Foot()];
+  private placed?: Foot[];
+  private placing = false;
+
+  /** Final footfalls for observers. The gait keeps running underneath a pose that takes
+   * its own steps, so it can take over again without a reset. */
+  get contacts() { return this.placing ? this.placed! : this.feet; }
+
+  poseFeet() {
+    this.placing = true;
+    return this.placed ??= [new Foot(), new Foot()];
+  }
   /** false: the walk cycle's own legs this frame (an enemy off screen or far away), restarting under the hips when it
    *  is back */
   active = true;
@@ -1223,6 +1234,7 @@ export class LegIK {
   /** the next frame starts from the pose as it stands (a teleport, a respawn) */
   reset(): void {
     this.rust?.reset();
+    this.placing = false;
     this.fresh = true;
   }
 
@@ -1259,6 +1271,7 @@ export class LegIK {
    * the pose's (a step in, a lunge), its foot planted where the pose puts it, while the other one steps.
    */
   update(dt: number, phase: number, dead: number, weight = 1, lean = 1, legW?: readonly [number, number]): void {
+    this.placing = false;
     if (!IK) return;
     if (this.rust) {
       this.rust.update({ dt, phase, dead, weight, lean, legW }, this.active, this.rooted, () => this.shapeNumbers());

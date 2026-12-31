@@ -9,7 +9,7 @@
 // sole in the ground; each ankle's fastest move a frame; the breaks in the left, right rhythm (the same foot leaving
 // the ground twice running) and the frames with both feet off it. The worst stance of each walk is pictured.
 //
-// The leg IK's own state is read (`LegIK.feet`: a foot's state, its reach flag, its pitch, its spot and level), the
+// The final contacts are read (`LegIK.contacts`: a foot's state, its reach flag, its pitch, its spot and level), the
 // soles from the ankles' joints and the IK's own foot shape (`footShape`).
 import { Node, Quat, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
@@ -239,7 +239,7 @@ async function standAtEdge(lab: Lab, inside: number, bearing: number, sink: bool
     const undo = planted ? shiftInWorld(legs.ankles[0], new Vec3(0, -CANARY_SINK, 0)) : null;
     legs.ankles.forEach((ankle, side) => {
       const now = ankle.getWorldPosition(new Vec3());
-      const sole = soleAgainst(ankle, legs.shapes[side], legs.ik.feet[side].P.y);
+      const sole = soleAgainst(ankle, legs.shapes[side], legs.ik.contacts[side].P.y);
       if (planted && side === 0) {
         canary = { planted: CANARY_SINK, measured: sole.dip };
         return;
@@ -464,11 +464,11 @@ async function walkAcross(lab: Lab, walk: Walk, options: FeetOptions, slide: boo
   let worst = PICTURE_FROM - 1;
   let canary: Canary | undefined;
   let frame = 0;
-  const wasPlanted = legs.ik.feet.map((foot) => foot.state === 'plant');
+  const wasPlanted = legs.ik.contacts.map((foot) => foot.state === 'plant');
   let lastToLeave = -1;
   const inGroundNow: (InGroundRun | null)[] = [null, null];
   const measure = () => {
-    const plantedSide = legs.ik.feet.findIndex((foot) => foot.state === 'plant');
+    const plantedSide = legs.ik.contacts.findIndex((foot) => foot.state === 'plant');
     const planted = slide && frame === CANARY_FRAME && plantedSide >= 0;
     const undo = planted ? shiftInWorld(legs.ankles[plantedSide], new Vec3(CANARY_SLIDE, 0, 0)) : null;
     let inGround = 0;
@@ -479,7 +479,7 @@ async function walkAcross(lab: Lab, walk: Walk, options: FeetOptions, slide: boo
         canary = { planted: CANARY_SLIDE, measured: watches[side].slipOf(points) };
         return;
       }
-      const foot = legs.ik.feet[side];
+      const foot = legs.ik.contacts[side];
       const moved = now.distanceTo(last[side]);
       if (moved > result.fastest) {
         result.fastest = moved;
@@ -498,7 +498,7 @@ async function walkAcross(lab: Lab, walk: Walk, options: FeetOptions, slide: boo
       }
     });
     undo?.();
-    legs.ik.feet.forEach((foot, side) => {
+    legs.ik.contacts.forEach((foot, side) => {
       const planted = foot.state === 'plant';
       if (wasPlanted[side] && !planted) {
         if (side === lastToLeave) {
@@ -573,7 +573,7 @@ function traceLine(lab: Lab, frame: number, legs: Legs): string {
   const dropped = `dropped ${cm(drop.dropped)} of ${cm(drop.wanted)} pelvis ${pelvis}`;
   const bodyAt = `body ${fixed(body.x)},${fixed(body.z)} going ${fixed(speed)} (${gait}) hips ${fixed(hips.y, 3)} ` +
     `${dropped}`;
-  const feet = legs.ik.feet.map((foot, side) => {
+  const feet = legs.ik.contacts.map((foot, side) => {
     return traceFoot(SIDE_NAMES[side], foot, legs.ankles[side], legs.shapes[side]);
   });
   return `  ${String(frame).padStart(3)} ${bodyAt} | ${feet.join(' | ')}`;
