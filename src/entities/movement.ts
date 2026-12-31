@@ -77,6 +77,39 @@ export function stoppingRoom(speed: number, { brake }: Footing): number {
   return speed * speed / (2 * STOPS.share * brake) + speed / STOPS.settles;
 }
 
+/** Shorten the stride over a flight of steps. Look for successive changes
+ * in the same direction so an isolated kerb or a drop to another floor
+ * doesn't make him walk. Return whether a boot is on or near the flight. */
+export function stairPace(goal: Flat, pos: Flat, footing: Footing, height: (x: number, z: number) => number): boolean {
+  const speed = Math.hypot(goal.x, goal.z);
+  if (speed < 0.01) return false;
+  const ux = goal.x / speed, uz = goal.z / speed;
+  const sample = (d: number) => height(pos.x + d * ux, pos.z + d * uz);
+  const step = 0.4;
+  let previous = sample(-1.2), last = 0, at = -10;
+  const look = Math.min(6, stoppingRoom(speed, footing)) + 1.6;
+  for (let i = -2; i * step < look; i++) {
+    const here = sample(i * step), rise = here - previous;
+    previous = here;
+    if (Math.abs(rise) < 0.09) continue;
+    if (Math.abs(rise) > 0.45) {
+      last = 0;
+      continue;
+    }
+    if (i - at <= 2 && rise * last > 0) {
+      const left = Math.max(0, (at - 1) * step);
+      const pace = rise > 0 ? 1.65 : 1.5;
+      const factor = Math.min(1, paceToStop(left, footing, pace) / speed);
+      goal.x *= factor;
+      goal.z *= factor;
+      return left < 1.6;
+    }
+    at = i;
+    last = rise;
+  }
+  return false;
+}
+
 /** Sweep the player's circle along the requested path. Brake only into
  * the nearest solid, leaving the component along its face free to slide. */
 export function slowForProps(goal: Flat, pos: Flat, girth: number, footing: Footing,

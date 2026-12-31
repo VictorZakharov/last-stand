@@ -11,7 +11,7 @@ import { drinkChoice } from '../game/drinkChoice';
 const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
-import { paceToStop, QUICK, slowForProps, stepVelocity, stoppingRoom, WEIGHTY, type Footing } from './movement';
+import { paceToStop, QUICK, slowForProps, stairPace, stepVelocity, stoppingRoom, WEIGHTY, type Footing } from './movement';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
@@ -435,6 +435,7 @@ export class Player {
       !this.sitting.placed && !this.flying && !this.lift && this.knock.lengthSq() < 0.01 ? this.goal : null;
   }
   private brakingForObstacle = false;
+  private onStairs = false;
   /** how far his weapon's light is over him, out of the way of the blow (0 to 1) */
   private struckLit = 0;
   /** The direction the player is steering, before an attack asks for a stride. */
@@ -1425,6 +1426,9 @@ export class Player {
     this.goal.set(tx, 0, tz);
     if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
     const directed = len > 0 && !this.dash && !this.sitting.walking && !(skill && !skill.impl.channel && skill.impl.pursue);
+    if (this.cls.id === 'warrior' && (tx || tz)) {
+      this.onStairs = peace && !this.dash && !this.sitting.walking && stairPace(this.goal, this.pos, this.footing, groundHeight);
+    }
     this.slowForWall(this.goal, directed);
     if (directed) {
       slowForProps(this.goal, this.pos, this.radius, this.footing, G.arena.obstacles, standsAloft(),
@@ -2774,6 +2778,7 @@ export class Player {
       if (this.model.joints) {
         this.model.joints.root.userData.headed = this.goal;
         this.model.joints.root.userData.brakingForObstacle = this.brakingForObstacle;
+        this.model.joints.root.userData.onStairs = this.onStairs;
       }
       legs?.intend(this.turnsBack() ? NO_WAY : this.goal, this.facesWay, this.footing, !this.eyes);
     } else if (this.chair.at) legs?.intend(this.goal, this.facesWay, undefined, !this.eyes);

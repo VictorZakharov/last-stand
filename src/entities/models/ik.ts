@@ -2554,7 +2554,8 @@ export class LegIK {
   private clearStep(g: GaitFrame, f: Foot, i: number, yaw: number, swung: number, landYaw: number): number {
     const shape = this.shape![i], sc = g.scale;
     const toX = f.B.x - f.pos.x, toZ = f.B.z - f.pos.z, way = Math.hypot(toX, toZ);
-    const looked = Math.min(way, CLEAR_AHEAD * sc);
+    const stairs = this.j.root.userData.onStairs;
+    const looked = Math.min(way, (stairs ? 0.48 : CLEAR_AHEAD) * sc);
     const standing = standingStep(f), lands = standing ? STANDING_LANDS : CLEAR_LANDS;
     const landing = smooth((f.t - lands) / (1 - lands));
     // (a runner's toes skim the ground, read as they will be tipped this frame and from his ankle as it is, not from a
@@ -2563,7 +2564,7 @@ export class LegIK {
     const runs = this.runner && f.state === 'swing' ? this.runnersShare(g, f) + this.runsBack(g) : 0;
     const clears = CLEAR + ((this.runner?.clears ?? CLEAR) - CLEAR) * runs;
     const margin = (standing ? STANDING_CLEAR : 1) * clears * sc * smooth(f.t / 0.25) * (1 - landing);
-    const tip = f.tip + f.tipTurned * runs;
+    const tip = f.tip + f.tipTurned * (stairs ? 1 : runs);
     const across = Math.cos(tip) * sc, down = Math.sin(tip) * sc;
     const sole = shape.sole * sc * (1 - Math.cos(tip)) * runs;
     let lowest = -Infinity;
@@ -2572,7 +2573,7 @@ export class LegIK {
       const x = f.pos.x + toX * s, z = f.pos.z + toZ * s;
       for (const along of [-shape.heel, 0, 0.5 * shape.toe, shape.toe]) {
         const ground = groundHeight(x + Math.sin(yaw) * along * across, z + Math.cos(yaw) * along * across);
-        lowest = Math.max(lowest, ground + margin + along * down - sole - ahead * CLEAR_SLOPE);
+        lowest = Math.max(lowest, ground + margin + along * down - sole - ahead * (stairs ? 0.72 : CLEAR_SLOPE));
       }
     }
     if (landing > 0) lowest += (this.under(i, f.pos.x, f.pos.z, landYaw, sc) - lowest) * landing;
@@ -3987,6 +3988,16 @@ export class LegIK {
     if (!shape) return groundHeight(x, z);
     const sx = Math.sin(yaw) * sc, sz = Math.cos(yaw) * sc, ball = BALL * shape.toe;
     const heel = groundHeight(x - sx * shape.heel, z - sz * shape.heel);
+    if (this.j.root.userData.onStairs) {
+      // A boot can span two narrow treads. Keep the whole toe clear of the
+      // next riser even with the foot turned out slightly.
+      const half = SOLE_HALF * (shape.toe + shape.heel);
+      const X = x + sx * shape.toe, Z = z + sz * shape.toe;
+      return Math.max(heel, groundHeight(x, z), groundHeight(X, Z),
+        groundHeight(X + sz * half, Z - sx * half), groundHeight(X - sz * half, Z + sx * half),
+        groundHeight(x - sx * shape.heel + sz * half, z - sz * shape.heel - sx * half),
+        groundHeight(x - sx * shape.heel - sz * half, z - sz * shape.heel + sx * half));
+    }
     return Math.max(groundHeight(x, z), heel, groundHeight(x + sx * ball, z + sz * ball));
   }
 

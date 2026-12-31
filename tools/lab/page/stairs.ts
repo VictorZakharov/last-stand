@@ -14,6 +14,7 @@ import { openRuinsForPage } from '../../../src/game/trialsQuest';
 import { groundHeight, setAloft } from '../../../src/world/ground';
 import { bootOf, placed } from './bootSlip';
 import { measureBody, ROM } from '../../../src/entities/models/anatomy';
+import type { LegIK } from '../../../src/entities/models/ik';
 
 /** Movement setup for checking foot contact on stairs. */
 export interface StairOptions { pictures: boolean; canary: boolean; script: boolean }
@@ -44,7 +45,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, bump = 0, velocity = 0, previous = 0;
     let worst = '';
-    for (; f < 240 && settled < 30; f++) {
+    for (; f < 390 && settled < 30; f++) {
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
       await lab.step(1, () => ({ keys: settled ? [] : ['w'] }));
       j.root.updateWorldMatrix(true, true);
@@ -65,7 +66,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
           clearance = Math.min(clearance, off);
           if (-off > depth) {
             depth = -off;
-            worst = side + f;
+            const foot = (j.root.userData.legs as LegIK).contacts[side === 'L' ? 0 : 1];
+            worst = side + f + ' ' + foot.state + ' ' + foot.t.toFixed(2);
           }
         }
         if (options.canary && f === 25 && side === 'L') a.copy(hip);
@@ -76,7 +78,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       }
       air = clearance > 0.02 ? air + 1 : 0;
       flight = Math.max(flight, air);
-      const capture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [18, 27, 36, 45, 54].includes(f);
+      const capture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [32, 44, 55, 69, 93].includes(f);
       if (options.pictures && capture) {
         // The stair walls hide the legs from the side. Hide the masonry only for this picture.
         const village = G.arena.shownGroup();

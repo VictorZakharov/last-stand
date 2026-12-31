@@ -396,7 +396,9 @@ export class WarriorStop {
   begin(j: Joints, dt: number, legs: LegIK, free: boolean, weapon: string, off: string, grip: Node, gripL: Node,
     shield: Node, cased: boolean, two: boolean, ground: (x: number, z: number) => number) {
     const goal = j.root.userData.headed as Vec3 | undefined;
-    if (!STOP.on || !goal || !free || dt > 0.12) {
+    // On steps the terrain solver owns both boots through the entire stride.
+    // The flat-ground catch can put the next foot through a riser.
+    if (!STOP.on || !goal || !free || j.root.userData.onStairs || dt > 0.12) {
       this.reset();
       return undefined;
     }
