@@ -51,6 +51,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
       const previous = feet.map(() => ({ points: [] as Vec3[], slip: 0, down: false }));
       const label = weapon + ' ' + key + run;
       const turns: Record<string, Turn[]> = {};
+      const steps: string[] = [];
       for (let t = -run; t < 114; t++) {
         const before = hero.pos.clone();
         const keys = t < 0 ? ['w'] : t < 60 ? [key] : [];
@@ -79,6 +80,8 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         const gap = spots[0] - spots[1];
         const phases = ik.contacts.map(f => f.state[0] + Math.round(10 * f.t)).join('/');
         const sample = `${t} ${phases} L ${cm(spots[0])} R ${cm(spots[1])} knees ${cm(knees)}`;
+        const bends = [j.kneeL, j.kneeR].map(k => Math.round(k.rotation.x * 180 / Math.PI));
+        steps.push(`${t} ${phases} ${bends.join('/')}`);
         if (take.trace && run === 76 && gear === 'twoHanded' && key === 'd' && t < 36) lines.push(sample);
         if (gap < ankle) at = sample;
         ankle = Math.min(ankle, gap);
@@ -109,7 +112,10 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
       if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(`${label} missed turn ${turn} ${start} ${end}`);
       if (ankle < 0.02 || knee < 0) problems.push(label + ' crossed');
       const snap = snapsIn(turns, 18)[0];
-      if (snap) problems.push(`${label} ${snap.joint} ${snap.by.toFixed(1)} deg at ${snap.frame}`);
+      if (snap) {
+        problems.push(`${label} ${snap.joint} ${snap.by.toFixed(1)} deg at ${snap.frame}`);
+        lines.push(`${label} knee bends ${steps.slice(Math.max(0, snap.frame - 4), snap.frame + 5).join(', ')}`);
+      }
       if (slide > 0.03 || most > 12) problems.push(label + ' lost support');
     }
   }
