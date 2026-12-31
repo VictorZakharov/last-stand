@@ -22,11 +22,17 @@ const groupsFor = (who: Who): readonly LookGroup[] => [...MET[who].groups, 2, 9]
 const compiledGroups = new Set<LookGroup>();
 const groupsCompiled = (groups: readonly LookGroup[]): boolean => groups.every((g) => compiledGroups.has(g));
 
+let kit: typeof import('./realHead') | undefined;
+/** The Hall's renderer once its face table is ready. Even a cached dynamic import can take several frames. */
+export const headKit = () => kit;
+
 /** What growing `groups` waits on begun, and those per-group shaders asked for in parallel, once per group per visit. */
 export function folkOpened(groups: readonly LookGroup[]): void {
   if (groupsCompiled(groups) || !finenesses().length) return;
   openAhead();
-  void import('./realHead').then(({ shadersReady }) => shadersReady(groups)).then(() => {
+  void import('./realHead').then(async (real) => {
+    await Promise.all([real.shadersReady(groups), real.faceCome]);
+    kit = real;
     for (const group of groups) compiledGroups.add(group);
   })
     // (refused by this device: said as each would have been put on)

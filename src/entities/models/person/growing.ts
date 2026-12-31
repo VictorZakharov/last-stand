@@ -115,6 +115,9 @@ export function grownNow(who: Who): GrownHead | null {
   return null;
 }
 
+/** The face prepared for the Hall, without starting work for a missing head or another outfit. */
+export const heroFaceNow = (who: HeroWho): GrownFace | undefined => come.get(`${who} far`);
+
 /** The worker begun where it isn't, and kept. */
 function kept(): Worker {
   clearTimeout(lettingGo);

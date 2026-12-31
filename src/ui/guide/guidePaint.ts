@@ -11,7 +11,7 @@ import { FRAME, alpha } from '../kit/theme';
 import type { Painted } from '../kit/sheet';
 import { reducedMotion, spinTurn } from '../kit/motion';
 import { runsOnTheClock } from '../kit/sheetDirty';
-import { portraitMade, type Who } from './portraits';
+import { portraitLook, portraitMade, type Who } from './portraits';
 
 /** the spinner's side, a share of its box's (`--spin`), and its ring's width (px) */
 const SPIN = { mini: 0.4, portrait: 0.28 };
@@ -114,7 +114,7 @@ export function portrait(element: Element, w: number, h: number): Painted {
   if (waiting && !reducedMotion()) runsOnTheClock();
   return {
     key: `guide pic ${who} ${mini ? 'mini' : 'big'} ${waiting ? `waiting ${turn.toFixed(2)}` : none ? 'none' : 'drawn'} `
-      + `${w}x${h} light ${light.toFixed(3)} lift ${lift.toFixed(3)}`,
+      + `${w}x${h} light ${light.toFixed(3)} lift ${lift.toFixed(3)} ${portraitLook(who as Who)}`,
     paint: (c) => {
       if (mini) glow(c, w, h, 0.4, alpha(FRAME, 0.3), 'rgba(0,0,0,.5)', 0.7);
       else {

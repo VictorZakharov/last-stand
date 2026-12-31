@@ -1,5 +1,7 @@
 // A first visit to Heroes with no clicks. Clicking weapons changes the portrait queue and its budget.
-import { CLASS_IDS } from '../../../src/data/classes/index';
+import { CLASSES, CLASS_IDS } from '../../../src/data/classes/index';
+import { headFor } from '../../../src/entities/models/head';
+import { heroFaceNow } from '../../../src/entities/models/person/growing';
 import { drawnOpacity } from '../../../src/ui/kit/press';
 import { pageMade } from '../../../src/ui/guide/guideSheet';
 import { portraitMade, portraitPieces, portraitPlant, type Who } from '../../../src/ui/guide/portraits';
@@ -10,6 +12,7 @@ import { FACES_MS } from './guideHeroTimes';
 /** Times on the browser clock, relative to G. The build's own work can be spread across many frames. */
 interface Visit {
   id: Who;
+  prepared: boolean;
   start?: number;
   head?: number;
   ready?: number;
@@ -31,7 +34,9 @@ function visible(id: Who): boolean {
 
 /** Time each portrait until it reaches its tab, without forcing a readback or changing the guide's work. */
 export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
-  const tabs: Visit[] = CLASS_IDS.map((cls) => ({ id: `hero:${cls}`, work: 0 }));
+  const tabs: Visit[] = CLASS_IDS.map((cls) => ({
+    id: `hero:${cls}`, prepared: !!heroFaceNow(headFor(CLASSES[cls].model)), work: 0,
+  }));
   if (!tabs.length || tabs.some(({ id }) => portraitMade(id))) throw new Error('lab: expected uncached hero faces');
   localStorage.setItem('last-stand.guide-page', JSON.stringify({ section: 'heroes' }));
   const failed = tabs[0].id;
@@ -41,6 +46,7 @@ export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
   let opened: number | undefined;
   let art: number | undefined;
   let frames = 0;
+  const sheet: string[] = [];
   try {
     await lab.press('KeyG');
     while (now() - began < FACES_MS * 2) {
@@ -55,6 +61,9 @@ export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
       const fresh = before ? portraitPieces.lastIndexOf(before) + 1 : 0;
       for (let i = fresh; i < portraitPieces.length; i++) {
         const piece = portraitPieces[i];
+        if (piece.what.startsWith('Hall faces')) {
+          sheet.push(`${piece.what} at ${ms(piece.at - began)} in ${ms(piece.ms)}`);
+        }
         const tab = tabs.find(({ id }) => piece.what.startsWith(`${id}:`));
         if (!tab) continue;
         tab.start ??= piece.at - began;
@@ -75,22 +84,44 @@ export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
   } finally {
     portraitPlant.failNext = null;
   }
-  const lines = [`Heroes after G, untouched: page ${ms(opened)}, large hero ${ms(art)}, ${frames} frames`];
+  const large = art === undefined ? 'still loading' : ms(art);
+  const lines = [`Heroes after G, untouched: page ${ms(opened)}, large hero ${large}, ${frames} frames`];
+  lines.push(...sheet);
   for (const entry of performance.getEntriesByType('mark')) {
     if (entry.startTime > began && entry.name.startsWith('people come ')) {
       lines.push(`${entry.name.split(' {')[0]} from worker ${ms(entry.startTime - began)}`);
     }
   }
-  for (const tab of tabs) lines.push(`${tab.id}: started ${ms(tab.start)}, body built ${ms(tab.head)}, `
-    + `head ready ${ms(tab.ready)}, meshes ready ${ms(tab.staged)}, `
-    + `first draw ${ms(tab.draw)}, tab shown ${ms(tab.shown)} (work ${ms(tab.work)})`);
+  for (const tab of tabs) {
+    if (tab.start === undefined) continue;
+    lines.push(`${tab.id}: started ${ms(tab.start)}, body built ${ms(tab.head)}, `
+      + `head ready ${ms(tab.ready)}, meshes ready ${ms(tab.staged)}, `
+      + `first draw ${ms(tab.draw)}, tab shown ${ms(tab.shown)} (work ${ms(tab.work)})`);
+  }
   const caught = faceless && opened !== undefined && tabs[0].shown === undefined
     && !!inGuide(`.gd-mini.none[data-foe="${failed}"]`);
   const late = tabs.filter((tab) => !(caught && tab.id === failed)
     && (tab.shown === undefined || tab.shown > FACES_MS));
   const problems = late.map((tab) => `${tab.id} shown ${ms(tab.shown)}, limit ${FACES_MS} ms`);
+  if (!tabs.some((tab) => tab.prepared)) problems.push('no Hall heads ready before G');
+  for (const tab of tabs) {
+    const face = portraitMade(tab.id);
+    if (!face) continue;
+    if (tab.prepared && (tab.shown !== opened || tab.head !== undefined)) {
+      problems.push(`${tab.id} had a Hall head but missed the opening frame or rebuilt its body`);
+    }
+    const { data } = face.getContext('2d')!.getImageData(0, 0, face.width, face.height);
+    let filled = 0;
+    for (let at = 3; at < data.length; at += 4) if (data[at] > 128) filled++;
+    const share = filled / (face.width * face.height);
+    const source = tab.prepared ? 'Hall head ready' : 'no Hall head yet';
+    lines.push(`${tab.id} ${source}, tab shown ${ms(tab.shown)}, filled ${Math.round(share * 100)}%`);
+    if (share < .15) problems.push(`${tab.id} is empty`);
+  }
   if (opened === undefined) problems.push('the guide never opened on Heroes');
   if (caught) lines.push(`canary: caught a missing ${failed} tab`);
   else if (faceless) problems.push('the failed portrait was missed');
-  return { text: lines.join('\n'), problems };
+  if (opened === undefined) return { text: lines.join('\n'), problems };
+  const picture = await lab.screen('Hero tabs', ['The Guide after its three tab portraits settle.']);
+  return { text: lines.join('\n'), problems, moments: [picture] };
 }
