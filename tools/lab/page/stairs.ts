@@ -42,7 +42,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     const contact = name === 'hall' && !down ? new HallContact() : null;
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0, highKnees = 0;
-    // Include the approach, ten steps at three per second and the stop.
+    // Include the approach, the full climb and the stop.
     for (; f < 360 && settled < 30; f++) {
       if (settled || (to - G.player.pos.z) * dir <= 0.12) settled++;
       await lab.step(1, () => ({ keys: settled ? [] : ['w'] }));

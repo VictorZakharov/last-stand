@@ -252,22 +252,25 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   if (o.steadies) [armSL, armSR, ...forearmLate] = steadySwing(j, o.steadies, [armSL, armSR, ...forearmLate]);
   const stair = legs && j.root.userData.hallStride as HallStride | undefined;
   if (stair?.weight) {
-    const w = stair.weight;
+    const w = stair.weight, drive = stair.run;
     armSL += (stair.swing - armSL) * w;
     armSR += (stair.swing - armSR) * w;
     s += (stair.swing - s) * w;
     c += (-stair.shift - c) * w;
-    // Carry the chest over the loaded leg and keep the gaze up the flight.
-    j.spine.rotation.x += 0.2 * w;
-    j.neck.rotation.x -= 0.105 * w;
-    j.body.position.x += 0.021 * stair.shift * w;
+    // LegIK already leans the whole body into motion. Keep the spine
+    // tall and move the weight laterally over the supporting foot.
+    j.body.position.x += (0.021 - 0.009 * drive) * stair.shift * w;
     // The free arm bends for balance. Leave the grip of a loaded arm
     // to the model, just as for a run.
-    const freeR = (o.pump ?? 1) * w, freeL = (o.pumpL ?? o.pump ?? 1) * w;
-    j.elbowL.rotation.x -= 0.34 * freeL;
-    j.elbowR.rotation.x -= 0.34 * freeR;
-    j.shoulderL.rotation.x -= 0.1 * freeL;
-    j.shoulderR.rotation.x -= 0.1 * freeR;
+    // The flat run still pumps the elbow while braking for the first
+    // stone. Hand off that bend instead of adding a second one.
+    const take = w * (1 - armsRun);
+    const freeR = (o.pump ?? 1) * take, freeL = (o.pumpL ?? o.pump ?? 1) * take;
+    const bend = 0.18 + 0.52 * drive;
+    j.elbowL.rotation.x -= bend * freeL;
+    j.elbowR.rotation.x -= bend * freeR;
+    j.shoulderL.rotation.x += (0.08 + drive * (0.15 + 0.19 * stair.swing)) * freeL;
+    j.shoulderR.rotation.x += (0.08 + drive * (0.15 - 0.19 * stair.swing)) * freeR;
   }
   j.thighL.rotation.x += -sL * stride * amt;
   j.thighR.rotation.x += sR * stride * amt;

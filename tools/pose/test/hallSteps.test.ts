@@ -12,8 +12,9 @@ function ascent(hz: number, speed: number) {
   const velocity = { x: 0, z: -speed };
   const j = { root: { userData: {} }, P: { thighL: 0.46, shinL: 0.44, hipW: 0.2 } } as unknown as Joints;
   const placements = new Map<number, number>();
+  let climbing = 0;
   const dt = 1 / hz;
-  for (let k = 0; k < hz * 8; k++) {
+  for (let k = 0; k < hz * 10; k++) {
     const goal = { x: 0, z: -speed };
     hallPace(pos, goal);
     stepVelocity(velocity, goal, dt);
@@ -23,9 +24,11 @@ function ascent(hz: number, speed: number) {
     if (pos.z < TERRACE.front - 1) {
       assert.equal(step, undefined);
       assert.equal(placements.size, HALL_STEPS);
+      assert.ok(Math.abs(climbing * dt - (speed === 1 ? 4 : 2.5)) < 2 * dt, 'wrong time on stairs');
       return;
     }
     if (pos.z > TERRACE.stairFoot || pos.z < TERRACE.front) continue;
+    climbing++;
     assert.ok(step && step.weight > 0.999, 'stable by the first riser');
     let support = false;
     for (const foot of [step.left, step.right]) {

@@ -7,10 +7,12 @@ import { HALL_RUN, HALL_STEPS, STEP_RISE, TERRACE } from '../../../src/data/hall
 import { hallStride } from '../../../src/entities/hallSteps.ts';
 
 for (const [hero, scale, toe] of [['Ranger', 1.08, 0.24], ['Warrior', 1.1, 0.27]]) {
-  test(hero + ' heel and toe through each weight transfer', () => checkTransfer(scale, toe));
+  for (const rate of [2.5, 4]) {
+    test(hero + ' posture and boot roll at ' + rate + ' steps/s', () => checkTransfer(scale, toe, rate));
+  }
 }
 
-async function checkTransfer(scale, toe) {
+async function checkTransfer(scale, toe, rate) {
   const server = await createServer({
     configFile: false, server: { middlewareMode: true, watch: null, hmr: false },
     optimizeDeps: { noDiscovery: true }, logLevel: 'error',
@@ -24,7 +26,7 @@ async function checkTransfer(scale, toe) {
     const { LitMaterial, Vec3 } = await server.ssrLoadModule('/src/engine/api/index.ts');
     setRelief({ half: 1, n: 3, cell: 1, heights: new Float32Array(9), dais: false });
     const j = buildHumanoid({ skin: new LitMaterial({ color: 0x875632 }) }, { shinL: 0.41 });
-    const speed = HALL_RUN * 3;
+    const speed = HALL_RUN * rate;
     j.root.scale.setScalar(scale);
     const shape = { toe: toe / scale, heel: 0.08 / scale, sole: 0.07 };
     j.root.userData.legs = { measureFeet: () => [shape, shape] };
@@ -42,6 +44,7 @@ async function checkTransfer(scale, toe) {
       const stride = j.root.userData.hallStride;
       assert.equal(stride.weight, 1);
       walkCycle(j, along, speed / 7, { arm: 0.25 });
+      assert.ok(Math.abs(j.spine.rotation.x) < 0.05, 'extra bend at the waist at ' + along);
       groundFeet(j, 0.07);
       const pelvis = j.hips.getWorldPosition(p).y;
       assert.ok(pelvis >= previousHip - 1e-6, 'pelvis dropped at ' + along);

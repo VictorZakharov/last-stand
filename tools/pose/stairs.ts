@@ -23,7 +23,7 @@ export async function stairStudy(asked: KeeperAsked, scene: World) {
   const half = 15, cell = 0.1, n = 301, heights = new Float32Array(n * n);
   for (let k = 0; k < n; k++) heights.fill(tread(k * cell - half), k * n, (k + 1) * n);
   setRelief({ half, cell, n, heights, dais: false });
-  for (let i = -9; i < 19; i++) {
+  for (let i = -24; i < 26; i++) {
     const z = foot - (i + 0.5) * run;
     const stone = new LitMaterial({ color: i % 2 ? 0x8e8171 : 0xa39685 });
     part(box(3, STEP_RISE, run - 0.001), stone, scene, x, tread(z) - STEP_RISE / 2, z);
@@ -37,7 +37,9 @@ export async function stairStudy(asked: KeeperAsked, scene: World) {
   await head?.swapped;
   if (!head?.who) throw new Error('No face for the stair preview');
   const down = asked.from === 'down', sign = down ? 1 : -1;
-  at.position.set(x, down ? TERRACE.high : 0, down ? front - 1 : foot + 1);
+  const running = asked.from === 'run';
+  const requested = asked.from === 'walk' ? 1.5 : pace;
+  at.position.set(x, down ? TERRACE.high : 0, down ? front - 1 : foot + (running ? 5 : 1));
   hero.root.rotation.y = down ? 0 : Math.PI;
   const legs = j.root.userData.legs as LegIK;
   const vel = new Vec3(), goal = new Vec3();
@@ -57,8 +59,8 @@ export async function stairStudy(asked: KeeperAsked, scene: World) {
   return {
     pose(t: number) {
       const pos = at.position;
-      if (down ? pos.z > foot + 0.68 : pos.z < front - 0.68) stop = true;
-      goal.z = stop ? 0 : sign * pace;
+      if (down ? pos.z > foot + 0.68 : pos.z < front - (running ? 2 : 0.68)) stop = true;
+      goal.z = stop ? 0 : sign * requested;
       if (asked.from !== 'unassisted') hallPace(pos, goal);
       stepVelocity(vel, goal, dt);
       pos.z += vel.z * dt;
