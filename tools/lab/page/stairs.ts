@@ -57,7 +57,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       const input = { keys: settled ? [] : ['w'] };
       await lab.step(1, () => input);
       if (options.film && f % 2 === 0) {
-        controls.read(f, input, lab, false);
+        controls.read(f, { ...input, aim: G.player.pos }, lab, false);
         moments.push(capture(lab, moments.length, controls, true, 0.86));
       }
       j.root.updateWorldMatrix(true, true);
