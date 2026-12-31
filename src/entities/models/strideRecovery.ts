@@ -195,7 +195,11 @@ export class StrideRecovery {
     const follow = 1 - Math.exp(-dt * 14);
     const load = ease(this.age, 0, 0.16) * (1 - out);
     const raw = j.body.position.clone();
-    const wanted = new Vec3(raw.x * 0.28, -0.055 - Math.min(0.055, speed * 0.012), 0.005);
+    // Short repeated steps pass over a nearly straight support leg. Let the
+    // leg reach below set the low point, reserving compression for fast braking.
+    const run = ease(speed, 1.4, 5.5);
+    const sink = 0.004 + run * (0.035 + 0.055 * (1 - ease(this.age, 0.12, 0.38)));
+    const wanted = new Vec3(raw.x * 0.28, -sink, 0.005);
     this.position.lerp(raw.clone().lerp(wanted, load), follow);
     this.filtered.lerp(this.position, follow);
     j.body.position.copy(this.filtered).lerp(raw, out);
@@ -204,6 +208,9 @@ export class StrideRecovery {
       b.slerp(a, follow);
       bone.quaternion.slerp(b, 1 - out);
     }
+    // The gait tilts the whole body about the feet under braking. Unwind
+    // that tilt here, before planting the boots and balancing the spine.
+    if (j.body.rotation.x < 0) j.body.rotation.x *= 1 - load;
     this.yaw += turn(facing - this.yaw) * (1 - Math.exp(-dt * 13));
     const yaw = facing + turn(this.yaw - facing) * (1 - out);
     j.body.quaternion.premultiply(new Quat().setFromAxisAngle(up, yaw - facing));
@@ -229,7 +236,7 @@ export class StrideRecovery {
     for (const boot of boots) {
       const { sign, shape, target } = boot;
       const remaining = boot.duration ? boot.duration - boot.time : duration;
-      target.copy(here).addScaledVector(this.across, sign * 0.162 * scale);
+      target.copy(here).addScaledVector(this.across, sign * lerp(0.124, 0.162, running) * scale);
       target.addScaledVector(velocity, Math.min(0.24, remaining + 0.043));
       target.y = this.ground(target.x, target.z) + shape.sole * scale;
       boot.aim.setFromAxisAngle(up, yaw + sign * 0.11);
