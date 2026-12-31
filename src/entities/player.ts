@@ -1424,7 +1424,7 @@ export class Player {
     // and a push the other way, `entities/movement.ts`)
     this.goal.set(tx, 0, tz);
     if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
-    const directed = len > 0 && !this.dash && !this.sitting.walking && !skill?.impl.pursue;
+    const directed = len > 0 && !this.dash && !this.sitting.walking && !(skill && !skill.impl.channel && skill.impl.pursue);
     this.slowForWall(this.goal, directed);
     if (directed) {
       this.slowForProps(this.goal);

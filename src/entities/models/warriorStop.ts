@@ -378,12 +378,13 @@ export class WarriorStop {
   private carry?: CarryThrough;
   private settled = 0;
   private lastLoad?: StopLoad;
+  private approach?: StopLoad;
   private readonly goal = new Vec3();
   private yaw = 0;
   private ready = false;
 
   reset() {
-    this.active = this.recovery = this.lastLoad = undefined;
+    this.active = this.recovery = this.lastLoad = this.approach = undefined;
     this.carry = undefined;
     this.ready = this.running = false;
     this.goal.set(0, 0, 0);
@@ -397,9 +398,13 @@ export class WarriorStop {
       this.reset();
       return undefined;
     }
-    if (dt <= 0) return this.active?.style ?? this.lastLoad;
-    const obstacle = j.root.userData.brakingForObstacle;
-    const released = obstacle || (goal.x === 0 && goal.z === 0);
+    if (dt <= 0) return this.active?.style ?? this.lastLoad ?? this.approach;
+    // On the way to a solid the controller progressively shortens the stride.
+    // Keep those live foot contacts, using the load only to balance the torso.
+    const obstacle = !!j.root.userData.brakingForObstacle;
+    if (!obstacle) this.approach = undefined;
+    else this.approach ??= balance(j, weapon, off, grip, gripL, shield, cased, two);
+    const released = goal.lengthSq() < 0.001;
     j.root.getWorldPosition(this.here);
     this.facing.set(0, 0, 1).transformDirection(j.root.matrixWorld);
     const yaw = Math.atan2(this.facing.x, this.facing.z);
@@ -414,7 +419,7 @@ export class WarriorStop {
       return ankle.dot(this.facing) < -0.26 && ankle.y > 0.11;
     });
     if (!this.ready || this.step.length() > 16) this.reset();
-    else if (!this.recovery && ((obstacle && this.running) || trailing ||
+    else if (!this.recovery && (trailing ||
       (!released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)))) {
       this.recovery = new StrideRecovery(j, legs, ground, this.was, this.here, yaw, this.yaw);
       this.lastLoad = this.active?.style ?? balance(j, weapon, off, grip, gripL, shield, cased, two);
@@ -438,7 +443,7 @@ export class WarriorStop {
     this.yaw = yaw;
     this.ready = true;
     this.running = !released;
-    return this.active?.style ?? this.lastLoad;
+    return this.active?.style ?? this.lastLoad ?? this.approach;
   }
 
   apply(dt: number) {
