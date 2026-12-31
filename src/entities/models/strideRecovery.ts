@@ -17,10 +17,12 @@ const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
  * Approach a big correction at a rate that leaves time to brake before reaching it. */
 export class CarryThrough {
   private readonly chain;
+  private readonly ankles;
   private readonly step = new Quat();
   private readonly wish = new Quat();
   private readonly still = new Quat();
-  constructor(j: Joints) {
+  constructor(j: Joints, private readonly legs: LegIK) {
+    this.ankles = [j.ankleL, j.ankleR].map(node => ({ node, previous: node.quaternion.clone() }));
     this.chain = [j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, j.neck, j.head, j.chest, j.spine]
       .map(node => ({ node, previous: node.quaternion.clone(), velocity: new Quat() }));
   }
@@ -39,6 +41,10 @@ export class CarryThrough {
       } else velocity.copy(this.step);
       previous.copy(q);
     }
+    for (const [i, { node, previous }] of this.ankles.entries()) {
+      if (this.legs.contacts[i].state !== 'plant') node.quaternion.copy(previous.rotateTowards(node.quaternion, 17 * dt));
+      previous.copy(node.quaternion);
+    }
   }
 }
 
@@ -56,6 +62,7 @@ class Boot {
   readonly shownTurn = new Quat();
   readonly sign: number;
   time = 0;
+  handoff = 0;
   bend = 0;
   duration = 0;
   planted = 0;
@@ -124,6 +131,13 @@ export class StrideRecovery {
   }
 
   advance(dt: number, velocity: Vec3, changed: boolean, pressed: boolean) {
+    if (changed) for (const boot of this.boots) {
+      if (!boot.handoff) continue;
+      boot.handoff = boot.duration = 0;
+      boot.at.copy(boot.shown);
+      boot.rotation.copy(boot.shownTurn);
+      if (boot.at.y > this.floor(boot) + 0.012) boot.lift(0.15);
+    }
     this.age += dt;
     this.quiet = changed ? 0 : this.quiet + dt;
     this.still = !pressed && velocity.lengthSq() < 0.15 ** 2 ? this.still + dt : 0;
@@ -168,7 +182,7 @@ export class StrideRecovery {
     j.neck.rotation.x -= pitch * 0.77;
     j.head.rotation.x -= pitch * 0.2;
     this.step(here, yaw, dt, speed);
-    this.solve(dt, out);
+    this.solve(dt, out, pressed);
   }
 
   private step(here: Vec3, yaw: number, dt: number, speed: number) {
@@ -219,12 +233,12 @@ export class StrideRecovery {
     }
   }
 
-  private solve(dt: number, out: number) {
+  private solve(dt: number, out: number, pressed: boolean) {
     const { j, legs, scale, boots } = this;
     const reach = (j.P.thighL + j.P.shinL) * scale * lerp(0.993, 1, out);
     const contacts = legs.poseFeet();
     for (const boot of boots) {
-      if (boot.duration) continue;
+      if (boot.duration || boot.handoff > 0) continue;
       const d = j[`thigh${boot.side}`].getWorldPosition(new Vec3()).sub(boot.at);
       const high = Math.sqrt(Math.max(0, reach * reach - d.x * d.x - d.z * d.z));
       j.body.position.y -= Math.max(0, d.y - high) / scale;
@@ -236,16 +250,23 @@ export class StrideRecovery {
       const pole = this.way.clone().addScaledVector(this.across, boot.sign * 0.08);
       pole.lerp(boot.knee, 1 - ease(this.age, 0, 0.17)).applyQuaternion(inverse);
       pole.lerp(new Vec3(0, -1, 0).applyQuaternion(thigh.quaternion), out);
-      const weight = this.still ? ease(out, 0.9, 1) : out;
+      if (pressed && this.quiet > 0.24 && (boot.handoff || boot.duration || this.quiet > 0.45)) {
+        boot.handoff = Math.min(1, boot.handoff + dt / 0.14);
+      }
+      const weight = this.still ? ease(out, 0.9, 1) : smooth(boot.handoff);
       const target = at.clone().lerp(boot.native, weight);
       const angle = rotation.clone().slerp(boot.nativeTurn, weight);
+      if (boot.handoff) {
+        const high = Math.min(0.1, at.distanceTo(boot.native) * 0.35);
+        target.y += high * Math.sin(Math.PI * weight);
+      }
       const pivot = new Vec3(0, -boot.shape.sole, boot.shape.toe).multiplyScalar(scale);
       const toe = pivot.clone().applyQuaternion(angle).add(target);
       const roll = boot.duration ? 1 - ease(boot.time / boot.duration, 0, 0.32) : 1;
       const local = new Vec3();
       for (let pass = 0; pass < 4; pass++) {
         j.hips.worldToLocal(local.copy(target));
-        if (boot.duration) {
+        if (boot.duration && !boot.handoff) {
           // Only the support leg sets the height of the hips. In flight the heel folds
           // under him instead, with the knee carrying its bend across liftoff.
           const a = j.P.thighL, b = j.P.shinL;
@@ -256,7 +277,7 @@ export class StrideRecovery {
           leg.setLength(distance).add(thigh.position);
         }
         reachArm(thigh, knee, j.P.thighL, j.P.shinL, local, pole, -1);
-        if (boot.duration) {
+        if (boot.duration && !boot.handoff) {
           // A reversing body can pass over its lifted foot. Swing it around the
           // hip instead of wrenching the thigh across the pelvis.
           const down = new Vec3(0, -1, 0).applyQuaternion(thigh.quaternion);
@@ -279,14 +300,27 @@ export class StrideRecovery {
       }
       const contact = contacts[i];
       boot.bend = knee.rotation.x;
-      contact.state = boot.duration ? 'timed' : 'plant';
+      ankle.getWorldPosition(boot.shown);
+      ankle.getWorldQuaternion(boot.shownTurn);
+      if (boot.handoff === 1) {
+        const gait = legs.feet[i];
+        contact.state = gait.state;
+        contact.P.copy(gait.P);
+        contact.yaw = gait.yaw;
+        contact.A.copy(gait.A);
+        contact.B.copy(gait.B);
+        contact.stance = gait.stance;
+        contact.pos.copy(boot.shown);
+        contact.t = gait.t;
+        contact.dur = gait.dur;
+        continue;
+      }
+      contact.state = boot.duration || boot.handoff ? 'timed' : 'plant';
       contact.P.set(at.x, this.ground(at.x, at.z), at.z);
       contact.yaw = boot.yaw;
       contact.A.copy(boot.from);
       contact.B.copy(boot.target);
-      ankle.getWorldPosition(contact.pos);
-      boot.shown.copy(contact.pos);
-      ankle.getWorldQuaternion(boot.shownTurn);
+      contact.pos.copy(boot.shown);
       contact.stance = boot.planted;
       contact.t = boot.duration ? boot.time / boot.duration : 0;
       contact.dur = boot.duration || dt;

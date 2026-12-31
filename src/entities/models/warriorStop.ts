@@ -426,7 +426,7 @@ export class WarriorStop {
       }
     } else if (this.active && !this.active.advance(dt, this.here, this.facing, released)) this.active = undefined;
     this.was.copy(this.here);
-    this.carry ??= new CarryThrough(j);
+    this.carry ??= new CarryThrough(j, legs);
     this.goal.copy(goal);
     this.yaw = yaw;
     this.ready = true;
