@@ -82,6 +82,7 @@ import type { Enemy } from './enemy';
 import type { Player } from './player';
 
 const R = ROOTMOTHER;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 /** her sap's green (the thorn ring's warning, the pods' flight), and her heart's amber (an eruption's warning) */
 const SAP = 0x9aff40, AMBER = 0xff9a38;
 /** a great pod's glow (amber, so it reads apart from a small pod's green from above) */
@@ -549,6 +550,8 @@ export function seedPodAI(e: Enemy, dt: number): void {
 /** A pod flung from over (ox, oz) to land at (tx, tz) in `flight` s (`seedFling` fx; `great` 1: a great pod, its ring
  *  and trail larger and amber): a glowing seed on its arc, a ring where it will land. */
 export function seedFlung(ox: number, oz: number, tx: number, tz: number, flight: number, great = 0): void {
+  // The pod itself is spawned on its own attack timer.
+  if (!COMBAT_VIEW) return;
   const colour = great ? GREAT_GLOW : SAP, size = great ? 1.8 : 1;
   telegraph({ x: tx, z: tz }, 0.8 * size, flight, colour);
   sfx.swing();
@@ -693,19 +696,61 @@ export function branchAt(id: number, ox: number, oy: number, oz: number, tx: num
   const B = R.branch, foe = foeOf(id);
   const ty = groundHeight(tx, tz);
   const vel = new Vec3((tx - ox) / flight, (ty - oy + 0.5 * BRANCH.fall * flight * flight) / flight, (tz - oz) / flight);
+  const pos = new Vec3(ox, oy, oz);
+  const from = new Vec3(foe?.pos.x ?? ox, oy, foe?.pos.z ?? oz);
+  const view = COMBAT_VIEW ? branchView(foe, vel, tx, tz, flight, splash) : undefined;
+  blowMarked(tx, tz, tx, tz, splash, flight, true);
+  rootSounds.whirl(flight);
+  // (the bramble's first tick a tick after its burst: never two hits at once)
+  let t = 0, stuck = -1, inProp = false, hurtNext = B.brambleTick, sinking = 0;
+  addEffect({
+    update(dt) {
+      if (stuck < 0) {
+        t = Math.min(flight, t + dt);
+        pos.set(ox + vel.x * t, oy + vel.y * t - 0.5 * BRANCH.fall * t * t, oz + vel.z * t);
+        view?.fly(pos, t);
+        const prop = t < flight ? propAt(pos) : null;
+        if (prop || t >= flight) {
+          inProp = !!prop;
+          stuck = 0;
+          view?.land(pos, inProp);
+          landed(pos, inProp, from, damage * hurt, splash, view?.kept, foe);
+        }
+        return true;
+      }
+      stuck += dt;
+      const lasts = stay > 0 ? stay : B.sticks;
+      if (stay > 0 && !inProp && stuck >= hurtNext) {
+        hurtNext += B.brambleTick;
+        for (const p of heroesJudgedHere()) {
+          if (p.active && Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < B.brambleReach + p.radius * 0.5) {
+            hurtPlayer(p, damage * B.brambleHurt, 'physical', pos, { foe, attack: 'bramble' });
+            view?.kept.struck.push({ slot: p.slot, t: G.time, bramble: true });
+          }
+        }
+      }
+      if (stuck < lasts) return true;
+      sinking += dt;
+      view?.sink(dt);
+      return sinking < BRANCH.gone;
+    },
+    dispose: view?.dispose,
+  });
+}
+
+/** Only a page needs a joint, the landing ring and the lab's record of the throw. */
+function branchView(foe: Enemy | null, vel: Vec3, tx: number, tz: number, flight: number, splash: number) {
   const flat = new Vec3(vel.x, 0, vel.z).normalize();
   const across = new Vec3(flat.z, 0, -flat.x);
   // (one of her model's own branches, the oldest taken where all are out: its look warmed with hers)
   const mesh = takeBranch(foe);
   const ring = telegraph({ x: tx, z: tz }, splash, flight, BRANCH.ring);
-  blowMarked(tx, tz, tx, tz, splash, flight, true);
   const kept: ThrownBranch = { at: G.time, to: { x: tx, z: tz }, flight, splash, struck: [] };
   BRANCHES.push(kept);
   if (BRANCHES.length > 24) BRANCHES.shift();
   if (mesh) mesh.owner = kept;
-  const from = new Vec3(foe?.pos.x ?? ox, oy, foe?.pos.z ?? oz);
   // (`pos` its middle on its arc, then where it came down: `shown` where it's drawn, sunk into the earth)
-  const pos = new Vec3(ox, oy, oz), shown = new Vec3(), v = new Vec3(), dir = new Vec3();
+  const shown = new Vec3(), v = new Vec3(), dir = new Vec3();
   const lying = new Quat().setFromUnitVectors(UP, flat), q = new Quat();
   // (spun end over end about its across, coming down tip first along its way as it lands)
   const world = new Quat(), butt = new Vec3();
@@ -717,46 +762,23 @@ export function branchAt(id: number, ox: number, oy: number, oz: number, tx: num
     butt.copy(middle).sub(_off.set(0, BRANCH_LENGTH / 2, 0).applyQuaternion(world));
     if (mesh && mesh.owner === kept) setWorld(mesh.joint, butt, world);
   };
-  rootSounds.whirl(flight);
-  // (the bramble's first tick a tick after its burst: never two hits at once)
-  let t = 0, stuck = -1, inProp = false, hurtNext = B.brambleTick, sinking = 0;
-  addEffect({
-    update(dt) {
-      if (stuck < 0) {
-        t = Math.min(flight, t + dt);
-        pos.set(ox + vel.x * t, oy + vel.y * t - 0.5 * BRANCH.fall * t * t, oz + vel.z * t);
-        v.set(vel.x, vel.y - BRANCH.fall * t, vel.z);
-        const spin = -Math.PI * 2 * BRANCH.turns * (1 - t / flight);
-        pose(v, spin);
-        place(pos);
-        const prop = t < flight ? propAt(pos) : null;
-        if (prop || t >= flight) {
-          inProp = !!prop;
-          stuck = 0;
-          ring.cancel();
-          // (its tip gone into the earth or the prop along its way)
-          pose(v, 0);
-          place(shown.copy(pos).addScaledVector(dir, BRANCH.sink));
-          kept.landed = { x: pos.x, z: pos.z, t: G.time, inProp };
-          landed(pos, inProp, from, damage * hurt, splash, kept, foe);
-        }
-        return true;
-      }
-      stuck += dt;
-      const lasts = stay > 0 ? stay : B.sticks;
-      if (stay > 0 && !inProp && stuck >= hurtNext) {
-        hurtNext += B.brambleTick;
-        for (const p of heroesJudgedHere()) {
-          if (p.active && Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < B.brambleReach + p.radius * 0.5) {
-            hurtPlayer(p, damage * B.brambleHurt, 'physical', pos, { foe, attack: 'bramble' });
-            kept.struck.push({ slot: p.slot, t: G.time, bramble: true });
-          }
-        }
-      }
-      if (stuck < lasts) return true;
-      sinking += dt;
+  return {
+    kept,
+    fly(pos: Vec3, t: number) {
+      v.set(vel.x, vel.y - BRANCH.fall * t, vel.z);
+      const spin = -Math.PI * 2 * BRANCH.turns * (1 - t / flight);
+      pose(v, spin);
+      place(pos);
+    },
+    land(pos: Vec3, inProp: boolean) {
+      ring.cancel();
+      // (its tip gone into the earth or the prop along its way)
+      pose(v, 0);
+      place(shown.copy(pos).addScaledVector(dir, BRANCH.sink));
+      kept.landed = { x: pos.x, z: pos.z, t: G.time, inProp };
+    },
+    sink(dt: number) {
       place(shown.addScaledVector(dir, (dt / BRANCH.gone) * BRANCH_LENGTH * 0.8));
-      return sinking < BRANCH.gone;
     },
     dispose() {
       if (mesh && mesh.owner === kept) {
@@ -764,7 +786,7 @@ export function branchAt(id: number, ox: number, oy: number, oz: number, tx: num
         mesh.owner = null;
       }
     },
-  });
+  };
 }
 
 /** One of her model's thrown branches, and the throw that has it now. */
@@ -811,7 +833,7 @@ function propAt(at: Vec3): boolean {
 /** A branch come down at `at`: earth (or bark) thrown up, a soft ring, its thud; out in the open, this game's hero
  *  hurt `damage` within `splash` m (from `from`, her side: a shield raised towards her takes it). */
 function landed(at: Vec3, inProp: boolean, from: Vec3, damage: number, splash: number,
-  kept: ThrownBranch, foe: Enemy | null): void {
+  kept: ThrownBranch | undefined, foe: Enemy | null): void {
   const floor = new Vec3(at.x, groundHeight(at.x, at.z), at.z);
   debris(inProp ? at : floor, { count: inProp ? 6 : 10, color: inProp ? 0x4a3a22 : undefined, speed: 3 });
   rootSounds.stake();
@@ -822,7 +844,7 @@ function landed(at: Vec3, inProp: boolean, from: Vec3, damage: number, splash: n
   for (const p of heroesJudgedHere()) {
     if (p.active && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < splash + p.radius) {
       hurtPlayer(p, damage, 'physical', from, { foe, attack: 'branch' });
-      kept.struck.push({ slot: p.slot, t: G.time, bramble: false });
+      kept?.struck.push({ slot: p.slot, t: G.time, bramble: false });
     }
   }
 }

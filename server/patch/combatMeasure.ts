@@ -6,6 +6,8 @@ import { input } from '../../src/core/input';
 import { BrainKeys, PAGE_KEYS } from '../../src/entities/heroKeys';
 import { DANGERS, forgetDanger, groundHurts } from '../../src/combat/dangers';
 import { Enemy } from '../../src/entities/enemy';
+import { stoneAt } from '../../src/entities/deepstone';
+import { branchAt, BRANCHES, seedFlung } from '../../src/entities/rootmother';
 import { fx } from '../../src/entities/enemyAI';
 import { SKULL_KINDS, SKULLS_THROWN, skullThrown } from '../../src/entities/twinSkulls';
 import { readyBeltSkulls } from '../../src/entities/models/beltSkull';
@@ -80,9 +82,9 @@ export function combatTrace() {
 }
 
 /** The same flight, blast, poison ticks and cancellation with and without a picture. */
-export async function skullTrace() {
+export async function throwTrace() {
   if (!import.meta.env?.FIGHT_SERVER) await readyBeltSkulls();
-  const { time, scene, players } = G, random = Math.random;
+  const { time, scene, players, arena } = G, random = Math.random;
   const { glow, smoke } = particles, emit = glow.spawn, puff = smoke.spawn;
   const hits: [number, string, number][] = [];
   let rolls = 0, step = 0;
@@ -117,12 +119,25 @@ export async function skullTrace() {
     updateEffects(0.4);
     clearEffects();
     updateEffects(5);
-    return { hits, warnings, rolls, pictures, left, kept: SKULLS_THROWN.length, live: effectCount() };
+    const skulls = { hits: hits.splice(0), warnings, pictures, left, kept: SKULLS_THROWN.length, live: effectCount() };
+    // A stone, a branch stopped in a prop and one that can burst and keep hurting.
+    G.arena = { obstacles: [{ x: 2, z: 0, r: 0.45, h: 10 }] } as typeof G.arena;
+    for (const dir of [1, -1]) branchAt(78, 4 * dir, 2, 0, 0, 0, 0.5, 10, 1, 2, 1.8);
+    stoneAt(79, 3, 2, 0, 0, 0, 0.27, 20);
+    seedFlung(4, 4, 0, 0, 0.8);
+    const scheduled = effectCount();
+    for (step = 1; step <= 80; step++) {
+      const dt = step % 2 ? 0.04 : 0.06;
+      G.time += dt;
+      updateEffects(dt);
+    }
+    return { skulls, hits, rolls, scheduled, live: effectCount(), landed: BRANCHES.map(b => b.landed?.inProp) };
   } finally {
     clearEffects();
     forgetDanger();
     SKULLS_THROWN.length = 0;
-    Object.assign(G, { time, scene, players });
+    BRANCHES.length = 0;
+    Object.assign(G, { time, scene, players, arena });
     glow.spawn = emit;
     smoke.spawn = puff;
     Math.random = random;

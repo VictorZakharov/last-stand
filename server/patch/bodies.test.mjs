@@ -20,7 +20,8 @@ test('every enemy refuses animation and has its measured contacts at any size an
     assert.equal(model.pose, undefined, id);
     assert.equal(model.joints, undefined, id);
     if (id === 'rootmother') {
-      assert.ok(root.userData.thrown.length > 0 && root.userData.cage.roots.length > 0);
+      assert.equal(root.userData.thrown, undefined);
+      assert.ok(root.userData.cage.roots.length > 0);
       assert.ok(root.userData.burrow.ridge && root.userData.bury.depth === 0);
     }
     if (id === 'stag') assert.ok(root.userData.stakes.length > 0);

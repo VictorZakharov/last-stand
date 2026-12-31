@@ -8,7 +8,6 @@ export type Point = [number, number, number];
 export interface Contacts {
   height: number;
   scale: number;
-  branches?: number;
   stakes?: number;
   head?: Point;
   tip?: Point;

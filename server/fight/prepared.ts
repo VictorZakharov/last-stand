@@ -12,10 +12,10 @@ export { BRANCH_LENGTH, NO_SIZE } from '../../src/entities/models/sculpts/bosses
 export { STAKES, STAKE_LENGTH } from '../../src/entities/models/sculpts/bosses/stag/rig';
 
 function build(id: string): Model {
-  const { scale, height, branches, stakes } = measuredBody(id);
+  const { scale, height, stakes } = measuredBody(id);
   const root = new Node(), kit = createKit();
   root.scale.setScalar(scale);
-  // Thrown branches, breakable roots and stakes are separate obstacles or projectiles.
+  // Breakable roots and stakes are separate obstacles.
   // Only the cage needs surfaces for ray tests. The other objects need positions.
   function part() {
     const node = new Node();
@@ -24,8 +24,7 @@ function build(id: string): Model {
     return node;
   }
   const data = root.userData;
-  if (branches) {
-    data.thrown = Array.from({ length: branches }, part);
+  if (id === 'rootmother') {
     data.cage = hangCagePool(root, new Material());
     data.burrow = { sank: part(), rises: part(), ridge: part() };
     data.bury = { dive: 0, depth: 0 };
