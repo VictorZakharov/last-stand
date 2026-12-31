@@ -12,7 +12,7 @@ const steps = {
   'Warming the hearth':         [   0, 1000],
   'Raising the hall of heroes': [  20,    0],
   'Setting the square':         [  20,   20],
-  'Lighting the lobby':         [1200,  550],
+  'Lighting the lobby':         [1500, 1100],
 } as const;
 
 export type LoadingStep = keyof typeof steps;
@@ -42,5 +42,16 @@ export function loadingFraction(step: LoadingStep, returning: boolean,
   const halfway = (work + exitMs) / 2;
   const share = elapsed <= halfway ? elapsed / (work + exitMs)
     : 0.5 + 0.5 * (elapsed - halfway) / (work - halfway);
-  return Math.min(0.96, share);
+  return Math.min(1, share);
+}
+
+// Each uninterrupted glide gets a little travel even when a slower step moves the
+// estimate back. Spend at most a fraction of the remaining track so a completed
+// batch of shaders can't leave the bar parked while the lobby is still loading.
+export const TRAVEL_MS = 400;
+export function loadingTarget(previous: number, estimate: number): number {
+  const remaining = 1 - previous;
+  const least = Math.min(0.006, remaining * 0.05);
+  const most = Math.min(0.08, remaining * 0.14);
+  return previous + Math.max(least, Math.min(most, estimate - previous));
 }

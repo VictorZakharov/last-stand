@@ -548,7 +548,8 @@ function loadingLines({ loading, listedMs }) {
     + `the longest ${Math.round(loading.longest)} ms; held up ${listedMs} ms or more: ${loading.stalls.length} times`
     + (loading.stalls.length ? ' (times from the first step)' : '');
   const bar = loading.bar
-    ? [`  the loading bar stood still ${Math.round(loading.bar.still)} ms at most, `
+    ? [`  the loading bar stood still ${Math.round(loading.bar.stationary)} ms in page samples, `
+      + `${Math.round(loading.bar.still)} ms at most including the next sample, `
       + (loading.bar.back > 0
         ? `went back ${loading.bar.back.toFixed(3)} of its length` : 'never went back in page samples')
       + (loading.bar.halfway == null ? '' : `, half full at `

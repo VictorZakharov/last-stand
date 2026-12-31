@@ -690,9 +690,11 @@ const BAR_MOVED = 0.0005;
 /** The loading bar as `frames` read it (`bar`, its share as drawn): the longest it stood still (ms) and the most it
  *  went back (a share); null where no frame read it. */
 export function barOf(frames, painted, revealed) {
-  const read = frames.filter((frame) => typeof frame.bar === 'number');
+  // Layout can report an unmoving fill for a second before the page paints it.
+  const read = frames.filter((frame) => typeof frame.bar === 'number' && (painted == null || frame.at >= painted));
   if (read.length < 2) return null;
   let still = 0;
+  let stationary = 0;
   let back = 0;
   let since = read[0].at;
   let last = read[0].bar;
@@ -705,12 +707,16 @@ export function barOf(frames, painted, revealed) {
     if (Math.abs(read[index].bar - last) >= BAR_MOVED) {
       since = read[index].at;
       last = read[index].bar;
+    } else {
+      // A long gap followed by a different position is inconclusive. The compositor
+      // can move the light throughout a gap in the page's animation callbacks.
+      stationary = Math.max(stationary, read[index].at - since);
     }
   }
   const half = read.find(frame => frame.bar >= 0.5);
   const halfway = half && read[0].bar < 0.5 && painted != null && half.at >= painted && revealed > painted
     ? (half.at - painted) / (revealed - painted) : null;
-  return { still, back, halfway };
+  return { still, stationary, back, halfway };
 }
 
 /**
