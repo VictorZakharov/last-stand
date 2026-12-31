@@ -152,8 +152,6 @@ const STOW_PUMP = 0.05;
  *  in line behind the arrow at its height, the elbow needs 57 degrees (rolled up to 34, every elbow in line left the
  *  forearm's turn 6 to 10 degrees past its end) */
 const HOOK_TILT = -1, HOOK_ROLL = 0.4;
-/** how much of the hook the draw hand lets go of as it hangs at rest */
-const HAND_HANGS = 0.85;
 /** the roll's room fades from all of it to none between these shares of the hand's way onto the string: all or nothing
  *  at half way, the hand's turn and the elbow with it jumped as the hand left the string for the quiver (the elbow
  *  14 cm in a frame, `lab hall`) */
@@ -310,18 +308,26 @@ function frame(z: Vec3, cant: number, out: Quat, up = UP): Quat {
 
 /** the draw hand's fingers: index, middle and ring hooked round the string at their last joints, the little finger and the
  *  thumb tucked under (`k` 1), or relaxed open (0); `pinch` closes the thumb on the index, holding an arrow by its nock */
-function hook(h: Hand, k: number, pinch: number, thumb = k): void {
+function hook(h: Hand, k: number, pinch: number, hanging = 0): void {
   h.vis.position.set(0, 0, 0); h.vis.quaternion.identity();
   const s = h.s;
   h.f.forEach((f, i) => {
     const tuck = i === 3 ? 1 : 0, p = i === 0 ? pinch : 0;
-    f.j[0].rotation.set(lerp(0.25, lerp(0.22, 1.2, tuck), k) + p * 0.35, 0, s * (i - 1.5) * 0.04);
-    f.j[1].rotation.set(lerp(0.35, lerp(1.3, 1.4, tuck), k) + p * 0.3, 0, 0);
-    f.j[2].rotation.set(lerp(0.25, lerp(0.6, 0.9, tuck), k), 0, 0);
+    // The little finger tucks under a drawn string. Even a partial hook left it
+    // sticking out sideways at rest. Let the fingers fall in a shallow cascade.
+    const curl = 0.18 + i * 0.04;
+    const base = lerp(0.25, lerp(0.22, 1.2, tuck), k) + p * 0.35;
+    const middle = lerp(0.35, lerp(1.3, 1.4, tuck), k) + p * 0.3;
+    const tip = lerp(0.25, lerp(0.6, 0.9, tuck), k);
+    f.j[0].rotation.set(lerp(base, curl * 0.8, hanging), 0, s * (i - 1.5) * lerp(0.04, -0.018, hanging));
+    f.j[1].rotation.set(lerp(middle, curl * 1.2, hanging), 0, 0);
+    f.j[2].rotation.set(lerp(tip, curl * 0.55, hanging), 0, 0);
   });
+  const thumb = k;
   h.thumb.j[0].rotation.set(lerp(0.35, 0.7, thumb) + pinch * 0.2, s * lerp(0.35, 0.75, Math.max(thumb, pinch)), -s * lerp(0.6, 0.25, thumb));
   h.thumb.j[1].rotation.set(lerp(0.2, 0.45, thumb), 0, 0);
   h.thumb.j[2].rotation.set(lerp(0.2, 0.4, thumb), 0, 0);
+  restThumb(h, hanging);
 }
 
 /** a point on a Catmull-Rom curve through `pts` reached at the times `ts` (0..1, rising), at `t` */
@@ -1703,9 +1709,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       if (!fp) { updateJoints(root); fitArm(j, false, undefined, body); }
     }
     // Let the fingers hang open, then roll the thumb out of its string hook only while the hand is free.
-    const hooked = hk * (1 - HAND_HANGS * resting), rests = (k: number): number => k + (1 - k) * 0.11 * resting;
-    hook(handR, rests(hooked), pinch, rests(hk));
-    restThumb(handR, resting * (1 - onW) * (1 - pinch));
+    hook(handR, hk, pinch, resting * (1 - onW) * (1 - pinch));
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
     finishPose(st, drinkOut, drinking);
