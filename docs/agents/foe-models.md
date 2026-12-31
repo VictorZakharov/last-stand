@@ -269,6 +269,22 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
   normal leaned to the coat's. Tufts 5 cm across read as feathers, 3.5 cm as fur. She is lowest half way through the
   downstroke and rises out of it: a body bobbing on its own clock hung from nothing. A pose is eased towards, never
   set, so an attack broken off doesn't snap.
+- **Lunaveil's fight** (`entities/bosses/lunaveil.ts`): every attack of the wave 35 moth is something her wings or her
+  flight are seen to do (from Victor, of her first set of echoes, blades, stars and butterflies: "you would not expect
+  those from a butterfly", "like you gave random abilities to a boss"; the climb and dive was the one that made sense):
+  a gust beaten down a marked fan, a swoop along a marked lane, dust shaken off her wings, the dive. The gusts' and
+  swoops' numbers are `lunaWind.ts`, one clock for the fight, the model, the effects and `lunaWind.test.mjs`; the dust's
+  are `lunaPowder.ts`. A gust or a swoop meets each body once as it crosses it (`cross`), each game judging its own
+  hero, so a late frame skips no one. The host moves her down a lane by the swoop's clock; the lane stops short of props
+  and the wall (`clearWay`), and boxed in she sheds dust instead. The poison's ticks belong to the action. The headless
+  fight plays it all without drawing. `lab bosswave --biome forest --wave 35` checks the cold entrance. Moonfall's clock
+  is `lunaSky.ts`, read by the fight, the model, the effects and `lunaSky.test.mjs` alike. Her height is the model's
+  body over its root: `obj.position.y` is eased to the ground every frame. Whether she can be reached is read off her
+  action each frame on every game (`frame` in her hooks), never switched on and off by messages, so no broken-off flight
+  leaves her untouchable. The host moves her only while she is out of reach, and her shadow is her place on the floor.
+  `lab foelook --foes lunaveil --shots film --front` checks both heart openings, a gust that strikes a hero who stands
+  in it, then gusts and swoops stepped out of and the dust left after a tick (`wingWatch.ts`), one dive walked out of
+  and one that lands (`moonfallWatch.ts`).
 
 ## What it costs to load
 
