@@ -15,7 +15,7 @@ import { inAndOut } from './changeOfPlace';
 import { canvasSaid, plainCanvasSaid } from './rustCanvas';
 import { settleBeforeTiming } from './perfSettled';
 import { partsSaid } from './rustParts';
-import { villagePace } from './rustRealtime';
+import { compareBackdrop, compareDepths, villagePace } from './rustRealtime';
 import { instanceParity } from './rustStill';
 import { threadMark } from './callbacks';
 import { meshletUploads } from './rustMeshlets';
@@ -51,6 +51,8 @@ export interface RustCommand {
   frames: number;
   motion?: boolean;
   realtime?: boolean;
+  backdrop?: boolean;
+  depths?: boolean;
   work?: boolean;
   meshlets?: 'raw' | 'packed';
   approach?: boolean;
@@ -433,7 +435,9 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     lines.push(check.line);
     problems.push(...check.problems);
   }
-  if (command.realtime) lines.push(await villagePace());
+  if (command.depths) lines.push(...await compareDepths());
+  else if (command.backdrop) lines.push(...await compareBackdrop());
+  else if (command.realtime) lines.push(await villagePace());
   return { text: lines.join('\n'), problems, moments: [pictured],
     counts: { measured: frames.length, ...uploads?.counts }, replay: motion?.replay, frameDetails: motion?.details };
 }

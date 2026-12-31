@@ -60,6 +60,11 @@ test('reads a screen, its pixel ratio 1 when left out', () => {
 
 test('live frame pacing needs one village view, without a synthetic walk or a held spell', () => {
   const village = ['rust', '--village', '--realtime'];
+  rust.check(parseCommandLine([...village, '--depths']).options);
+  rust.check(parseCommandLine([...village, '--backdrop']).options);
+  assert.throws(() => rust.check(parseCommandLine(['rust', '--village', '--backdrop']).options), /needs --realtime/);
+  assert.throws(() => rust.check(parseCommandLine([...village, '--depths', '--backdrop']).options), /one comparison/);
+  assert.throws(() => rust.check(parseCommandLine(['rust', '--village', '--depths']).options), /needs --realtime/);
   assert.equal(parseCommandLine(village).options.realtime, true);
   rust.check(parseCommandLine(village).options);
   for (const args of [['rust', '--realtime'], [...village, '--motion'], [...village, '--cast', '1']]) {

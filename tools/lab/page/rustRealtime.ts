@@ -1,8 +1,55 @@
 // The village at the browser's pace. Give back the page's frame callbacks and the GPU fence that can skip one.
 import { qualityLevel, qualitySetting } from '../../../src/core/quality';
 import { RUST } from '../../../src/engine';
+import { TUNE } from '../../../src/engine/globals';
 import { G } from '../../../src/state';
 import { timingRange } from './rustSamples';
+
+/** Measure the most that culling road scenery could save. Leave the crossing live. */
+export async function compareBackdrop(): Promise<string[]> {
+  const road = G.arena.roomOf('wagon').group;
+  const level = qualityLevel();
+  const pieces = road.children.filter(node => node.visible);
+  if (qualitySetting() === 'auto' || !road.visible || !road.userData.roadBackdrop || !pieces.length)
+    throw Error('Use a fixed --boot level and a village with the adjoining road visible');
+  const first = await villagePace();
+  let without: string;
+  try {
+    for (const piece of pieces) piece.visible = false;
+    without = await villagePace();
+    if (pieces.some(node => node.visible) || qualityLevel() !== level)
+      throw Error('Road visibility or quality changed during measurement');
+  } finally {
+    for (const piece of pieces) piece.visible = true;
+  }
+  return ['  with road' + first, '  without road' + without, '  restored' + await villagePace()];
+}
+
+/** Compare pass combinations and repeat the original as a check on drift. */
+export async function compareDepths(): Promise<string[]> {
+  if (qualitySetting() === 'auto') throw Error('Use a fixed --boot level for a pass comparison');
+  const { depthFirst, solidsUncut, firstInScene, fieldsFirst, skinnedFirst } = TUNE;
+  const initial = { depthFirst, solidsUncut, firstInScene, fieldsFirst, skinnedFirst };
+  const lines: string[] = [];
+  const level = qualityLevel();
+  try {
+    const comparisons = [
+      {}, { firstInScene: 1 - firstInScene }, { fieldsFirst: 1 - fieldsFirst },
+      { skinnedFirst: 1 - skinnedFirst }, { solidsUncut: 1 - solidsUncut },
+      { depthFirst: 1 - depthFirst, solidsUncut: 1 - solidsUncut }, { depthFirst: 1 - depthFirst }, {},
+    ];
+    for (const changes of comparisons) {
+      Object.assign(TUNE, initial, changes);
+      const pace = await villagePace();
+      if (qualityLevel() !== level || RUST.pipelines.depthRefused || RUST.pipelines.compiling > 0)
+        throw Error('An unsettled renderer cannot compare opaque passes');
+      lines.push('  ' + JSON.stringify({ ...initial, ...changes }) + pace);
+    }
+  } finally {
+    Object.assign(TUNE, initial);
+  }
+  return lines;
+}
 
 /** Count main scene frames the engine drew, excluding browser refreshes the game's GPU fence let go. */
 export async function villagePace(): Promise<string> {

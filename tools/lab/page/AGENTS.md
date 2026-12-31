@@ -287,6 +287,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `runTaps.ts` checks stops and reversals. Check soles, hip height, the straighter knee and neck over root.
   The spine can lean forward while he tips back.
 - `rustRealtime.ts`: `lab rust --village --realtime` counts scene draws with real frames and GPU fences for 5 s.
+  Add `--depths --boot medium` to compare the depth pass and opaque shader combinations on one boot.
+  The last run repeats the first to expose thermal drift. A compiling pipeline invalidates the comparison.
+  `--backdrop` times the road present, its children hidden and the original frame restored. It estimates
+  an upper bound for road culling savings. Only the runs with the road in view represent play.
 - `shop.ts`, `shopDay.ts`: `lab shop`'s measure (its rays, its day, its costs and canary) is
   [`commands/shop.md`](../commands/shop.md): read it before changing it.
 - `storageReads.ts`: `perf` wraps `localStorage.getItem` once to count each key and fails a phase reading on
