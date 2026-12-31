@@ -92,6 +92,7 @@ import {
 import { built, type ModelSteps } from './steps';
 import { Dye } from './dye';
 import { LegEase, OVER as EASED_OVER } from './legEase';
+import { takeStairs, type StairPass } from './stairRun';
 import { ItemGlows } from './itemGlow';
 import type { ActionState, AnimState, Blade, Fist, Gear, KeyedArm, LowerGrip, Model, SitHands, SitTurn, Struck } from '../../types';
 
@@ -3921,7 +3922,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       !st.puts && !st.flinch && !st.guard && !st.chairStep, wielded, offHeld?.group.name ?? '', grip, gripL, shield,
       wielded === 'Sword' && !offHeld && !shield.visible && (st.swordDraw ?? 1) < 0.28, held?.off != null, surface);
     resetPose(j);
-    const move = st.move;
+    const flight = !fp && !st.action && !st.sit && !st.over && !st.puts
+      ? j.root.userData.stairPass as StairPass | undefined : undefined;
+    const move = flight ? lerp(st.move, 0.68, flight.weight) : st.move;
     const dir = st.moveDir ?? 1;
     const two = held?.off != null;
     // (both hands empty: no weapon, no shield; he fights with his fists, models/warriorFists.ts)
@@ -5433,7 +5436,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       // groundFeet shortens a stair stride at the hip and levels the ankle.
       // Check the corners of the boot in that pose, after both adjustments.
       if (stairs) {
-        legs.stairSupport();
+        if (!flight || flight.weight < 1) legs.stairSupport();
+        if (flight) takeStairs(j, legs.measureFeet(), flight);
         legEase.update(j, dt, false, down, true);
       }
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned

@@ -12,6 +12,7 @@ const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { paceToStop, QUICK, slowForProps, stairPace, stepVelocity, stoppingRoom, WEIGHTY, type Footing } from './movement';
+import { stairsAhead, paceOnFlight, onFlight, type Flight } from './stairFlight';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
@@ -436,6 +437,7 @@ export class Player {
   }
   private brakingForObstacle = false;
   private onStairs = false;
+  private flight?: Flight;
   /** how far his weapon's light is over him, out of the way of the blow (0 to 1) */
   private struckLit = 0;
   /** The direction the player is steering, before an attack asks for a stride. */
@@ -1080,6 +1082,7 @@ export class Player {
   /** Stand at a spot facing a direction, as if always there. */
   place(pos: Vec3, facing: number): void {
     this.onStairs = false;
+    this.flight = undefined;
     this.pos.set(pos.x, 0, pos.z);
     this.remote.display = undefined;
     if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
@@ -1427,8 +1430,16 @@ export class Player {
     this.goal.set(tx, 0, tz);
     if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
     const directed = len > 0 && !this.dash && !this.sitting.walking && !(skill && !skill.impl.channel && skill.impl.pursue);
-    if (this.cls.id === 'warrior' && (tx || tz)) {
-      this.onStairs = peace && !this.dash && !this.sitting.walking && stairPace(this.goal, this.pos, this.footing, groundHeight);
+    if (this.cls.id === 'warrior') {
+      if (!peace || this.dash || this.sitting.walking) {
+        this.onStairs = false;
+        this.flight = undefined;
+      } else if (tx || tz) {
+        this.flight = G.arena.place === 'village'
+          ? stairsAhead(this.pos, this.goal, this.footing, G.arena.room, standsAloft()) : undefined;
+        this.onStairs = this.flight ? paceOnFlight(this.flight, this.pos, this.goal, this.footing)
+          : stairPace(this.goal, this.pos, this.footing, groundHeight);
+      }
     }
     this.slowForWall(this.goal, directed);
     if (directed) {
@@ -2591,9 +2602,8 @@ export class Player {
       const leg = legLength(this.model);
       const goalSpeed = this.dash ? 0 : Math.hypot(this.goal.x, this.goal.z);
       const change = legs?.runner;
-      // A level walking stride spans three or four narrow treads. Shorten
-      // it on a staircase, winding down with the last step on the landing.
-      const stairRate = this.onStairs ? Math.PI * Math.min(2.75, Math.max(goalSpeed, gs) / 0.26) : 0;
+      const steps = this.flight ? (this.vel.z * this.flight.up < 0 ? 4.8 : 4) : 2.75;
+      const stairRate = this.onStairs ? Math.PI * Math.min(steps, Math.max(goalSpeed, gs) / 0.24) : 0;
       const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change), stairRate);
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     }
@@ -2777,12 +2787,16 @@ export class Player {
    *  partner's at his chair, whose place goes round it at no speed: `PosedCopy.pose` tells his mirror's.) */
   private tellLegs(): void {
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    const data = this.model.joints?.root.userData;
+    if (data && this.cls.id === 'warrior') {
+      data.onStairs = this.local && !this.dash && this.steered && this.onStairs;
+      data.stairPass = data.onStairs && this.flight ? onFlight(this.flight, this.pos, this.vel, this.facing) : undefined;
+    }
     // (leaning into a curve, but not through his own eyes)
     if (this.local && !this.dash && this.steered) {
       if (this.model.joints) {
         this.model.joints.root.userData.headed = this.goal;
         this.model.joints.root.userData.brakingForObstacle = this.brakingForObstacle;
-        this.model.joints.root.userData.onStairs = this.onStairs;
       }
       legs?.intend(this.turnsBack() ? NO_WAY : this.goal, this.facesWay, this.footing, !this.eyes);
     } else if (this.chair.at) legs?.intend(this.goal, this.facesWay, undefined, !this.eyes);
