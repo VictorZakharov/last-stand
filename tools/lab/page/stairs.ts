@@ -78,7 +78,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       return (name === 'sunken' ? -height : 0) + Math.max(0, Math.min(count, n)) * height / count;
     };
     let running = 0, stride = 0, slow = 0;
-    let turn = 0, slip = 0, back = 0;
+    let turn = 0, slip = 0, back = 0, slippedAt = 0;
     const last: Vec3[][] = [[], []];
     const marks = new Set<number>();
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
@@ -129,7 +129,9 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
         const age = pass ? ((pass.s - i) % 2 + 2) % 2 : 0;
         if (pass?.weight === 1 && age > 0.1 && age < 0.66) {
           const over = (p: Vec3) => p.y - level(p.z);
-          slip = Math.max(slip, leastMoved(sole, last[i], over));
+          const moved = leastMoved(sole, last[i], over);
+          if (moved > slip) slippedAt = pass.s;
+          slip = Math.max(slip, moved);
           for (const p of sole) {
             if (Math.abs(over(p)) < 0.02) marks.add(level(p.z));
           }
@@ -182,7 +184,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     if (![knee, ankle, rear, closest, extension].every(Number.isFinite)) problems.push(label + ' incomplete stride');
     if (extension < ROM['hip.flexion'][0] - 5) problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees`);
     if (lab.player.cls.id === 'warrior') {
-      lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame, return ${back}`);
+      lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
+        + ` at ${slippedAt.toFixed(2)}, return ${back}`);
       if (reverse && back < 10) problems.push(label + ' never ran back');
       if (running < 25) problems.push(`${label} never ran the flight`);
       if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);

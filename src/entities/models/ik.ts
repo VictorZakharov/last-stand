@@ -15,6 +15,7 @@
 // `LookAt` turns the neck and head onto a point of interest, within limits.
 import { Bone, Euler, Geometry, Mat4, Mesh, Node, Quat, SkinnedMesh, Vec2, Vec3 } from '../../engine/api/index.ts';
 import type { Joints } from './rig';
+import type { Flight } from '../stairFlight';
 import { reachArm, updateJoints } from './rig';
 import { groundHeight } from '../../world/ground';
 import { tunable } from '../../core/tuning';
@@ -3556,21 +3557,41 @@ export class LegIK {
 
   /** Sample across the boot. On short treads an edge can come up under
    * the middle of the sole even when both ends clear the floor. */
-  private soleGap(i: number): number {
+  private soleGap(i: number, catchLip = false): number {
     const shape = this.shape![i], ankle = this.legs[i].ankle;
     const half = (shape.heel + shape.toe) * SOLE_HALF;
-    const tread = this.j.root.userData.stairSurface;
-    const intervals = tread ? 16 : this.j.root.userData.onStairs ? 4 : 1;
+    const f = this.j.root.userData.stairFlight as Flight | undefined;
+    const intervals = f ? 16 : this.j.root.userData.onStairs ? 4 : 1;
     ankle.updateWorldMatrix(true, false);
     let gap = Infinity;
     for (let c = 0; c <= intervals; c++) {
       const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
       for (let side = -1; side <= 1; side += 2) {
         const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
-        gap = Math.min(gap, p.y - (tread ? tread(p.z) : groundHeight(p.x, p.z)));
+        const level = f ? f.surface(p.z) : groundHeight(p.x, p.z);
+        if (catchLip && f) {
+          // When the knee is still catching up, keep the toe on the near
+          // side of the riser until it can clear it.
+          if (level - p.y > 0.018 && level > f.low) {
+            const lip = f.start + f.up * (Math.round((level - f.low) / f.rise) - 1) * f.run;
+            gap = Math.min(gap, (lip - p.z) * f.up - 0.003);
+          }
+        } else gap = Math.min(gap, p.y - level);
       }
     }
     return gap;
+  }
+
+  /** Finish a stopped or reversed step from the hip without snapping the knee shut. */
+  clearRiser(i: number, f: Flight): void {
+    if (!this.shape) return;
+    const over = -this.soleGap(i, true);
+    if (over <= 0) return;
+    const { thigh, ankle } = this.legs[i];
+    const height = thigh.getWorldPosition(_stepHip).y - ankle.getWorldPosition(_target).y;
+    const turn = Math.min(0.19, Math.atan2(over, height));
+    const axis = _tipAxis.set(1, 0, 0).applyQuaternion(this.j.hips.getWorldQuaternion(_tip).invert());
+    thigh.quaternion.premultiply(_q.setFromAxisAngle(axis, f.up * turn));
   }
 
   /** Account for the finished boot roll and pitch. Raise a corner still
