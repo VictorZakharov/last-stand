@@ -92,6 +92,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   `npm run lab -- guidewalk --heroes` (every hero and way clicked on a first visit, again, and on a later one) and with
   `--slow 3`, the CPU slowed three times. It also holds each picture beside him built for it alone and settled for
   twice as long: what one pose leaves in him must not show in the next.
+- `heroArt.ts` gives the shield-only block 1.6 s of simulated time before its still. With 0.8 s the stance
+  after a one-handed strike differed from a fresh block in 3.2% of the picture on Very Low, now 0.3%
+  (`guidewalk --heroes --boot verylow --screen 1280x720`). Other weapons keep the shorter settle.
 - `portraits.ts`, `turning.ts` draw the weapon clicked as its page is being made. Starting only after the page
   showed and then waiting up to six more frames to draw it took up to 434 ms on a busy desktop. Allow two frames
   for the page before drawing even on a busy frame. Pictures made ahead still wait for spare time.
