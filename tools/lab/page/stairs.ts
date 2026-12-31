@@ -223,12 +223,12 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     problems.push('Homestead never opened');
     return { text: lines.join('\n'), problems, moments };
   }
-  for (const down of [false, true]) {
-    await walk('loft', (LOFT.stair.x0 + LOFT.stair.x1) / 2, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down);
-  }
   // Turn immediately on the way down. On the way up, stop and settle before reversing.
-  if (lab.player.cls.id === 'warrior') for (const down of [false, true]) {
-    await walk('loft', (LOFT.stair.x0 + LOFT.stair.x1) / 2, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down, true);
+  const centre = (LOFT.stair.x0 + LOFT.stair.x1) / 2;
+  for (const reverse of lab.player.cls.id === 'warrior' ? [false, true] : [false]) {
+    for (const down of [false, true]) {
+      await walk('loft', centre, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down, reverse);
+    }
   }
   return { text: lines.join('\n'), problems, moments };
 }

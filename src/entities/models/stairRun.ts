@@ -46,7 +46,9 @@ function sole({ s, mark, run, dir, z, riseAt }: Stride, origin: Vec3, side: numb
   const n = 2 * Math.floor((s - side) / 2) + side;
   const a = mark(n), b = mark(n + 2), age = s - n;
   const up = b.y > a.y, down = b.y < a.y;
-  const support = up ? 0.74 : down ? 0.7 : 0.69;
+  // On the high stone steps finish the push a little sooner, before the
+  // trailing leg at full extension can pull the pelvis down behind it.
+  const support = up ? 0.74 - 0.1 * ease((run - 0.32) / 0.04) : down ? 0.7 : 0.69;
   const t = clamp((age - support) / (2 - support), 0, 1);
   const progress = ease(t + (down ? 0.18 : -0.1) * Math.sin(Math.PI * t));
   const travel = b.z - a.z;
