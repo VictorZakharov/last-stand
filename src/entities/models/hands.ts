@@ -503,6 +503,20 @@ export function handCapsules(h: HandJoints): [JointPoint, JointPoint, number][] 
  *  the hand. Unturned, its nail faced the fingers and it bent away from the palm (from play, of the nail: "should
  *  be positioned differently", #425) */
 export const THUMB_ROLL = -1.3;
+
+/** A hanging thumb lies beside the index with its pad turned in. Bend mainly at
+ * the knuckle, leaving the tip almost straight. Fade out as the hand takes hold. */
+export function restThumb(h: HandJoints, share = 1): void {
+  if (share <= 0) return;
+  const { s } = h, [base, knuckle, tip] = h.thumb.j;
+  _q.copy(base.quaternion);
+  base.rotation.set(0.46, s * 0.35, -s * 0.32);
+  base.rotateY(s * THUMB_ROLL);
+  if (share < 1) base.quaternion.slerp(_q, 1 - share);
+  knuckle.rotation.x += (0.29 - knuckle.rotation.x) * share;
+  tip.rotation.x += (0.09 - tip.rotation.x) * share;
+}
+
 export function poseHand(h: HandJoints, curl: number, spread: number, point = 0, t = 0, twitch = 0): void {
   h.holds = null;
   shut(h, false);

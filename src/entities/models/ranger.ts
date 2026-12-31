@@ -26,7 +26,7 @@ import { RARITIES } from '../../data/items';
 import { finishOf, mantleLeather, needlework, stitches, bodyUV, tailUV } from './trailcoat';
 import { sprig, trailGear } from './rangerDress';
 import { buildTrousers } from './trousers';
-import { bare, buildHand, closeHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
+import { bare, buildHand, closeHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, restThumb, SLANT, type Hand } from './hands';
 import { footShape, LegIK, shoe } from './ik';
 import { rangerOutfit } from './rangerOutfit';
 import { BOW_RUN, RANGER_LEGS, RUN_FIST, RUN_FORM } from './runForm';
@@ -1706,11 +1706,9 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     // off the palm as it was: let go with them, it lay in the glove's leather)
     const hooked = hk * (1 - HAND_HANGS * resting), rests = (k: number): number => k + (1 - k) * 0.11 * resting;
     hook(handR, rests(hooked), pinch, rests(hk));
-    // (and it hangs nearly straight)
-    for (const n of [1, 2]) handR.thumb.j[n].rotation.x *= 1 - 0.35 * resting;
+    restThumb(handR, resting * (1 - onW) * (1 - pinch));
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
-    handR.thumb.j[0].rotation.z += handR.s * 0.32 * resting * (1 - hk);
     finishPose(st, drinkOut, drinking);
   }
 
