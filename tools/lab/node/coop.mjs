@@ -1368,7 +1368,7 @@ export async function runCoop(side, options) {
       const { frames, pictures: at } = await callPage(side.page, 'coopScenarioFrames', { name });
       // (the games' own hitches read on a link of no jitter: node/coopHitches.mjs)
       pair.steady(name === 'hitches');
-      if (name === 'response') {
+      if (name === 'response' || (name === 'walk' && scenarios?.includes('response'))) {
         const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing', { on })));
         await draw(true);
         try { await pair.run(settle + frames, name); }

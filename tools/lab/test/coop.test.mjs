@@ -56,6 +56,7 @@ test('an arrow struck on the guest\'s screen counts if the host\'s foe loses lif
   const shots = judgeShots(host, guest);
   assert.equal(shots.struck, 2);
   assert.equal(shots.counted, 1, 'one fall of its life counts for one arrow');
+  assert.deepEqual(shots.impacts, [{ guest: 2, host: 4 }, { guest: 2, host: undefined }]);
   assert.deepEqual(shots.shownAfter, [0]);
 });
 

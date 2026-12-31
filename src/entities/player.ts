@@ -63,7 +63,7 @@ import { bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, typ
 import { groundHeight } from '../world/arena';
 import { onStorey, standsAloft, upperFloor } from '../world/ground';
 import type { FaceMet } from '../world/outline';
-import { resolveProps, topsNear } from '../world/collision';
+import { resolveProps, resolveWorld, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
 import { PAGE_KEYS, type HeroKeys } from './heroKeys';
@@ -305,6 +305,8 @@ export interface HitResult { taken: number; blocked: number; broke: boolean; abs
 
 /** A remote player as its owner's reports have it at the moment shown (position, velocity, facing, aim: net/timeline). */
 export interface RemoteState {
+  /** Presentation only. No target, hit, movement or skill reads this point. */
+  display?: { x: number; z: number };
   upper?: boolean;
   x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState;
   /** how far he is into a chess chair as he draws it out and in (0..1, `Sitting.chairShare`); none: 0 */
@@ -408,7 +410,7 @@ export class Player {
 
   /** How hard his feet push and brake him: the Warrior has a big man's weight as he runs, and the quicker feet of a strike
    *  through one, whose steps are planned to where it lands (`stride`, combat/cleaveMotion.ts). */
-  private get footing(): Footing {
+  get footing(): Footing {
     // (his hands empty, he is light on his feet: "berserker build should run light... no momentum almost")
     return this.cls.id === 'warrior' && this.style !== 'bare' && !this.casting && !this.channel ? WEIGHTY : QUICK;
   }
@@ -425,6 +427,11 @@ export class Player {
   /** the velocity the input steers the body towards (`stepVelocity`), told to the legs (`LegIK.intend`), and whether
    *  it has been set yet */
   private readonly goal = new Vec3();
+  /** Only ordinary locomotion follows the footwork predictor. */
+  get walkingGoal(): Readonly<{ x: number; z: number }> | null {
+    return this.active && this.steered && !this.dash && !this.casting && !this.channel && !this.staggered &&
+      !this.sitting.placed && !this.flying && !this.lift && this.knock.lengthSq() < 0.01 ? this.goal : null;
+  }
   /** how far his weapon's light is over him, out of the way of the blow (0 to 1) */
   private struckLit = 0;
   /** The direction the player is steering, before an attack asks for a stride. */
@@ -1069,6 +1076,7 @@ export class Player {
   /** Stand at a spot facing a direction, as if always there. */
   place(pos: Vec3, facing: number): void {
     this.pos.set(pos.x, 0, pos.z);
+    this.remote.display = undefined;
     // (standing: a hero placed while walking glided on from the spot, a third of a metre)
     this.vel.set(0, 0, 0);
     this.facing = facing;
@@ -1129,6 +1137,7 @@ export class Player {
     this.pos.copy(this.spawn);
     this.sitting.clear();
     this.remote.x = this.spawn.x; this.remote.z = this.spawn.z;
+    this.remote.display = undefined;
     this.vel.set(0, 0, 0);
     this.model.kit.u.uDissolve.value = 0;
     this.show(!this.away);
@@ -2772,8 +2781,14 @@ export class Player {
     }
     // (he rises to the floor faster than he settles onto it: Homestead's loft stair, 40 degrees, left him 0.41 m sunk
     // into its treads at 14 as he climbed, world/homeLoft.ts)
-    const floor = groundHeight(this.pos.x, this.pos.z), y = this.obj.position.y;
-    this.obj.position.set(this.pos.x, damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt), this.pos.z);
+    const point = this.obj.position;
+    const display = !ROOM_HERO && !this.driven && this.active && !this.dash && !this.casting && !this.channel &&
+      !this.staggered && !this.lift && !this.remote.sit.w && this.remote.display;
+    point.x = display ? display.x : this.pos.x;
+    point.z = display ? display.z : this.pos.z;
+    if (display) resolveWorld(point, this.radius);
+    const floor = groundHeight(point.x, point.z), y = point.y;
+    point.y = damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)
     this.model.root.rotation.set(-this.tilt, this.facing, 0);
     // (lain back about his own hips, his facing turned first: the chest leads up)

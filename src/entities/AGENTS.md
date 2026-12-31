@@ -96,6 +96,10 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
 - `player.ts` finds his way again from where he's come to a stop short of its end (`stopsShort`: 0.3 s, once a place): out
   of the keep's bakery the Warrior swung wide of it by his own weight and leant on the next doorway's jamb for good, the
   point he was heading for straight behind it (`lab ui --states castleMap`: the stable picked from the bakery).
+- `player.ts` keeps a partner's collision position and velocity on the combat timeline. The model and its name
+  tag use `remote.display` for ordinary walking in a run. The goal and footing come from the local step after
+  movement restrictions. Never move the combat track forward to reduce the display delay. Its correction for
+  extrapolated positions then fires on ordinary reports and makes direction changes visibly rough.
 - `player.ts` slows a hero for the end of his walk by what his own feet can brake, over the whole way left (`wayPace`,
   `paceToStop` in `movement.ts`), and for a spot that moves on with him only for what he gains on it (`walkAfter`): read
   `docs/agents/village.md`'s bullet on it before changing either. Eased over the last metre alone, the armed Warrior ran

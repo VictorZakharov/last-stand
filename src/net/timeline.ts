@@ -31,7 +31,7 @@ const STEADY = 30;
 const CATCH_MOST = 0.05;
 /** how far past the newest report it may play, ms: a longer stall holds it there (held at once, a copy stopped dead
  *  in under 1% of frames, and that alone put its speed off its own by 0.6 m/s at a run) */
-const PAST_NEWEST = 150;
+export const PAST_NEWEST = 150;
 /** further off its place than this, it jumps there (a long stall, a reconnect), ms */
 const JUMP = 600;
 /** two messages sent further apart than this: the sender had nothing to say in between (an unseen hero's reports, one

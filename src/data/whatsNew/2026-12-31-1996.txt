@@ -1,0 +1,1 @@
+Co-op teammates start moving sooner and turn more smoothly.

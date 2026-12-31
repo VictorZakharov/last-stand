@@ -1480,7 +1480,7 @@ function nameTagFor(p: Player): NameTag {
   let t = nameTags.get(p);
   if (t) return t;
   const label = anchorLabel(ORDER.tag, () => (tagShows(p)
-    ? { x: p.pos.x, y: p.obj.position.y + p.model.height + 0.45, z: p.pos.z } : null));
+    ? { x: p.obj.position.x, y: p.obj.position.y + p.model.height + 0.45, z: p.obj.position.z } : null));
   t = { label, key: '', bar: null };
   nameTags.set(p, t);
   return t;

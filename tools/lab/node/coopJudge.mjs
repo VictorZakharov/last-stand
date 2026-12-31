@@ -176,11 +176,13 @@ export function judgeShots(host, guest) {
     guestUsed.set(id, new Set());
   }
   let counted = 0;
+  const impacts = [];
   const shownAfter = [];
   for (const shot of struck) {
     const counts = hostDrops.get(shot.id) ?? [];
     const countUsed = hostUsed.get(shot.id) ?? new Set();
     const found = takeWithin(counts, countUsed, shot.frame - SHOT_BEFORE, shot.frame + SHOT_AFTER);
+    impacts.push({ guest: shot.frame, host: found?.frame });
     if (found) counted++;
     const shown = guestDrops.get(shot.id) ?? [];
     const fell = takeWithin(shown, guestUsed.get(shot.id) ?? new Set(), shot.frame, shot.frame + SHOT_AFTER);
@@ -188,7 +190,7 @@ export function judgeShots(host, guest) {
   }
   let unseen = 0;
   for (const [id, counts] of hostDrops) unseen += counts.length - hostUsed.get(id).size;
-  return { loosed, struck: struck.length, counted, unseen, shownAfter };
+  return { loosed, struck: struck.length, counted, unseen, shownAfter, impacts };
 }
 
 /**
@@ -274,7 +276,8 @@ function describeShots(host, guest, frameMs) {
     : '';
   const line = `arrows: ${shots.loosed} loosed, ${shots.struck} struck the foe on the guest's screen, ` +
     `${shots.counted} of them counted on the host (${lost} lost), ${shots.unseen} counted that struck nothing on ` +
-    `its screen${shown}`;
+    `its screen${shown}. Hit frames (guest to host) ` +
+    shots.impacts.map(({ guest, host }) => `${guest} → ${host ?? 'missing'}`).join(', ');
   const problems = [];
   if (lost) problems.push(`${lost} arrows that struck the foe on the guest's screen never counted`);
   if (shots.unseen) {
@@ -1146,7 +1149,7 @@ function describeThrows(host, guest) {
  * blink's crossing: no one sees it move there).
  */
 function drawnAt(samples, who) {
-  return samples.map((sample) => (sample.shown?.[who] === false ? null : sample[who]));
+  return samples.map(sample => sample.shown?.[who] === false ? null : (sample.roots ?? sample)[who]);
 }
 
 /**
