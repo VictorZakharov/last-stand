@@ -3531,13 +3531,53 @@ export class LegIK {
     this.legOverPose(f, this.legs[i], f.own, g.dt);
   }
 
+  /** The surface can fall away from both soles as the heel rolls over an
+   * edge. Keep the lower boot bearing weight until the other takes it. */
+  stairSupport(): void {
+    this.clearSole(0, 0);
+    this.clearSole(1, 0);
+    if (!this.shape) return;
+    const left = this.soleGap(0), right = this.soleGap(1);
+    const i = left <= right ? 0 : 1;
+    const gap = Math.min(left, right);
+    if (gap < 0.005) return;
+    const { thigh, knee, ankle } = this.legs[i], j = this.j;
+    ankle.getWorldQuaternion(_above);
+    const target = ankle.getWorldPosition(_target);
+    target.y -= gap - 0.003;
+    const a = j.P.thighL, b = j.P.shinL;
+    const reach = j.hips.worldToLocal(target).sub(thigh.position);
+    // Keep some knee flexion rather than locking the support leg.
+    reach.setLength(Math.min(reach.length(), 0.985 * (a + b))).add(thigh.position);
+    reachArm(thigh, knee, a, b, target, _pole.set(i ? -0.08 : 0.08, 0, 1), -1);
+    ankle.quaternion.copy(knee.getWorldQuaternion(_tip).invert().multiply(_above));
+    clampAnkle(ankle.quaternion, i === 0, true);
+  }
+
+  /** Sample across the boot. On short treads an edge can come up under
+   * the middle of the sole even when both ends clear the floor. */
+  private soleGap(i: number): number {
+    const shape = this.shape![i], ankle = this.legs[i].ankle;
+    const half = (shape.heel + shape.toe) * SOLE_HALF;
+    const intervals = this.j.root.userData.onStairs ? 4 : 1;
+    ankle.updateWorldMatrix(true, false);
+    let gap = Infinity;
+    for (let c = 0; c <= intervals; c++) {
+      const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
+      for (let side = -1; side <= 1; side += 2) {
+        const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
+        gap = Math.min(gap, p.y - groundHeight(p.x, p.z));
+      }
+    }
+    return gap;
+  }
+
   /** Account for the finished boot roll and pitch. Raise a corner still
    * below a tread by bending the knee, keeping the foot's heading. */
   clearSole(i: number, margin: number, bendLimit = Infinity): void {
     const shape = this.shape?.[i];
     if (!shape) return;
     const { thigh, knee, ankle } = this.legs[i], j = this.j;
-    const half = (shape.heel + shape.toe) * SOLE_HALF;
     const a = j.P.thighL, b = j.P.shinL;
     const stairs = j.root.userData.onStairs;
     const foot = this.feet[i];
@@ -3545,20 +3585,10 @@ export class LegIK {
       margin += 0.026 * smooth(foot.t / 0.2) * smooth((1 - foot.t) / 0.15);
     }
     for (let pass = 0; pass < (stairs ? 5 : 3); pass++) {
-      ankle.updateWorldMatrix(true, false);
+      const lift = Math.max(0, margin - this.soleGap(i));
       const target = ankle.getWorldPosition(_target);
       const hip = thigh.getWorldPosition(_stepHip);
       const high = hip.y - 0.42 * (a + b) * this.frame.scale;
-      let lift = 0;
-      // On a short tread the middle can hit the edge with both ends clear.
-      const intervals = stairs ? 4 : 1;
-      for (let c = 0; c <= intervals; c++) {
-        const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
-        for (let side = -1; side <= 1; side += 2) {
-          const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
-          lift = Math.max(lift, groundHeight(p.x, p.z) + margin - p.y);
-        }
-      }
       if (lift < 0.001 && (!stairs || target.y <= high)) return;
       ankle.getWorldQuaternion(_above);
       target.y += lift;

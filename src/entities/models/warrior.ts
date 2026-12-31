@@ -5433,8 +5433,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       // groundFeet shortens a stair stride at the hip and levels the ankle.
       // Check the corners of the boot in that pose, after both adjustments.
       if (stairs) {
-        legs.clearSole(0, 0);
-        legs.clearSole(1, 0);
+        legs.stairSupport();
         legEase.update(j, dt, false, down, true);
       }
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
