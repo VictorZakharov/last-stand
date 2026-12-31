@@ -14,7 +14,8 @@ export default {
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     tune: SETUP_OPTIONS.tune,
     stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
-    measure: { kind: 'switch', help: 'with --stops, measure each frame without recording a movie' },
+    taps: { kind: 'switch', help: 'interrupt stops and alternate directions at 2 to 4 presses a second' },
+    measure: { kind: 'switch', help: 'with --stops or --taps, measure each frame without recording a movie' },
     side: { kind: 'switch', help: 'seen from his side as he sets off, where his lean shows' },
     weapon: {
       kind: 'choice',
@@ -25,14 +26,14 @@ export default {
   },
   each(side, options) {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
-    const { weapon = 'none', side: profile, stops, measure } = options;
-    const take = { weapon, side: profile, tune, stops, measure };
+    const { weapon = 'none', side: profile, stops, measure, taps } = options;
+    const take = { weapon, side: profile, tune, stops, measure, taps };
     return side.command('runfilm', take, { ms: stops && !measure ? 125000 : 86000, at: 'filming the run' });
   },
   textOf: asText,
   problemsOf: problemsIn,
   finish(results, options, session) {
-    if (options.stops && options.measure) return results.map(([, result]) => result.text).join('\n');
+    if ((options.stops || options.taps) && options.measure) return results.map(([, result]) => result.text).join('\n');
     const root = session.outFor('runfilm');
     mkdirSync(root, { recursive: true });
     const dir = mkdtempSync(join(root, 'take-'));

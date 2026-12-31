@@ -29,6 +29,7 @@ const FROM_THE_SIDE: Record<string, string> = { w: 'd', d: 's', a: 'w' };
 
 /** A take of him running. */
 export interface RunTake {
+  taps?: boolean;
   stops?: boolean;
   measure?: boolean;
   weapon: 'Sword' | 'none';
@@ -134,6 +135,7 @@ class ArmJumps {
 
 /** `lab runfilm`: the run filmed at 60 frames a second, a line for each part. */
 export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
+  if (take.taps) return (await import('./runTaps')).runTaps(lab, take);
   if (take.stops) return releases(lab, take);
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
   const worn = { wear: ['chest', 'hands'], rarity: 'legendary', view: 'third' } as const;
