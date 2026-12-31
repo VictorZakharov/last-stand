@@ -71,6 +71,8 @@ export type ArmKey = 'stood' | 'rest' | string | Place;
 /** The pose tracks and props of one performance. */
 export interface Motion {
   hero: 'warrior' | 'ranger' | 'mage';
+  /** Portrait close-up. Head turn, chin down, tilt and chest turn in degrees over his idle. */
+  portrait?: Key<[number, number, number, number]>[];
   weapon?: string;
   twoHanded?: boolean;
   shield?: boolean;
@@ -124,6 +126,7 @@ export interface Motion {
 
 /** `motion` checked: its keys in order, and every place it names one it has. */
 export function checkMotion(motion: Motion): Motion {
+  if (motion.portrait) checkTimes('portrait', motion.portrait);
   const { sit, back, stance, armL, armR, pieces = {} } = motion;
   for (const [name, keys] of Object.entries({ sit, back, stance, armL, armR, ...pieces })) {
     if (keys) checkTimes(name, keys as Key<unknown>[]);

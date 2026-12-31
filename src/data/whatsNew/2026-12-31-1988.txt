@@ -1,1 +1,1 @@
-The home page shows in-game hero portraits and the 64-player limit.
+Hover over the heroes on the home page to see them come to life.

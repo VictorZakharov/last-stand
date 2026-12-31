@@ -87,6 +87,7 @@ async function offlineRoutes(page, url) {
 function installSize() {
   const dist = join(REPO, 'dist');
   const files = JSON.parse(readFileSync(join(dist, 'sw.js'), 'utf8').match(/^const FILES = (.*);$/m)[1]);
+  if (files.some(file => file.endsWith('.mp4'))) throw Error('Hover film in the offline install');
   const bytes = files.reduce((total, file) => {
     const data = readFileSync(join(dist, file === './' ? 'index.html' : file));
     return total + (/\.(css|js|html|json|webmanifest|svg)$/.test(file) ? gzipSync(data, { level: 1 }) : data).length;
@@ -167,6 +168,51 @@ async function recordGallery(page, folder) {
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 }
 
+// At normal speed, let each hero turn, blink and loop once. Leaving freezes the frame for the fade.
+async function recordPortraits(page, folder) {
+  const { startFilm } = await import('../../../stalls/film.mjs');
+  const { writeLoading } = await import('../loadingFilm.mjs');
+  const cards = page.locator('.classes');
+  await page.mouse.move(8, 280);
+  await cards.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await cards.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+  const recording = await startFilm(page, { full: true });
+  await wait(350);
+  for (const card of await cards.locator('article').all()) {
+    const face = card.locator('.painting');
+    const { x, y, width, height } = await face.boundingBox();
+    const film = face.locator('video');
+    await page.mouse.move(x + width * .72, y + height * .56, { steps: 12 });
+    await page.waitForFunction(
+      video => video.error || (video.currentTime > .4 && getComputedStyle(video).opacity === '1'),
+      await film.elementHandle(), { timeout: 3500 });
+    const duration = await film.evaluate(video => {
+      if (video.error) throw Error(video.src + ': ' + video.error.message);
+      if (video.paused || !video.loop || !video.muted || document.querySelectorAll('video.playing').length !== 1)
+        throw Error('Expected just the hovered portrait to play');
+      return video.duration;
+    });
+    await wait(duration * 1000);
+    await page.mouse.move(x + width * .72, y - 28, { steps: 7 });
+    await wait(85);
+    await film.evaluate(video => {
+      const opacity = Number(getComputedStyle(video).opacity);
+      if (!video.paused || opacity <= 0 || opacity >= 1) throw Error('Expected a paused frame fading out');
+    });
+    await wait(345);
+    if (!await film.evaluate(video => video.paused && getComputedStyle(video).opacity === '0'))
+      throw Error('Expected the original still on exit');
+  }
+  const frames = await recording.stop();
+  console.log(await writeLoading([[{ filePrefix: 'portraits-' }, { frames }]], folder));
+  for (const face of await cards.locator('.painting').all()) await face.hover();
+  await page.mouse.move(8, 280);
+  await wait(400);
+  if (await cards.locator('video').evaluateAll(all => all.some(v => !v.paused || v.classList.contains('playing'))))
+    throw Error('A portrait kept playing after a quick pass');
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
 async function checkTouch(page) {
   const cdp = await page.context().newCDPSession(page);
   const swipe = async (target, distance) => {
@@ -193,6 +239,8 @@ async function checkTouch(page) {
   await wait(500);
   if (await chosen() !== names[0]) throw Error('Right swipe did not return to the first Warrior skill');
   await row.locator('[data-effect]').nth(1).tap();
+  if (await page.locator('.classes video').evaluateAll(all => all.some(video => !video.paused || video.readyState)))
+    throw Error('Touching the skills loaded a hover film');
   await row.locator(`[aria-pressed="true"][aria-label="${names[1]}"]`).waitFor({ timeout: 1200 });
   await page
     .locator('.shots button')
@@ -240,6 +288,8 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   if (phone) await checkTouch(page);
+  if (await page.evaluate(() => performance.getEntriesByType('resource').some(entry => entry.name.endsWith('.mp4'))))
+    throw Error('Downloaded a portrait before the first hover');
   if (!phone && !launchOnly) await recordGallery(page, folder);
   // The screencast omits the OS pointer, so put its actual art at the same hotspot in the film.
   await page.evaluate(() => {
@@ -256,6 +306,7 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
     });
     document.addEventListener('click', () => arrow.remove(), { once: true });
   });
+  if (!phone && !launchOnly) await recordPortraits(page, folder);
   const recording = launchOnly ? null : await startFilm(page, { full: true });
   if (!phone && !launchOnly) {
     await page.mouse.move(300, 120);
@@ -486,6 +537,11 @@ async function checkHome(page, url, { canary, film }) {
   await page.click('#instructions .close');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('.classes').screenshot({ path: join(folder, 'classes.png') });
+  await page.hover('.warrior .painting');
+  const films = page.locator('.classes video');
+  if (await films.evaluateAll(all => all.length !== 3 || all.some(v => !v.paused || v.readyState)))
+    failures.push('Expected three unloaded portraits with reduced motion');
+  await page.locator('#news li:has(use[href="#castle"])').screenshot({ path: join(folder, 'castle.png') });
   await page.locator('#news li:has(use[href="#party"])').screenshot({ path: join(folder, 'village.png') });
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator('.shots button').first().click();

@@ -25,7 +25,9 @@ export async function openStudio() {
   });
   await server.listen();
   useLocalTemp(OUT);
-  const browser = await launchBrowser();
+  // A long film can hang Edge's temporary profile cleanup. Each play still uses a fresh page.
+  const profile = process.platform === 'win32' ? join(OUT, 'profile') : null;
+  const browser = await launchBrowser({ profile });
   const page = await browser.newPage({ viewport: WINDOW, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));

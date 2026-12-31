@@ -7,6 +7,7 @@ The README's and the home page's screenshots (where else pictures may be committ
 - **The key diagrams** (`keys-<class>.png`) are `npm run icons -- keys`, read from the classes' data (`tools/icons/README.md`).
 - **The home page** (`landing.jpg`) is the 1200 × 630 link preview, made by `npm run lab -- landing` after a build and copied here from `tools/lab/out/landing`. The game at /play retains its own picture.
 - **The hero cards** use `npm run lab -- herolooks --cards --cold --screen 1024x1024@1`. Copy the three `hero-<class>.webp` pictures from `tools/lab/out/herolooks` here. The studio uses the first look for each hero. It draws them against black and white and uses the Guide's matte to let the sky show through. Check the crop and name on each card with `npm run lab -- landing` after a build.
+- **Hover films** are the matching silent `hero-<class>.mp4` files. After a build, run `npm run pose -- tools/pose/motions/card-mage.json tools/pose/motions/card-warrior.json tools/pose/motions/card-ranger.json --film --views card`. Copy the three films from `tools/pose/out` here. The studio uses the built sky and the geometry of `.painting` in `landing.scss`. Check all three fades with `npm run lab -- landing --film` after rebuilding.
 
 What a picture is for:
 

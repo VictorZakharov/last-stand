@@ -59,6 +59,8 @@ const FRAME_QUALITY = 0.9;
 /** Instructions for one studio performance. */
 export interface Asked {
   views: string[];
+  /** The home page's baked sky, for the card view alone. */
+  sky?: string;
   /** the moments pictured (s), or a film of so many pictures a second */
   moments?: number[];
   film?: number;
@@ -210,9 +212,13 @@ async function strike(motion: Motion, { views, moments, film, fx }: Asked): Prom
 }
 
 /** `motion` played, pictured as `asked`. */
-async function play(motion: Motion, { views, moments, film, fx, where: asksWhere }: Asked): Promise<Played> {
+async function play(motion: Motion, { views, moments, film, fx, where: asksWhere, sky }: Asked): Promise<Played> {
   await booted;
   checkMotion(motion);
+  if (motion.portrait) {
+    const { portrait } = await import('./portrait');
+    return portrait(motion, { views, moments, film, sky });
+  }
   if (motion.strikes || motion.taps || motion.punch || motion.fangs || motion.spin || motion.rampage || motion.block)
     return strike(motion, { views, moments, film, fx });
   const marks = [performance.now()];

@@ -6,6 +6,7 @@
 !index.html
 !play.html
 !docs/screenshots/*.jpg
+!docs/screenshots/hero-*.mp4
 !docs/screenshots/hero-*.webp
 !vite.config.ts
 !tsconfig.json

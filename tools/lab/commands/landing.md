@@ -12,7 +12,9 @@ offline, including the app's start URL. `lab pwa` checks game loads.
 The lab reports the approximate first download at nginx's gzip level, excluding music and on-demand art.
 `out/landing/landing.jpg` is the 1200 × 630 masthead for the root link. After a change to the scene,
 review it and copy it to `docs/screenshots/landing.jpg`. The next build gives it a content-hashed URL.
-`--film` records the real-time cursor, parallax and Play zoom into the built game's inline loading scene
+`--film` records one loop per hero and the return to each still portrait in `portraits-loading.mp4`.
+It checks for playback after a quick pass across all three cards and for unwanted loads on touch and with reduced motion.
+It also records the real-time cursor, parallax and Play zoom into the built game's inline loading scene
 in `out/landing/landing-loading.mp4`, the phone launch in `phone-loading.mp4` and gallery and skill navigation
 in `gallery-loading.mp4`. Only the game module is held back at launch. For just the touch swipes, taps and the
 two transitions without recording, run `npm run lab -- landing --launch`. This delays the loading artwork by

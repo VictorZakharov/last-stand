@@ -1,7 +1,7 @@
 // A play of the studio's page: a motion's file or the keeper at a task, its strip or film written, and what was read
 // said.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { joined } from '../foes/joined.mjs';
 import { FOLK } from './arguments.mjs';
@@ -39,13 +39,21 @@ async function playFileOnce({ page, errors }, file, asked, say) {
   const began = performance.now();
   errors.length = 0;
   const motion = readMotion(file);
-  const name = `${basename(file, '.json')}${asked.end}`;
+  const card = motion.portrait && asked.views.includes('card');
+  const name = (card ? 'hero-' + motion.hero : basename(file, '.json')) + asked.end;
   const even = Array.from({ length: MOMENTS }, (_, k) => motion.seconds * k / (MOMENTS - 1));
   const steps = asked.every ? Math.floor(motion.seconds / asked.every) + 1 : 0;
   const stepped = asked.every && Array.from({ length: steps }, (_, k) => k * asked.every);
   const moments = asked.moments ?? (stepped || even);
   const command = { views: asked.views, moments, film: asked.film ? FILM_RATE : undefined, fx: asked.fx,
     where: asked.where };
+  if (card) {
+    if (asked.views.length !== 1) throw Error('Use --views card alone for the home page film');
+    const assets = join(ROOT, 'dist/assets');
+    const sky = existsSync(assets) && readdirSync(assets).find(file => /^sky-.*\.webp$/.test(file));
+    if (!sky) throw Error('Build the home page first for its sky');
+    command.sky = 'data:image/webp;base64,' + readFileSync(join(assets, sky)).toString('base64');
+  }
   const { pictures, read, where, faults, power = [], blows = [], took } = await page.evaluate(
     async ([motionSaid, how, sets]) => {
       const were = sets.map(({ path }) => ({ path, value: window.__tuned(path) }));
@@ -147,9 +155,12 @@ export function joinFrames(name) {
   const views = readdirSync(folder).sort();
   const inputs = views.flatMap((view) => ['-framerate', String(FILM_RATE), '-i', join(folder, view, '%04d.jpg')]);
   const beside = views.length > 1 ? `hstack=inputs=${views.length},` : '';
+  // Keep the card below the screenshot budget. Smooth the fine grain in the hair before encoding.
+  const card = /^hero-(mage|warrior|ranger)$/.test(name);
+  const filter = card ? 'scale=640:448:flags=lanczos,hqdn3d=1.5:1.5:3:3' : beside + 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
   execFileSync('ffmpeg', [
-    '-y', '-loglevel', 'error', ...inputs, '-filter_complex', `${beside}scale=trunc(iw/2)*2:trunc(ih/2)*2`,
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', file,
+    '-y', '-loglevel', 'error', ...inputs, '-filter_complex', filter, '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+    ...(card ? ['-threads', '3', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart'] : ['-crf', '20']), file,
   ]);
   rmSync(folder, { recursive: true, force: true });
   return file;

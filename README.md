@@ -88,7 +88,7 @@ There are plenty of excuses:
 
 ### Highwarden (beta)
 
-There's a castle too, still being built. You can already walk its walls, its yard and the keep, from the cellars up to the roof, with people at work all over it. Turn on **Castle** under Beta features in Settings, reload, and look for the blue arch in the village.
+There's a castle too, still being built. You can already walk its walls, its yard and the keep, from the cellars up to the roof, with people at work all over it. Turn on **Castle** under Beta features in Settings and look for the blue arch in the village.
 
 | The kitchen | The musicians' gallery | The armoury |
 | --- | --- | --- |
