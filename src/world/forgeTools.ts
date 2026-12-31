@@ -6,6 +6,7 @@ import { floats, Geometry, type Material, Mesh, Node, Vec3 } from '../engine/api
 import * as shapes from '../engine/api/shapes/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, FRAME, GRINDSTONE, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
 import { clamp, mulberry } from '../util';
+import { onTheMove } from './behindWalls';
 import { Batch, drawn, type ForgeMats } from './forgeKit';
 import { hiltOf } from './hilts';
 
@@ -559,6 +560,8 @@ function buildBellows(root: Node, M: ForgeMats, t: Trays): { breathe(open: numbe
   chain.rod([0, 0, 0], [0, 1, 0], 0.006, BLACK);
   link.add(chain.mesh(M.metal, 'bellows chain', false));
   root.add(link);
+  // Each stroke moves these parts beyond their resting bounds. The lower leaf stays fixed.
+  for (const part of [top, skin, lever, rope, link]) onTheMove(part);
   const breathe = (open: number): void => {
     const tilt = 0.05 + open * 0.3;
     top.rotation.z = tilt;
@@ -619,6 +622,7 @@ export function buildTools(root: Node, M: ForgeMats, t: Trays, water: Material):
   axle.rod([0.3, 0.14, 0], [0.38, 0.14, 0], 0.013, PALE[1]);
   wheel.add(axle.mesh(M.metal, 'grindstone axle', false));
   root.add(wheel);
+  onTheMove(wheel);
   const bellows = buildBellows(root, M, t);
   // the rack's swords: one mesh, each with a hilt of its own, as many of it drawn as hang there
   const all = new Batch(1, 4716), upTo = [0];

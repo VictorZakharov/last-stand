@@ -11,7 +11,7 @@
 // built, read by every grass ring's vertices (nearest, no mipmaps). Nothing is kept across visits.
 import {
   Box3, ClampToEdgeWrapping, DataTexture, Geometry, InstancedMesh, Mat4, Mesh, NearestFilter, Node, RedFormat,
-  UnsignedByteType,
+  type Euler, Quat, UnsignedByteType, type Vec3,
 } from '../engine/api/index.ts';
 import { perfClock } from '../core/perfClock';
 import { shapesOf } from './simpleTrees';
@@ -216,6 +216,18 @@ export function solid(mesh: Mesh): boolean {
   return materials.every((m) => m.depthWrite && m.colorWrite && m.visible && m.alphaTest === 0);
 }
 
+/** A stone moved aside when the ruins open can rest on the grass in a second place.
+ *  The meadow is built only once, so include both poses without moving the stone. */
+const secondPlace = new WeakMap<Mesh, Mat4>();
+export function alsoOnGrass(mesh: Mesh, at: Vec3, turn: Euler): void {
+  secondPlace.set(mesh, new Mat4().compose(at, new Quat().setFromEuler(turn), mesh.scale));
+}
+
+function meetSecondPlace(cells: SolidCells, mesh: Mesh, placed: Mat4): void {
+  const local = secondPlace.get(mesh);
+  if (local && mesh.parent) meetMesh(cells, mesh.geometry, placed.multiplyMatrices(mesh.parent.matrixWorld, local));
+}
+
 /** `mesh`'s triangles placed by `matrix`, met by `cells`. Computes world Y first so tall trunks/walls skip 66% of
  *  the matrix multiplies for triangles completely above `SOLID_RANGE` or below ground. */
 function meetMesh(cells: SolidCells, geometry: Geometry, matrix: Mat4): void {
@@ -272,6 +284,7 @@ export function rasterizeSubtree(root: Node, half: number): SolidsPatch {
     if (!object.visible) continue;
     const mesh = object as Mesh;
     if (mesh.isMesh && mesh.geometry.attributes.position && solid(mesh)) {
+      meetSecondPlace(cells, mesh, placed);
       for (const geometry of shapesOf(mesh)) {
         if (!geometry.boundingBox) geometry.computeBoundingBox();
         const instanced = mesh as InstancedMesh;
@@ -341,6 +354,7 @@ export function* solidsOverSteps(root: Node, ground: ReadonlySet<Node>, mask: Me
     }
     const mesh = object as Mesh;
     if (mesh.isMesh && mesh.geometry.attributes.position && solid(mesh)) {
+      meetSecondPlace(cells, mesh, placed);
       // (a tree's trunk in both its shapes, grown and simple: a level switches them live)
       for (const geometry of shapesOf(mesh)) {
         if (!geometry.boundingBox) geometry.computeBoundingBox();

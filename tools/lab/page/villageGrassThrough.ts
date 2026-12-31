@@ -19,6 +19,7 @@ import { G } from '../../../src/state';
 import { CAMPFIRE, NOTICE, YARD, yardToWorld } from '../../../src/data/village';
 import { holdHour } from '../../../src/game/clock';
 import { LAMPS } from '../../../src/world/village';
+import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 import { rayChunks } from './rayChunks';
 import { groundHeight } from '../../../src/world/ground';
 import { faceCamera, viewMode } from '../../../src/core/renderer';
@@ -184,9 +185,11 @@ function posts(): Foot[] {
   return feet;
 }
 
-/** Every footprint read: the village's obstacles and the posts. */
+/** The meadow records fixed obstacles and posts. A delivery adds moving collision circles too:
+ *  the smith's boot is allowed to step on grass. His spare crates and the crib are fixed and
+ *  also get their own rays in broughtLater, even if the crew arrives after this snapshot. */
 function footprints(): Foot[] {
-  const obstacles = G.arena.village!.obstacles.map((o) => ({
+  const obstacles = G.arena.village!.obstacles.filter((o) => !o.moves).map((o) => ({
     x: o.x, z: o.z, r: o.r, what: `an obstacle ${o.r.toFixed(2)} m round`,
   }));
   return [...obstacles, ...posts()];
@@ -436,6 +439,35 @@ async function seatLogsSeen(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
+/** Where the rubble rests once the ruins open, even when the preceding check left the stair asleep. */
+async function underRubble(lab: Lab, maps: Maps): Promise<Under[]> {
+  const { stair, isOpen } = RUINS_WAKE;
+  if (!stair) throw new Error('lab: village: no sunken stair');
+  try {
+    RUINS_WAKE.isOpen = () => true;
+    await lab.step(2);
+    stair.node.updateMatrixWorld(true);
+    // Keep the positions for the report after the stair returns to its previous state.
+    const stones = stair.rubbleAside.map(({ mesh }) => {
+      const stone = new Mesh(mesh.geometry, mesh.material);
+      stone.name = 'stair rubble at rest';
+      stone.matrixAutoUpdate = false;
+      stone.matrixWorld.copy(mesh.matrixWorld);
+      return stone;
+    });
+    const feet = stones.map((stone) => {
+      const box = boxOf(stone), { x, z } = box.getCenter(new Vec3());
+      return { x, z, r: Math.hypot(box.max.x - x, box.max.z - z), what: stone.name };
+    });
+    const under = pointsUnder(maps, feet, stones);
+    if (!under.length) throw new Error('lab: village: no ray met the rubble beside the open stair');
+    return under;
+  } finally {
+    RUINS_WAKE.isOpen = isOpen;
+    await lab.step(2);
+  }
+}
+
 /** No blade through anything standing on the meadow, the grass up to it; pictures close to. */
 export async function grassNotThroughProps(lab: Lab, canary: boolean): Promise<LightsChecked> {
   if (G.arena.place !== 'village') throw new Error('lab: village: not in the village');
@@ -455,9 +487,11 @@ export async function grassNotThroughProps(lab: Lab, canary: boolean): Promise<L
   const unmet = later.filter((foot) => !footsMet.has(foot));
   if (unmet.length) throw new Error(`lab: village: no ray met ${unmet.map(({ what }) => what).join(' or ')}`);
   if (under.length < LEAST_UNDER) throw new Error(`lab: village: rays met only ${under.length} points under props`);
-  const missed = through(maps, under);
+  const rubble = await underRubble(lab, maps);
+  const missed = through(maps, [...under, ...rubble]);
   const lines = [
     `${feet.length} footprints, ${propsMet} with a prop met over grass: ${under.length} points under them, `
+      + `${rubble.length} more under the rubble by the open stair, `
       + `${missed.length} where a blade could stand up through it`,
     ...throughLines(maps, missed).map((line) => `  ${line}`),
     'what the rays met: ' + [...countBy(under)].map(([by, n]) => `${by} ${n}`).join('; '),

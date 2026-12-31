@@ -15,6 +15,7 @@ import { brokenWarden, pedestal, PEDESTAL_STONE } from './trials/wardenStand';
 import { buildStairSteps, FINIAL, lantern, STAIR_BACK, STAIR_FOOT, type Stair, WARDENS } from './trials/stair';
 import { settleFallenSteps } from './trials/stairWake';
 import { settleAsideSteps } from './trials/stairRubble';
+import { alsoOnGrass } from './meadowSolids';
 import { mulberry, TAU } from '../util';
 import { isSolid } from './trials/settle';
 import { drawnAtHeight, piece, standing, type Standing } from './solids';
@@ -366,6 +367,7 @@ export function* buildRuinsCoreSteps(
   obstacles.push(...fallenSolids);
   yield;
   yield* settleAsideSteps(stair.rubbleAside, place, new Set(stair.wake.lost.map((s) => s.mesh as Node)));
+  for (const { mesh, to } of stair.rubbleAside) alsoOnGrass(mesh, to.at, to.turn);
   const fallen = stair.wake.lost.map((s) => {
     const [x, z] = fromStair(s.fallen.at.x, s.fallen.at.z);
     return s.fallen.at.clone().set(x, s.fallen.at.y, z);

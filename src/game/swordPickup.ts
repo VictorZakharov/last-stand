@@ -170,7 +170,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   ground.add(hay.armful);
   // Wall and doorway culls keep the first bounds they read. None of this team stays
   // on its starting plot, even the men and crates that move into Odo's room.
-  for (const part of [donkey.root, cart.node, rope.mesh, stage.node]) onTheMove(part);
+  for (const part of [donkey.root, cart.node, rope.mesh, stage.node, carried.node]) onTheMove(part);
   life.feed = (man, lasts) => smithFeeds(man, pickup, hay, lasts);
   life.order = (man) => smithPacks(man, pickup, at.parts, carried);
   lockRoom('merchant', () => (odo.shut ? 'Odo’s out. He’s fetching his swords' : null));
