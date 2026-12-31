@@ -2,7 +2,7 @@
 // `order`): the swords taken down one by one and laid in the crate's straw, some work found till Odo comes, a word with
 // him, the crate carried out between them; then off with him (smithTrip.ts). In the forge's frame.
 import { Vec3 } from '../engine/api/index.ts';
-import { SWORD_RACK } from '../data/forge';
+import { ANVIL, SWORD_RACK } from '../data/forge';
 import { HAY, MEETS, SPARE_WAY } from '../data/swordPickup';
 import { smooth } from '../util';
 import { type CrateBox, ON } from './crateBox';
@@ -40,7 +40,11 @@ export function* smithPacks(life: SmithLife, pickup: SwordPickup, parts: ForgePa
   life.look = null;
   for (let k = 0; !pickup.heard('odo is here'); k++) yield* life.chore(k);
   life.doing = 'talk';
-  yield* life.walk(pickup.mark(man, MEETS.smith));
+  // Odo can arrive during any of the chores. From the bellows the direct approach crosses
+  // the anvil. Pass its rack-side corner first. From the coal bin or rack he is already clear.
+  const meet = pickup.mark(man, MEETS.smith);
+  if (life.at.x > ANVIL.x) yield* life.walk(meet, [ANVIL.x - 1, ANVIL.z - 0.95]);
+  else yield* life.walk(meet);
   pickup.say('smith is here');
   yield* talks(man, 'smith', pickup);
   life.doing = 'load';
