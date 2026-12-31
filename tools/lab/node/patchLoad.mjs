@@ -113,7 +113,10 @@ export class PatchLoad {
   async tick() {
     this.now += 1000 / TICK_RATE;
     if (this.active && this.ticks.length % REPORTS_ON) {
-      for (const group of this.groups) if (group.ready) this.report(group);
+      for (const group of this.groups) if (group.ready) {
+        if (this.clients) await this.report(group);
+        else this.report(group);
+      }
     }
     const input = this.thread, inputWall = this.spent;
     const began = process.hrtime.bigint(), start = cpu(process.threadCpuUsage);
@@ -137,33 +140,21 @@ export class PatchLoad {
   }
 
   report(group) {
-    const steered = new Set();
-    for (const [player, packets] of group.packets(this.ticks.length, this.unseen)) {
-      if (!packets.length) continue;
-      // As in link.ts, a long list of recipients falls back to reliable without displacing steering.
-      const fast = [], slow = [];
-      let length = 1;
-      for (const packet of packets) {
-        if (packet.ch !== 'pl' && packet.data.t !== 'vsc') {
-          slow.push(packet);
-          continue;
-        }
-        if (packet.ch === 'ctl') steered.add(packet.data.id);
-        const text = JSON.stringify(packet), size = Buffer.byteLength(text) + 1;
-        if (length + size > STREAM_BYTES) slow.push(packet);
-        else {
-          fast.push(text);
-          length += size;
-        }
-      }
-      if (slow.length) this.timed(() => this.server.message(this.room, player, slow));
-      if (fast.length) {
-        const bytes = encoder.encode('[' + fast.join(',') + ']');
-        this.timed(() => this.server.stream(this.room, player, bytes));
-      }
+    const send = (slot, packet) => {
+      const player = group.players[slot];
+      if (Array.isArray(packet)) this.timed(() => this.server.message(this.room, player, packet));
+      else this.timed(() => this.server.stream(this.room, player, packet));
+    };
+    const count = steered => {
+      group.steered = steered;
+      group.peak = Math.max(group.peak, steered);
+    };
+    const tick = this.ticks.length;
+    if (this.clients) {
+      const index = this.groups.indexOf(group);
+      return this.clients.report(index, group, tick, this.unseen, send).then(count);
     }
-    group.steered = steered.size;
-    group.peak = Math.max(group.peak, group.steered);
+    count(group.prepare(tick, this.unseen, send));
   }
 
   /** The most the handlers took in any second from tick `from` on and in one tick, and the most CPU the whole process
@@ -187,7 +178,7 @@ export class PatchLoad {
 }
 
 /** One group of the room's, on a fight server of its own. */
-class LoadGroup {
+export class LoadGroup {
   constructor({ biome, seed, wave, heroes, mobs, ai = 0, full = false }, index) {
     Object.assign(this, { biome, seed, wave, heroes, ai, full });
     this.fs = FIGHTS[index];
@@ -271,6 +262,37 @@ class LoadGroup {
       peak: this.peak, heroes: this.targets.size, moved: this.moved.size,
       seconds, average: seconds ? cpu / seconds : 0,
     };
+  }
+
+  prepare(tick, unseen, send) {
+    const steered = new Set();
+    const lists = this.packets(tick, unseen);
+    for (let slot = 0; slot < lists.length; slot++) {
+      const packets = lists[slot][1];
+      if (!packets.length) continue;
+      // As in link.ts, a long list of recipients falls back to reliable without displacing steering.
+      const fast = [], slow = [];
+      let length = 1;
+      for (const packet of packets) {
+        if (packet.ch !== 'pl' && packet.data.t !== 'vsc') {
+          slow.push(packet);
+          continue;
+        }
+        if (packet.ch === 'ctl') steered.add(packet.data.id);
+        const text = JSON.stringify(packet), size = Buffer.byteLength(text) + 1;
+        if (length + size > STREAM_BYTES) slow.push(packet);
+        else {
+          fast.push(text);
+          length += size;
+        }
+      }
+      if (slow.length) send(slot, slow);
+      if (fast.length) {
+        const bytes = encoder.encode('[' + fast.join(',') + ']');
+        send(slot, bytes);
+      }
+    }
+    return steered.size;
   }
 
   /** What each of its players sends at `tick`: where he is, to the fight and to his partners; a hero's blows; a mob

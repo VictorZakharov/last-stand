@@ -156,6 +156,11 @@ test('incremental saves track only reachable weak entries and refresh links when
   };
   assert.equal(save().weak[0].at(-1), 42, 'entry present before binding');
   map.delete(arena);
+  Object.setPrototypeOf(arena, { id: 8 });
+  delete arena.id;
+  assert.deepEqual(save().changed[0].slice(1), [[]], 'an inherited value cannot mask a removed own field');
+  arena.id = 8;
+  assert.deepEqual(save().changed, [], 'restoring the own field restores the arena record');
   const child = { id: 9 }, other = { extra: -0 };
   root = { child };
   set.add(child);
@@ -187,6 +192,14 @@ test('incremental saves track only reachable weak entries and refresh links when
   assert.deepEqual(batch.rows.slice(1), [[0, 1, 2], [0, 3, 4], [1, 5, 6], [2, 7, 8], [3, 9, 10]]);
   root[1].x = 11;
   assert.deepEqual(save().rows.slice(1, 3), [[0, 1, 2], [0, 11, 4]], 'only the names are shared');
+
+  root = { a: 1, b: 2 };
+  assert.deepEqual(save().shapes, [[0, 'a', 'b']]);
+  delete root.a;
+  root.a = 3;
+  assert.deepEqual(save().shapes, [[0, 'b', 'a']], 'same names changed order');
+  Object.defineProperty(root, 'a', { enumerable: false });
+  assert.deepEqual(save().shapes, [[0, 'b']], 'a hidden field leaves the shape');
 
   const list = [1, 2, 3];
   root = [list, list, { item: list }];

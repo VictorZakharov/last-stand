@@ -110,9 +110,13 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `pageGone.mjs`: a page that goes away under a command is said with why, the page's own ask (a reload, a link, where
   to), its renderer's death or neither: Playwright's "Execution context was destroyed" was all a run of seven minutes
   on a lent PC left, and what took its page wasn't found.
+- `patchClients.mjs` runs packet generation on its own heap with `patch --docker --isolate`. Use the
+  same encoder and current possession, foe order and hero reports as the inline path. Keep the worker
+  inside the same CPU and memory quota. Check the whole tick including packet generation as well.
 - `patchDocker.mjs` runs the room worker and its simulated players in an offline local container. Keep the mounts
   narrow and read-only. Roll gear on the host so the container needs neither Vite nor the game's source tree.
   The 30 Hz schedule uses the monotonic system clock because the lab advances the simulation clock itself.
+  Use `--trials 3` for consecutive cold rooms. Report every trial and keep any earlier deadline failure.
 - `patchLoad.mjs`: use `lab patch --full --unseen --recover` for all 64 players in one fight against four AI
   heroes. Check the overlap after move confirmations. A room with all 64 seats filled can have fewer players
   steering. Schedule possession attempts by report index. A turn by tick modulo 30 skipped 22 players because

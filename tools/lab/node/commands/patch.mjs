@@ -61,6 +61,9 @@ function report(name, result) {
     lines.push(`  ${ticks} combat ticks in ${elapsed.toFixed(2)} s. Handler p99 ${p99.toFixed(2)} ms,`
       + ` worst ${most.toFixed(2)} ms, ${late} over 33.33 ms. Peak worker RSS ${whole(rss / 1024)} MiB.`);
     lines.push(`  ${result.paced.lateCpu} of ${late} late ticks also exceeded the deadline in handler CPU.`);
+    const { window, lateWindows } = result.paced;
+    lines.push(`  Including client inputs and delivery checks: p99 ${window.p99.toFixed(2)} ms,`
+      + ` peak ${window.peak.toFixed(2)} ms, ${lateWindows} over 33.33 ms.`);
     lines.push(measured('Combat tick', result.paced.cpu), measured('Save', result.paced.save));
     if (result.paced.capture.count) {
       lines.push(measured('Capture', result.paced.capture), measured('Encode', result.paced.encode));
@@ -97,6 +100,17 @@ function report(name, result) {
   return lines.join('\n');
 }
 
+/** Count all scheduled ticks. One clean repeat must never hide a previous miss. */
+export function trialReport(runs) {
+  const sum = key => runs.reduce((total, run) => total + run[key], 0);
+  const peak = Math.max(...runs.map(run => run.most));
+  const clean = runs.filter(run => run.late === 0).length;
+  const quota = runs.every(run => Number.isInteger(run.throttles)) ? sum('throttles') : 'unknown';
+  return `${clean} of ${runs.length} cold rooms met every handler deadline. `
+    + `${sum('late')} late ticks of ${sum('ticks')}, ${sum('lateCpu')} also late on CPU, peak ${peak.toFixed(2)} ms. `
+    + `${sum('lateWindows')} over budget including clients and checks. Quota throttles in combat: ${quota}.`;
+}
+
 export default {
   summary: 'local CPU, saved bytes and recovery of a 64-member Patch room, one Versus group or two at once',
   help: 'build the optional Patch server and time its handlers locally in a cold process per room',
@@ -123,6 +137,7 @@ export default {
       default: 1,
       help: '2: one room with a group in each arena at once, 32 players each',
     },
+    isolate: { kind: 'switch', help: 'generate live client packets on a separate worker in the same Docker quota' },
     pool: { kind: 'number', usage: 'n', help: 'set the number of V8 background workers in Docker' },
     period: { kind: 'number', usage: 'ms', help: 'Docker CPU quota refill interval in ms for a one-CPU run' },
     player: {
@@ -141,14 +156,26 @@ export default {
     seconds: { kind: 'number', usage: 'n', help: 'how long it is fought (10 seconds, 20 with --full)' },
     semi: { kind: 'number', usage: 'MiB', help: 'set the V8 semi-space limit in Docker, in MiB' },
     stalls: { kind: 'switch', help: 'sample Linux scheduler and quota counters around each Docker tick' },
+    tier: { kind: 'number', usage: 'n', help: 'limit V8 optimization to tier 0 through 3 in Docker' },
+    trials: { kind: 'number', usage: 'n', help: 'repeat the Docker arenas n times, each in a fresh container' },
     wave: { kind: 'number', usage: 'n', help: 'the wave fought (1, or 119 with --full)' },
   },
   async run(options) {
     const { biome, groups, profile, recover, player, part, built, unseen, poses, full, docker } = options;
     let { ai, wave, seconds, active } = options;
-    const { allocations, core, cpus, deadlines, period, pool, semi, stalls } = options;
+    const { allocations, core, cpus, deadlines, isolate, period, pool, semi, stalls } = options;
     if (allocations && (docker || player || profile || built)) {
       throw Error('--allocations needs a fresh native room without --docker, --player, --profile or --built');
+    }
+    const { tier, trials = 1 } = options;
+    if (tier !== undefined && (!docker || !Number.isInteger(tier) || tier < 0 || tier > 3)) {
+      throw Error('--tier requires --docker and a V8 optimization tier from 0 to 3');
+    }
+    if (options.trials !== undefined && (!docker || !Number.isSafeInteger(trials) || trials < 1)) {
+      throw Error('--trials requires --docker and a positive whole number of trials');
+    }
+    if (isolate && (!docker || !(active || full))) {
+      throw Error('--isolate requires --docker and either --active or --full');
     }
     if (semi !== undefined && (!docker || !Number.isInteger(semi) || semi < 1 || semi > 16)) {
       throw Error('--semi requires --docker and a whole number of MiB from 1 to 16');
@@ -199,13 +226,19 @@ export default {
     if (built) console.log('Using existing handlers from ' + entry);
     console.log('Local time in the handlers (ms), 64 players in a room. No Patch network or persistence.');
     if (docker) console.log(`Offline Docker, CPU quota ${cpus ?? 1}, 512 MiB. Main fight at 30 Hz.`);
+    if (isolate) console.log('The live clients run on a separate worker in the same Docker quota.');
+    if (tier !== undefined) console.log(`V8 maximum optimization tier ${tier}.`);
     if (period !== undefined) console.log(`CPU quota of ${period} ms per ${period} ms interval.`);
     if (pool !== undefined) console.log(`V8 background worker pool size ${pool}.`);
     if (semi !== undefined) console.log(`V8 semi-space limit ${semi} MiB.`);
     if (core !== undefined) console.log(`All container threads limited to logical CPU ${core}.`);
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
-    for (const room of rooms({ biome, groups, wave, ai, full })) {
+    const arenas = rooms({ biome, groups, wave, ai, full });
+    const runs = [];
+    for (let i = 0; i < trials * arenas.length; i++) {
+      const room = arenas[i % arenas.length];
+      const tag = trials === 1 ? room.name : `trial ${1 + Math.floor(i / arenas.length)}/${trials} ${room.name}`;
       const flags = profile
         ? [
             '--cpu-prof',
@@ -219,19 +252,20 @@ export default {
         await mkdir(join(OUT, 'profile'), { recursive: true });
         console.log('Sampling a readable build. Ignore timings here. Heap profile: ' + heap);
       }
-      const plan = { heap, groups: room.groups, seconds, active, recover, unseen, entry, poses, stalls };
+      const plan = { heap, isolate, groups: room.groups, seconds, active, recover, unseen, entry, poses, stalls };
       let result;
       if (docker) {
         const { dockerRoom } = await import('../patchDocker.mjs');
-        result = await dockerRoom(plan, cpus, { core, period, pool, semi });
+        result = await dockerRoom(plan, cpus, { core, period, pool, semi, tier });
       } else {
         const args = [...flags, 'tools/lab/node/patchRoom.mjs', JSON.stringify(plan)];
         const { stdout } = await run(process.execPath, args, { cwd: REPO, timeout: 60000 + seconds * 2000 });
         result = JSON.parse(stdout);
       }
-      console.log(report(room.name, result));
+      console.log(report(tag, result));
+      if (trials > 1) runs.push(result.paced);
       if (deadlines && result.paced.late) {
-        console.error(`FAILED: ${room.name} exceeded the 30 Hz deadline on ${result.paced.late} combat ticks`);
+        console.error(`FAILED: ${tag} exceeded the 30 Hz deadline on ${result.paced.late} combat ticks`);
         failed = true;
       }
       const busiest = Math.max(result.setup.handlers, result.recovery?.handlers ?? 0);
@@ -249,6 +283,7 @@ export default {
         failed = true;
       }
     }
+    if (runs.length) console.log(trialReport(runs));
     return failed ? 1 : 0;
   },
 };
