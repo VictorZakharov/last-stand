@@ -81,8 +81,12 @@ before the first picture to release on a different stride. The two takes use ide
 With `stopStudy.on=1`, compare the previous study to the quicker contacts using `--tries "catchSteps.on=0|1"`.
 Use `--tries "catchSteps.soft=0|1"` to compare the quick steps before and after softening the landing.
 The Warrior accepts `--film --fps 60` to keep every simulation tick at normal speed (repeat `--fps 60` with
-`--join` for frames from another machine). Use `--views boots,instep,heels` to inspect foot contact close up.
+`--join` for frames from another machine). Add `--frames` to `--film` on a machine without ffmpeg to save
+all takes for joining elsewhere. Use `--views boots,instep,heels` to inspect foot contact close up.
 The contact lines count frames from release. `--set "stopTrace.every=3"` reads every third frame too.
+For the mace and round shield use `--weapon Mace --shield`. The camera follows the root, so check how far
+the neck goes back relative to it as well as the angle of the trunk. The studio uses `stopStudy.shieldKg`
+as the effective mass at the centre of the disc. Release on opposite feet with `--after 0` and `--after 17`.
 
 ```bash
 node tools/pose/pose.mjs --walker warrior --from cuts --views track --seconds 3.6 --tries "swordRun.on=0|1" --film

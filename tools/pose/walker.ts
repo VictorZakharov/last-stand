@@ -57,6 +57,7 @@ export interface WalkerAsked {
   from: string;
   /** A single Warrior weapon, a sheathed Sword by default. */
   weapon?: string;
+  shield?: boolean;
   after: number;
   seconds: number;
   views: string[];

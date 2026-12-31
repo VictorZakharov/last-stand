@@ -65,11 +65,12 @@ export async function runWarrior(asked: WalkerAsked): Promise<WalkerPlayed> {
   }
 }
 
-async function take({ from, weapon = 'Sword', after, seconds, views, moments, film }: WalkerAsked): Promise<WalkerPlayed> {
+async function take({ from, weapon = 'Sword', shield = false, after, seconds, views, moments, film }: WalkerAsked): Promise<WalkerPlayed> {
   const weapons = warrior.bases?.weapon ?? [];
   const bare = weapon === 'bare';
   if (!bare && !weapons.includes(weapon)) throw new Error(`choose a weapon with --weapon bare, ${weapons.join(', ')}`);
   const twoHanded = warrior.twoHanded?.includes(weapon) ?? false;
+  if (shield && (bare || twoHanded)) throw new Error('choose a one-handed weapon to carry with --shield');
   const frames = film
     ? Array.from({ length: Math.round(seconds * film) }, (_, i) => Math.round(i * HZ / film))
     : (moments ?? []).map((at) => Math.round(at * HZ));
@@ -79,15 +80,16 @@ async function take({ from, weapon = 'Sword', after, seconds, views, moments, fi
   frames.sort((a, b) => a - b);
   const { name, steps } = runCourse(from, seconds);
   // His hand reaches farthest on the first long step after he turns back.
-  const study = from === 'stop' && (twoHanded || bare);
+  const study = from === 'stop' && (twoHanded || bare || shield);
   const bounds = study ? { ...FRAME, half: twoHanded ? 1.04 : 0.84, high: 2.28 } :
     from === 'reverse' || from === 'stop' ? { ...FRAME, half: 1.13 } : FRAME;
   const quick = study && tryingStop() && catching();
-  const caption = courseCaption(`${bare ? 'Bare hands' : weapon} · ${name}`, steps, study ? quick : swordRunOn(),
-    study ? (quick ? (softened() ? 'Smoother steps' : 'Quick steps') : tryingStop() ? 'Previous stop' : 'Current stop') : undefined);
+  const held = shield ? `${weapon} + shield` : bare ? 'Bare hands' : weapon;
+  const caption = courseCaption(`${held} · ${name}`, steps, study ? quick : swordRunOn(),
+    study ? (quick ? (softened() ? 'Forward catch' : 'Quick steps') : tryingStop() ? 'Previous stop' : 'Current stop') : undefined);
   const scene = studio(true);
   const hero = buildWarrior();
-  hero.setGear!({ weapon: bare ? null : weapon, offWeapon: null, twoHanded, shield: false,
+  hero.setGear!({ weapon: bare ? null : weapon, offWeapon: null, twoHanded, shield,
     chest: !study, hands: !study, helm: false, rarity: {} });
   const { root } = hero;
   const head = heroHead(hero)!;
@@ -117,10 +119,12 @@ async function take({ from, weapon = 'Sword', after, seconds, views, moments, fi
     for (let frame = -LEAD - after; frame <= Math.round(seconds * HZ); frame++) {
       const step = frame < 0 ? lead : steps[frame];
       if (study && frame > 0 && !step.goal.lengthSq() && steps[frame - 1].goal.lengthSq()) {
-        const { settings, moment, carried, load } = stopBalance(joints, bare ? null : weapon, hero.carried![0]);
+        const guard = shield ? hero.carried![2] : undefined;
+        if (shield && !guard?.visible) throw new Error('shield was not equipped');
+        const { settings, moment, carried, load } = stopBalance(joints, bare ? null : weapon, hero.carried![0], guard);
         if (quick) {
           release = frame;
-          stop = quickStop(joints, steps, frame, carried, bare);
+          stop = quickStop(joints, steps, frame, carried, bare, shield);
         }
         if (tryingStop()) for (const [path, value] of Object.entries(settings)) {
           restore.set(path, window.__tuned!(path));

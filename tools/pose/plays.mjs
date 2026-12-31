@@ -72,7 +72,7 @@ async function playFileOnce({ page, errors }, file, asked, say) {
     for (const moment of where) say(whereSaid(moment));
     return;
   }
-  const written = asked.film ? filmed(name, rows) : join(OUT, `${name}.jpg`);
+  const written = asked.film ? filmed(name, rows, command.film, asked.frames) : join(OUT, `${name}.jpg`);
   const across = Math.min(moments.length, ACROSS);
   if (!asked.film) await joined(rows.flat(), { high: asked.high ?? TILE_HIGH, across }, written);
   if (asked.steps) writeFileSync(join(OUT, `${name}.steps.json`), JSON.stringify(blows));
@@ -107,7 +107,7 @@ async function playFolkOnce({ page, errors }, asked, say) {
   const { pictures, steps, read } = await page.evaluate(([one, how]) => window.poseStudio[one](how), [who, command]);
   const name = `${asked.name ?? `${who}-${folk.task}-${folk.from}`.replaceAll(' ', '-')}${asked.end}`;
   const rows = views.map((view) => pictures[view].map(bytesOf));
-  const written = asked.film ? filmed(name, rows, command.film) : join(OUT, `${name}.jpg`);
+  const written = asked.film ? filmed(name, rows, command.film, asked.frames) : join(OUT, `${name}.jpg`);
   if (!asked.film) await joined(rows.flat(), { high: TILE_HIGH, across: moments.length }, written);
   for (const { at, step } of steps) say(`  ${at.toFixed(2)} s  ${step}`);
   for (const line of read) say(`  LOOK: ${line}`);
@@ -136,7 +136,7 @@ export async function pictureRoom({ page, errors }, { room, views, as }, say = c
 }
 
 /** The views' pictures side by side as an mp4 at the motion's own pace. */
-function filmed(name, rows, rate = FILM_RATE) {
+function filmed(name, rows, rate = FILM_RATE, framesOnly = false) {
   const folder = join(OUT, `${name}-frames`);
   // (a longer film's last frames, left where there was no ffmpeg to join them, came out at this one's end)
   rmSync(folder, { recursive: true, force: true });
@@ -145,7 +145,7 @@ function filmed(name, rows, rate = FILM_RATE) {
     mkdirSync(into, { recursive: true });
     frames.forEach((frame, k) => writeFileSync(join(into, `${String(k).padStart(4, '0')}.jpg`), frame));
   });
-  return joinFrames(name, rate);
+  return framesOnly ? folder : joinFrames(name, rate);
 }
 
 /** The frames kept of `name`'s film made its mp4 (`--join` for those a PC with no ffmpeg took), then cleared. */

@@ -9,7 +9,7 @@ import type { RunningStep } from './runCourse';
 
 const CTRL = tunable('catchSteps', {
   on: 1, forward: 17, interval: 12, lift: 0.125, sink: 0.036, sway: 0.026, wide: 0.165, arm: 0.24,
-  carry: 1, behind: 0.225, soft: 1, follow: 0.34,
+  carry: 1, behind: 0.225, guardLead: 0.047, soft: 1, follow: 0.34,
 });
 export const catching = () => !!CTRL.on;
 export const softened = () => !!CTRL.soft;
@@ -30,7 +30,7 @@ function pitch(j: Joints, angle: number, weight: number) {
   j.head.rotation.x -= delta * 0.22;
 }
 
-export function quickStop(j: Joints, steps: RunningStep[], release: number, load: number, bare: boolean) {
+export function quickStop(j: Joints, steps: RunningStep[], release: number, load: number, bare: boolean, shield: boolean) {
   const scale = j.root.scale.y;
   const soles = { L: footShape(j.ankleL, j.root), R: footShape(j.ankleR, j.root) };
   const marks: Mark[] = [];
@@ -41,7 +41,7 @@ export function quickStop(j: Joints, steps: RunningStep[], release: number, load
   const rotation = { L: new Quat(), R: new Quat() };
   const roll = new Quat();
   const launch = new Vec3();
-  const arms = [j.shoulderL, j.elbowL, j.handL, ...(bare ? [j.shoulderR, j.elbowR, j.handR] : [])];
+  const arms = [j.shoulderL, j.elbowL, j.handL, ...(bare || shield ? [j.shoulderR, j.elbowR, j.handR] : [])];
   const follow = [j.hips, j.spine, j.chest, j.neck, j.head, ...arms].map(node => ({
     node, a: node.quaternion.clone(), b: node.quaternion.clone(),
   }));
@@ -177,11 +177,11 @@ export function quickStop(j: Joints, steps: RunningStep[], release: number, load
     const hipY = (j.P.hipY - 0.02) * scale - until * (low + press * CTRL.sink);
     j.body.position.y += take * (hipY - waist.y) / scale;
     // Carry the pelvis through the short steps. The normal stop sits back behind both feet until idle.
-    const behind = CTRL.behind * (1 - ease(frame, first + 1, last - 6));
+    const behind = (shield ? -CTRL.guardLead : CTRL.behind) * (1 - ease(frame, first + 1, last - 6));
     const over = j.root.position.z - behind;
     j.body.position.z += ease(frame, first, first + 9) * CTRL.carry * (over - waist.z) / scale;
     j.body.position.x += take * CTRL.sway * toSide / scale;
-    j.shoulderL.rotation.x += toSide * CTRL.arm * take;
+    j.shoulderL.rotation.x += toSide * CTRL.arm * take * (shield ? 0.18 : 1);
     if (bare) j.shoulderR.rotation.x -= toSide * CTRL.arm * take;
     if (soft) {
       const hips = j.hips.quaternion.clone();

@@ -7,7 +7,9 @@ import { footShape } from '../../src/entities/models/ik';
 import type { Joints } from '../../src/entities/models/rig';
 import { clamp } from '../../src/util';
 
-const STUDY = tunable('stopStudy', { on: 0, back: 0.06, sink: 0.085, fold: 0.23, sit: 0.155, reach: 0.32 });
+const STUDY = tunable('stopStudy', {
+  on: 0, back: 0.06, sink: 0.085, fold: 0.23, sit: 0.155, reach: 0.32, shieldKg: 2.6, shieldLead: 0.165,
+});
 export const tryingStop = (): boolean => !!STUDY.on;
 const TRACE = tunable('stopTrace', { every: 0 });
 
@@ -19,6 +21,8 @@ export function readStop(j: Joints, lines: string[]) {
   for (const { sole, heel, toe } of boots) lines.push('sole, heel, toe (mm) ' + [sole, heel, toe].map(d => (d * 1000).toFixed(3)).join(' '));
   let slide = 0;
   const slip = lines.push('no contact drift') - 1;
+  const recoil = lines.push('') - 1;
+  let start = 0, last = 0, fastest = 0, furthest = 0, peak = 0;
   const track = ['hips', 'chest', 'head', 'handL', 'handR', 'thighL', 'thighR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'] as const;
   const motion = track.map(name => ({
     name, at: new Vec3(), travel: new Vec3(), turn: new Quat(), delta: new Quat(),
@@ -40,6 +44,13 @@ export function readStop(j: Joints, lines: string[]) {
     lines[jumps] = 'biggest change per tick (cm, degrees @frame): ' + motion.map(m =>
       `${m.name} ${m.change.toFixed(1)}@${m.when} ${m.angle.toFixed(1)}@${m.then}`).join(', ');
     const hip = j.hips.getWorldPosition(new Vec3());
+    // The tracking view travels with the root. A chest can pitch forward and still jerk back on screen.
+    const ahead = j.neck.getWorldPosition(new Vec3()).z - j.root.position.z;
+    if (frame === 0) start = last = ahead;
+    if (last - ahead > fastest) { fastest = last - ahead; peak = frame; }
+    furthest = Math.max(furthest, start - ahead);
+    last = ahead;
+    lines[recoil] = `neck relative to root: retreats ${(100 * furthest).toFixed(1)} cm, peak ${(100 * fastest).toFixed(1)} cm/tick at +${peak}`;
     const contact: string[] = [];
     const feet = boots.map((boot, side) => {
       const { ankle, sole, heel, toe } = boot;
@@ -66,14 +77,14 @@ export function readStop(j: Joints, lines: string[]) {
       return [at.z, at.y, height].map((m) => Math.round(m * 100)).join('/');
     });
     if (contact.length || (TRACE.every && frame % TRACE.every === 0)) {
-      lines.push(`+${frame} ${speed.toFixed(1)} m/s, lean ${lean.toFixed(1)}°, hips z/y ${Math.round(hip.z * 100)}/${Math.round(hip.y * 100)} cm, boots z/y/gap L ${feet[0]} R ${feet[1]} ${contact.join('+')}`);
+      lines.push(`+${frame} ${speed.toFixed(1)} m/s, lean ${lean.toFixed(1)}°, neck ahead ${Math.round(ahead * 100)} cm, hips z/y ${Math.round(hip.z * 100)}/${Math.round(hip.y * 100)} cm, boots z/y/gap L ${feet[0]} R ${feet[1]} ${contact.join('+')}`);
     }
     return slide;
   };
 }
 
 /** The arms hang from the shoulders. Count the prop once, even if both hands help support it. */
-export function stopBalance(j: Joints, weapon: string | null, grip: Node) {
+export function stopBalance(j: Joints, weapon: string | null, grip: Node, shield?: Node) {
   const local = (bone: Node, along = 0) => j.root.worldToLocal(bone.localToWorld(new Vec3(0, along, 0)));
   const hips = local(j.hips);
   const right = local(j.shoulderR), left = local(j.shoulderL);
@@ -93,17 +104,23 @@ export function stopBalance(j: Joints, weapon: string | null, grip: Node) {
   const inertiaR = arm(right, local(j.elbowR), handR);
   const inertiaL = arm(left, local(j.elbowL), handL);
   add(load, mass);
+  // The shield's origin is the centre of the wooden disc. Its effective mass is a studio setting.
+  const disc = shield && local(shield);
+  if (disc) add(disc, STUDY.shieldKg);
   // A weight high above the hips resists the change in pitch. A head behind the shoulder also
   // pulls the chest back. Absorb more through the legs and keep the chest a little forward.
   const height = Math.max(0, load.y - hips.y);
-  const carried = clamp(mass * (height ** 2 + (load.z - hips.z) ** 2) / 3.2, 0, 1);
+  const guard = disc ? STUDY.shieldKg * ((disc.y - hips.y) ** 2 + (disc.z - hips.z) ** 2) : 0;
+  const carried = clamp((mass * (height ** 2 + (load.z - hips.z) ** 2) + guard) / 3.2, 0, 1);
   const back = clamp(STUDY.back + 0.13 * moment.z - 0.21 * carried, -0.24, 0.3);
   const toLeft = clamp(-moment.x / 1.3, -1, 1);
   const freeSwing = weapon ? 0 : clamp((handR.z - handL.z) / 0.4, -1, 1) * STUDY.reach;
   const swing = clamp(inertiaR + inertiaL, 0, 1.5);
   const settings: Record<string, number> = {
-    'brace.back': back,
-    'carriage.sits': STUDY.sit + 0.044 * carried,
+    'brace.back': disc ? 0 : back,
+    // With both loads in front, follow them into the first step. Positive sits would
+    // pull his shoulders back across the tracking camera even with a forward pitch.
+    'carriage.sits': (disc ? -STUDY.shieldLead : STUDY.sit) + 0.044 * carried,
     'carriage.sinks': STUDY.sink + 0.048 * carried,
     'carriage.dips': 0.135 + 0.055 * carried,
     'carriage.folds': STUDY.fold + 0.06 * swing - 0.07 * carried,
