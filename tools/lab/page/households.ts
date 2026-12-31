@@ -386,9 +386,24 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
     if (options.voices) lines.push(await voices());
     for (const scene of options.scenes ?? (options.bedside ? STREETS : ['square', 'tavern', ...STREETS] as Scene[])) {
       const room = part(scene), home = homeOf(scene);
-      // Short films can boot cold. Prepare only the set before entering it
-      // so a slow shader build cannot consume the entire door timeout.
-      if ((options.take || options.bedside) && room) await readyEveryRoom([room]);
+      // On a cold square the residents are built serially. A jump from the first water round to
+      // the last can ask for an entire street at once. Use each family's real door readiness first.
+      // goInto waits for the room itself while keeping the browser's workers moving.
+      if (!room || room === 'tavern') {
+        for (const street of STREETS) {
+          const ready = G.arena.readyHousehold(street);
+          if (!ready) continue;
+          let done = false;
+          const clock = window.__labClock, until = clock.realNow() + 30000;
+          void ready.then(() => { done = true; }, () => { done = true; });
+          while (!done) {
+            if (clock.realNow() > until) throw new Error('Household never built in ' + street);
+            await lab.step(2);
+            await clock.realFrame();
+          }
+          await ready;
+        }
+      }
       await goInto(lab, room ?? undefined);
       // enterRoom can finish synchronously. Let arena.update switch placeLife and the navigation
       // grid before reading the first route, or a cottage walk is measured on the square's grid.
@@ -477,7 +492,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           await lab.step(2);
           const clock = window.__labClock, start = clock.realNow();
           while (!find(name) || (e.partner && !find(e.partner)) || (!edge && e.task === 'sleep' && present().length < 2)
-            || (scene === 'queue' && t < 47 && !find('mara'))) {
+            || (e.waitingBehind && !find(e.waitingBehind))) {
             if (clock.realNow() - start > 16000) throw new Error('no visible ' + name + ' in ' + scene);
             await clock.realFrame();
             await lab.step(1);
@@ -511,7 +526,9 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (e.waitingBehind) {
           const first = find(e.waitingBehind);
           if (!first || !body.pail.visible || body.water.visible || body.stream.visible || root.position.z < 5)
-            throw new Error(name + ' failed to wait with an empty pail at ' + t);
+            throw new Error(name + ' failed to wait with an empty pail at ' + t + ' behind ' + e.waitingBehind
+              + ' (present ' + !!first + ', pail ' + body.pail.visible + ', water ' + body.water.visible
+              + ', stream ' + body.stream.visible + ', z ' + root.position.z + ', task ' + root.userData.chore + ')');
         }
         actions.add(e.task);
         checkWorkshop(root.parent!, e);
