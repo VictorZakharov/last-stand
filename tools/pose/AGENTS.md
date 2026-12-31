@@ -41,6 +41,8 @@ was waiting for commands. What went wrong, so it isn't done again:
 - `quickStop.ts` uses the first braking contact from the running gait, then steps to progressively closer
   marks on the straight course. Measure the low end of the sole through toe-off. A flat ankle path let the
   toe drag for seven frames. Read the final trunk angle after the whole-body lean from the legs.
+  At the first landing keep the knee's original bend and the trailing ankle's velocity. Using a pitched
+  foot as the knee pole turned the thigh 15° in one tick. Filter the torso separately from the planted feet.
 - `runCourse.ts` steers with the game's `stepVelocity` and `WEIGHTY`. Keep the facing and reversal rules in step
   with `Player`. Give the legs a stop while braking against the run but keep the turn goal for the upper body.
   `runView.ts` shows the path he actually took, which rounds off even a square change of input.
