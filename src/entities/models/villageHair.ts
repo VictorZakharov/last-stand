@@ -5,7 +5,7 @@ import * as shape from '../../engine/api/shapes/index.ts';
 import { felt, pbrMaterialMaps, cloth } from '../../core/textures';
 import type { Resident } from '../../data/neighbourTalk';
 import { mulberry } from '../../util';
-import { hairCard, type Head } from './head';
+import { hairCard, type Head } from '../../world/castle/folkHead';
 import { part, type Joints } from './rig';
 import { lathe } from './shapes';
 import { sleeve } from './villageFolds';

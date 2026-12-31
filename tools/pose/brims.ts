@@ -2,16 +2,14 @@
 // inspection also checks the batched player model under the outdoor lights.
 import { Vec3, type World } from '../../src/engine/api/index.ts';
 import { RARITIES } from '../../src/data/items';
-import { readyFace } from '../../src/core/textures';
-import { heroDetail } from '../../src/entities/models/detail';
-import { headFor, readyHead } from '../../src/entities/models/head';
+import { heroHead } from '../../src/entities/models/person/heroHead';
 import { buildRanger } from '../../src/entities/models/ranger';
 
 /** Four seconds for each cut, from the low angle at which daylight showed under the crown. */
 export async function brimStudy(scene: World) {
-  const spec = headFor('ranger');
-  await Promise.all([readyHead(spec, heroDetail()), readyFace(spec.who)]);
   const model = buildRanger();
+  const head = heroHead(model);
+  await head?.ready;
   scene.add(model.root);
   const cap = model.root.getObjectByName('cap');
   if (!cap) throw new Error('Missing cap');
@@ -28,6 +26,7 @@ export async function brimStudy(scene: World) {
       model.setGear!({ helm: true, chest: true, hands: true, weapon: null, offWeapon: null, shield: false, unseen: true,
         twoHanded: false, rarity: { head: RARITIES[2 * i].id } });
       if (!cap.visible) throw new Error('Ranger lost ' + cuts[i]);
+      head?.frame(0);
       cap.getWorldPosition(focus);
       focus.y += 0.096;
     },

@@ -119,6 +119,7 @@ export const ENTRIES = {
       'ui/villageMinimapDetail.ts': 'the plan\'s stones and roofs, laid on the canvas it\'s handed: no global of the page',
       'ui/villageMinimapHall.ts': 'the hall\'s inside, laid on the canvas it\'s handed: no global of the page',
       'ui/villageMinimapLamps.ts': 'the street lamps, drawn where the page says they stand',
+      'ui/villageMinimapLand.ts': 'the river, bridges and crops, drawn on the supplied canvas without page globals',
       'ui/villageMinimapNight.ts': 'the night\'s lights, never asked for by a sheet by day',
       'ui/villageMinimapRuins.ts': 'the ruins, laid on the canvas it\'s handed: no global of the page',
     },

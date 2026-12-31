@@ -1,6 +1,6 @@
 // The colours, cut and head to prepare for each neighbour.
 import type { Resident } from './neighbourTalk';
-import type { HeadSpec } from '../entities/models/head';
+import type { HeadSpec } from '../world/castle/folkHead';
 
 export { HOMES, STREETS, type Home } from './households';
 export interface ResidentLook {

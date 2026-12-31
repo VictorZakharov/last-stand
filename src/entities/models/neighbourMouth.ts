@@ -1,7 +1,8 @@
 // The eight workshop speakers use their own procedural face surface.
 import { Attribute, DoubleSide, Geometry, LitMaterial, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import type { SpeechPose } from '../../audio/hollis/poses';
-import { HEAD_MM, toGroup, type Head } from './head';
+import { HEAD_MM, toGroup } from './head';
+import type { Head } from '../../world/castle/folkHead';
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 

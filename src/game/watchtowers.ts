@@ -27,8 +27,9 @@ import { dialogOpen } from '../ui/dialogs';
 import { clickTaken } from './keyTakers';
 import { APART, goOn, roomFor, type Way } from './ladderWay';
 import { goTo } from './village';
-import { buildLater, queued, wantedSoon } from './behind';
-import { readyLook } from './looks';
+import { buildLater, queued, wantedSoon, type BuildStep } from './behind';
+import { lookHead } from './looks';
+import { heroesAhead } from '../entities/models/person/puttingOn';
 import { villageUse } from './villageUses';
 
 // --- the ladder -----------------------------------------------------------------------------------------------------
@@ -306,7 +307,7 @@ function post(p: Player, tower: Tower): void {
   Object.assign(p.remote, { x, z, f: p.facing });
 }
 
-function* watchmanSteps(who: Watchman): Generator<void, Posted, undefined> {
+function* watchmanSteps(who: Watchman): Generator<BuildStep, Posted, undefined> {
   const cls = CLASSES.ranger, item = (slot: 'weapon' | 'chest' | 'head', base: string) =>
     // A rolled prefix would choose a different trailcoat texture on each client.
     ({ ...makeItem({ slot, base, cls }), name: base });
@@ -314,10 +315,12 @@ function* watchmanSteps(who: Watchman): Generator<void, Posted, undefined> {
     weapon: item('weapon', 'Longbow'), chest: item('chest', 'Trailcoat'), head: item('head', 'Scout Cap'),
   }, false, who.look);
   G.scene.remove(player.obj);
-  yield;
   player.setColour(who.colour);
   // (the watch's own uniform over it, on him and so on his copies)
   wearLivery(player.model, who.keeps[0]);
+  // The distant copy freezes the meshes on this frame. Never freeze a headless archer.
+  const ready = player.headReady();
+  while (!player.hasHead) yield ready;
   yield;
   const towers = who.keeps.map((id) => TOWERS.find((one) => one.id === id)!);
   player.reset();
@@ -371,10 +374,11 @@ export function queueWatchmen(): void {
   if (asked) return;
   asked = true;
   for (const [k, who] of WATCHMEN.entries()) {
-    void readyLook('ranger', who.look).then(() => buildLater(`watchman ${k}`, watchmanSteps(who), (built) => {
+    heroesAhead([lookHead('ranger', who.look)]);
+    buildLater(`watchman ${k}`, watchmanSteps(who), (built) => {
       posted.push(built);
       for (const copy of built.copies.values()) watchPosts.node?.add(copy);
-    }));
+    });
   }
 }
 

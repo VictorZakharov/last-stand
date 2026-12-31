@@ -230,8 +230,9 @@ export class HeroLookDrawn {
     const onGroup = new Mat4().makeScale(scale, scale, scale)
       .setPosition(front.x, front.y - scale * (box[0] + box[1]) / 2, front.z - scale * box[2]);
     // (a dressed one's group is moved to his own head: what it's cut by is where it was built)
-    const place = grown.body ? onGroup : onGroup.clone().premultiply(group.matrix);
-    if (grown.body && !this.body) {
+    // Some figures wear a uniform fitted to the original rig. Only swap a body on a rig that accepts it.
+    const place = grown.body && this.place.body ? onGroup : onGroup.clone().premultiply(group.matrix);
+    if (grown.body && this.place.body && !this.body) {
       this.body = new (await import('./heroBody')).HeroBody(grown.body, this.place, head, this.who, onGroup);
       this.body.head.add(this.root, this.shadow);
       this.skeleton = this.body.body.neckSkeleton;

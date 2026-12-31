@@ -9,10 +9,9 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { hammered, pbrMaterialMaps, wool } from '../../core/textures';
 import type { Model } from '../../types';
 import type { TowerId } from '../../data/watchtowers';
-import { WATCH_FACES } from '../../data/watchTalk';
-import { hairColour } from '../../data/heroLooks';
 import { Sculpt, taperTube } from './shapes';
 import { ARMHOLE, onTunic } from './tunic';
+import { headOn } from './head';
 import { mantleLeather, needlework } from './trailcoat';
 import { WATCH, watchCloth } from './watchCrest';
 
@@ -125,8 +124,10 @@ function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: Li
 
 /** `model` (the ranger's, dressed: his gear set and his colour) in the watch's uniform. It stays on: no gear is set after. */
 export function wearLivery(model: Model, post: TowerId): void {
-  model.setHair?.(hairColour(WATCH_FACES[post].hair)?.rgb ?? null);
   const { root, joints } = model;
+  // The tabard, pauldrons and coat replace parts of the ranger rig. Grow only the face on this uniform.
+  const place = joints && headOn(joints.head);
+  if (place) place.body = undefined;
   const relief = pbrMaterialMaps(wool(), 1);
   const cloth = new LitMaterial({ ...relief, map: watchCloth('tabard'), roughness: 1 });
   const red = new LitMaterial({ ...relief, color: new Color(WATCH.madder), roughness: 1 });

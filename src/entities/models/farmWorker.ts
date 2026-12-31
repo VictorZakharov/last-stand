@@ -3,7 +3,7 @@
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
-import { readyFace, cloth as linen, wood as boards, pbrMaterialMaps } from '../../core/textures';
+import { cloth as linen, wood as boards, pbrMaterialMaps } from '../../core/textures';
 import type { Chore, Worker } from '../../data/farmLife';
 import type { Supper } from '../../data/farmSupper';
 import { buildHumanoid, idle, joint, part, reachArm, resetPose, type Joints } from './rig';
@@ -13,8 +13,9 @@ import type { BedMotion } from '../../world/cottageBed';
 import { plantByBed, riseFromBed } from '../../world/riseFromBed';
 import { bare, buildHand, poseHand } from './hands';
 import { bareForearm } from './farmForearm';
-import { buildNeck, handSkin, headSteps, readyHead, type HeadSpec } from './head';
+import { buildNeck, handSkin, headSteps, type HeadSpec } from '../../world/castle/folkHead';
 import { workWear } from './farmWear';
+import { portrait } from '../../world/castle/portrait';
 import { FolkGait } from './folkGait';
 import { footShape } from './ik';
 import { VILLAGE_WALK, villageStride } from './villageStride';
@@ -30,7 +31,7 @@ const HEADS: Record<Worker, HeadSpec> = {
 };
 
 export const prepareWorker = (id: Worker, detail: number) =>
-  Promise.all([readyFace(HEADS[id].who), readyHead(HEADS[id], detail)]);
+  portrait(HEADS[id], detail);
 
 export interface FarmBody {
   id: Worker;

@@ -5,11 +5,11 @@ import { BAR, TABLES } from '../../data/tavern';
 import { HAT_Z, pegX, type Supper } from '../../data/farmSupper';
 import { clamp, smooth } from '../../util';
 import { solveArm } from './armIK';
-import { FACES, faceY, mouthY, type FaceId } from './face';
+import { FACES, faceY, mouthY, type FaceId } from '../../world/castle/folkFace';
 import type { farmCup } from './farmCup';
 import { MUG } from './mugDetail';
 import { poseHand, type Hand } from './hands';
-import type { Head } from './head';
+import type { Head } from '../../world/castle/folkHead';
 import { beginFaceSpeech } from './farmSpeech';
 import type { Joints } from './rig';
 

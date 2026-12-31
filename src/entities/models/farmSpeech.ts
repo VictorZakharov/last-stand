@@ -2,8 +2,9 @@
 // the mouth for the tavern conversation and move private copies of the beard.
 import { DoubleSide, DynamicDrawUsage, floats, Geometry, LitMaterial, Mesh } from '../../engine/api/index.ts';
 import { clamp, lerp, smooth } from '../../util';
-import { EYE } from './face';
-import { HEAD_MM as mm, type Head } from './head';
+import { EYE } from '../../world/castle/folkFace';
+import { HEAD_MM as mm } from './head';
+import type { Head } from '../../world/castle/folkHead';
 
 const ramp = (v: number) => smooth(clamp(v, 0, 1));
 type Height = (x: number, y: number, z: number) => number;

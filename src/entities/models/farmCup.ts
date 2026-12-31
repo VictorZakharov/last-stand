@@ -5,7 +5,8 @@ import type { createKit } from '../../core/materials';
 import { solveArm } from './armIK';
 import { buildMug, MUG, setMugBrew, setMugFill } from './flask';
 import { fistReach, fistTurn, hold, seatHeld, type Hand } from './hands';
-import { toGroup, type Head } from './head';
+import { toGroup } from './head';
+import type { Head } from '../../world/castle/folkHead';
 import { joint, type Joints } from './rig';
 
 // With the cup at the lips the knuckles lie a little higher on the staves than the

@@ -8,7 +8,7 @@ import { quilt } from '../entities/models/bedtime';
 import { rowsSurface } from '../entities/models/merchant';
 import * as shape from '../engine/api/shapes/index.ts';
 import { createKit } from '../core/materials';
-import { leather, pbrMaterialMaps, readyFace, wool } from '../core/textures';
+import { leather, pbrMaterialMaps, wool } from '../core/textures';
 import { PEOPLE } from '../data/neighbours';
 import type { Resident } from '../data/neighbourTalk';
 import { heroDetail } from '../entities/models/detail';
@@ -16,7 +16,8 @@ import { FolkGait } from '../entities/models/folkGait';
 import { footShape } from '../entities/models/ik';
 import { VILLAGE_WALK } from '../entities/models/villageStride';
 import { bare, buildHand, poseHand, preloadHands } from '../entities/models/hands';
-import { buildNeck, handSkin, headSteps, readyHead } from '../entities/models/head';
+import { buildNeck, handSkin, headSteps } from './castle/folkHead';
+import { portrait } from './castle/portrait';
 import { buildHumanoid, part } from '../entities/models/rig';
 import { lathe, stripRig, taperTube } from '../entities/models/shapes';
 import { builtInSlices } from '../entities/models/steps';
@@ -154,6 +155,6 @@ export type Neighbour = Awaited<ReturnType<typeof makeNeighbour>>;
 
 export async function makeNeighbour(id: Resident, pause = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))) {
   const spec = PEOPLE[id].spec;
-  await Promise.all([readyHead(spec, heroDetail()), readyFace(spec.who), preloadHands()]);
+  await Promise.all([portrait(spec, heroDetail()), preloadHands()]);
   return builtInSlices(make(id), pause, 5);
 }

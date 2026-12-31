@@ -21,7 +21,8 @@ import { WATCH_FACES } from '../../data/watchTalk';
 import { CLASSES } from '../../data/classes/index';
 import { modelSteps } from '../../entities/models/index';
 import { headOfPreset } from '../../entities/models/head';
-import { lookReady } from '../../game/looks';
+import { heroHead } from '../../entities/models/person/heroHead';
+import { hairColour } from '../../data/heroLooks';
 import { gearOf, makeItem } from '../../loot/items';
 
 /** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper, the four tower archers. */
@@ -71,7 +72,6 @@ function watchman(tower: TowerId): Folk {
   const { preset, hair } = WATCH_FACES[tower];
   return {
     sitter() {
-      if (!lookReady('ranger', { preset, hair })) return null;
       return (function* () {
         const cls = CLASSES.ranger, model = yield* modelSteps(cls.model, headOfPreset(cls.model, preset));
         yield;
@@ -80,6 +80,16 @@ function watchman(tower: TowerId): Folk {
           ({ ...makeItem({ slot, base, cls }), name: base });
         model.setGear?.(gearOf(cls, { chest: item('chest', 'Trailcoat'), head: item('head', 'Scout Cap') }));
         wearLivery(model, tower);
+        const head = heroHead(model);
+        if (head) {
+          head.atRest = true;
+          head.setHair(hairColour(hair)?.rgb ?? null);
+          let ready = false;
+          void head.ready.then(() => { ready = true; });
+          while (!ready) yield;
+          head.frame(0);
+          head.seenFrom(Infinity);
+        }
         yield;
         const eyes = eyesOf(model.root);
         return { root: model.root, head: model.joints?.head ?? eyes[0].parent!, eyes, look: () => {} };

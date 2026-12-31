@@ -6,7 +6,7 @@ import { cloth, felt, oiled, leather, wool, pbrMaterialMaps } from '../../core/t
 import { joint, part, type Joints } from './rig';
 import { wristOf } from './build';
 import type { Hand } from './hands';
-import type { Head } from './head';
+import type { Head } from '../../world/castle/folkHead';
 import { cord, rowsSurface } from './merchant';
 import { sleeve } from './villageFolds';
 import { villageHair } from './villageHair';
