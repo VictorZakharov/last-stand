@@ -55,6 +55,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
   const lane = clearLane([-14, 14], 0, { long: 19, wide: 6 });
   const { forward } = waysOf(lane.facing);
   for (const [gear, weapon] of equipment) {
+    if (take.trace && gear !== 'twoHanded') break;
     lab.wield({ gear, weapon, wear: [] });
     if (hero.gear.weapon !== (weapon ?? null) || hero.gear.shield !== (gear === 'shield')) throw Error('wrong gear');
     const j = hero.model.joints!;
@@ -87,7 +88,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
           if (key && previous !== key) changes++;
         }
         previous = key;
-        j.root.updateMatrixWorld(true);
+        j.root.updateWorldMatrix(true, true);
         const neck = j.neck.getWorldPosition(new Vec3());
         const hips = j.hips.getWorldPosition(new Vec3());
         const trunk = neck.clone().sub(hips);
