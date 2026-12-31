@@ -54,6 +54,10 @@ export interface TalkContext {
   ruinsOpen: boolean;
   /** the ruins' waking seen by the player, with any hero (game/discovered.ts): they show awake to every hero */
   ruinsSeen: boolean;
+  /** Odo's quest in the Hall's attic (game/atticQuest.ts): he'd ask it of this hero, it's under way, it's done */
+  atticAvailable: boolean;
+  atticStarted: boolean;
+  atticDone: boolean;
 }
 /** A line, as it is or as the talk's context has it. */
 export type Said = string | ((c: TalkContext) => string);
@@ -62,8 +66,8 @@ export type Said = string | ((c: TalkContext) => string);
  *  `challengeReward`, the Marshal's Medallion given for the war table's challenges (his hand-over,
  *  ui/screens/artifact/handOver.ts); `trade`, Odo's trade opened; `curios`, his curios of the day listed; `buyCurio`,
  *  the curio asked about shown to buy (ui/screens/decor). `furniture` opens Odo’s catalogue.
- *  `trials` starts the quest under the ruins. */
-export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'curios' | 'furniture' | 'quest' | 'reward' | 'trade' | 'trials';
+ *  `trials` starts the quest under the ruins, `attic` Odo's in the Hall's attic. */
+export type TalkAct = BrewId | 'attic' | 'buyCurio' | 'challengeReward' | 'chessHere' | 'curios' | 'furniture' | 'quest' | 'reward' | 'trade' | 'trials';
 /** A reply the hero can pick: what he says, the node it leads to (none: the talk ends), when it's offered, what it
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). One with a `note` is a thing to choose
  *  (a beer): its name over what it gives, three to a row. One that's `chat` is a thing to ask about, under the rest. */
@@ -145,6 +149,7 @@ const HOLLIS_HUB: TalkReply[] = [
   ask('Who built the wall?', 'village'),
   ask('Any ghost stories?', 'rumour'),
   ask('Chess, Brother?', 'chess'),
+  { ...ask('You heard the horn?', 'horn'), when: (c) => c.atticDone },
 ];
 export const HOLLIS: Speaker = {
   id: 'scholar',
@@ -267,6 +272,10 @@ export const HOLLIS: Speaker = {
       says: ['{grave}When the old wall fell, we rebuilt it with headstones. {thoughtful}We turned the names inwards, so the dead could keep an eye on us. {wistful}My mother’s by the gate. {warm}I tell her the news on my way home.'],
       replies: [ask('What other stones did you use?', 'stones'), MORE],
     },
+    horn: {
+      says: ['{surprised}I was at my desk, and my feet had me at the door before I knew it. {thoughtful}Forty years, and they still knew what it was for. {wistful}I told Mother. {warm}I expect she’d heard.'],
+      replies: [MORE],
+    },
     stones: {
       says: ['{thoughtful}Altar stones, milestones, a gallows or two. {wry}Best not to ask which one is your doorstep.'],
       replies: [MORE],
@@ -312,6 +321,7 @@ const TUNWELL_REPLIES: TalkReply[] = [
   ask('The Ember & Oak', 'house'),
   ask('Any advice?', 'advice'),
   ask('Chess', 'chess'),
+  { ...ask('The horn at the gate', 'horn'), when: (c) => c.atticDone },
 ];
 export const TUNWELL: Speaker = {
   id: 'keeper',
@@ -349,6 +359,10 @@ export const TUNWELL: Speaker = {
       ],
       replies: TUNWELL_REPLIES,
     },
+    horn: {
+      says: ['{surprised}First time it went, I dropped a full tray. {wistful}Mum used to tell me about that horn. She ran out with the soup ladle. {warm}Now I hear it and I start pouring.'],
+      replies: TUNWELL_REPLIES,
+    },
     advice: {
       says: [],
       takes: [
@@ -373,7 +387,11 @@ export const TUNWELL: Speaker = {
 /** Odo behind his counter (entities/models/merchant.ts): his trade and his curios, each bought through him (from
  *  Victor's review of #1076: a curio used walks the hero to the counter and he talks of it, then the buy; his talk has
  *  a Curios choice). His id is his counter's object's, which opens it (data/houses/merchant.ts). */
+/** Odo's own quest is offered: a wave stood, and not yet taken up. */
+const atticOffered = (c: TalkContext): boolean => !c.curio && c.atticAvailable && !c.atticStarted;
+const ATTIC_YES: TalkReply = { text: 'Let’s go and find it', note: 'He leads the way', order: 'Go with Odo', to: null, act: 'attic', quest: true, main: true, first: true };
 const ODO_REPLIES: TalkReply[] = [
+  { text: 'What isn’t for sale?', note: 'Something is on his mind', order: 'Ask him', to: 'attic', quest: true, when: atticOffered },
   // (asked of a curio at its stand: the buy first, then the rest of his stock)
   { text: 'I’ll take it', note: (c) => `${c.curio?.name ?? 'The curio'} · ${c.curio?.price ?? 'gear'}`, to: null, act: 'buyCurio',
     when: (c) => !!c.curio, main: true },
@@ -385,6 +403,7 @@ const ODO_REPLIES: TalkReply[] = [
   ask('The village', 'village'),
   ask('How curios work', 'wares'),
   ask('Chess', 'chess'),
+  { ...ask('Your father’s horn', 'horn'), when: (c) => c.atticDone },
 ];
 export const ODO: Speaker = {
   id: 'shopCounter',
@@ -393,8 +412,27 @@ export const ODO: Speaker = {
   askLabel: 'Ask Odo',
   start: (c) => (c.curio ? 'ask' : 'start'),
   nodes: {
+    attic: {
+      says: ['{thoughtful}You noticed. Everything in this shop has its price. {grave}There’s one thing I never put a price on, and it isn’t in the shop.'],
+      replies: [{ text: 'Where is it?', to: 'atticWhere', quest: true, first: true }, ask('Another time', 'start')],
+      label: 'Ask Odo',
+    },
+    atticWhere: {
+      says: ['{thoughtful}The Hall of Heroes. Up in the attic, where I left it when I was seven. {worried}I’ve walked past that ladder for forty years.'],
+      replies: [{ text: 'Why ask me?', to: 'atticWhy', quest: true, first: true }, ATTIC_YES],
+      label: 'Ask Odo',
+    },
+    horn: {
+      says: ['{warm}I stop serving when I hear it. Customers think I’m being rude. {wistful}I’m counting. {proud}So far, everybody’s come home.'],
+      replies: ODO_REPLIES,
+    },
+    atticWhy: {
+      says: ['{warm}Because you’ve stood out there in the dark and held. I never have. {grave}It was a warden’s, and it ought to be a warden who’s there when it’s found.'],
+      replies: [ATTIC_YES, ask('Another time', 'start')],
+      label: 'Ask Odo',
+    },
     start: {
-      says: [(c) => (c.curiosLeft > 0 ? '{curious}Gear for gear. What will it be?'
+      says: [(c) => (atticOffered(c) ? '{thoughtful}Gear for gear, no coin. {worried}Sorry. My mind’s up a ladder today.' : c.curiosLeft > 0 ? '{curious}Gear for gear. What will it be?'
         : '{worried}Gear for gear, no coin. Curios are sold out today.')],
       replies: ODO_REPLIES,
     },

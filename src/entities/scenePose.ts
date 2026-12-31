@@ -94,6 +94,15 @@ export const POSES = {
       shoulderL: { x: 0.28, z: 0.32 }, elbowL: { x: -0.84 },
     },
   },
+  // Both palms set on something heavy, his weight behind them (the wardrobe in the Hall's attic).
+  push: {
+    drop: 0.09, curl: 0.12,
+    joints: {
+      thighL: { x: -0.62 }, kneeL: { x: 0.72 }, thighR: { x: 0.34 }, kneeR: { x: 0.36 }, spine: { x: 0.3 }, chest: { x: 0.12 },
+      shoulderR: { x: -1.42, z: 0.06 }, elbowR: { x: -0.5 }, handR: { x: 1.0 },
+      shoulderL: { x: -1.42, z: -0.06 }, elbowL: { x: -0.5 }, handL: { x: 1.0 },
+    },
+  },
   shift: {
     drop: 0.01,
     joints: { spine: { x: -0.04 }, thighR: { x: 0.1 }, kneeR: { x: 0.08 }, thighL: { x: -0.04 }, kneeL: { x: 0.06 } },

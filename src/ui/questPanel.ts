@@ -12,8 +12,10 @@ import { input } from '../core/input';
 import { minimapColumnPanels, minimapZoom, zoomed } from './minimapColumn';
 import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
-import { hasKept } from './domCache';
+import { hasKept, idHas } from './domCache';
 import { HUD_INSET } from './hudLook';
+import { uiScales } from './scale';
+import { underTouchRow } from './topMiddle';
 
 const GOLD = '#ffc85a';
 const SHADE: Shadow[] = [{ x: 0, y: 1, blur: 2, color: '#000' }];
@@ -27,6 +29,8 @@ const WIDE = 250;
 const WIDE_SHORT = 180;
 /** the screen's height (css px) under which the column is a short screen's */
 const SHORT_PX = 520;
+/** how far down the column begins (px of the HUD's layout; minimapColumn.ts's `EDGE`) */
+const COLUMN_TOP = 8;
 /** the arrow's box (px of the HUD's layout): a finger's on touch */
 const ARROW = 18;
 const ARROW_TOUCH = 30;
@@ -47,6 +51,8 @@ interface Drawn {
   count: Panel;
   hint: Panel;
   next: Panel;
+  /** its gap over it (px), as last styled */
+  over: number;
   arrowKey: string;
 }
 
@@ -99,7 +105,15 @@ function build(short: boolean, zoom: number, touch: boolean): Drawn | null {
   const hint = new Panel(body, { alignSelf: 'stretch', margin: [2 * z, 0, 0, 0] });
   const next = new Panel(body, { alignSelf: 'stretch', margin: [4 * z, 0, 0, 0] });
   standIn(page.root, root);
-  return { short, zoom, touch, root, title, arrow, body, count, hint, next, arrowKey: '' };
+  return { short, zoom, touch, root, title, arrow, body, count, hint, next, over: -1, arrowKey: '' };
+}
+
+/** The gap over the card (px of the layout): the column's own, and inside a house on a touch screen, where no minimap
+ *  stands over it, enough to clear the row of buttons beside the map (it lay over the pause button in the attic). */
+function gapOver(short: boolean, zoom: number, touch: boolean): number {
+  const own = 8 * zoom;
+  if (!touch || !short || !idHas('minimap-wrap', 'indoors')) return own;
+  return Math.max(own, underTouchRow() / (uiScales.hud || 1) - COLUMN_TOP * zoom);
 }
 
 /** The card brought up to the page's `#quest`. */
@@ -123,6 +137,8 @@ function follow(): void {
   // (last in the column: under the training's tracker, which is built as it's first shown)
   d.root.moveBefore(null);
   d.root.show(true);
+  const over = gapOver(short, zoom, touch);
+  if (over !== d.over) d.root.style({ margin: [d.over = over, short ? 0 : 6 * zoom, 0, 0] });
   const folded = hasKept(page.root, 'folded');
   const title = folded ? page.root.dataset.short ?? 'Quest' : page.title.textContent ?? '';
   d.title.say(title, zoomed(TITLE, zoom), QUEST_CARD.titleOneLine ? null : 'left');

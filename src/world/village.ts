@@ -149,7 +149,7 @@ const DOOR = { frame: 0.32, set: 0.22, straps: [0.5, 1.7, 2.9], open: 1.45, clea
 const DOOR_FOOT = { high: 0.52, deep: 0.4, wider: 0.03 };
 /** the hall's roof: its ridge over the eaves, its slabs' thickness and overhang, its gables' depth, the ceiling's
  *  planks' thickness and the beams' spacing under it (m) */
-const ROOF = { rise: 2.8, thick: 0.24, over: 0.6, gable: 0.5, ceiling: 0.14, ceilingShort: 0.04, ceilingDown: 0.03, beamGap: 1.6 };
+const ROOF = { rise: HALL.roofRise, thick: 0.24, over: 0.6, gable: 0.5, ceiling: 0.14, ceilingShort: 0.04, ceilingDown: 0.03, beamGap: 1.6 };
 /** the braziers on the dais behind the heroes, between their plinths (x, z: the still shadows' lights), their light, and their
  *  slabs against the crypt's (as the selection screen's room has them, world/heroHall.ts: in the portico either side
  *  of the door they stood in the way, "move these inside the hall, behind heroes, like it was before village feature,

@@ -321,7 +321,8 @@ export const TUNE = tunable('rust', {
    *  profile's, for the device to say which costs less) */
   fieldsFirst: 0,
   /** a skinned mesh (a foe, a hero) in the depth drawn first too: shaded once a pixel, whatever lies over it, its
-   *  vertices skinned twice (Bulwark's `set_skinned_first`) */
+   *  vertices skinned twice (Bulwark's `set_skinned_first`). A scene of a crowd close by, body over body, asks for it
+   *  (`CROWD_CLOSE`) */
   skinnedFirst: 0,
   /** a counted draw's instances (the meadow's blades) placed once a frame by a pass ahead of the draw, only those
    *  kept drawn (Bulwark's gpu/placed.rs; 0: placed at every vertex of every pass, as they were, to compare) */
@@ -507,3 +508,9 @@ export function writeGlobals(g: Float32Array, scene: World, camera: PerspectiveC
   g[GLOBALS.grade + 6] = time % 1000; g[GLOBALS.grade + 7] = TUNE.exposure;
   return clear ? [clear.r, clear.g, clear.b] : [0, 0, 0];
 }
+
+/** `on`: a scene playing shows a crowd close to its camera, one body over another, so the bodies are in the depth drawn
+ *  first as `TUNE.skinnedFirst` has them (game/hornFilm.ts: its charge at a laptop's pixels 126 ms a frame to 61) */
+export const CROWD_CLOSE = { on: false };
+/** `userData`: a body only ever drawn while `CROWD_CLOSE` is on, its pipelines made ready as it has them */
+export const IN_CROWD = 'inCrowdClose';

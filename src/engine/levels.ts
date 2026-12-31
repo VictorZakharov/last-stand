@@ -5,7 +5,7 @@
 import { PIPELINES, pipelinesOf } from './pipelinesAside';
 import type { Core } from './core';
 import { directWhy } from './directWhy';
-import { TUNE, type Grade } from './globals';
+import { CROWD_CLOSE, TUNE, type Grade } from './globals';
 import { PlainSet, sameMaking, type Making } from './plainSet';
 import { SightFog } from './sightFog';
 
@@ -245,7 +245,7 @@ export class Levels {
     engine.set_effects_quarter(TUNE.effectsQuarter > 0);
     engine.set_over_drawn(TUNE.overDrawn > 0);
     engine.set_fields_first(TUNE.fieldsFirst > 0);
-    engine.set_skinned_first(TUNE.skinnedFirst > 0);
+    engine.set_skinned_first(TUNE.skinnedFirst > 0 || CROWD_CLOSE.on);
     const cubic = easedBy(this.share, TUNE.upscale, Math.min(TUNE.upscale, TUNE.upscaleHalf));
     const pull = easedBy(this.share, TUNE.upscalePull, TUNE.upscalePullHalf);
     // (sharpened at three quarters and over alone, eased to none at a half: there a scene pixel is four of the

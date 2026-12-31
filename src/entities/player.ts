@@ -72,6 +72,7 @@ import { dialogOpen } from '../ui/dialogs';
 import { FLOAT_COLOR, floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
 import { LAND, landLimbs } from './landPose';
+import { climbLimbs, type Climber } from './climbPose';
 import { poseCalm, poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
 import { dazedStars } from '../fx/dazed';
 import { warBurst } from '../fx/warriorLight';
@@ -574,6 +575,10 @@ export class Player {
   land = 0;
   /** a cutscene's pose laid over his own (entities/scenePose.ts: the ruins' waking, game/ruinsWake.ts), none: his own */
   scenePose: PoseNow | null = null;
+  /** on a ladder (entities/climbPose.ts, moved by game/ladderClimb.ts), none: his feet on the floor */
+  climb: Climber | null = null;
+  /** a partner's on a ladder: his lift as last shown (`showClimb`) */
+  liftWas: number | undefined;
   returningFromStone = false;
   private readyAt = -1;
   private drawFor = 0;
@@ -1105,6 +1110,7 @@ export class Player {
     this.tilt = 0;
     this.land = 0;
     this.scenePose = null;
+    this.climb = null;
     this.returningFromStone = false;
     this.readyAt = -1;
     this.sceneStep = null;
@@ -2536,7 +2542,7 @@ export class Player {
     // (a cutscene walking him walks him: game/chamberWake.ts; one posing him (`scenePose`) holds him without a
     // stagger: round 23, the seized hero stood in the stagger's pose under it, whole as each cutscene began, the pose
     // coming in from none)
-    const held = !this.sceneStep && !this.scenePose && !this.inScene;
+    const held = !this.sceneStep && !this.scenePose && !this.inScene && !this.climb;
     if (this.seized && held) action = { name: 'stagger', t: 0.35 };
     else if ((this.stunned || this.guardBroken > G.time) && held) action = { name: 'stagger', t: this.staggerShare() };
     // (an open dash shows a skill cast as it runs, its own legs under it, and the action of a dash riding on it)
@@ -2683,7 +2689,7 @@ export class Player {
     // (a Cleave follows the foe's own joints and a drawn Sword its belt, which a worker hasn't got)
     const plain = (!anim.over || !!anim.over.chair) && (!anim.puts || (this.easesApart && anim.puts.eases !== undefined))
       && !anim.action?.cleave && !anim.swordDraw && !anim.flinch
-      && !this.scenePose && !this.inScene && this.float <= 0 && this.land <= 0
+      && !this.scenePose && !this.inScene && !this.climb && this.float <= 0 && this.land <= 0
       && !this.returningFromStone && !this.eyes
       && !(anim.action && this.model.readsTops && topsNear(this.pos.x, this.pos.z, this.model.readsTops));
     if (apart && plain && this.apartTaking()) {
@@ -2875,7 +2881,7 @@ export class Player {
       // (a cutscene's pose, over all of it)
       if (scenePose && this.model.joints) poseLimbs(this.model.joints, scenePose, this.cls.restArmsOut);
       // (floating or posed by a cutscene, what he carries is put away and his hands open: the key rises off his palm)
-      const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, scenePose ? poseCalm(scenePose) : 0);
+      const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, this.climb?.weight ?? 0, scenePose ? poseCalm(scenePose) : 0);
       // (drawn while his arms still came up from his sides, a staff swung up from behind him)
       if (this.gearComing && this.sitMotions.nearlyThere(this.gear.twoHanded)) {
         this.gearComing = false;
@@ -2886,6 +2892,11 @@ export class Player {
       if (stowed > 0) {
         this.putAway.hide(this.model.carried ?? [], stowed);
         openHands(this.model.hands, stowed, t, scenePose ? poseCurl(scenePose) : undefined);
+      }
+      // (on a ladder: every hand and foot on its rung, over all of it)
+      if (this.climb) {
+        this.climb.dt = owed;
+        climbLimbs(this.climb);
       }
     }
     // viewArms anchors the model at the eyes using its current scale. Growing it

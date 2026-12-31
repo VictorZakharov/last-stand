@@ -78,6 +78,7 @@ import { hitCanary, hitLines, hitPicture, madeInPlay, madeSince, madeSoFar } fro
 import { firstShown, shownMaterials, watchAdds, type ShownMaterials } from './shownMaterials';
 import { partsSaid } from './rustParts';
 import { medianOf, timedRenders } from './gpuTurns';
+import { atticPhases } from './perfAttic';
 import { homePhases } from './perfHome';
 import { tavernPhases } from './perfTavern';
 import { keysRead, readingProblem, storageReadsBetween, storageReadsSoFar, type StorageCount } from './storageReads';
@@ -156,6 +157,8 @@ export interface PerfOptions {
   /** with `village`, the hero in his Homestead instead (`perfHome.ts`) */
   home?: boolean;
   tavern?: boolean;
+  /** with `village`, Odo's quest in the hall's attic and his memory (`perfAttic.ts`) */
+  attic?: boolean;
   /** with `village`, each phase's last frame on the GPU by its parts, as the engine times them */
   breakdown?: boolean;
   /** with `village`, the hour it's lit for (the page's own when not given) */
@@ -1481,20 +1484,27 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
               ),
               uncast: [],
             }
-          : options.tavern
+          : options.attic
             ? {
-                phases: await tavernPhases(
-                  lab,
-                  (name, input) => timePhase(lab, name, VILLAGE_FRAMES, input),
-                  lines
+                phases: await atticPhases(lab, async (name, input) =>
+                  brokenDown(await timePhase(lab, name, VILLAGE_FRAMES, input), Boolean(options.breakdown))
                 ),
                 uncast: [],
               }
-            : options.village
-              ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
-              : crowdOf && !options.casts.length
-                ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
-                : await castPhases(lab, options, aim);
+            : options.tavern
+              ? {
+                  phases: await tavernPhases(
+                    lab,
+                    (name, input) => timePhase(lab, name, VILLAGE_FRAMES, input),
+                    lines
+                  ),
+                  uncast: [],
+                }
+              : options.village
+                ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
+                : crowdOf && !options.casts.length
+                  ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
+                  : await castPhases(lab, options, aim);
     for (const phase of phases) {
       lines.push(...phaseLines(phase, options.device), ...(options.frames ? frameLines(phase) : []));
       lines.push(...hitLines(phase));

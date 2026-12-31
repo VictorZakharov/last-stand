@@ -20,7 +20,8 @@ function hero(more: Partial<TalkContext> = {}, heard: string[] = []): TalkContex
     first: false, heard: (node) => heard.includes(node), questAvailable: true, questStarted: false, questDone: false,
     questFound: false, questCount: 0, questNeed: 10, challengeCount: 0, challengeNeed: 10, challengeReady: false,
     challengeDone: false, curio: null, curiosLeft: 3, trialsAvailable: false, trialsStarted: false, trialsFound: false,
-    doorTried: false, ruinsOpen: false, ruinsSeen: false, ...more,
+    doorTried: false, ruinsOpen: false, ruinsSeen: false,
+    atticAvailable: false, atticStarted: false, atticDone: false, ...more,
   };
 }
 

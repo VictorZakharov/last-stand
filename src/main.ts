@@ -78,6 +78,9 @@ import { readBetasAgain } from './core/betaFeatures';
 import { initMenus, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, selectedTrainingOpts, lobbyViewShift, renderMenu, renderVolumeOptions, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, changeHero as askForHeroes, type Panels } from './ui/menus';
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
+import { soundsHome, updateAtticQuest } from './game/atticQuest';
+import { hornMusic } from './game/hornScene';
+import { climbArmWeight, updateLadder } from './game/ladderClimb';
 import { flippingGlass, glassArmWeight, updateHourglass } from './game/hourglass';
 import { drawingCup, stillArmWeight, updateStill } from './furniture/game/copperStill';
 import { beforeFlights, updateFlights } from './furniture/game/homeFlight';
@@ -758,6 +761,7 @@ function enterMenu(keepSummary = false, choosingFirstHero = false) {
     at.z += Math.cos(exit.facing) * row - Math.sin(exit.facing) * beside;
     G.player.place(at, exit.facing);
     faceCamera(exit.facing);
+    soundsHome();
   }
   if (fromTable) { fromTable = false; backToWarTable(G.player.slot); }
   practising = false;
@@ -1806,6 +1810,8 @@ function update(dt: number, draw = true): void {
   // (the village: what the hero is near and walks to, and whether he may cast there)
   updateChallengeVeil();
   updateHourglass(dt);
+  updateLadder(dt);
+  updateAtticQuest(dt);
   updateStill(dt);
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
@@ -1912,7 +1918,7 @@ function update(dt: number, draw = true): void {
     // arms and what they hold show
     const eyes = !introPlaying() && !welcoming() && focus.player === G.player && viewMode() === 'first' && viewSettled();
     // (photo mode shows him whole wherever its camera flies: near his head this would hide his body)
-    if (!photoOn()) viewArms(G.player.model, eyes, G.camera, focus.player === G.player && eyesInGlide(), glassArmWeight() ?? stillArmWeight());
+    if (!photoOn()) viewArms(G.player.model, eyes, G.camera, focus.player === G.player && eyesInGlide(), glassArmWeight() ?? climbArmWeight() ?? stillArmWeight());
     if (keyScenePlaying() && !photoOn()) poseKeyReach();
     // (the village's map as it unfolds before the camera, placed for the frame)
     showVillageMapSheet();
@@ -1996,7 +2002,7 @@ setInterval(() => { if (!ticksHeld()) stepBetweenFrames(); }, TICK_LOOK_MS);
 function musicWanted(): MusicWanted {
   const music = BIOMES[G.arena.biome].music;
   if (!revealed) return { track: null, fade: FADES.lobby, ready: [] };
-  const wake = wakeMusic();
+  const wake = wakeMusic() ?? hornMusic();
   if (wake) return wake;
   const cave = caveMusic();
   if (cave) return cave;

@@ -15,7 +15,7 @@ import { Dress, type Hem } from './dress';
 import { dressMaterials } from './dressMaterials';
 import { takeClothes } from './clothes';
 import { WARD_HEAD_DETAIL } from './folkFace';
-import { buildNeck, handSkin, headSteps, type Head } from './folkHead';
+import { buildNeck, handSkin, headSteps, type Head, type HeadSpec } from './folkHead';
 import { dressHead, dressHelm } from './headwear';
 import { lighten, readyLighter } from './lighter';
 import { CASTLE_BOOT, dressLimbs } from './limbwear';
@@ -96,8 +96,12 @@ const prepared = new Set<CastleSpeaker | Livery>();
  * merchant can change with the round without building another body. */
 export function* folkPortrait(j: Joints, kit: ReturnType<typeof createKit>, id: CastleSpeaker | Livery) {
   if (!prepared.has(id)) yield readyFolk(id);
-  const spec = LOOKS[id].head!;
-  const head = yield* atHeroDetail(headSteps(j.head, kit, spec.who, spec), headDetail.get(id)!);
+  return yield* portraitSteps(j, kit, LOOKS[id].head!, headDetail.get(id)!);
+}
+
+/** The head `spec` and its neck on a rig's joints, its shape and paint made already (portrait.ts). */
+export function* portraitSteps(j: Joints, kit: ReturnType<typeof createKit>, spec: HeadSpec, detail: number) {
+  const head = yield* atHeroDetail(headSteps(j.head, kit, spec.who, spec), detail);
   const next = j.neck.children.length;
   buildNeck(j.neck, kit, spec.who, j.P.neckL, j.head);
   // The neck is drawn whole however far off he is, as it bends with his head.
@@ -181,7 +185,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
 const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new Vec3();
 
 /** The body's posing, over its joints. */
-function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number, hem?: Hem): Body {
+export function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number, hem?: Hem): Body {
   // Use Hollis's eased feet. Bring the pelvis along sooner on the stairs,
   // where the foot taking the weight would otherwise hang above its tread.
   const gait = new FolkGait(j, CASTLE_BOOT, { feet: 26, body: 20, soft: 0.02, shoe: SOLE });

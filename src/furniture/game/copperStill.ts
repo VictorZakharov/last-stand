@@ -6,6 +6,7 @@ import { drinkChoice } from '../../game/drinkChoice';
 import { Color, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { sameScene } from '../../data/houses';
 import { particles } from '../../fx/particles';
+import type { Player } from '../../entities/player';
 import { G } from '../../state';
 import { furnitureNode } from '../world/furniture';
 import { freeHands, graspHandle, type HandAction } from '../../game/handAction';
@@ -16,6 +17,7 @@ declare module '../../data/village' {
 }
 
 interface Draw extends HandAction {
+  hero: Player;
   root: Node;
   handle: Node;
   valve: Node;

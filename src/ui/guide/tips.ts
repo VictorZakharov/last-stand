@@ -1,5 +1,6 @@
 // The guide's tips: how a run works and what helps, each with its figures from the game's data (the run's and the
 // loot's rules, block, co-op, the skills that daze, freeze or slow), so none goes stale as the tuning moves.
+import { ATTIC_WAVE } from '../../data/quests/attic';
 import { LASTS } from '../../game/groundItems';
 import { ALE, ALE_BOOST, ALE_DRINK, BITTER, BITTER_BOOST, CIDER, CIDER_BOOST, KEEPER, MUG_COUNT } from '../../data/tavern';
 import { BLOCK, COOP, CROWD_DRAG, HERO_FIRE, PARTY, PVP, RUN } from '../../data/balance';
@@ -243,6 +244,16 @@ export const TIPS_PAGES: Tip[] = [
       + para(`To <b>castle</b>, select the king and tap a marked rook, drag the king onto it, or move the king two squares toward it. The rook crosses the king in the same turn. Neither piece can have moved, the path must be clear and the king cannot start in, cross or land in check. En passant, checkmate, stalemate, repetition, the fifty-move rule and insufficient material all apply.`)
       + para(`Change views with the camera buttons or keys <b>1</b> to <b>6</b>. Right-drag in <b>Top</b> to turn and tilt. Scroll in Seat or Side to zoom. Choose <b>Opponent</b> to see across the table. In <b>Free</b>, right-drag to look, move with WASD, rise with Space and descend with Ctrl. Press <b>1</b> to return to your seat.`)
       + para(`When your hands are free, tap <b>X</b> or use the smile button to open seated emotes. While the picker is open, keys <b>1</b> to <b>6</b> choose a gesture instead of changing the view. All gestures keep your view by default. Turn on <b>Reaction cam</b> to glide beside the board for any of the six gestures and return to your view afterward. Free, Room and reduced motion skip camera changes. You can also hold <b>X</b> and release it over a gesture, even with the panel minimized. Offer a draw or confirm Resign to end a game early. Leave the table to stand up.`),
+  },
+  {
+    id: 'attic', title: 'The Homeward Horn',
+    html: () => para(`Once your hero has reached wave ${whole(ATTIC_WAVE)} in the Crypt or the Thornwood, <b class="gold">Odo</b> has something on his mind. Ask him what isn’t for sale and he leads you to the Hall of Heroes, where a ladder by the front wall goes up to the attic.`)
+      + points('', [
+        'Hold <b>E</b> at the ladder (on touch, Use) to climb it, up or down. Odo goes first.',
+        'It’s dark up there. Open the shutters, then follow what the light shows you.',
+        'What you find hangs over the gate on the Crypt’s road and sounds each time that hero comes home from a run. Pull its cord to sound it yourself. Hold <b>E</b> to skip the scene.',
+        'Each hero has a quest of their own. In co-op you do yours with Odo; your party doesn’t see him with you, and the horn hangs only in the village of a player whose hero has found it.',
+      ]),
   },
   {
     id: 'curios', title: "Odo's curios and furniture",

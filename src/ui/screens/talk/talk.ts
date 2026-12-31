@@ -43,6 +43,7 @@ import { acceptQuest, claimReward, questAvailable, questCount, questDone, questF
 import { challengeRewardDone, challengeRewardReady, challengesCleared, challengesNeed } from '../../../game/challengeReward';
 import { prepareLedgerScore } from '../../../core/ledgerScore';
 import { startHandOver } from '../artifact/handOver';
+import { acceptAttic, atticAvailable, atticDone, atticStarted } from '../../../game/atticQuest';
 import { acceptTrials, ruinsOpen, trialsAvailable, trialsFound, trialsStarted } from '../../../game/trialsQuest';
 import { hollisAwaits } from '../../sealedDoorMark';
 import { idOpen, showId } from '../../domCache';
@@ -133,6 +134,7 @@ export function openTalk(id: string, replayGift?: () => void): void {
     trialsAvailable: trialsAvailable(), trialsStarted: trialsStarted(), trialsFound: trialsFound(),
     doorTried: speaker.id === 'scholar' && hollisAwaits(trialsStarted()),
     ruinsOpen: ruinsOpen(), ruinsSeen: discovered('ruins'),
+    atticAvailable: atticAvailable(), atticStarted: atticStarted(), atticDone: atticDone(),
   };
   // (Odo: the curio asked about at its stand, if one was, and how many of the day's still stand)
   curioAsked = id === 'shopCounter' ? takeAsked() : null;
@@ -350,6 +352,7 @@ function acted(act: TalkAct): void {
   }
   if (act === 'quest') acceptQuest();
   if (act === 'trials') acceptTrials();
+  if (act === 'attic') acceptAttic();
   // (the circlet taken: the hunt done, and the artifact's card told by `questCompleted`, ui/screens/artifact)
   if (act === 'reward') claimReward();
   // (the medallion: his hand-over, a short scene, then its artifact's card: ui/screens/artifact/handOver.ts)

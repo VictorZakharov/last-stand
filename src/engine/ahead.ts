@@ -7,6 +7,7 @@ import type { SeeThrough } from '../core/seeThrough';
 import { liesInLayers } from '../core/inLayers';
 import type { Core } from './core';
 import { lookOf } from './custom';
+import { CROWD_CLOSE, IN_CROWD, TUNE } from './globals';
 import { isEffect } from './quarter';
 import type { Geometries } from './geometry';
 import type { AnyMaterial, Materials } from './materials';
@@ -54,6 +55,12 @@ function standsUnder(material: Material): boolean {
  *  from outside it (`SeeKinds.write`): drawn in two rounds with its pipelines still compiling, the hall was
  *  left out of the frames he walked in on. */
 export const ROOMS = { asked: false, ready: false };
+
+/** Whether `mesh` is of a body marked `IN_CROWD`. */
+function inCrowd(mesh: Mesh): boolean {
+  for (let at: Node | null = mesh; at; at = at.parent) if (at.userData[IN_CROWD]) return true;
+  return false;
+}
 
 export class Ahead {
   private stack: Node[] = [];
@@ -333,6 +340,20 @@ export class Ahead {
     this.prepared(mesh);
   }
 
+  /** A crowd's material made ready as it's drawn while `CROWD_CLOSE` is on. It's off now, so nothing waits for these:
+   *  asked ahead, as a room's layers are, and not counted as first asked for in play (14, as the room was readied). */
+  private readyCrowded(id: number, skinned: boolean, counted: boolean): void {
+    const wasBehind = PIPELINES.behind;
+    PIPELINES.behind = true;
+    this.core.engine.set_skinned_first(true);
+    try {
+      this.core.engine.ready_material(id, skinned, counted);
+    } finally {
+      this.core.engine.set_skinned_first(false);
+      PIPELINES.behind = wasBehind;
+    }
+  }
+
   /** `prepareMesh`'s work. */
   private prepareMeshNow(mesh: Mesh): void {
     const geometry = mesh.geometry;
@@ -347,7 +368,10 @@ export class Ahead {
       if (!material) continue;
       const id = this.materials.materialId(material as AnyMaterial);
       if (!id) continue;
-      this.core.engine.ready_material(id, skinned, counted);
+      // (one of a crowd filmed close: with its pipelines as they're then, or the crowd's were first asked for in play)
+      const crowded = skinned && !CROWD_CLOSE.on && TUNE.skinnedFirst <= 0 && inCrowd(mesh);
+      if (crowded) this.readyCrowded(id, skinned, counted);
+      else this.core.engine.ready_material(id, skinned, counted);
       if (!counted) this.readiedFor(geometry, id);
       // (what bears lettering: its pipeline at the screen's pixels with it, or its first draw there is left out)
       if (isLettered(material) && !counted) this.core.engine.ready_material_sharp(id, skinned);

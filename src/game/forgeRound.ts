@@ -3,7 +3,7 @@
 // Odo's shop go by one round (net/sharedRound.ts), so everybody in the village sees the same of them at the same moment
 // and any of them can stand in their way. This is where it meets the room: who's in the village and where, what's sent
 // (`forge`, how the leader's round goes, a few numbers eight times a second; `forge?`, what the others ask of it).
-import { offDuty } from '../chess/villagers';
+import { guiding, offDuty } from '../chess/villagers';
 import { ROOM_IDS } from '../data/houses';
 import type { Player } from '../entities/player';
 import { onMessages } from '../net/messages';
@@ -102,17 +102,17 @@ export class InTheWay {
 
 // --- Odo wanted elsewhere, and what he says -----------------------------------------------------------------------------
 
-/** the partners at a game of chess with Odo: he can't be off to the forge meanwhile */
+/** the partners at a game of chess with Odo, or led by him to the Hall: he can't be off to the forge meanwhile */
 const playing = new Set<string>();
 let played = false, toldTo = '';
 function tellsOdo(): void {
-  const plays = offDuty('odo'), others = inVillage(), who = others.join();
+  const plays = offDuty('odo') || guiding('odo'), others = inVillage(), who = others.join();
   if (plays !== played || (plays && who !== toldTo)) sendTavern({ t: 'forge?', plays }, others);
   played = plays;
   toldTo = who;
 }
-/** Nobody has Odo at a game, and nobody's in his shop. */
-export const odoFree = (heroes: readonly About[]): boolean => !offDuty('odo') && !heroes.some((he) => he.shop) && !inVillage().some((id) => playing.has(id));
+/** Nobody has Odo at a game or follows him, and nobody's in his shop. */
+export const odoFree = (heroes: readonly About[]): boolean => !offDuty('odo') && !guiding('odo') && !heroes.some((he) => he.shop) && !inVillage().some((id) => playing.has(id));
 
 /** a line he said to one hero, heard by the others too: told the rest of the party, `line` its place among his busy ones */
 let overhears: (line: number, slot: number) => void = () => {};

@@ -9,7 +9,7 @@ import { LitMaterial, type Node, Vec3 } from '../engine/api/index.ts';
 import { BUSY_LINES, errand, overhears } from '../audio/odo';
 import { forgeDialogue } from '../audio/forgeRecordings';
 import { speaking, speaksFrom, speechPose } from '../audio/speech';
-import { offDuty, setErrand } from '../chess/villagers';
+import { guiding, offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
 import { LIES } from '../data/forgeSolids';
 import { HAY, STACK } from '../data/swordPickup';
@@ -130,7 +130,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   let told = 0;
   /** This game's hero seen out of the shop as Odo's called for (each game sees to its own; he goes once nobody's left). */
   const seesOut = (dt: number): void => {
-    if (roomHere() !== 'merchant' || !(odo.called || odo.shut) || offDuty('odo') || (odo.called && odoTrading())) { told = 0; return; }
+    if (roomHere() !== 'merchant' || !(odo.called || odo.shut) || offDuty('odo') || (odo.called && (odoTrading() || guiding('odo')))) { told = 0; return; }
     if (!told && odo.called) words.within.say('I’m off to fetch my swords. Out you go, I’m locking up!', SEEN_OUT.after);
     told += dt;
     if (odo.called && told < SEEN_OUT.after) return;

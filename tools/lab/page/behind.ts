@@ -454,7 +454,7 @@ async function firstDraw(lab: Lab) {
     let found = false;
     const bridge = RUST.bridge!;
     bridge.draws.eachDrawn(mesh => {
-      if (mesh.userData.drawnOn !== G.player.obj) return;
+      if (mesh.userData.drawnOn !== G.player.model.root) return;
       if (visible.some(slot => slot === mesh)) found = true;
       countBuffer(mesh.geometry, true, mesh.name);
     });

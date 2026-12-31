@@ -14,6 +14,7 @@ import { judgeScenario } from './coopJudge.mjs';
 import { stagCanaryLines } from './coopStag.mjs';
 import { touchReviveCanaryLines } from './coopTouchRevive.mjs';
 import { firstRunsEnd, floorInHall, lobbyTurns, watchedRun } from './coopEnd.mjs';
+import { atticLadderShared } from './coopAttic.mjs';
 import { betasTogether } from './coopBetas.mjs';
 import { castleTogether } from './coopCastle.mjs';
 import { partnerInHouse } from './coopHouses.mjs';
@@ -908,6 +909,9 @@ export async function runCoop(side, options) {
     throw labError('coop: betas runs alone, on a pair (no --party)');
   }
   if (scenarios?.includes('castle') && scenarios.length !== 1) throw labError('coop: castle runs alone');
+  if (scenarios?.includes('attic') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: attic runs alone, on a pair');
+  }
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1)
@@ -1107,6 +1111,12 @@ export async function runCoop(side, options) {
     if (scenarios?.[0] === 'castle') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await castleTogether(pair, callPage, lines, { canary, pictures }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'attic') {
+      // (in the hall, no run till its end: a partner on the attic's ladder, node/coopAttic.mjs)
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await atticLadderShared(pair, callPage, lines, { canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

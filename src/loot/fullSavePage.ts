@@ -92,6 +92,7 @@ function fullProfile(cls: ClassDef): FullProfile {
   const curios = shuffled(WARES);
   return {
     classId: cls.id,
+    questAttic: 5,
     equipped: each(worn, (slot) => found(cls, one(BEST), slot)),
     inventory,
     stash,

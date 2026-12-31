@@ -189,7 +189,7 @@ let firstShop: OdoShop | null = null;
 export const odoShop = (): OdoShop | null => firstShop;
 
 /** Himself, dressed, with nothing to do yet: his rig, his head, his hands, and how he speaks. His shop works him from
- *  `odoSteps`; out of doors his errand does (world/odoErrand.ts). */
+ *  `odoSteps`; out of doors his errand does (world/odoErrand.ts), or he leads a hero (game/odoWalk.ts). */
 export function* odoFigure(gloves = false) {
   const kit = createKit(0xffc27a);
   const tex = (maps: ReturnType<typeof feltMaps>, ns = 1) => {
@@ -238,7 +238,7 @@ export function* odoFigure(gloves = false) {
     who: 'odo', root: j.root, head: j.head, spot, hat: { pieces: hat, holds: hatHolds(spot.place) },
     body: { joints: j, hands: [handL, handR], sole: FEET.sole },
   });
-  return { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat, pair, hide, feet: FEET };
+  return { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat, pair, hide, feet: FEET, bodyY: BODY_Y };
 }
 
 /** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */

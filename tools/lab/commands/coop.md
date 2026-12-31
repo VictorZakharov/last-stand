@@ -80,6 +80,11 @@ participants, external chess service or engine are involved. Substitute `--pictu
 with stills at the action boundaries and the usual co-op class choices. From Seat the pawn on c7 can intercept
 a drop on c6, so the clients switch to Top before the knights move.
 
+`coop --scenarios attic` runs alone, in the hall (`node/coopAttic.mjs`, `page/coopAttic.ts`): the guest climbs to the
+attic and back with the host watching. The host's copy of him must be up the ladder with him (within 0.6 m), gone from
+the hall while he's in the attic and on the floor again after; each gate has its own hero's horn alone; and the host's
+run started with him half way up must have him on his feet in it. `--canary` reads the copy as left on the floor.
+
 `coop --scenarios houses` runs alone, in the village with no run (`node/coopHouses.mjs`, `page/coopHouses.ts`): the
 host stands before the tavern's door and the guest goes into the tavern. The host's game must draw the marker over
 its door with the guest's name (`ui/houseMarks.ts`), a dot for him at the door on its minimap, and his name under the

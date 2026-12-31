@@ -140,6 +140,7 @@ export {
   coopLargeMapSeen,
   coopMapKey,
 } from './coopCastleMap';
+export { coopAtticClimb, coopAtticSeen, coopAtticStand } from './coopAttic';
 export { coopChess } from './coopChess';
 export {
   coopEnterHouse,

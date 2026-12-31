@@ -111,6 +111,9 @@ export interface Room {
   /** the camera's own wall, where it has one: none in a room, which the camera passes, but for the ceilings it
    *  stays under (the Homestead's loft, world/homeLoft.ts) */
   camera?: Wall;
+  /** the highest the close views' camera may be over (x, z), where a low roof slopes over the room (the Hall's attic):
+   *  it's let down there, and keeps its distance, where `camera` draws it in */
+  under?(x: number, z: number): number;
   /** its own map on the minimap, where it has one (ui/placeMinimap.ts) */
   map?: PlaceMap;
   /** Optional visibility from above. Rooms without a map keep fog off. */
@@ -509,10 +512,13 @@ function plasterMap(geometry: Geometry, x: number, y: number, z: number): void {
   }
 }
 
+/** A house under a pitched roof can build its own walls and way out over the same floor. */
+type Enclosure = (g: Node, mats: Mats, wall: Wall) => Pick<Build, 'sides' | 'door'>;
+
 /** The room's shell: the floor, the walls (plaster over a panelled wainscot between timber posts, a door in the front,
  *  windows either side of it), the ceiling's planks on beams. Each wall and the ceiling in a group of its own (the
  *  cut away's), each added to the room's wall. */
-function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 'door'> {
+function shell(g: Node, M: Mats, id: RoomId, wall: Wall, enclosure?: Enclosure): Pick<Build, 'sides' | 'door'> {
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
   // (a room one with another runs its floor on to the middle of the walls between them, its boards laid from the
   // scene's frame, so the two floors are one: a sill board across the gap read as the wall's line)
@@ -531,6 +537,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
   }
   floor.receiveShadow = true;
   g.add(floor);
+  if (enclosure) return enclosure(g, M, wall);
   const sides: Build['sides'] = [];
   // each wall in its own frame: x along it, its inner face at z = 0, facing +z (into the room)
   let door: Door | null = null;
@@ -1112,7 +1119,7 @@ export type Outside = Past | ((eye: Vec3) => boolean);
 export const isOutside = (outside: Outside, eye: Vec3): boolean =>
   typeof outside === 'function' ? outside(eye) : eye[outside.axis] * outside.way > outside.beyond && (outside.and?.every((one) => isOutside(one, eye)) ?? true);
 
-export function begin(id: RoomId, group: Node, seed: number): Build {
+export function begin(id: RoomId, group: Node, seed: number, enclosure?: Enclosure): Build {
   const M = makeMats(), wall = new Wall('village');
   if (id === 'home' || id === 'records') M.floor.name = 'Home floor';
   if (id === 'library') M.floor.color.setHex(0x918374);
@@ -1122,7 +1129,7 @@ export function begin(id: RoomId, group: Node, seed: number): Build {
     M.tongue = new UnlitMaterial({ transparent: true, vertexColors: true, blending: AdditiveBlending, depthWrite: false });
   }
   if (id === 'merchant') M.floor.color.setHex(0x9c7460);
-  const { sides, door } = shell(group, M, id, wall);
+  const { sides, door } = shell(group, M, id, wall, enclosure);
   return { g: group, M, wall, obstacles: [], updaters: [], rng: mulberry(seed), sides, door, seats: [] };
 }
 

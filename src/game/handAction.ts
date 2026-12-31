@@ -4,14 +4,17 @@ import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { clampWrist, wristAngles, wristTurn } from '../entities/models/anatomy';
 import { recall, remembered, solveArm, type ArmMemory } from '../entities/models/armIK';
 import { fistReach, fistTurn, hold, loosen, SLANT } from '../entities/models/hands';
-import type { Player } from '../entities/player';
+import type { Model } from '../types';
 import { lerp } from '../util';
 
 export interface HandAction {
-  hero: Player;
+  /** whoever's hands they are: the hero, a partner, or one of the village's folk on the same rig */
+  hero: { model: Pick<Model, 'joints' | 'hands' | 'root'> };
   hidden: Set<Node>;
   arms: { L: ArmMemory; R: ArmMemory };
   dt: number;
+  /** the fastest an elbow goes round (m/s; none: a calm hand's 1.1) */
+  elbow?: number;
 }
 
 export function freeHands(s: HandAction) {
@@ -29,10 +32,12 @@ const vertical = new Vec3(0, 1, 0), up = new Vec3(), wrist = new Vec3(), turn = 
 const fingers = Array.from({ length: 15 }, () => new Quat());
 
 export function graspHandle(s: HandAction, left: boolean, at: Vec3, axis: Vec3, radius: number,
-  facing: number, reach: number, curl: number) {
+  facing: number, reach: number, curl: number, toWrist?: Vec3) {
   const model = s.hero.model, j = model.joints!, hand = left ? model.hands!.L : model.hands!.R;
   const r = radius / model.root.scale.x;
-  up.set(0, 0, -1).applyAxisAngle(vertical, facing);
+  // (the hand's length, from the handle toward his wrist: level and back toward him, unless the reach says)
+  if (toWrist) up.copy(toWrist);
+  else up.set(0, 0, -1).applyAxisAngle(vertical, facing);
   fistTurn(hand, axis, up, turn);
   fistReach(hand, axis, up, r, wrist).negate().add(at);
   const bones = left ? [j.shoulderL, j.elbowL, j.handL] : [j.shoulderR, j.elbowR, j.handR];
@@ -44,7 +49,7 @@ export function graspHandle(s: HandAction, left: boolean, at: Vec3, axis: Vec3, 
   pole.set(left ? 0.65 : -0.65, -1, 0).applyAxisAngle(vertical, facing);
   const fit = solveArm(j, left, { wrist, hand: turn, pole, girdle: true,
     roll: { axis, range: 0.8, at }, slant: SLANT, slantOnHandle: true, glide: 1 - Math.exp(-20 * s.dt),
-    maxMove: 1.1 * s.dt, keep: 2 });
+    maxMove: (s.elbow ?? 1.1) * s.dt, keep: 2 });
   s.arms[side] = remembered(shoulder);
   recall(shoulder, own);
   const digits = [...hand.f, hand.thumb];

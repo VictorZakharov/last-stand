@@ -62,6 +62,9 @@ export function showSkip(share: number | null): void {
   drawn.fill.style({ width: `${Math.round(share * 1000) / 10}%` as `${number}%` });
 }
 
+/** The prompt's box (css px) while it shows: a caption stands over it where the screen is too narrow for both. */
+export const skipBox = (): { x: number; y: number } | null => (drawn?.root.seen ? drawn.root.rect() : null);
+
 /** Whether the prompt shows, and its box (screen px), for a harness. */
 export function skipPrompt(): { shown: boolean; fill: number } {
   if (!drawn) return { shown: false, fill: 0 };

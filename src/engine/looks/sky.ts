@@ -1,6 +1,6 @@
 // The skies under the Rust engine: `world/skyNodes.ts`'s domes for the engine's hooks, their WGSL as it is there.
 // Each is drawn on the far plane, unlit and out of the fog.
-import type { Uniform } from '../api/index.ts';
+import type { Texture, Uniform } from '../api/index.ts';
 import { movedByNumbers, rustShader, type RustLook, type RustShader } from '../custom';
 
 type Uniforms = Record<string, Uniform>;
@@ -146,6 +146,26 @@ export function nightSkyLook(uniforms: Uniforms): RustLook {
     },
   };
 }
+
+/** A moon's painted face, of the dome's own: out of the fog, that laid it brown over the fight at the old wall. */
+const MOON_FACE: RustShader = rustShader({
+  name: 'sky-moon-face',
+  group: 'battle',
+  hooks: /* wgsl */ `
+fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
+
+fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
+  let face = textureSampleLevel(t_extra0, samp, in.uv, 0.0);
+  (*s).base = vec4f(face.rgb * m.c[0].x, face.a);
+  (*s).fog = 0.0;
+  return true;
+}
+`,
+});
+
+/** The moon's face (`map`, its alpha its edge), `bright` over what's painted. */
+export const moonFaceLook = (map: Texture, bright: number): RustLook =>
+  ({ shader: MOON_FACE, maps: [map], static: true, numbersUsed: 4, numbers(out) { out[0] = bright; } });
 
 /** The day sky's (`uHorizon`, `uZenith`, `uSun`, clock from GPU `g.cam_pos.w`). */
 export function daySkyLook(uniforms: Uniforms): RustLook {
