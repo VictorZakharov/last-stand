@@ -266,7 +266,9 @@ async function faces(lab: Lab, options: YardLookOptions): Promise<Report> {
   const problems: string[] = [];
   const moments: Pictured[] = [], lines: string[] = [];
   const { width, height } = frameRect(), size = Math.min(width, height, 480);
-  const box = { left: Math.floor((width - size) / 2), bottom: Math.floor((height - size) / 2), width: size, height: size };
+  const box = {
+    left: Math.floor((width - size) / 2), bottom: Math.floor((height - size) / 2), width: size, height: size,
+  };
   try {
     holdHour(options.hours[0] ?? 11);
     standHero(CAMERAS.find(({ name }) => name === 'hero')!);
@@ -289,7 +291,8 @@ async function faces(lab: Lab, options: YardLookOptions): Promise<Report> {
       const centre = headBox(player).getCenter(new Vec3());
       const tiles = [];
       for (const [label, distance, step, on] of [
-        ['front', 1.55, 0, 1], ['side', 1.3, 0, 1], ['quarter', 1.2, 0, 1], ['turn', 1.2, 0.035, 1], ['no TAA', 1.2, 0.035, 0],
+        ['front', 1.55, 0, 1], ['side', 1.3, 0, 1], ['quarter', 1.2, 0, 1],
+        ['turn', 1.2, 0.035, 1], ['no TAA', 1.2, 0.035, 0],
       ] as const) {
         RUST.tune.temporalAA = on;
         head.seenFrom(pointScale() / (label === 'front' ? 800 : 2000));
