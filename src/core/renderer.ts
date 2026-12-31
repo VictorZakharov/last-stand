@@ -19,7 +19,7 @@ import { groundHeight } from '../world/ground';
 import { keepOffPosts, postsReach } from './nearPosts';
 import { CAMERA } from '../data/balance';
 import { clamp, damp } from '../util';
-import { faceTakes, leaveFace, settleFace, towardsFace } from './faceView';
+import { faceShare, faceTakes, leaveFace, settleFace, towardsFace } from './faceView';
 import { sortBlendedFrom, updateSeeThrough } from './seeThrough';
 import { builtOpening, fenceOpened, holeOpening, propsHideHim, propsOpening } from './heroHidden';
 import type { QualityPreset } from '../data/quality';
@@ -532,6 +532,15 @@ let liteLevel = false;
 /** whether the level in use is the barest (Very low: `bareLit`), for the Rust engine's */
 let bareLevel = false;
 let temporalAA = false;
+const previousView = new Vec3(), currentView = new Vec3();
+
+/** In a close orbit, reprojected strands and eyes smear across the face. Resume accumulation once settled. */
+function temporalForView(): boolean {
+  currentView.set(0, 0, 1).applyQuaternion(G.camera.quaternion);
+  const turning = previousView.distanceToSquared(currentView) > 0.001 ** 2;
+  previousView.copy(currentView);
+  return temporalAA && !(turning && faceShare() > 0.5);
+}
 /** the level's least caster of the sun's shadow (m, its `minCasterRadius`), for the Rust engine's */
 let casterLeast = 0;
 /** the level's light in the air, its cells across (`airCells`: 0 none), for the Rust engine's */
@@ -2031,7 +2040,7 @@ export function render(backdrop = false): void {
     arms: armsFov === null ? null : (placeArmsCamera(), armsCam),
     lite: liteLevel,
     bare: bareLevel,
-    temporalAA,
+    temporalAA: temporalForView(),
     casterLeast,
     airCells,
     bloomShare,

@@ -8,6 +8,7 @@ import { headSkin, levelsOf, type Bound } from './bodyLevels';
 import { beardEvened, fewerHairs } from './fewerHairs';
 import { cuffsApart } from './cuffs';
 import { pieces } from './pieces';
+import { hairByEars, softenTemples } from './temples';
 import { sharedTwist } from './twists';
 
 /** the module's own numbers: its three details, what `take` hands over, its shader groups, and its kinds of part by name */
@@ -84,7 +85,7 @@ function partOf(grown: GrownPerson, at: number, base: PeopleBase): GrownPart {
     kind, what: WHAT[kind] ?? String(kind), numbers: [...grown.material(at, skin ? HEAD_BONE : 0)],
     // (the finest head's shares: a far one leaves the last of its points out, and is refused with more shares than points)
     ...(skin ? { follow: base.follow().slice(0, whole.positions.length / 3), foot: grown.foot() } : {}),
-    meshes: skin ? [whole] : pieces(whole),
+    meshes: skin || kind === HAIR ? [whole] : pieces(whole),
   };
 }
 
@@ -160,8 +161,14 @@ async function grow({ who, fineness, told }: Asked): Promise<void> {
   if (made && !made.meet(base, grown)) console.warn(`${who}'s throat met none of his neck`);
   const parts = Array.from({ length: grown.parts() }, (_, at) => partOf(grown, at, base));
   grown.free();
-  if (isHeroWho(who)) beardEvened(parts, HAIR);
+  if (isHeroWho(who)) {
+    softenTemples(parts.find(part => part.kind === SKIN)!);
+    if (who === 'ranger') hairByEars(parts.find(part => part.kind === HAIR)!);
+    beardEvened(parts, HAIR);
+  }
   const fewer = isHeroWho(who) ? fewerHairs(parts, HAIR, FEWER[fineness]) : undefined;
+  // A GPU piece can end halfway through a pair of hair vertices. Thin only complete strips.
+  for (const part of parts) if (part.kind === HAIR) part.meshes = pieces(part.meshes[0]);
   const marks = person_marks(him, LEVEL[fineness]), body = made && bodyOf(made);
   if (body && isHeroWho(who)) body.parts = cuffsApart(body, body.names.length + CELLS);
   const forLevels = body && [...body.parts, ...parts.filter(({ follow }) => follow).map(headSkin)].map(copied);

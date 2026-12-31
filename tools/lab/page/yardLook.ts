@@ -2,12 +2,12 @@
 // by side with what stood there before (`--ab`), and what its dressing (world/places/yard.ts) adds to each frame: the
 // frame drawn with it and without it at one moment, by the engine's own counts. The hero stands where the picture
 // wants him, the camera is the lab's. `canary` takes the dressing out before the count, which must then find nothing.
-import { Color, Vec3, type Node } from './sceneApi.ts';
+import { Color, Mesh, Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { YARD, yardToWorld, type Spot } from '../../../src/data/village';
 import { holdHour } from '../../../src/game/clock';
-import { holdAdaptation } from '../../../src/core/renderer';
+import { frameRect, holdAdaptation, pointScale } from '../../../src/core/renderer';
 import { YARD_DRESSING } from '../../../src/data/yardDressing';
 import { resolveWorld } from '../../../src/world/collision';
 import { wallHit } from '../../../src/world/wall';
@@ -18,6 +18,12 @@ import { toLobby } from './hallMoves';
 import { tileOf } from './hallGlow';
 import { canvasOf, readOpaque } from './pixels';
 import { countedFrame, viewBy } from './villageHallCull';
+import { drawFrame, drawNow } from './light';
+import { RUST } from '../../../src/engine';
+import { grownAsPlayed, heroHeadsOn } from './heroHeads';
+import { faceTakes, settleFace, leaveFace } from '../../../src/core/faceView';
+import { grownOn } from '../../../src/entities/models/person/heroHead';
+import { headBox } from './heroLooks';
 
 /** Fixed viewpoints and lighting for inspecting the training yard. */
 export interface YardLookOptions {
@@ -190,6 +196,7 @@ async function gpuCost(dressing: Node): Promise<string> {
 
 /** Each camera's picture at each hour, and the dressing's share of its draws and triangles. */
 export async function lookAtYard(lab: Lab, options: YardLookOptions): Promise<Report> {
+  if (options.views[0] === 'faces') return faces(lab, options);
   const unknown = options.views.filter((name) => !CAMERAS.some((camera) => camera.name === name));
   if (unknown.length) throw new Error(`lab: yardlook: no camera ${unknown.join(', ')}`);
   const cameras = CAMERAS.filter((camera) => !options.views.length || options.views.includes(camera.name));
@@ -248,4 +255,76 @@ export async function lookAtYard(lab: Lab, options: YardLookOptions): Promise<Re
     );
   }
   return { text: lines.join('\n'), problems, moments };
+}
+
+/** The same cheek and brow under the yard's light, still and during a turn ending at the same bearing. */
+async function faces(lab: Lab, options: YardLookOptions): Promise<Report> {
+  if (G.mode !== 'menu') await toLobby(lab);
+  await viewBy(lab, 'third');
+  const player = G.player, own = player.heroLook, taa = RUST.tune.temporalAA;
+  if (player.cls.id !== 'ranger') throw new Error('yardlook --views faces needs --class ranger');
+  const problems: string[] = [];
+  const moments: Pictured[] = [], lines: string[] = [];
+  const { width, height } = frameRect(), size = Math.min(width, height, 480);
+  const box = { left: Math.floor((width - size) / 2), bottom: Math.floor((height - size) / 2), width: size, height: size };
+  try {
+    holdHour(options.hours[0] ?? 11);
+    standHero(CAMERAS.find(({ name }) => name === 'hero')!);
+    faceTakes(-7, true);
+    settleFace();
+    for (const preset of ['woodsman', 'tracker', 'elder']) {
+      player.wearLook({ preset, hair: preset === 'woodsman' ? 'auburn' : null });
+      await player.headReady();
+      await lab.step(SETTLE);
+      const head = grownOn(player.model)!;
+      const restore = await grownAsPlayed(lab);
+      try {
+        for (const pixels of [800, 2000]) {
+          head.seenFrom(pointScale() / pixels);
+          await heroHeadsOn();
+        }
+      } finally {
+        restore();
+      }
+      const centre = headBox(player).getCenter(new Vec3());
+      const tiles = [];
+      for (const [label, distance, step, on] of [
+        ['front', 1.55, 0, 1], ['side', 1.3, 0, 1], ['quarter', 1.2, 0, 1], ['turn', 1.2, 0.035, 1], ['no TAA', 1.2, 0.035, 0],
+      ] as const) {
+        RUST.tune.temporalAA = on;
+        head.seenFrom(pointScale() / (label === 'front' ? 800 : 2000));
+        RUST.bridge!.handle.set_temporal_aa(!!on, true);
+        for (let frame = 9; frame >= 0; frame--) {
+          const angle = (label === 'front' ? 0 : label === 'side' ? -1.5 : -0.52) + frame * step;
+          G.camera.position.set(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(distance).add(centre);
+          G.camera.lookAt(centre);
+          G.camera.updateMatrixWorld(true);
+          if (frame) drawNow(lab);
+          else tiles.push(tileOf(label, drawFrame(lab, box)));
+        }
+        const resolved = RUST.bridge!.handle.temporal_resolved();
+        lines.push(`${head.who} ${label}: TAA ${resolved}`);
+        if (resolved !== !step) problems.push(`${preset} ${label}: unexpected temporal resolve`);
+        if (label === 'front') {
+          let meshes = 0, invalid = 0;
+          player.model.root.traverseVisible(node => {
+            if (!(node instanceof Mesh) || !node.name.endsWith('grown hair')) return;
+            meshes++;
+            const colors = node.geometry.attributes.color;
+            const red = options.canary && meshes === 1 ? NaN : colors.getX(0);
+            if (!Number.isFinite(red)) invalid++;
+          });
+          lines.push(`${preset}: ${invalid} of ${meshes} hair meshes lost colour`);
+          if (!meshes || !!invalid !== options.canary) problems.push(`${preset}: check the hair colours`);
+        }
+      }
+      moments.push({ label: preset, tiles, notes: [] });
+    }
+  } finally {
+    RUST.tune.temporalAA = taa;
+    player.wearLook(own);
+    leaveFace(true);
+    holdHour(null);
+  }
+  return { moments, text: lines.join('\n'), problems };
 }

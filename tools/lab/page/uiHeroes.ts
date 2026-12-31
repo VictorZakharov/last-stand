@@ -491,8 +491,9 @@ export async function heroesShown(canary: boolean, lab: Lab): Promise<Found> {
   const { heroPages } = await import('./uiHeroPages');
   const pages = await heroPages(lab, screen, canary);
   const swept = await dragged(lab, screen);
+  const zoom = await wheeled(lab, screen, canary);
   const switched = await slotSwitched(lab, screen);
-  for (const found of [placed, onHim, hand, slot, clicked, steady, pages, swept, switched]) {
+  for (const found of [placed, onHim, hand, slot, clicked, steady, pages, swept, zoom, switched]) {
     lines.push(...found.lines);
     problems.push(...found.problems);
   }
@@ -680,6 +681,7 @@ interface HeroesPlant {
 
 /** the canary's plants */
 const HEROES_PLANTS: HeroesPlant[] = [
+  { what: 'wheel held back', words: ['wheel missed'] },
   { what: 'Back over the heroes\' names', words: ['Back lies over', 'lies over Back'] },
   { what: 'a card\'s traits moved', words: [' moved '] },
   { what: 'the choice off the hero', words: ['choice stands off'] },
@@ -688,6 +690,24 @@ const HEROES_PLANTS: HeroesPlant[] = [
   { what: 'an item of his draggable', words: ['can be dragged'] },
   { what: 'the save slot held off', words: ['no save slots came'] },
 ];
+
+/** Roll over the displayed hero with the browser's wheel, then return to the row. */
+async function wheeled(lab: Lab, screen: HTMLElement, canary: boolean): Promise<Found> {
+  await cameraAtRest(lab);
+  const panel = drawnBox(screen.querySelector('.hs-panel')!);
+  const side = panel.top < innerHeight * 0.4;
+  const at = { x: (side ? panel.left : innerWidth) / 2, y: (side ? innerHeight : panel.top) / 2 };
+  // Measure depth only. The camera also drifts sideways while the hall stands open.
+  const start = G.camera.position.z;
+  if (!canary) for (let i = 0; i < 8; i++) await lab.wheel(at, -100);
+  await lab.step(60);
+  const closer = start - G.camera.position.z;
+  for (let i = 0; i < 8; i++) await lab.wheel(at, 100);
+  await lab.step(60);
+  const back = Math.abs(start - G.camera.position.z);
+  const line = `wheel moved ${closer.toFixed(2)} m, returned within ${back.toFixed(2)} m`;
+  return { lines: [line], problems: closer > 1 && back < 0.25 ? [] : [`heroes: wheel missed: ${line}`] };
+}
 
 /** The canary's plants not found among `problems` (each named by what it plants): none when all were caught. */
 export const heroesCanaryMissed = (problems: string[]): string[] => HEROES_PLANTS

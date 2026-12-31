@@ -6,12 +6,16 @@ each frame.
 ```bash
 npm run lab -- yardlook                             # every camera, 11:00 and midnight
 npm run lab -- yardlook --views corner,gate --hours 11
+npm run lab -- yardlook --views faces --class ranger --boot high
 npm run lab -- yardlook --ab                        # beside main
 npm run lab -- yardlook --canary                    # the dressing taken out first: its count must read nothing
 ```
 
 - **Cameras:** `corner`, `gate`, `inside`, `above` and `hero` (his face beside his hands and clothes) at every hour; `archers`, `target`, `warriors`, `sandbag`,
   `post`, `mending`, `barrel`, `weapons`, `flag` and `tally` close up, at the first hour alone. They are in the yard's own frame (`CAMERAS` in `page/yardLook.ts`).
+- **Faces** uses the Ranger on High. It shows all three heads in front and profile, then at the same angle
+  still, turning and turning without TAA. The front uses the reduced hair at 800 pixels per metre, where a
+  split hair could spoil a whole mesh's dye. The other views use 2000. `--canary` plants a lost colour.
 - **Counts:** each frame drawn with the dressing's group (`yard dressing`) and without it at one moment, by the engine's
   own counts of draws and triangles. The sun's kept shadow map is not in them.
 - **Bodies and arrows:** a hero walks at every piece from the middle and must be stopped, an arrow must stick in the

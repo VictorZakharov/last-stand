@@ -7,6 +7,7 @@
 // always). Every class's card is laid over the others in one cell, the one in focus shown, so
 // the panel is the largest's size and nothing moves as the focus does.
 import { shownBox } from './kit/press';
+import { onClaimPress } from './kit/scroll';
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { saveSlot } from '../loot/saveSlots';
@@ -108,12 +109,17 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       lightHero(!press?.dragging && e.pointerType === 'mouse' ? heroAt(e.clientX, e.clientY) : -1);
     });
     el.addEventListener('pointerleave', () => lightHero(-1));
-    // (from the owner: "mouse wheel zoom in hero selection, since now characters actually look good")
-    el.addEventListener('wheel', (e) => {
-      if (!hallOpen() || !e.deltaY || e.ctrlKey) return;
+    // The kit forwards presses to the shade, but the wheel lands on the canvas.
+    onClaimPress((e) => {
+      if (!(e instanceof WheelEvent) || !heroSelectOpen() || !hallOpen() || !e.deltaY || e.ctrlKey
+        || G.paused || G.menuOpen || savesOpen()) return false;
+      const panel = panelBox();
+      if (e.clientX >= panel.left && e.clientX <= panel.right && e.clientY >= panel.top && e.clientY <= panel.bottom) return false;
       e.preventDefault();
+      e.stopPropagation();
       zoomHall(-Math.sign(e.deltaY));
-    }, { passive: false });
+      return true;
+    });
     el.addEventListener('pointerup', (e) => {
       if (!press) return;
       const p = press;
