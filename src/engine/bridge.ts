@@ -443,6 +443,7 @@ export class Bridge {
     const temporal = grade.temporalAA && TUNE.temporalAA > 0 && !TUNE.debug
       && !apart && camera === G.camera && !grade.look?.photo;
     const view = temporal ? `${G.arena.place}/${G.arena.room}/${G.arena.hallShown}/${!!grade.arms}` : '';
+    if (temporal) core.engine.set_temporal_selective(TUNE.temporalAA === 1);
     core.engine.set_temporal_aa(!!temporal, this.lastView !== view);
     this.lastView = view;
     // (the meshes drawn as clusters: their cut asked for with this frame's view, `clustered.ts`)

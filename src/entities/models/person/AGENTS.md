@@ -51,6 +51,11 @@ Ten dressed rangers in the village drew 7.0M triangles a frame, and posing nine 
   the look, not the level's error. No small part is pruned from one, for the same reason. A skin's
   open edge is locked, since his head's meets his body's there. And a skin is held far closer (`BARE`): brows lie a
   millimetre off it and teeth just behind his lips, and at the clothes' error his brows sank and his teeth showed through.
+- **Thin intact hair strips before splitting them for upload** (`grow.worker.ts`). A split at 59,999 points
+  left half a pair on the Ranger's middle beard. Reading its missing mate put NaN into the dye average and
+  blackened an entire mesh until RMB zoom selected finer hair. Check `lab yardlook --views faces --class ranger
+  --boot high` for the dyed beard, the Woodsman's hair over his ears and the forehead above both outer brows
+  (`temples.ts`). The usual studio shows only the coarse head.
 - **What is thinned of a head is told by what it is, never by its place in the list** (`fewerHairs.ts`): his brows, his
   lashes and the two lines of his lids each need a rule of their own. Taken by place the brows were the lashes, and one
   eye lost its line. A hero's pale beard hairs are brought near the rest (`beardEvened`): thinner than a pixel, each took

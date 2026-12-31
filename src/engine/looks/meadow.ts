@@ -603,6 +603,7 @@ export function bladeLook(u: BladeUniforms, combed: boolean, numbers: BladeNumbe
   one: OneNow | null): RustLook {
   return {
     shader: BLADES,
+    temporal: true,
     // (the mask with the solids' map in its green: the two maps read where a blade is placed, the compute and
     // vertex stages, are this and the ground's noise table, #849; the look's volume is the pixel stage's alone, and
     // read there it stopped the renderer, "Entry point's stage (Compute) is not in the binding visibility")

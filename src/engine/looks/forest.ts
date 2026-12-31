@@ -104,6 +104,7 @@ export const mossLook = (relief: FloorRelief): RustLook => movedByNumbers({
 /** The grass in the wind (`windInGrass`'s numbers); the engine's own clock is the game's. */
 export const grassWindLook = ({ rate, reach }: Sway): RustLook => ({
   shader: GRASS,
+  temporal: true,
   static: true,
   numbersUsed: 2,
   numbers(out) { out[0] = rate; out[1] = reach; },
