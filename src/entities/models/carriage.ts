@@ -194,7 +194,7 @@ export class Carriage {
     this.bracedLately = Math.max(Math.min(1, this.braced.at), this.bracedLately - 2 * dt);
     // A pivot already folds his trunk over the planted leg. Save the extra
     // reach of a standing start for when he's had time to stand up again.
-    const thrownOn = THROWN * Math.max(0, 1 - this.speed / THROWN_TILL) * (1 - this.bracedLately);
+    const thrownOn = THROWN * Math.max(0, 1 - this.speed / THROWN_TILL) * (stop?.pivot ? 1 - this.bracedLately : 1);
     this.thrownOn = Math.min(thrownOn, this.thrownOn + (thrownOn - this.thrownOn) * (1 - Math.exp(-CARRIAGE.gathers * dt)));
     const offAtRun = headed !== null && Math.hypot(headed.x, headed.z) > SENT_RUNNING;
     // Crossfade even a short tap off and on. His trunk may still be braced when the next key goes down.

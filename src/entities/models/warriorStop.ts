@@ -20,7 +20,8 @@ const zero = { x: 0, z: 0 };
 
 /** Sample his last running pose, before resetting the bones. A load held high behind the shoulder
  * has a different lever from a shield in front. Count a two-hander only once. */
-function balance(j: Joints, weapon: string, off: string, grip: Node, gripL: Node, shield: Node, cased: boolean, two: boolean) {
+function balance(j: Joints, weapon: string, off: string, grip: Node, gripL: Node, shield: Node, cased: boolean, two: boolean,
+  pivot = false) {
   const local = (node: Node, y = 0) => j.root.worldToLocal(node.localToWorld(new Vec3(0, y, 0)));
   const hips = local(j.hips), shoulders = local(j.shoulderL).lerp(local(j.shoulderR), 0.5);
   const moment = new Vec3();
@@ -51,7 +52,7 @@ function balance(j: Joints, weapon: string, off: string, grip: Node, gripL: Node
   return {
     carried, lead: lead - 0.044 * carried, sink: 0.085 + 0.048 * carried, dip: 0.135 + 0.055 * carried,
     fold: 0.23 + 0.06 * swing - 0.07 * carried, leftSwing: shield.visible ? 0.18 : off ? 0.3 : cased ? 0 : 1,
-    free, cased, two,
+    free, cased, two, pivot,
     arms: { case: 0.14 + 0.27 * toLeft, out: 0.14 - 0.12 * toLeft, bent: 0.44 + 0.11 * swing,
       back: 0.14 - 0.44 * carried + reach, on: -0.22 + reach },
   };
@@ -418,7 +419,7 @@ export class WarriorStop {
     const along = this.step.x * goal.x + this.step.z * goal.z;
     const sent = goal.length();
     if (released || obstacle || along >= sent * Math.min(4.6, sent * 0.85)) this.pivot = undefined;
-    else if (along < -2.8 * sent) this.pivot ??= balance(j, weapon, off, grip, gripL, shield, cased, two);
+    else if (along < -2.8 * sent) this.pivot ??= balance(j, weapon, off, grip, gripL, shield, cased, two, true);
     // Just before toe-off, waiting for the next plant can pull the back knee straight
     // and then fold it in a frame. Finish this stride from the boot that is still back.
     const trailing = released && this.running && speed > 3.5 && sides.some(side => {
