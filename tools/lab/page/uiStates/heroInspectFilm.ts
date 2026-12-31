@@ -1,4 +1,4 @@
-// The selection screen at 20 fps. Start with the Warrior for Power Strike and the Mage for Void Lance.
+// The selection screen at 20 fps. Start with the Warrior for a side swing and the Mage for Void Lance.
 import { G } from '../../../../src/state';
 import { makeItem } from '../../../../src/loot/items';
 import { hallFocus, hallSlots } from '../../../../src/game/hall';
@@ -39,6 +39,7 @@ const STATE: Steps = {
       }
     };
     for (let i = 0; i < 8; i++) await lab.wheel(at, -100);
+    hero.due = Infinity;
     await film(24);
     hero.due = G.time;
     await film(6);

@@ -7,6 +7,7 @@ import { Color, Frustum, LitMaterial, Mat4, Material, Maths, Mesh, Node, Sphere,
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { isTwoHanded } from '../loot/items';
+import { warriorShow, warriorShowTime } from './hallWarrior';
 import { crowdFar } from '../entities/models/crowd';
 import { headOn } from '../entities/models/head';
 import { grownOn } from '../entities/models/person/heroHead';
@@ -56,8 +57,8 @@ const SHOT = { back: 6.4, high: 2.3, at: 1.35, middle: 0.8, fov: 30, drift: 0.07
 const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
 /** Ease round the Mage's staff on the way in. Its wide cradle is well in front of his eyes. */
 const STAFF_ANGLE = Math.PI / 10;
-/** Look between the Warrior's raised bracers throughout a two-handed showcase. */
-const STRIKE_ANGLE = -Math.PI / 4;
+/** Keep the upright blade just beside the face when he returns to guard. */
+const STRIKE_ANGLE = Math.atan(0.25);
 /** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
  *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
 const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
@@ -1472,7 +1473,8 @@ export function updateHall(dt: number): void {
     } else {
       const step = Math.min(dt + (hallOwed.get(h) ?? 0), 1 / 15);
       hallOwed.set(h, 0);
-      h.player.update(step);
+      const action = h.id === 'warrior' && h.cast ? warriorShow(h.player.gear, t - h.shown) : null;
+      h.player.update(step, true, action);
     }
     haloRound(h.player, dt);
   }
@@ -1526,6 +1528,10 @@ function showOff(h: HallHero, t: number): void {
   stillSince.delete(h.player);
   h.due = Infinity;
   h.shown = t;
+  if (h.id === 'warrior') {
+    h.cast = { target: h.player.pos, fireAt: 0, doneAt: t + warriorShowTime(h.player.gear), drawn: false };
+    return;
+  }
   const { skill, at, hold = 0 } = CLASSES[h.id].hall.showcase;
   const known = h.player.known.get(skill);
   if (!known) return;
