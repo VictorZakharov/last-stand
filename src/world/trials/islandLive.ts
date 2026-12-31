@@ -57,8 +57,8 @@ const _lowest = new Vec3();
 function lowestEye(eye: Vec3, at: Vec3, out: Vec3): Vec3 {
   const across = Math.hypot(eye.x - at.x, eye.z - at.z) || 1;
   const distance = CAMERA.distance * CAMERA.minZoom;
-  const flat = Math.cos(CAMERA.closePitch) * distance;
-  return out.set(at.x + ((eye.x - at.x) / across) * flat, at.y + Math.sin(CAMERA.closePitch) * distance,
+  const flat = Math.cos(CAMERA.pitch) * distance;
+  return out.set(at.x + ((eye.x - at.x) / across) * flat, at.y + CAMERA.focusHeight + Math.sin(CAMERA.pitch) * distance,
     at.z + ((eye.z - at.z) / across) * flat);
 }
 /** how far before and behind the portal's stones he stands under it, seen from above (m): his body's half width. Wider

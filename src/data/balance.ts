@@ -4,8 +4,8 @@ import type { DamageType } from '../types';
 export const CAMERA = {
   fov: 38,
   distance: 30,        // units from focus point
-  pitch: 1.08,         // radians above the horizon at zoom 1 and beyond
-  closePitch: 0.62,    // pitch when fully zoomed in (more cinematic)
+  pitch: 1.08,         // radians above the horizon at every zoom
+  focusHeight: 0.6,    // metres above the floor
   follow: 7,           // follow stiffness
   minZoom: 0.22,
   runZoom: 0.8,        // start a run about two wheel steps closer than zoom 1
