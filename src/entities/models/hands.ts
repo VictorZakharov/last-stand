@@ -493,11 +493,6 @@ export function handCapsules(h: HandJoints): [JointPoint, JointPoint, number][] 
   return [edge(ix), edge(lt), ...[ix, md, lt, h.thumb].flatMap((d) => [[end(d.j[0]), end(d.j[1]), d.r], [end(d.j[1]), tip(d), d.r]] as [JointPoint, JointPoint, number][])];
 }
 
-/**
- * Pose an open or gesturing hand: `curl` bends every finger into the palm (0 flat, ~1.4 a fist),
- * `spread` fans them, `point` straightens the index and middle fingers (the other two stay curled),
- * `twitch` a tremor. Also lets go of anything held.
- */
 /** how far the open hand's thumb is turned about its own length from the fingers' way (rad): a thumb lies about a
  *  quarter turn round from the fingers, its pad towards the palm and the index finger, its nail up and out from
  *  the hand. Unturned, its nail faced the fingers and it bent away from the palm (from play, of the nail: "should
@@ -517,6 +512,11 @@ export function restThumb(h: HandJoints, share = 1): void {
   tip.rotation.x += (0.09 - tip.rotation.x) * share;
 }
 
+/**
+ * Pose an open or gesturing hand: `curl` bends every finger into the palm (0 flat, ~1.4 a fist),
+ * `spread` fans them, `point` straightens the index and middle fingers (the other two stay curled),
+ * `twitch` a tremor. Also lets go of anything held.
+ */
 export function poseHand(h: HandJoints, curl: number, spread: number, point = 0, t = 0, twitch = 0): void {
   h.holds = null;
   shut(h, false);

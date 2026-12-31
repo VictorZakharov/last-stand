@@ -1702,8 +1702,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       // (the gestures' and the draught's arm brought within its ranges, the hand where they put it)
       if (!fp) { updateJoints(root); fitArm(j, false, undefined, body); }
     }
-    // (at rest its fingers hang open: hooked as round a string, the little one lay curled up in the palm. Its thumb stays
-    // off the palm as it was: let go with them, it lay in the glove's leather)
+    // Let the fingers hang open, then roll the thumb out of its string hook only while the hand is free.
     const hooked = hk * (1 - HAND_HANGS * resting), rests = (k: number): number => k + (1 - k) * 0.11 * resting;
     hook(handR, rests(hooked), pinch, rests(hk));
     restThumb(handR, resting * (1 - onW) * (1 - pinch));
