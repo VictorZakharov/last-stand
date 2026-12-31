@@ -138,7 +138,11 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       if (press?.pointer !== e.pointerId) return;
       const p = press;
       press = null;
-      if (p.mode === 'turn') { releaseHallTurn(); return; }
+      if (p.mode === 'turn') {
+        if (p.lastY !== e.clientY) dragTo(p, e.clientX, e.clientY);
+        releaseHallTurn();
+        return;
+      }
       if (p.mode === 'pan') {
         if (p.lastX !== e.clientX || p.lastY !== e.clientY) dragTo(p, e.clientX, e.clientY);
         if (p.dragging) {
@@ -361,9 +365,13 @@ function spacing(): number {
  *  the scene's motion as a pan), its speed kept for the flick. */
 function dragTo(p: Press, x: number, y: number): void {
   const dx = x - p.x;
-  if (!p.dragging && (p.mode === 'pan' ? Math.hypot(dx, y - p.y) : Math.abs(dx)) < DRAG_START) return;
+  if (!p.dragging && (p.mode === 'row' ? Math.abs(dx) : Math.hypot(dx, y - p.y)) < DRAG_START) return;
   p.dragging = true;
-  if (p.mode === 'turn') return turnHall(dx);
+  if (p.mode === 'turn') {
+    if (y !== p.lastY) panHall(0, y - p.lastY);
+    p.lastY = y;
+    return turnHall(dx);
+  }
   if (p.mode === 'pan') panHall(x - p.lastX, y - p.lastY);
   const now = performance.now(), dt = now - p.lastT;
   if (dt > 0) p.v = 0.3 * p.v + 0.7 * (x - p.lastX) / dt;

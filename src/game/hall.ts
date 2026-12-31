@@ -1227,9 +1227,11 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
     for (const point of [pos, look]) {
       point.x += Math.cos(yaw) * panX;
       point.z -= Math.sin(yaw) * panX;
-      point.y += panY;
     }
   }
+  // Height belongs to the framing, independent of the temporary orbit and available at full width.
+  pos.y += panY;
+  look.y += panY;
   return { pos, look, fov: SHOT.fov, glide: glide ?? (G.time < inspectingTill ? 22 : G.time < rolledTill ? NEAR.glide : undefined) };
 }
 
@@ -1238,13 +1240,12 @@ export const hallZoomed = (): boolean => rolled > 0;
 
 /** A drag in CSS pixels. At the closest distance the boots are almost two view heights below the face. */
 export function panHall(dx: number, dy: number): void {
-  if (!rolled) return;
   const back = SHOT.back * further;
   const depth = back * (NEAR.back / back) ** (rolled / NEAR.steps);
   const scale = 2 * depth * Math.tan(SHOT.fov * Math.PI / 360) / innerHeight;
   const side = Math.min(0.95, innerWidth * scale * 0.35);
-  panX = Maths.clamp(panX - dx * scale, -side, side);
-  panY = Maths.clamp(panY + dy * scale, -1.7, 0.32);
+  if (rolled && dx) panX = Maths.clamp(panX - dx * scale, -side, side);
+  panY = Maths.clamp(panY + dy * scale, rolled ? -1.7 : -0.8, 0.32);
   inspectingTill = G.time + 0.35;
 }
 

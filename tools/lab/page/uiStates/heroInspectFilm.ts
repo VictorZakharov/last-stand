@@ -51,7 +51,7 @@ const STATE: Steps = {
       const x = G.camera.position.x - start.x;
       if (!asked.canary || right) await lab.mouseUp({ x: at.x + dx, y: at.y + dy }, button);
       if (right) {
-        const held = G.camera.position.x;
+        const held = G.camera.position.x, height = G.camera.position.y;
         await film(3);
         const early = Math.abs(G.camera.position.x - held);
         await film(6);
@@ -59,6 +59,8 @@ const STATE: Steps = {
         if (early > 0.15 || middle < 0.25 || middle > 0.96)
           problems.push('abrupt or stalled release ' + early.toFixed(2) + ', ' + middle.toFixed(2));
         await film(13);
+        if ((height - start.y) * Math.sign(dy) < 0.12 || Math.abs(G.camera.position.y - height) > 0.08)
+          problems.push('right drag did not keep the new height');
       } else await film(6);
       if (hallFocus() !== focus || hallSlots()[focus]?.hero !== hero) throw new Error('Drag chose a hero');
       if (right) {
@@ -69,8 +71,8 @@ const STATE: Steps = {
     };
     await drag(135, -220);
     await drag(-135, 220);
-    await drag(360, 0, true);
-    await drag(-360, 0, true);
+    await drag(360, -205, true);
+    await drag(-360, 205, true);
     for (let i = 0; i < 8; i++) await lab.wheel(at, 100);
     await film(16);
   },
