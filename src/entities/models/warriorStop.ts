@@ -50,10 +50,16 @@ function balance(j: Joints, weapon: string, off: string, grip: Node, gripL: Node
   // old brace pulled the pelvis 22 cm back. Keep both arms closer with a second load.
   const lead = shield.visible ? 0.165 : off ? 0.15 : cased ? 0.126 : 0.145 + clamp(moment.z * 0.014, -0.03, 0.02);
   return {
-    carried, lead: lead - 0.044 * carried, sink: 0.085 + 0.048 * carried, dip: 0.135 + 0.055 * carried,
+    // The old change of direction loaded the outside leg and let the arms
+    // swing wide. A release carries the hips forward. In a reversal, keep
+    // them over the support and bring the shoulders round first.
+    carried, lead: pivot ? 0.014 - 0.01 * carried : lead - 0.044 * carried,
+    sink: (pivot ? 0.123 : 0.085) + 0.048 * carried, dip: (pivot ? 0.179 : 0.135) + 0.055 * carried,
     fold: 0.23 + 0.06 * swing - 0.07 * carried, leftSwing: shield.visible ? 0.18 : off ? 0.3 : cased ? 0 : 1,
     free, cased, two, pivot,
-    arms: { case: 0.14 + 0.27 * toLeft, out: 0.14 - 0.12 * toLeft, bent: 0.44 + 0.11 * swing,
+    arms: pivot ? { case: 0.36 + 0.14 * toLeft, out: 0.18 - 0.09 * toLeft, bent: 0.7 + 0.12 * swing,
+      back: 0.22 - 0.44 * carried + reach, on: -0.62 + 0.32 * carried + reach } : {
+      case: 0.14 + 0.27 * toLeft, out: 0.14 - 0.12 * toLeft, bent: 0.44 + 0.11 * swing,
       back: 0.14 - 0.44 * carried + reach, on: -0.22 + reach },
   };
 }

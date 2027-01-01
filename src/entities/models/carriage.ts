@@ -229,7 +229,8 @@ export class Carriage {
   }
 
   private lean(j: Joints, weight: number, cased: boolean, stop?: StopLoad): void {
-    const pitch = this.pitch.at * weight * CARRIAGE.on;
+    const pivot = stop?.pivot ? this.bracedLately : 0;
+    const pitch = this.pitch.at * weight * CARRIAGE.on * (this.pitch.at > 0 ? 1 - 0.32 * pivot : 1);
     const braked = Math.min(1, Math.max(0, -pitch) / MOST_BACK);
     const setsOff = Math.max(0, this.driven.at) * weight * CARRIAGE.on * (1 - CARRIAGE.round * this.bracedLately);
     j.body.position.z += CARRIAGE.leads * setsOff + (stop?.lead ?? -CARRIAGE.sits) * braked;
@@ -264,8 +265,10 @@ export class Carriage {
     j.chest.rotation.x += thrown * 0.25 + folds * 0.4;
     j.neck.rotation.x -= thrown * 0.4 + folds * 0.7;
     const round = this.round * weight * CARRIAGE.on;
-    j.chest.rotation.y += round * LEADS_ROUND.chest;
-    j.neck.rotation.y += round * LEADS_ROUND.neck;
+    // Pass more of the look to the shoulders during the loaded step. He
+    // winds up across the support before the hips follow it out of the turn.
+    j.chest.rotation.y += round * (LEADS_ROUND.chest + 0.14 * pivot);
+    j.neck.rotation.y += round * (LEADS_ROUND.neck - 0.09 * pivot);
     j.head.rotation.y += round * LEADS_ROUND.head;
   }
 }
