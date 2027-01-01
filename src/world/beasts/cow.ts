@@ -214,7 +214,7 @@ function lives(now: Pose, t: number, { lie, feed, walk }: { lie: number; feed: n
   const shakes = Math.sin(t * 27) * shake;
   return {
     neck: -0.05 * tears - 0.2 * mouthful - 0.07 * hark - 0.06 * swallow * chew + 0.02 * crops * Math.sin(t * 0.5), head: 0.07 * reach - 0.12 * tears - 0.12 * mouthful - 0.06 * hark - 0.09 * swallow * chew + 0.014 * grinds * Math.sin(round),
-    yaw: crops * (0.22 * drifts(t, 5.5, 1.8, 3) + side * (0.13 * tears - 0.1 * reach)), roll: crops * side * (0.12 * tears - 0.06 * reach), jaw: 0.12 * reach + grinds * 0.032 * (1 + Math.cos(round)), grind: grinds * 0.085 * Math.sin(round) + side * 0.06 * tears,
+    yaw: crops * (0.22 * drifts(t, 5.5, 1.8, 3) + side * (0.13 * tears - 0.1 * reach)), roll: crops * side * (0.12 * tears - 0.06 * reach), jaw: 0.12 * reach + grinds * 0.045 * (1 + Math.cos(round)), grind: grinds * 0.15 * Math.sin(round) + side * 0.06 * tears,
     shiver: shakes * 0.2,
     earL: [-0.14 - 0.1 * walk + left * 0.8 + 0.26 * hark + 0.4 * shakes, 0.5 * hark + turns + left * 0.25, left * 0.3],
     earR: [-0.14 - 0.1 * walk + right * 0.8 + 0.26 * hark - 0.4 * shakes, 0.5 * hark - turns * 0.7 + right * 0.25, right * 0.3],
@@ -229,7 +229,7 @@ export const COW: Kind = {
     stand: STAND, sit: STAND, stretch: { ...STAND, y: 1.1, pelvis: 0.1, loin: 0.13, ribs: 0.06, neck: -0.12, head: -0.25, front: 0.52, wrist: 0.1, hind: -0.84, lids: 0.6 },
     walk: { ...STAND, y: 1.08, neck: 0.36, head: 0.2 },
     lie: { y: 0.5, z: -0.55, pelvis: -0.05, loin: -0.05, ribs: 0, neck: 0.12, head: 0.1, front: 0.56, wrist: -1.42, hind: -0.16, hock: 1.34, spread: 0.07, lids: 0.42, yaw: [0.1, 0.2, 0.3, 0.6, 0.95, 1.3, 1.55, 1.7], rise: [-1.05, -1.42, -1.45, -1.3, -0.6, -0.15, 0, 0] },
-    feed: { ...STAND, y: 1.08, z: -0.57, pelvis: 0.07, loin: 0.13, ribs: 0.2, neck: 1.72, head: 1.02, front: 0.47, wrist: 0.12, hind: -0.7, lids: 0.34 },
+    feed: { ...STAND, y: 1.06, z: -0.57, pelvis: 0.11, loin: 0.19, ribs: 0.32, neck: 1.92, head: 0.98, front: 0.47, wrist: 0.12, hind: -0.7, lids: 0.34 },
   },
   waves: { tip: 0.2, root: 0.1, lags: 1.3, laid: 0.3 }, lives,
 };

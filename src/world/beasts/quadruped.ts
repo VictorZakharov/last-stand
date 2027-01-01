@@ -173,7 +173,7 @@ export class Quadruped {
     const blink = Math.max(0, 1 - Math.abs(((t * 0.21) % 1) - 0.5) * 34), shut = Math.min(1, Math.max(h.lids, blink, leans * 0.7, wash * 0.65, feed * 0.3));
     this.bone('lids').rotation.x = shut * this.kind.lids;
     const agape = Math.max(0.84 * (now.fetch ?? 0), this.kind.jaw?.(now, t, { sit, lie, feed, trot: trot * walk }) ?? 0);
-    if (this.has('jaw')) this.bone('jaw').rotation.x = agape;
+    if (this.has('jaw')) this.bone('jaw').rotation.set(agape, 0, 0);
     // (its tongue drawn in as its mouth shuts)
     if (this.has('tongue')) this.bone('tongue').scale.set(1, 1, (0.45 + 0.55 * ramp(0.05, 0.28, agape)) * (1 - 0.88 * (now.fetch ?? 0)));
     const flick = Math.max(0, Math.sin(t * 0.83 + 1)) ** 40;

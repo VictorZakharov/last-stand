@@ -79,7 +79,7 @@ export const eyeAfar = (side: number, { x, y, z, r }: EyeAt, iris: number): Piec
 
 /** `geometry`'s mouth parted along its lips, from `front` back to their `corner` ([y, z]): what's over them stays with the
  *  skull and what's under goes with the jaw, softly from `edge` (m) about them and wider up the cheek. By the nearest
- *  alone, a cow chewing threw her whole nose from side to side. */
+ *  alone, a cow's nose went some of the way with her jaw as she chewed. */
 export function lipped(geometry: Geometry, rig: Rig, front: readonly [number, number], corner: readonly [number, number], edge: number): Geometry {
   const { position, skinIndex, skinWeight } = geometry.attributes, skull = rig.bone.get('head')!, jaw = rig.bone.get('jaw')!;
   for (let i = 0; i < position.count; i++) {
