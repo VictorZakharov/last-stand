@@ -15,7 +15,7 @@ const RAD = Math.PI / 180;
 // Angles in degrees, distances in metres at rig scale, joint delays in radians of the stride.
 const DRIVE = tunable('swordRun', {
   on: 1, lean: 5, load: 4, unwind: 4, elbowLag: 0.65, handLag: 1.1,
-  lift: 0.16, reach: 0.24, across: 0.07, lead: 8, look: 12, bank: 7, balance: 0.14,
+  lift: 0.16, reach: 0.24, across: 0.07, lead: 8, look: 12, bank: 1.5, balance: 0.14,
   trail: 6,
 });
 

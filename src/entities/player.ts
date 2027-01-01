@@ -448,6 +448,9 @@ export class Player {
    * and keep a held direction across both that turn and the glide back to
    * the saved overhead view. A new direction uses the new camera as usual. */
   changeView(eyes: boolean): void {
+    // viewArms changes the render layers after animation. Pose the world
+    // body on the first frame out, before the camera can reveal it.
+    if (this.eyes && !eyes) this.model.firstPerson?.(false);
     if (eyes && !this.casting && !this.channel && !this.seized && !this.sitting.placed) {
       const delta = this.facing - Math.PI - cameraYaw();
       turnBy(Math.atan2(Math.sin(delta), Math.cos(delta)));

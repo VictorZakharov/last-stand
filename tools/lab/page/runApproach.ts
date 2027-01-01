@@ -38,11 +38,13 @@ export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
     const start = hero.pos.clone(), { forward, left } = waysOf(yaw);
     const boots = [j.ankleL, j.ankleR], planted = boots.map(b => b.getWorldPosition(new Vec3()));
     const neck = j.neck.getWorldPosition(new Vec3());
-    let turn = 0, slide = 0, shift = 0, across = 0;
+    const grip = j.handR.getWorldPosition(new Vec3());
+    let turn = 0, slide = 0, shift = 0, across = 0, gripShift = 0;
     const views = new Set<string>();
     if (blocked && (!j.root.userData.brakingForObstacle || hero.vel.length() > 0.05)) problems.push('missed fountain');
     for (let t = -12; t < 132; t++) {
-      const input = { keys: t >= 0 && t % 44 === 0 ? [...keys, 'v'] : keys };
+      const input = { keys: t >= 0 && t % 44 === 0 ? [...keys, 'v'] : keys,
+        aim: hero.pos.clone().addScaledVector(forward, 8), m0: false };
       await lab.step(1, () => input);
       const delta = hero.facing - yaw;
       turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) * degrees);
@@ -53,6 +55,10 @@ export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
       if (!running && viewMode() !== 'first' && !hero.eyes) {
         boots.forEach((b, i) => { slide = Math.max(slide, b.getWorldPosition(new Vec3()).distanceTo(planted[i])); });
         shift = Math.max(shift, j.neck.getWorldPosition(new Vec3()).distanceTo(neck));
+        gripShift = Math.max(gripShift, j.handR.getWorldPosition(new Vec3()).distanceTo(grip));
+        if (take.trace && (t < 0 || t % 5 === 0 || t === 44)) {
+          lines.push(`${name} ${t} boot ${fmt(slide * 100)}, grip ${fmt(gripShift * 100)}, neck ${fmt(shift * 100)}`);
+        }
       }
       if (!take.measure && t % 2 === 0) {
         controls.read(t + 12, input, lab, false);
@@ -61,9 +67,11 @@ export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
     }
     const along = hero.pos.clone().sub(start).dot(forward);
     lines.push(`${name}: ${[...views]} turn ${fmt(turn)} deg, travel ${fmt(along)} m, lateral ${fmt(across * 100)} cm, `
-      + `standing boot ${fmt(slide * 100)} cm and neck ${fmt(shift * 100)} cm`);
+      + `standing boot ${fmt(slide * 100)} cm, grip ${fmt(gripShift * 100)} cm and neck ${fmt(shift * 100)} cm`);
     if (views.size !== 3 || viewMode() !== 'third' || turn > 1 || across > 0.02 ||
-      (running ? along < 12 : Math.abs(along) > 0.02 || slide > 0.015 || shift > 0.05)) problems.push(name + ': changed with view');
+      (running ? along < 12 : Math.abs(along) > 0.02 || slide > 0.015 || shift > 0.05 || gripShift > 0.09)) {
+      problems.push(name + ': changed with view');
+    }
   }
   return { text: lines.join('\n'), moments, problems };
 }

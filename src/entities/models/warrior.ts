@@ -3979,7 +3979,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     const looseR = 0, looseL = shield.visible || offHeld || bare || freeR ? 0 : 1;
     const swung = walkCycle(j, st.phase, move, { stride: 0.55, knee: 1.0, arm: armR, armL, bob: 0.08, dir, run: true, pump, pumpL, looseR, looseL, counter: two ? 1 : lone && freeR ? 2.4 : 1.7, drive: two || fp ? 0 : 1, setsOff: fp ? 0 : carriage.setsOff, steadies: dt, form: RUN_FORM, ownArms: true });
     const runK = fp ? 0 : runShareOf(move);
-    if (!fp && !st.sit && !readied && st.dead < 0) carriage.carry(j, dt, 1, lone && freeR, j.root.userData.headed ?? null, stopLoad);
+    // Keep reading the real distance even when only his arms are drawn.
+    // Otherwise the first frame back sees an entire view's travel at once.
+    if (!st.sit && !readied && st.dead < 0) carriage.carry(j, dt, fp ? 0 : 1, lone && freeR, j.root.userData.headed ?? null, stopLoad);
     // (the wrists against each forearm's swing, the shoulder's and the elbow's together)
     const wrist = WRIST * (1 - (1 - RUN_WRIST) * runK), levelR = held && !two ? RUN_LEVEL * runK : 0, levelL = offHeld ? RUN_LEVEL * runK : 0;
     if (!fp) {
@@ -4292,11 +4294,14 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     else spinOutT = Math.max(0, spinOutT - dt);
     if (a && a.name !== 'buff' && a.name !== 'cast' && a.name !== 'stagger' && a.name !== 'drink') fightT = t;
     // (a two-hander onto the shoulder out of a fight; off it at once for a move, which the move's fade brings down)
-    const shoulderIt = two && !fp && (!a || a.name === 'drink') && t - fightT > SHOULDER_AFTER;
+    // A change of camera doesn't take the axe off his shoulder. Track the
+    // carry while the first-person hands use their own grip, including any
+    // real attack that would have lowered it.
+    const shoulderIt = two && (!a || a.name === 'drink') && t - fightT > SHOULDER_AFTER;
     if (!shoulderIt && shouldered > 0.5) takingHold = TAKE_HOLD;
     else takingHold = Math.max(0, takingHold - dt);
     shoulderT = shoulderIt ? Math.min(1, shoulderT + dt / SHOULDER_LIFT) : 0;
-    shouldered = smooth(shoulderT);
+    shouldered = fp ? 0 : smooth(shoulderT);
     lastName = raw?.name ?? ''; lastK = raw?.t ?? 1; lastCharged = charged;
     // (bare, the arms keep his own shoulders through the eyes, as the ranger's do: a fighter's guard at his cheeks is
     // seen where it is, and a punch goes out from him to its arm's length. From shoulders under the eyes, at a lens of
