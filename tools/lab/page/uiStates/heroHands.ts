@@ -75,7 +75,9 @@ export async function showHands(lab: Lab, budget: boolean) {
       const shown = player.model.hands![side];
       if (shown !== hand && id === 'warrior') {
         hero.due = G.time;
-        await lab.step(38);
+        // A cold hall defers the showcase while skill pipelines compile.
+        for (let tick = 0; tick < 180 && !hero.cast; tick++) await lab.step(1);
+        await lab.step(37);
       }
       if (shown !== hand && !shown.holds) problems.push(id + ' did not take the grip');
       const at = shown.vis.localToWorld(new Vec3(0, -0.09, shown.holds?.z ?? 0));
