@@ -109,8 +109,8 @@ const beginRain = guard(() => {
       // Only walls screen out the high frequencies and most of the distant wash.
       const air = (1 - inside) * (1 - 0.21 * cover);
       const light = Math.min(1, Math.max(0, (0.6 - strength) / 0.3));
-      outside.frequency.setTargetAtTime(1030 + (4370 + strength * 3200) * air * air, now, 0.72);
-      v.out.gain.setTargetAtTime(0.49 + 0.51 * air, now, 0.56);
+      outside.frequency.setTargetAtTime(1030 + (4370 + strength * 3200) * air * air, now, 0.95);
+      v.out.gain.setTargetAtTime(0.49 + 0.51 * air, now, 0.74);
       // Shorter release keeps the roof from getting louder as the outdoor mix fades up.
       roof.gain.setTargetAtTime(cover * (0.5 + inside * 0.5) * strength ** 0.85, now, cover > 0.5 ? 0.47 : 0.24);
       wash.gain.setTargetAtTime(strength ** 1.35 * (1 - 0.28 * light), now, 0.32);

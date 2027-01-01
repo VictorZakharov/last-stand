@@ -4,20 +4,25 @@ import { playInto } from '../../../src/core/audio';
 import { footstep, type BootSound } from '../../../src/core/sounds/footsteps';
 import { rainSound } from '../../../src/core/sounds/rain';
 import { HALL, TERRACE } from '../../../src/data/village';
+import { particles } from '../../../src/fx/particles';
 import { G } from '../../../src/state';
 import type { RainWalk } from '../../../src/world/rainWalk';
 import { frameDrawn } from './clipFrame';
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { base64Of } from './sound';
-import { decibels, loudestOf, mono, peakOf, wavBytes } from './soundMeasure';
+import { decibels, loudestOf, mono, peakOf, rms, wavBytes } from './soundMeasure';
 import { standAt } from './villageShots';
 
 const FPS = 30, RATE = 48000;
 interface Frame { cover: number; inside: number; step?: BootSound }
 
-async function listen(frames: Frame[], lines: string[], problems: string[]) {
-  const clock = new OfflineAudioContext(2, frames.length * RATE / FPS, RATE);
+async function listen(frames: Frame[], porch: number, lines: string[], problems: string[]) {
+  // Let the indoor sound settle before the clip. After it, repeat each surface alone
+  // so the rain can't hide a silent footstep or a missing tail of falling droplets.
+  const start = 3, end = start + frames.length / FPS;
+  const test = Math.ceil(end) + 2;
+  const clock = new OfflineAudioContext(2, (test + 6) * RATE, RATE);
   const restore = playInto(clock);
   try {
     const hear = rainSound();
@@ -26,15 +31,30 @@ async function listen(frames: Frame[], lines: string[], problems: string[]) {
       if (step) footstep(step);
     };
     play(frames[0]);
-    for (let i = 1; i < frames.length; i++) {
-      void clock.suspend(i / FPS).then(() => {
-        play(frames[i]);
-        return clock.resume();
-      });
-    }
+    const at = (time: number, fn: () => void) => {
+      void clock.suspend(time).then(() => { fn(); return clock.resume(); });
+    };
+    frames.forEach((frame, i) => at(start + i / FPS, () => play(frame)));
+    at(end, () => hear(0));
+    for (let i = 0; i < 15; i++) at(test + i * 0.4, () => {
+      footstep({ side: i % 2 ? 1 : -1, force: 1, wet: i >= 5 ? 1 : 0, pool: i >= 10 ? 1 : 0 });
+    });
     const audio = await clock.startRendering();
-    const channels = [audio.getChannelData(0), audio.getChannelData(1)];
+    const full = [audio.getChannelData(0), audio.getChannelData(1)];
+    const channels = full.map(c => c.subarray(start * RATE, Math.round(end * RATE)));
     const mixed = mono(channels);
+    const room = (until: number) => decibels(rms(mixed, (until - 12) * RATE / FPS, until * RATE / FPS));
+    const indoors = room(28), roof = room(porch), outside = room(frames.length);
+    lines.push('Hall, portico, square (dB) ' + [indoors, roof, outside].map(x => x.toFixed(1)).join(', '));
+    if (!(indoors > -58 && roof > indoors + 3 && Math.abs(roof - outside) < 5)) {
+      problems.push('The portico should sound closer to the square than to the hall');
+    }
+    const isolated = mono(full.map(c => c.subarray(test * RATE)));
+    const boots = [0, 2, 4].map(t => decibels(rms(isolated, t * RATE, (t + 2) * RATE)));
+    lines.push('Dry, damp and splashing boots alone (dB) ' + boots.map(x => x.toFixed(1)).join(', '));
+    if (!(boots[0] > -58 && boots[1] > boots[0] + 1 && boots[2] > boots[1] + 1)) {
+      problems.push('Missing boot or water layer');
+    }
     const { peak: amplitude, broken } = peakOf(channels);
     const peak = decibels(amplitude);
     const level = loudestOf(mixed, RATE, 0.25);
@@ -66,6 +86,12 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
       if (still) problems.push('A planted foot repeated while standing');
       if (step.pool > 0.25) {
         splashes++;
+        const beads = particles.smoke.born();
+        let near = 0;
+        for (let i = 0; i < beads.length; i += 3) {
+          if (Math.hypot(beads[i] - hero.pos.x, beads[i + 2] - hero.pos.z) < 1.6) near++;
+        }
+        if (near < 5) problems.push('Splash heard without spray near the foot');
         if (splashShot < 0 && close) splashShot = frames.length + 4;
       } else if (step.wet) wet++;
       else dry++;
@@ -76,7 +102,7 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
     frames.push({ cover, inside, step });
     if (close) {
       const { x, z } = hero.pos;
-      G.camera.position.set(x + 1.07, 0.86, z - 1.64);
+      G.camera.position.set(x - 1.86, 0.7, z - 0.56);
       G.camera.lookAt(new Vec3(x, 0.43, z + 0.28));
       G.camera.updateMatrixWorld(true);
     }
@@ -106,6 +132,7 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
     if (mix.inside < 0.95) problems.push('No enclosure inside the hall');
     await walk(TERRACE.x, HALL.beamZ);
     await pause(48);
+    const porch = frames.length;
     if (mix.inside > 0.01 || mix.cover < 0.38) problems.push('Portico missing or mistaken for a closed room');
     await walk(TERRACE.x, -5.7);
     await pause(16);
@@ -116,7 +143,7 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
     lines.push('Dry ' + dry + ', damp ' + wet + ', splashes ' + splashes + ', biggest change ' + maxJump.toFixed(3));
     if (!dry || !wet || !splashes) problems.push('Expected dry, damp and splashing footfalls');
     if (maxJump > 0.2) problems.push('Abrupt change of shelter');
-    const audio = await listen(frames, lines, problems);
+    const audio = await listen(frames, porch, lines, problems);
     return { moments, problems, audio, text: lines.join('\n') };
   } finally {
     hero.walkTo = null;

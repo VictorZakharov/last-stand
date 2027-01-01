@@ -9,7 +9,7 @@ export const footstep = guard(({ side, force, wet, pool }: BootSound) => {
   const k = 0.86 + 0.28 * Math.random();
   const heel = v.sweep('bandpass', 335 * k, 117 * k, 0.08, 0.88);
   v.loop(heel);
-  heel.connect(v.hit(0.19 - wet * 0.025, 0.16, lane, 0.006));
+  heel.connect(v.hit(0.19 + wet * 0.058, 0.16, lane, 0.006));
   // The sole rolls onto the ground just after the heel. Water damps its grit.
   const scuff = v.sweep('bandpass', 1760 * k, 660 * k, 0.09, 0.78);
   v.loop(scuff);
@@ -19,16 +19,18 @@ export const footstep = guard(({ side, force, wet, pool }: BootSound) => {
     // broader splash, then several small, irregular impacts as the drops land.
     const spray = v.sweep('bandpass', 3800 * k, 1050 * k, 0.12, 0.74);
     v.loop(spray);
-    spray.connect(blowAt(v, 0.009, 0.046 * wet + 0.052 * pool, 0.09 + pool * 0.14, lane, 0.008));
+    spray.connect(blowAt(v, 0.009, 0.089 * wet + 0.045 * pool, 0.13 + pool * 0.12, lane, 0.009));
+    const sole = v.sweep('bandpass', 620 * k, 1540 * k, 0.105, 1.45);
+    v.loop(sole);
+    sole.connect(blowAt(v, 0.023, 0.086 * wet + 0.16 * pool, 0.118 + 0.092 * pool, lane, 0.014));
     if (pool > 0) {
-      const water = v.sweep('bandpass', 570 * k, 1380 * k, 0.105, 1.25);
-      v.loop(water);
-      water.connect(blowAt(v, 0.018, 0.16 * pool, 0.18, lane, 0.012));
+      const drops = v.sweep('bandpass', 1770 * k, 680 * k, 0.26, 3.6);
+      v.loop(drops);
       for (let i = 0; i < 5; i++) {
         const at = 0.05 + (i + Math.random()) * 0.039;
-        const gain = pool * (0.056 - i * 0.007);
-        water.connect(blowAt(v, at, gain, 0.038 * k, lane, 0.002));
-        spray.connect(blowAt(v, at, gain * 0.63, 0.024, lane, 0.002));
+        const gain = pool * (0.146 - i * 0.017);
+        drops.connect(blowAt(v, at, gain, 0.046 * k, lane, 0.003));
+        spray.connect(blowAt(v, at, gain * 0.55, 0.035, lane, 0.002));
       }
     }
   }

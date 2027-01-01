@@ -29,14 +29,15 @@ function overhead(surface: RainSurfaces, x: number, z: number) {
 
 function splash(x: number, y: number, z: number, power: number) {
   // Non-additive beads falling back to the stone, even under a bright lamp.
-  for (let i = 0; i < 5 + 11 * power; i++) {
-    const angle = Math.random() * Math.PI * 2, dx = Math.sin(angle), dz = Math.cos(angle);
-    const across = (0.47 + Math.random() * 0.86) * power;
-    const vy = (0.84 + 1.08 * Math.random()) * Math.sqrt(power);
+  const count = 5 + Math.round(18 * power);
+  for (let i = 0; i < count; i++) {
+    const angle = (i + Math.random()) * Math.PI * 2 / count, dx = Math.sin(angle), dz = Math.cos(angle);
+    const across = (0.84 + Math.random() * 1.12) * power;
+    const vy = (0.95 + 1.23 * Math.random()) * Math.sqrt(power);
     particles.smoke.spawn({
       x: x + dx * 0.086, y: y + 0.027, z: z + dz * 0.086,
       vx: dx * across, vy, vz: dz * across, ground: y, gravity: 9.8, life: 2 * vy / 9.8,
-      size: 0.038 + Math.random() * 0.038, sizeEnd: 0.016, color: DROP, colorEnd: SHADE, alpha: 0.64,
+      size: 0.054 + Math.random() * 0.043, sizeEnd: 0.02, color: DROP, colorEnd: SHADE, alpha: 0.81,
     });
   }
 }

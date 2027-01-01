@@ -34,7 +34,9 @@ export default {
     const dir = session.outFor('daylight');
     const report = options.film ? filmWritten(results, dir, 30) : textWithPictureFiles(results, dir);
     for (const [side, result] of results) {
-      if (result?.audio) writeFileSync(join(dir, side.filePrefix + 'rainwalk.wav'), Buffer.from(result.audio, 'base64'));
+      if (result?.audio) {
+        writeFileSync(join(dir, side.filePrefix + 'rainwalk.wav'), Buffer.from(result.audio, 'base64'));
+      }
     }
     return report;
   },
