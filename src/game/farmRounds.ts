@@ -355,8 +355,11 @@ export function updateFarm(dt: number): void {
     if (called) pause.set(id, (pause.get(id) ?? 0) + dt);
     const delay = isCoop() ? 0 : pause.get(id) ?? 0;
     if (!called) pause.set(id, Math.max(0, delay - dt * 0.2));
+    // A clear view past the reeds may be off to the side of the hero.
+    // Turn toward the conversation lens once the worker sets down the pail.
+    const listener = G.talkEye ?? G.player.pos;
     const visit = atHome ? homeVisit : G.mode !== 'menu' || (room && !inside) || G.arena.hallShown ? asleep
-      : called ? { place: 'outside', at: o.at, face: heading(o.at, [G.player.pos.x, G.player.pos.z]), chore: 'talk', reach: 0 } as Visit
+      : called ? { place: 'outside', at: o.at, face: heading(o.at, [listener.x, listener.z]), chore: 'talk', reach: 0 } as Visit
       : whereabouts(id, hour - (inside ? 0 : delay) / 3600, seconds - (inside ? 0 : delay), inside);
     const parent = atHome ? G.arena.rooms[FARM_HOME]?.group : inside ? G.arena.rooms?.tavern?.group : roamers.node;
     const here = parent && visit.place === (atHome ? FARM_HOME : inside ? 'tavern' : 'outside');

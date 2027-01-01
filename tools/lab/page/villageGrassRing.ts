@@ -337,8 +337,14 @@ export async function grassStillFromAbove(lab: Lab, canary: boolean): Promise<Li
 /** The same near-bank and ladder patches through a step, including the 9 m detail boundary. */
 export async function grassAtCrossings(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const kept = viewMode(), lines: string[] = [], problems: string[] = [];
-  const { TOWERS } = await import('../../../src/data/watchtowers');
-  const { RIVER } = await import('../../../src/world/villageLand');
+  // The perf lab imports this module on main too, before there is a river.
+  type Watch = typeof import('../../../src/data/watchtowers');
+  type Land = typeof import('../../../src/world/villageLand');
+  const towers = Object.values(import.meta.glob<Watch>('../../../src/data/watchtowers.ts'))[0];
+  const land = Object.values(import.meta.glob<Land>('../../../src/world/villageLand.ts'))[0];
+  if (!towers || !land) throw Error('grassAtCrossings needs the village river and towers');
+  const { TOWERS } = await towers();
+  const { RIVER } = await land();
   const patches = [...TOWERS, ...[4, 7, 10].map(i => ({
     id: 'bank ' + i, x: RIVER.points[i][0] + 2.5, z: RIVER.points[i][1],
   }))];

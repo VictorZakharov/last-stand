@@ -661,6 +661,11 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         try {
           await lab.step(55);
           const at = face(), up = at.y - low;
+          const toEye = G.camera.position.clone().sub(at);
+          const forward = new Vec3(0, 0, 1).transformDirection(body.joints.head.matrixWorld);
+          const facing = forward.setY(0).normalize().dot(toEye.setY(0).normalize());
+          lines.push(id + ' looking toward the camera ' + facing.toFixed(2));
+          if (facing < 0.65) problems.push(id + ' in profile after rising from the river');
           const ndc = at.project(G.camera);
           lines.push(id + ' rose ' + up.toFixed(2) + ' m, face at ' + [ndc.x, ndc.y].map(n => n.toFixed(2)));
           if (!talkOpen() || up < 0.12 || Math.abs(ndc.x) > 0.8 || ndc.y < -0.5 || ndc.y > 0.74) {
