@@ -50,6 +50,8 @@ test('a Warrior film and its separate join accept the same simulation rate', () 
   const film = ['--walker', 'warrior', '--film'];
   assert.equal(readArguments(film).fps, undefined);
   assert.equal(readArguments([...film, '--fps', '60']).fps, 60);
+  assert.equal(readArguments(['great-chain.json', '--film', '--fps', '60']).fps, 60);
+  assert.throws(() => readArguments(['great-chain.json', '--fps', '60']), /--fps/);
   assert.equal(readArguments(['--join', 'stop', '--fps', '60']).fps, 60);
   assert.throws(() => readArguments([...film, '--fps', '120']), /--fps/);
   assert.throws(() => readArguments(['--walker', 'smith', '--film', '--fps', '60']), /--fps/);

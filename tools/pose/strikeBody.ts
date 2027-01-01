@@ -15,22 +15,29 @@ type BodyKey = [number, number, number, number, number, number, number, number];
 type Cut = typeof cuts[number];
 /** Beat, share, hand relative to chest (cm), direction of the haft. */
 type GripKey = [number, number, number, number, number, number, number, number];
+/** Beat and the directions of the palm (hero space) and elbow (chest space). */
+type ArmKey = [number, number, number, number, number, number, number];
 /** Seconds, ankle left and forward in world space, lift (m), foot yaw and toe-down pitch (degrees). */
 type StepKey = [number, number, number, number, number, number];
 /** A studio take can replace any of the three cuts and pose the steps that join them. */
 export type StrikeBody = Partial<Record<Cut, BodyKey[]>> & {
   recover?: number;
-  /** Wind and follow-through in seconds for each cut. */
-  timing?: [number, number][];
+  /** Seconds since the first tap and continuous beat, including the check in each target and recovery. */
+  pace?: [number, number][];
   /** Seconds from the start of the film, left and forward (m). */
   travel?: [number, number, number][];
   boots?: Record<'L' | 'R', StepKey[]>;
-  weapon?: Partial<Record<Cut, GripKey[]>>;
+  weapon?: GripKey[];
+  arm?: ArmKey[];
 };
 
 let active: StrikeBody | undefined;
-/** The grip keys for this cut, only while the studio plays the take. */
-export const activeWeapon = (index: number) => active?.weapon?.[cuts[index]];
+/** One track across both changes of hand direction, so the tangents survive the joins. */
+export function activeWeapon(index: number, beat: number) {
+  if (!active?.weapon || index >= cuts.length) return;
+  const at = index * 2 + beat;
+  return { grip: read(active.weapon, at), arm: active.arm && read(active.arm, at) };
+}
 
 /** Pose a travelling attack on the studio floor. A boot stays at the same spot as the pelvis passes over it. */
 export function stepInto(j: Joints, t: number, keys?: StrikeBody): void {

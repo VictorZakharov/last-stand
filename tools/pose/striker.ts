@@ -21,7 +21,7 @@ import type { Motion } from './motion.ts';
 import { arcFault, arcOf } from './arc.ts';
 import { powerFaults, powerLine, powerOf, type CutStep } from './power.ts';
 import { ShieldPassed, ShieldSeen } from './shieldFaults.ts';
-import { facingFault, ForearmTurn, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault,
+import { facingFault, ForearmTurn, HeadFlow, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault,
   type Point3 } from './strikeFaults.ts';
 
 const STEP = 1 / 60;
@@ -81,6 +81,7 @@ export class Striker {
   private chest?: Quat;
   private readonly trunk = new TrunkTurn();
   private readonly flow = new TrunkFlow();
+  private readonly headFlow = new HeadFlow();
   /** how far on the strike let go is (1 its blow), 0 before */
   private beat = 0;
   overhead = false;
@@ -108,7 +109,7 @@ export class Striker {
     this.style = styleOf(motion);
     if (motion.taps) {
       this.chain = new Chainer(gearOf(motion), this.style, motion.taps[1], !motion.misses, motion.drawn,
-        recoveryOf(motion.strikeBody), motion.strikeBody?.timing);
+        recoveryOf(motion.strikeBody), motion.strikeBody?.pace);
     }
     for (let t = 0; t < SETTLES; t += STEP) this.animate(null);
     this.grips = { right: this.model.tip?.parent, left: this.model.offTip?.parent };
@@ -257,6 +258,7 @@ export class Striker {
     const { hips, chest } = this.model.joints!;
     const middle = chest.getWorldPosition(new Vec3());
     const world = this.grips.right!.localToWorld(new Vec3(0, this.reach, 0));
+    if (this.motion.strikeBody?.weapon) this.find(t, this.headFlow.step([world.x, world.y, world.z], this.beat));
     const head = world.clone().sub(middle);
     const facing = new Vec3(0, 0, 1).applyQuaternion(hips.getWorldQuaternion(new Quat()));
     const turned = Math.atan2(facing.x, facing.z) / RAD;

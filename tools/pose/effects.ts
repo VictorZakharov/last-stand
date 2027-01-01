@@ -145,7 +145,7 @@ export class StrikeEffects {
       model.root.position.z = foe.at.z;
     }
     model.animate({ t: this.clock, dt, move: 0, phase: 0, action: null, hit: 0, dead: -1,
-      recoil, twist, back, crush, load, trail, catchStep, felled: down ? age - 0.08 : -1, felledWay: 1 });
+      recoil, twist, back, crush, load, trail, catchStep, felled: down ? Math.min(age, 0.9) : -1, felledWay: 1 });
     model.finishPose?.();
     model.root.updateMatrixWorld(true);
   }

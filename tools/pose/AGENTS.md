@@ -109,9 +109,12 @@ was waiting for commands. What went wrong, so it isn't done again:
   with `--tries "strikeBody.share=0|strikeBody.share=1;greataxeLow.at=32,-27,25"`. The second setting puts the grip
   further out on the first follow-through so the axe slows on the way into the return.
 - `strikeWeapon.ts` poses the leading fist and haft in the studio before the Warrior solves both arms. Try
-  `node tools/pose/pose.mjs tools/pose/motions/greataxe-thunder.json --views back,right,front,left --fx --film`.
-  `timing` sets the wind and follow-through per blow. `travel` and `boots` use seconds from the start of the film,
-  with boot spots in world space. The sparring partner takes a step on contact and falls on the chop. This rough
+  `node tools/pose/pose.mjs tools/pose/motions/greataxe-thunder.json --views back,right,front,left --fx --film --fps 60`.
+  `pace` maps seconds since the first tap to one continuous beat for the chain. Odd beats meet the target, even
+  beats join cuts. Include resistance and the final lift in the curve. Key the `weapon` and `arm` tracks across
+  those joins. Per-cut keys eased to a stop twice and the old palm roll kicked the head up at the Warrior's hip.
+  `HeadFlow` checks the drawn head across those joins at 60 Hz. `travel` and `boots` use seconds from the start of
+  the film, with boot spots in world space. The sparring partner steps back on contact and falls on the chop. This rough
   shows the blade alone, since the trail drawn on a travelling strike came away from the axe.
 - `strikeFaults.ts` is what the strikes' `LOOK` lines are told from, each fault planted in its test.
 - `sleeve flashes across his eyes` is told for a single frame (`readSleeve`, `striker.ts`): a mean over the strike hid it.
