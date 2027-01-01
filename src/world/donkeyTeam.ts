@@ -47,6 +47,18 @@ export class DonkeyTeam {
   x = 0;
   z = 0;
   yaw = 0;
+  /** The castle journey is sampled from the shared delivery clock, including late arrivals. */
+  follow(at: Stood, speed: number, travel: number, turn: number): void {
+    this.x = at.x;
+    this.z = at.z;
+    this.yaw = at.yaw;
+    this.speed = speed;
+    this.roll(travel - this.rolled, turn);
+    this.mood.led = 1;
+    this.mood.graze = 0;
+    this.mood.look = null;
+  }
+
   /** how fast it goes (m/s, back under 0) */
   speed = 0;
   /** somebody stands in its way: it stops for them */

@@ -1,16 +1,11 @@
-// Odo's share of a load of swords (world/swordPickup.ts): out of his shop and its door shut behind him, over the village
-// to the forge, a pat for the donkey, a word with the smith, the crate carried to the cart between them and pushed onto
-// it by him, the donkey led to his shop with the smith beside, the crate carried in, goodbye, and the swords hung in his
-// rack (odoRacks.ts). In the village's frame.
+// Odo walks to the smith, carries the order home with him and hangs each sword in the shop.
 import type { Node } from '../engine/api/index.ts';
 import { Vec3 } from '../engine/api/index.ts';
 import { CARRIED_IN, GOODBYE, MEETS, ODO_COMES, ODO_NEARS, type Place } from '../data/swordPickup';
 import { smooth } from '../util';
-import { tailboard } from './cartTailboard';
 import { takesEnd, takesRope } from './crateCarry';
-import { CART, CRATE } from './donkeyCart';
+import { CRATE } from './donkeyCart';
 import type { Doer, Work } from './errands';
-import { leadsDonkey } from './leadsDonkey';
 import { type Racks, racksThem } from './odoRacks';
 import { opensDoor, shutsDoor } from './shopDoorway';
 import { byShop, inShop } from './shopWay';
@@ -110,37 +105,17 @@ export class OdoErrand extends Villager {
     yield* this.walk({ ...byShop(0, 2.6), yaw: byShop(0, 0).yaw + 0.4 });
     const last = ODO_COMES[ODO_COMES.length - 1];
     yield* this.walk({ x: last[0], z: last[1], yaw: -2.2 }, ...ODO_COMES.slice(1, -1));
-    // the donkey first: his hand down its neck
-    yield* this.pats();
     pickup.say('odo is here');
     yield* this.walk(MEETS.odo, ...ODO_NEARS);
     yield* talks(man, 'odo', pickup);
 
-    // the cart opened, the crate over to it between them, and pushed on by him alone
     const { box } = pickup;
-    yield* tailboard(man, pickup, true);
     const end = box.point(0, 0, CRATE.long / 2 + 0.55), aside = box.point(-0.8, 0, 0.35);
     yield* this.walk(box.beside(-1, 0.06), [end.x - 0.15, end.z], [aside.x, aside.z]);
-    yield* takesRope(man, 'odo', pickup, box, 'on', -1);
-    yield* pickup.pushes(man);
-    yield* this.act(0.3, () => this.settle(0.05));
-    yield* tailboard(man, pickup, false);
-    pickup.say('crate is on');
-
-    // the donkey led to his shop
-    const { team } = pickup;
-    yield* leadsDonkey(man, pickup, [at(pickup.byDonkey(0.5, CART.tail - 0.75)), at(pickup.byDonkey(1.15, CART.tail)), at(pickup.byDonkey(1.12, -0.7))],
-      () => { pickup.sendToShop(); pickup.say('off'); },
-      () => { if (team.going) return false; pickup.say('at the shop'); return true; });
+    yield* takesRope(man, 'odo', pickup, box, 'street', -1);
     this.shut = false;
-
-    // his door opened as the smith sees to the cart; the crate down between them, and in
-    yield* opensDoor(man, pickup, pickup.byDonkey(1.1, -0.9), byShop(0.45, 1.6));
-    // (and he's at the crate's side as it comes out: neither of them stands about before they go in, from Kenneth)
-    yield* this.walk(pickup.byTail(0.68, 0.42), at(pickup.byTail(0.95, 1.1)));
-    yield* pickup.wait(this, 'crate is drawn out', () => { this.look = box.point(0, 0.3, 0); this.settle(0.03, 0, 0.008); });
-    yield* takesRope(man, 'odo', pickup, box, 'off', 1, true);
-    yield* takesEnd(man, 'odo', pickup, box, 'in', -1);
+    yield* opensDoor(man, pickup, byShop(0.8, 1.45));
+    yield* takesEnd(man, 'odo', pickup, box, 'in', 1);
     const done = CARRIED_IN[CARRIED_IN.length - 1], round = inShop(done[0] + 0.62, done[1] - 0.72);
     yield* this.walk(inShop(GOODBYE.odo.x, GOODBYE.odo.z, GOODBYE.odo.yaw), at(round));
     pickup.say('odo is by');
@@ -150,32 +125,6 @@ export class OdoErrand extends Villager {
     yield* this.act(2.2, () => { const p = byShop(0, 0); this.look = V(p.x, 1.9, p.z); this.settle(0.02, 0, 0.006); });
     this.look = null;
     yield* racksThem(man, pickup, box, this.sword, this.racks);
-  }
-
-  /** The donkey's neck stroked, twice down it, the donkey's head round to him. */
-  private* pats(): Work {
-    const { pickup, man } = this, { team } = pickup, neck = V(), dir = V(), flat = V();
-    yield* this.walk(pickup.byDonkey(0.62, 0.48, -Math.PI / 2));
-    const palm = (s: number): void => {
-      // (over its neck's side, from behind its ears down to its shoulder)
-      const bone = team.donkey.bone('neck'), k = 0.5 - 0.5 * Math.cos(s * Math.PI * 4);
-      bone.localToWorld(neck.set(0.118 + 0.02 * k, 0.2 - 0.15 * k, 0.14 - 0.16 * k));
-      dir.set(1, 0.25, 0).transformDirection(team.donkey.root.matrixWorld);
-      flat.set(-0.3, 0.5, 0.75).transformDirection(team.donkey.root.matrixWorld);
-      pickup.hand(man, 1, 'pat', neck, dir, 0.01, 0.35, flat);
-      this.look = team.donkey.bone('head').getWorldPosition(V());
-    };
-    pickup.tended = true;
-    team.mood.graze = 0;
-    // (its head round toward him, never into him)
-    const by = pickup.byDonkey(0.5, 1.5);
-    team.mood.look = V(by.x, 1.35, by.z);
-    yield* this.act(0.6, () => { palm(0); this.settle(0.08, 0.1, 0.02); });
-    yield* this.act(2.6, (s) => { palm(s); this.settle(0.08, 0.1 + 0.05 * Math.sin(s * Math.PI * 4), 0.02); });
-    this.right = null;
-    team.mood.look = this.look = null;
-    // (back to its hay while they talk and load)
-    pickup.tended = false;
   }
 }
 

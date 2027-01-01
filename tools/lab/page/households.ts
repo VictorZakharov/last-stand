@@ -23,6 +23,7 @@ import { WOOD_CLEARING } from '../../../src/data/littleWood';
 import { bedtime, day, householdStudy, offsets, RISE_AT, SETTLE_AT,
   type Errand } from '../../../src/world/neighbourDay';
 import { bedAt, bedPlace, RISE } from '../../../src/world/cottageBed';
+import { WELL } from '../../../src/data/village';
 import { TAP } from '../../../src/world/fountainTap';
 import { WAX_START, waxTravel } from '../../../src/world/candleBench';
 import { wheelAngle } from '../../../src/world/potterWheel';
@@ -90,7 +91,7 @@ export async function coopHousehold(lab: Lab,
   holdHour(householdStudy.hour);
   if (opts.enter) {
     await goInto(lab, opts.enter === FARM_HOME ? FARM_HOME : part(opts.enter) ?? undefined);
-    placeAt(opts.enter === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
+    placeAt(opts.enter === 'square' ? [WELL.x + 3, TAP.z + 2] : [-0.4, 0.97], Math.PI);
     await lab.step(2);
   }
   if (opts.seek !== undefined) {
@@ -203,8 +204,8 @@ function checkQueue() {
   let fastest = 0, runner = '';
   const fast = new Map<string, number>();
   const taps: string[] = [];
-  G.arena.shownGroup().traverse(n => { if (n.name === 'fountain tap') taps.push(n.name); });
-  if (taps.length !== 1) throw new Error('expected one fountain tap, saw ' + taps.length);
+  G.arena.shownGroup().traverse(n => { if (n.name === 'well spout') taps.push(n.name); });
+  if (taps.length !== 1) throw new Error('expected one well spout, saw ' + taps.length);
   const served = new Set<string>(), queued = new Set<string>();
   let gap = Infinity, closest = '';
   for (let frame = 0; frame < 1360 * 10; frame++) {
@@ -225,7 +226,7 @@ function checkQueue() {
         throw new Error(e.id + ' waded at ' + t + ' ' + [e.x, e.z]);
       if (Math.hypot(e.x - FOOTBRIDGE.x, e.z - FOOTBRIDGE.z) < 0.6) crossed.add(e.id);
       if (Math.hypot(e.x - WOOD_CLEARING.x, e.z - WOOD_CLEARING.z) < WOOD_CLEARING.r) forest.add(e.id);
-      if (Math.hypot(e.x, e.z - 4) > 2.35) continue;
+      if (Math.hypot(e.x - WELL.x, e.z - TAP.z - 1.08) > 2.35) continue;
       near.push(e);
       if (e.task === 'fill') served.add(e.id);
     }
@@ -233,7 +234,7 @@ function checkQueue() {
     for (const a of near) {
       if (a.waitingBehind) {
         const b = near.find(n => n.id === a.waitingBehind);
-        if (!b || !a.empty || a.speed || a.z < 5 || Math.abs(a.x) > 0.01) throw new Error('bad line at ' + t);
+        if (!b || !a.empty || a.speed || a.z < TAP.z + 2 || Math.abs(a.x - WELL.x) > 0.01) throw new Error('bad line at ' + t);
         queued.add(a.id);
       }
       for (const b of near) if (a !== b && a.task === 'carry' && (b.task === 'carry' || b.task === 'fill'
@@ -488,7 +489,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (!index || !options.film || Math.abs(t - sequence[index - 1].t) > 0.1) {
           last = undefined;
           householdStudy.at = at;
-          placeAt(scene === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
+          placeAt(scene === 'square' ? [WELL.x + 3, TAP.z + 2] : [-0.4, 0.97], Math.PI);
           await lab.step(2);
           const clock = window.__labClock, start = clock.realNow();
           while (!find(name) || (e.partner && !find(e.partner)) || (!edge && e.task === 'sleep' && present().length < 2)
@@ -525,7 +526,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         if (e.waitingBehind) {
           const first = find(e.waitingBehind);
-          if (!first || !body.pail.visible || body.water.visible || body.stream.visible || root.position.z < 5)
+          if (!first || !body.pail.visible || body.water.visible || body.stream.visible || root.position.z < TAP.z + 2)
             throw new Error(name + ' failed to wait with an empty pail at ' + t + ' behind ' + e.waitingBehind
               + ' (present ' + !!first + ', pail ' + body.pail.visible + ', water ' + body.water.visible
               + ', stream ' + body.stream.visible + ', z ' + root.position.z + ', task ' + root.userData.chore + ')');
@@ -644,7 +645,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
                 ? -Math.sign(e.x) * 0.39 : Math.PI;
             const bar = scene === 'tavern' && (options.film || e.task !== 'walk');
             const distance = scene === 'queue' ? 4.24 : root.scale.x * (bar ? 1.98 : social ? 3.11 : 3.15);
-            if (scene === 'queue') centre.set(0, 0.92, 4.15);
+            if (scene === 'queue') centre.set(WELL.x, 0.92, TAP.z + 1.23);
             if (bar) centre.y += 0.423 * root.scale.x;
             if (social) centre.z += speaker ? 0.51 : -0.51;
             if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)),

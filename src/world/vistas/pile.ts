@@ -1,7 +1,9 @@
 // How what stands past the palisade is put up (world/places/vistas.ts): hundreds of stones, leaves and trees a view,
 // each laid straight into one geometry in the houses' grain, so a whole view is one draw and none is a node of its own.
-import { Attribute, Color, Euler, Geometry, Mat4, Quat, Vec3, type Mesh } from '../../engine/api/index.ts';
+import { Color, Euler, Geometry, LitMaterial, Mat4, Attribute, Quat, Vec3, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { grazing } from '../../engine/looks/grazing';
+import { rustLook } from '../../engine/custom';
 import { valueNoise3 } from '../../core/patterns';
 import type { Blocks, HouseMats, Tone } from '../houseKit';
 
@@ -9,6 +11,8 @@ const P = new Vec3(), N = new Vec3(), S = new Vec3(), Q = new Quat(), E = new Eu
 
 export class Pile {
   detail?: Pile;
+  flock?: Pile;
+  bend?: [number, number];
   private readonly at: number[] = [];
   private readonly normal: number[] = [];
   private readonly uv: number[] = [];
@@ -24,7 +28,8 @@ export class Pile {
       const k = index ? index.getX(i) : i;
       P.fromBufferAttribute(position, k);
       if (typeof tone !== 'number') tone(P.x * s[0], P.y * s[1], P.z * s[2], T);
-      this.uv.push((P.x + P.z) * s[0] * 0.5, (P.y + P.z * 0.3) * s[1] * 0.5);
+      if (this.bend) this.uv.push(...this.bend);
+      else this.uv.push((P.x + P.z) * s[0] * 0.5, (P.y + P.z * 0.3) * s[1] * 0.5);
       P.applyMatrix4(M);
       N.fromBufferAttribute(normal, k);
       N.set(N.x / s[0], N.y / s[1], N.z / s[2]).applyQuaternion(Q).normalize();
@@ -58,7 +63,10 @@ export class Pile {
       group.g.userData.fleece = true;
       this.detail.lay(group, H);
     }
-    const mesh = b.mesh(g, H.dressed);
+    if (this.flock) this.flock.lay(b, H);
+    const finish = this.bend
+      ? rustLook(new LitMaterial({ vertexColors: true, roughness: 1 }), grazing) : H.dressed;
+    const mesh = b.mesh(g, finish);
     mesh.castShadow = false;
     return mesh;
   }
@@ -90,27 +98,7 @@ export const stone = (tone: number, seed: number, moss = 0.35): Tone => {
   };
 };
 
-/** A fir `kind` of four, one high, its boughs in tiers. */
-export function fir(kind: number): Geometry {
-  const key = `fir${kind % 4}`;
-  let g = cut.get(key);
-  if (!g) {
-    const at: number[] = [], tiers = 5, sides = 9;
-    for (let k = 0; k < tiers; k++) {
-      const foot = 0.13 + k * 0.165, top = foot + 0.3 - k * 0.012, r = 0.215 * (1 - k / tiers) ** 0.85 + 0.02;
-      for (let s = 0; s < sides; s++) {
-        const rim = (n: number): [number, number, number] => { const a = (n % sides) / sides * Math.PI * 2 + k * 0.7 + kind, out = r * (0.78 + 0.4 * valueNoise3((n % sides) * 1.7, k * 2.3, kind * 3, 3)); return [Math.sin(a) * out, foot - 0.035 * (n % 2), Math.cos(a) * out]; };
-        at.push(...rim(s), ...rim(s + 1), 0, Math.min(1, top), 0, ...rim(s + 1), ...rim(s), 0, foot + 0.05, 0);
-      }
-    }
-    for (let s = 0; s < 5; s++) { const [a, b] = [s, s + 1].map((n) => n / 5 * Math.PI * 2); at.push(Math.sin(a) * 0.022, 0, Math.cos(a) * 0.022, Math.sin(b) * 0.022, 0, Math.cos(b) * 0.022, 0, 0.3, 0); }
-    g = new Geometry();
-    g.setAttribute('position', new Attribute(Float32Array.from(at), 3));
-    g.computeVertexNormals();
-    cut.set(key, g);
-  }
-  return g;
-}
+export { conifer as fir } from '../conifer';
 export const firTone = (shade: number, tall: number): Tone => (x, y, z, into) => {
   const h = y / tall, out = Math.hypot(x, z) / tall;
   if (out < 0.03 && h < 0.13) return into.set(0x4a3524);

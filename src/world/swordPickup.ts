@@ -175,14 +175,16 @@ export class SwordPickup {
   /** `dt` s of it, `time` s into the village's round: the donkey on its way, then the crate; the men after it. */
   tick(dt: number, time: number): void {
     this.clock += dt;
-    this.minds(time);
-    this.team.tick(dt);
+    if (!this.castleRun) {
+      this.minds(time);
+      this.team.tick(dt);
+    }
     this.hay?.tick(dt, this.waits && !this.tended && this.team.mood.graze > 0.5);
     if (this.loading?.next(this.held ? 0 : dt).done) this.loading = null;
   }
   /** A frame of it drawn. */
   draw(dt: number, seen = true): void {
-    this.team.draw(dt, seen);
+    if (!this.castleRun) this.team.draw(dt, seen);
     this.hay?.draw(seen);
     this.lay();
   }
@@ -279,6 +281,8 @@ export class SwordPickup {
       mood.look = mood.graze ? null : this.guest;
     } else if (this.trip) mood.graze = 0;
   }
+  /** Castle consignments are independent of the two shop crates. */
+  castleRun = false;
   /** its hay, once it's built */
   hay: DonkeyHay | null = null;
   /** somebody's at it: it stands with its head up */

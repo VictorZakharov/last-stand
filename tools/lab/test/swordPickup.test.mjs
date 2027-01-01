@@ -30,6 +30,44 @@ const { roadLines, toPolyline, solidAt } = await load('world/villagePlan');
 const { squareOutline } = await load('world/villageCurbs');
 const { WORN } = await load('data/swordPickup');
 const { fromShop } = await load('world/shopWay');
+const { swordRun } = await load('world/castle/swordRun');
+const { docket } = await load('world/castle/inspection');
+const { roundAt } = await load('world/castle/dayBook');
+const { caravanRound } = await load('world/castle/bayQueue');
+const { WAITS } = await load('data/swordPickup');
+
+test('only the two sword orders use the village donkey and the inspected armoury docket', () => {
+  const calls = [];
+  for (let index = 0; index < 48; index++) {
+    const run = swordRun({ index, time: 15 });
+    if (run) calls.push(index);
+  }
+  assert.deepEqual(calls, [3, 15]);
+  for (const index of calls) {
+    const at = t => swordRun(caravanRound(6 + index / 2 + t / 3600));
+    assert.equal(at(-85).check, true);
+    assert.equal(at(-65).loaded, true);
+    assert.equal(at(-21).phase, 'castle');
+    assert.equal(at(424).phase, 'castle');
+    assert.equal(at(432).loaded, false);
+    assert.equal(at(486), null);
+    assert.match(docket(index)[0], /Village forge/);
+    assert.match(docket(index)[1], /Swords/);
+    assert.equal(roundAt(6 + index / 2).index, index);
+    const stable = at(460).team;
+    assert.ok(Math.hypot(stable.x - WAITS.x, stable.z - WAITS.z) < 0.01);
+    for (const start of [-105, 425]) {
+      let last;
+      for (let k = 0; k < 510; k++) {
+        const { team, handler } = at(start + k / 10);
+        assert.ok(!solidAt(team.x, team.z), JSON.stringify(team));
+        if (last) assert.ok(Math.hypot(team.x - last.x, team.z - last.z) < 0.17);
+        if (handler) assert.ok(!solidAt(handler.x, handler.z), JSON.stringify(handler));
+        last = team;
+      }
+    }
+  }
+});
 
 function crew(trips = 0) {
   const actor = () => ({ root: new Node(), placed() {} });
@@ -67,7 +105,7 @@ for (let trip = 0; trip < 3; trip++) {
       if (gap < (closest[smith.doing]?.gap ?? Infinity)) closest[smith.doing] = { gap, t, a, b };
     }
     assert.ok(odo.alone, 'both men must reach the shop, set the crate down and say goodbye');
-    context.diagnostic('minimum separation at the cart corner: ' + closest.watch.gap.toFixed(3) + ' m');
+    context.diagnostic('minimum separation on the street: ' + closest.carry.gap.toFixed(3) + ' m');
     for (const [phase, pair] of Object.entries(closest)) {
       assert.ok(pair.gap > 0.85, phase + ': ' + JSON.stringify(pair, round));
     }

@@ -14,7 +14,7 @@ import { speaking, speaksFrom, speechPose, voiceOffset } from '../audio/speech';
 import { offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
 import { LIES } from '../data/forgeSolids';
-import { HAY, STACK } from '../data/swordPickup';
+import { HAY, STACK, WAITS } from '../data/swordPickup';
 import { donkeySteps, type Donkey } from '../entities/models/donkey';
 import { askDonkey } from '../entities/models/donkeyParts';
 import { HeroAsOne } from '../entities/models/heroAsOne';
@@ -29,6 +29,10 @@ import { onTheMove } from '../world/behindWalls';
 import { buildCart, buildCrate, CART, type Cart, CRATE, type Crate } from '../world/donkeyCart';
 import { DonkeyHay } from '../world/donkeyHay';
 import { DonkeyTeam, harness } from '../world/donkeyTeam';
+import { caravanRound } from '../world/castle/bayQueue';
+import { swordRun } from '../world/castle/swordRun';
+import type { carrierSteps } from '../world/castle/swordCarrier';
+import { hourNow } from './clock';
 import { LeadRope } from '../world/leadRope';
 import { OdoErrand } from '../world/odoErrand';
 import type { Forge } from '../world/places/forge';
@@ -187,7 +191,54 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   // Wall and doorway culls keep the first bounds they read. None of this team stays
   // on its starting plot, even the men and crates that move into Odo's room.
   for (const part of [donkey.root, cart.node, rope.mesh, stage.node, carried.node]) onTheMove(part);
-  life.feed = (man, lasts) => smithFeeds(man, pickup, hay, lasts);
+  type Carrier = ReturnType<typeof carrierSteps> extends Generator<unknown, infer T, unknown> ? T : never;
+  let driver: Carrier | undefined, requested = false;
+  let run: ReturnType<typeof swordRun> = null;
+  const carrier = solidCarrier();
+  function solidCarrier(): Obstacle {
+    const body = { x: 0, z: 99, r: 0.32, h: 1.8, moves: true };
+    at.obstacles.push(body);
+    return body;
+  }
+  const supply = (dt: number, shown: boolean) => {
+    // On entering a running game, seek directly to this consignment's actual leg.
+    run = swordRun(caravanRound(hourNow()));
+    if (run && !requested) {
+      requested = true;
+      const { index } = run;
+      void import('../world/castle/swordCarrier').then(({ carrierSteps }) => {
+        const job = carrierSteps(scene, at, pickup, index);
+        function* build() {
+          for (;;) {
+            const step = job.next();
+            if (step.done) return step.value;
+            yield step.value && Promise.resolve(step.value).then(() => undefined);
+          }
+        }
+        buildLater('armoury carrier', build(), body => { driver = body; });
+        wantedSoon('armoury carrier');
+      });
+    }
+    const away = run?.phase === 'castle', moving = run?.phase === 'street';
+    if (!away && !moving && pickup.castleRun) {
+      team.place(WAITS.x, WAITS.z, WAITS.yaw);
+      team.mood.led = 0;
+    }
+    if (run?.phase === 'street') {
+      const p = run.team;
+      const angle = p.yaw - team.yaw;
+      team.follow(p, p.speed, p.travel, Math.atan2(Math.sin(angle), Math.cos(angle)));
+      team.draw(dt, shown);
+    }
+    pickup.castleRun = !!(moving || away);
+    donkey.root.visible = cart.node.visible = rope.mesh.visible = !away;
+    const person = driver?.(run, dt, shown);
+    carrier.z = person?.z ?? 99;
+    carrier.x = person?.x ?? 0;
+  };
+  life.feed = function* (man, lasts) {
+    if (!run) yield* smithFeeds(man, pickup, hay, lasts);
+  };
   life.order = (man) => smithPacks(man, pickup, at.parts, carried);
   lockRoom('merchant', () => (odo.shut ? 'Odo’s out. He’s fetching his swords' : null));
 
@@ -216,7 +267,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     if (stage.room) { stage.node.localToWorld(v.set(x, 0, z)); body.x = v.x; body.z = v.z; } else { body.x = x; body.z = z; }
   };
   const stands = (): void => {
-    along.forEach((z, i) => { const p = team.spot(0, z, v); bodies[i].x = p.x; bodies[i].z = p.z; });
+    along.forEach((z, i) => { const p = team.spot(0, z, v); bodies[i].x = p.x; bodies[i].z = run?.phase === 'castle' ? 99 : p.z; });
     const room = stage.room ? G.arena.rooms.merchant : null;
     if (room && !room.obstacles.includes(indoors[0])) room.obstacles.push(...indoors);
     const crate = pickup.shop ?? pickup.box, floor = crate.on === 'floor' || crate.on === 'hands';
@@ -279,6 +330,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     get within() { return !!stage.room; },
     sees: (x, z) => stage.sees(x, z),
     rules(dt, shown, heroes, smithBlocked) {
+      supply(dt, shown);
       moved();
       Object.assign(frame, { dt, shown });
       seesOut(dt);
@@ -320,9 +372,9 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
       rack.node.visible = !!stage.room;
       counter();
       if (shown) {
-        rope.step(dt, donkey);
+        if (run?.phase !== 'castle') rope.step(dt, donkey);
         swingShopDoor(pickup.door);
-        hearsIt();
+        if (run?.phase !== 'castle') hearsIt();
       }
       if (stage.room) swingRoomDoor(stage.room, pickup.door);
       stands();

@@ -1,7 +1,7 @@
 // Routes in metres and seconds. A family shares a clock across the threshold, taking turns on errands.
 import { HOUSES, insideOf, outsideOf, type RoomId } from '../data/houses';
 import { HERO_RADIUS } from '../data/balance';
-import { CAMPFIRE, NOTICE } from '../data/village';
+import { CAMPFIRE, NOTICE, WELL } from '../data/village';
 import { passage, type Crossing } from './neighbourDoors';
 import { HOMES, PEOPLE, STREETS, type Home } from '../data/neighbours';
 import type { Resident } from '../data/neighbourTalk';
@@ -9,6 +9,7 @@ import { placeLife } from '../net/placeLife';
 import { villageRoute } from './villageRoutes';
 import { walkPath } from './walkPath';
 import { TAP, tapReach } from './fountainTap';
+import { WOOD_CLEARING } from '../data/littleWood';
 import { LANE } from './dogGreeting';
 import { bedAt, progress, RISE, type BedMotion } from './cottageBed';
 
@@ -159,14 +160,14 @@ export function preparedFor(home: Home, time: number, hour: number) {
 // Allow a full bridge crossing from Honeycomb. Move the paired Madder
 // appointment with it so the next carrier waits behind a real customer.
 const waterArrival = { fenn: 42, ena: 43, mara: 45, pip: 44, nessa: 31, bram: 32, orrin: 27, lark: 26 };
-const line = stop(0, 5.12, Math.PI);
+const line = stop(WELL.x, TAP.z + 2.196, Math.PI);
 const fillSeconds = 8, checkSeconds = 3;
 
 /** Reserve by arrival on the shared round, never by model load order. A late join
  * or a return from indoors sees the same place in line. Skip a sleeping caller. */
 function fetchWater(family: number, member: number, t: number, hour: number, door: Stop, inn: Stop): Errand {
   const id = HOMES[STREETS[family]][member], arrival = waterArrival[id];
-  const tap = stop(0, TAP.z + tapReach(PEOPLE[id].cut === 'child'), Math.PI);
+  const tap = stop(WELL.x, TAP.z + tapReach(PEOPLE[id].cut === 'child'), Math.PI);
   let ahead: Resident | undefined, advance = arrival;
   if (family === waterRound(family)) {
     const first = HOMES[STREETS[family + 1]][member];
@@ -280,6 +281,14 @@ function appointment(home: Home, member: number, room: RoomId | null, hour: numb
     const shop = outsideOf('merchant');
     const delivery = { ...shop, facing: shop.facing + Math.PI };
     const arrive = { fenn: 41, ena: 42, mara: 29, pip: 27, nessa: 34, bram: 35, orrin: 34, lark: 31 }[id];
+    // Give the potters a whole afternoon for the woodland circuit from the west bank.
+    if (home === 'pottery' && outing === 2) {
+      const glade = stop(WOOD_CLEARING.x, WOOD_CLEARING.z, -1.14);
+      if (t < 58) return go(door, glade, 2, 58);
+      if (t < 68) return act(glade, 'rest', 58, 68);
+      if (t < 79) return act(glade, 'snack', 68, 79);
+      return go(glade, back, 79, 146);
+    }
     if (outing === 1 || outing === 2) {
       // Trade runs and quiet afternoons away from the inn. Stagger the public stands.
       const trade = outing === 1, a = trade ? delivery : notice, b = trade ? notice : fire;
@@ -306,7 +315,8 @@ function appointment(home: Home, member: number, room: RoomId | null, hour: numb
         if (t >= 107 && t < 126) step.visitDog = t - 118;
         return step;
       }
-      const corner = family === 2 ? stop(5.6, -4.2, 2.8) : LANE;
+      if (home === 'pottery') return go(inn, back, 102, 146);
+      const corner = stop(5.6, -4.2, 2.8);
       if (t < 122) return go(inn, corner, 102, 122);
       return go(corner, back, 122, 146);
     }
@@ -356,7 +366,7 @@ function appointment(home: Home, member: number, room: RoomId | null, hour: numb
   if (t < 260) return act(supper, 'scrub', 251, 260);
   if (t < 269) return act(supper, 'rest', 260, 269);
   if (t < 277) return go(supper, bench, 269, 277);
-  // Only the round that brought water back from the fountain. Leave both tools
+  // Only the round that brought water back from the well. Leave both tools
   // here when finished, then return to the usual spot before the next greeting.
   if (outing === 0 && t >= 285 && t < 304) {
     const plants = stop(bench.x + side * ((child ? 0.078 : 0.039) - stepIn), side * PLANT_END, bench.facing);

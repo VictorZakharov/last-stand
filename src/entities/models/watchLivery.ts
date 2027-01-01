@@ -82,7 +82,9 @@ function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: Li
   helm.rotation.x = -0.15;
   helm.scale.set(1, 1, deep / wide);
   cap.add(helm);
-  parts.add(shapes.lathe(KETTLE.map(([r, y]) => new Vec2(r * wide, y)), 30), steel, helm);
+  const flare = { northWatch: 0.54, eastWatch: 0.42, southWatch: 0.62, westWatch: 0.33 }[post];
+  const brim = (r: number) => wide * Math.min(r, 1.06 + (r - 1.06) * flare);
+  parts.add(shapes.lathe(KETTLE.map(([r, y]) => new Vec2(brim(r), y)), 30), steel, helm);
   // A padded liner returns under the brim and meets the skull. From
   // below the rim, the far side of the steel shell faces away.
   const lining = [[0, 0.135], [0.43, 0.128], [0.82, 0.086], [0.94, 0.031],
@@ -92,12 +94,12 @@ function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: Li
   parts.add(shapes.torus(wide * 1.055, 0.0095, 7, 30).rotateX(Math.PI / 2), cloth, helm, [0, 0.028, 0]);
   for (let k = 0; k < 10; k++) {
     const a = k / 10 * Math.PI * 2;
-    parts.add(shapes.sphere(0.0055, 6, 4), brass, helm, [Math.sin(a) * wide * 1.2, 0.0015, Math.cos(a) * wide * 1.2]);
+    parts.add(shapes.sphere(0.0055, 6, 4), brass, helm, [Math.sin(a) * brim(1.2), 0.0015, Math.cos(a) * brim(1.2)]);
   }
   const high = post === 'southWatch', low = post === 'westWatch';
   const shade = post === 'eastWatch' ? 0x284466 : high ? 0x822223 : low ? 0x426038 : 0xd8aa56;
   const braid = new LitMaterial({ color: shade, ...pbrMaterialMaps(wool(), 1), roughness: 0.83 });
-  const rim = shapes.torus(1.591 * wide, 0.003, 6, 40).rotateX(Math.PI / 2);
+  const rim = shapes.torus(brim(1.591), 0.003, 6, 40).rotateX(Math.PI / 2);
   parts.add(rim, brass, helm, [0, -0.038, 0]);
   parts.add(shapes.torus(1.048 * wide, 0.0045, 6, 32).rotateX(Math.PI / 2), brass, helm, [0, 0.041, 0]);
   // Rolled strips meet at the crown boss. The brim and strips follow the same profile.
@@ -129,8 +131,9 @@ export function wearLivery(model: Model, post: TowerId): void {
   const place = joints && headOn(joints.head);
   if (place) place.body = undefined;
   const relief = pbrMaterialMaps(wool(), 1);
-  const cloth = new LitMaterial({ ...relief, map: watchCloth('tabard'), roughness: 1 });
-  const red = new LitMaterial({ ...relief, color: new Color(WATCH.madder), roughness: 1 });
+  const dye = { eastWatch: 0x81b5ff, northWatch: 0xffd187, southWatch: 0xffebe1, westWatch: 0x80da93 }[post];
+  const cloth = new LitMaterial({ ...relief, color: dye, map: watchCloth('tabard'), roughness: 1 });
+  const red = new LitMaterial({ ...relief, color: new Color(WATCH.madder).multiply(new Color(dye)), roughness: 1 });
   const steel = new LitMaterial({ ...pbrMaterialMaps(hammered(), 1, 1), color: 0xd3d8dd, metalness: 0.3 });
   const brass = new LitMaterial({ color: 0xc89a4c, metalness: 0.7, roughness: 0.5 });
   const mantle = mantleLeather.finish(), off: Mesh[] = [];
@@ -142,7 +145,7 @@ export function wearLivery(model: Model, post: TowerId): void {
       const cut = material.map === needlework('body') ? 'quilt' : material.map === needlework('tails') ? 'skirt' : null;
       if (!cut) continue;
       material.map = watchCloth(cut);
-      material.color.set(0xffffff);
+      material.color.set(cut === 'quilt' ? 0xffffff : dye);
       noteChanged(material);
     }
   });

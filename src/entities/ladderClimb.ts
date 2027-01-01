@@ -9,7 +9,7 @@
 import { boundsOf, Node, Quat, Vec3 } from '../engine/api';
 import type { Model } from '../types';
 import { fromTower, ladderAt, TOWER, type Tower } from '../data/watchtowers';
-import { bodyShape, clampAnkle, GRIPPED_FLEXION, type BodyShape } from './models/anatomy';
+import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, twistAngle, type BodyShape } from './models/anatomy';
 import { solveArm } from './models/armIK';
 import { fistReach, fistTurn, hold, loosen, type Hand } from './models/hands';
 import { reachArm, updateJoints, type Joints } from './models/rig';
@@ -66,13 +66,17 @@ export const RESTS: readonly number[] = (() => {
 export function bodyAt(t: number): { x: number; z: number; y: number } {
   const { high, over } = partsAt(t);
   const hung = ladderAt(high) + HANGS, off = smooth(over / 0.88);
-  return { x: 0.1 * smooth((over - 0.5) / 0.5), z: mix(hung, ENDS, smooth(over)), y: mix(high, TOWER.top, off) - 0.065 * Math.sin(Math.PI * smooth((over - 0.54) / 0.46)) ** 2 };
+  // Let the pelvis cross over each loaded boot, then settle on the deck.
+  const weight = Math.sin(2 * Math.PI * over) * Math.sin(Math.PI * over);
+  return { x: 0.1 * smooth((over - 0.5) / 0.5) - 0.033 * weight,
+    z: mix(hung, ENDS, smooth(over)), y: mix(high, TOWER.top, off)
+      - 0.043 * Math.sin(Math.PI * smooth((over - 0.54) / 0.46)) ** 2 };
 }
 
 /** How far his limbs are the ladder's at `t` (0 his own): his legs', and his arms', which let go first at the top. */
 function heldAt(t: number): { legs: number; arms: number } {
   const { on, over } = partsAt(t), begun = smooth((on - 0.35) / 0.65);
-  return { legs: begun * (1 - smooth((over - 0.84) / 0.16)), arms: begun * (1 - smooth((over - 0.32) / 0.29)) };
+  return { legs: begun * (1 - smooth((over - 0.84) / 0.16)), arms: begun * (1 - smooth((over - 0.28) / 0.27)) };
 }
 
 /** A limb at `t`: the height it holds at, how far through a move it is (0 holding), and its place out if it's past the
@@ -102,7 +106,7 @@ function footAt(t: number, first: boolean): Hold {
   }
   const k = clamp01(first ? (over - 0.32) / 0.3 : over / 0.32), from = first ? LAST : LAST - RUNG;
   const eased = smooth(k), out = ladderAt(from);
-  return { y: mix(from, TOWER.top, smooth(k * 1.5)) + Math.sin(k * Math.PI) * 0.1, moving: 0, z: mix(out, first ? LANDS.second : LANDS.first, eased) };
+  return { y: mix(from, TOWER.top, smooth(k * 1.5)) + Math.sin(eased * Math.PI) * 0.1, moving: 0, z: mix(out, first ? LANDS.second : LANDS.first, eased) };
 }
 
 function handAt(t: number, first: boolean): { y: number; moving: number; pole: number } {
@@ -173,19 +177,45 @@ function legsOn(j: Joints, { tower, t }: Climbing, w: number): void {
     _w.setFromAxisAngle(_dir.set(0, 1, 0), yaw + side * 0.12).multiply(_q.setFromAxisAngle(_dir.set(1, 0, 0), foot.moving * 0.38 + 0.04));
     ankle.quaternion.copy(knee.getWorldQuaternion(_q).invert()).multiply(_w);
     [thigh, knee, ankle].forEach((node, i) => eased(node, were[i], w));
+    // Square the free boot as the weapons stance gives way to the first rung.
+    if (w < 1) {
+      const axis = _dir.set(0, 1, 0), turn = twistAngle(thigh.quaternion, axis);
+      const limit = (ROM['hip.rotation'][1] - 2) * Math.PI / 180;
+      if (Math.abs(turn) > limit) thigh.quaternion.multiply(_w.setFromAxisAngle(axis, Math.sign(turn) * limit - turn));
+    }
     clampAnkle(ankle.quaternion, side > 0, foot.moving < 0.1);
   }
   updateJoints(j.root);
 }
 
+// With the weapon slung, let the free palm relax. The bow stance can otherwise
+// twist the wrist mid-blend. The elbow contributes some of the forearm roll.
+function freePalms(j: Joints, hands: { L: Hand; R: Hand }): void {
+  for (const left of [true, false]) {
+    const elbow = left ? j.elbowL : j.elbowR, hand = left ? j.handL : j.handR;
+    const palm = (left ? hands.L : hands.R).vis;
+    const axis = _dir.set(0, 1, 0);
+    const turn = twistAngle(elbow.quaternion, axis);
+    _w.setFromAxisAngle(axis, turn).multiply(hand.quaternion);
+    _q.copy(_w).multiply(palm.quaternion);
+    if (clampWrist(_q, left, _q, undefined, 1)) {
+      palm.quaternion.copy(_w.invert().multiply(_q));
+      updateJoints(palm);
+    }
+  }
+}
+
 /** His hands round their rungs, or the poles past the last. */
 function armsOn(model: Model, j: Joints, hands: { L: Hand; R: Hand }, { tower, t }: Climbing, w: number, gaze: number): void {
-  if (w <= 0) return;
+  if (w <= 0) return freePalms(j, hands);
   let body = shapes.get(model);
   if (!body) shapes.set(model, body = bodyShape(j, { L: hands.L.vis, R: hands.R.vis }));
   const c = Math.cos(tower.turn), s = Math.sin(tower.turn);
   for (const side of [1, -1]) {
     const left = side > 0, h = left ? hands.L : hands.R, at = handAt(t, !left);
+    // Transfer the load to the left hand before freeing the leading hand.
+    const { over } = partsAt(t);
+    const grip = w * (left ? 1 : 1 - smooth((over - 0.27) / 0.225));
     const shoulder = left ? j.shoulderL : j.shoulderR, elbow = left ? j.elbowL : j.elbowR, hand = left ? j.handL : j.handR;
     const were = [shoulder, elbow, hand].map((node) => node.quaternion.clone()), rest = shoulder.position.clone();
     gripPoint(tower, side, at, _at);
@@ -205,15 +235,16 @@ function armsOn(model: Model, j: Joints, hands: { L: Hand; R: Hand }, { tower, t
     // weapon turn. Keep the wrist the solver found as the fingers close.
     were[2].multiply(h.vis.quaternion);
     hand.quaternion.multiply(_q.setFromAxisAngle(_dir.set(0, 0, 1), fit.slant));
-    [shoulder, elbow, hand].forEach((node, i) => eased(node, were[i], w));
-    if (w < 1) shoulder.position.lerpVectors(rest, shoulder.position, w);
+    [shoulder, elbow, hand].forEach((node, i) => eased(node, were[i], grip));
+    if (grip < 1) shoulder.position.lerpVectors(rest, shoulder.position, grip);
     updateJoints(shoulder);
     hand.getWorldQuaternion(_q).multiply(_w.setFromAxisAngle(_dir.set(0, 0, 1), -fit.slant));
     hold(h, _dir.set(-h.s, 0, 0).applyQuaternion(_q), r, _up.set(0, 1, 0).applyQuaternion(_q), fit.slant);
-    const open = Math.max(1 - w, at.moving);
+    const open = Math.max(1 - grip, at.moving);
     loosen(h, open * 0.68, open * 0.81);
     for (const joint of h.thumb.j) joint.rotation.x *= 1 - open * 0.42;
   }
+  if (w < 1) freePalms(j, hands);
   // (he looks at where he's going: up at the next rung, or down past his arm at the last)
   const nod = mix(-0.3, 0.42, gaze);
   j.neck.rotation.x += (nod * 0.4 - j.neck.rotation.x) * w;

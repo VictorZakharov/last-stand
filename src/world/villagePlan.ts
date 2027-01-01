@@ -6,7 +6,7 @@ import { Vec3 } from '../engine/api/math/index.ts';
 import { CatmullRom3 } from '../engine/api/shapes/curves.ts';
 import { inRiver, windingLine } from './villageLand';
 import {
-  CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
+  CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, WELL, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
   type Cottage, type Spot,
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -187,6 +187,7 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
     if (path && toPolyline(x, z, path) < 1 + pad) return true;
   }
   if (Math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) < 3.8 + pad) return true;
+  if (Math.hypot(x - WELL.x, z - WELL.z) < 1.65 + pad) return true;
   if (Math.hypot(x - NOTICE.x, z - NOTICE.z) < 1.6 + pad) return true;
   if (Math.hypot(x - RACK.x, z - RACK.z) < 2.4 + pad) return true;
   // (the arch up to the castle, data/places/castle.ts: temporary)

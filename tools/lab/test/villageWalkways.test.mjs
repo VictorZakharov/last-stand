@@ -24,7 +24,7 @@ test('the farm households have distinct doors and a clear lane by the windmill',
     apiary: [2, 'Honeycomb Cottage', 'fenn', 'ena'],
     dyehouse: [9, 'Madder House', 'mara', 'pip'],
     gardener: [1, 'Gardener’s Cottage', 'marketGardener', 'stockman'],
-    orchard: [7, 'Pippin House', 'orrin', 'lark'],
+    orchard: [7, 'Russet House', 'orrin', 'lark'],
     pottery: [6, 'Kiln End', 'nessa', 'bram'],
   };
   const homes = Object.keys(expected);

@@ -1,4 +1,6 @@
 // A resident is one model reparented at the door, never two independently ticking figures.
+import { offStreetView, streetActor } from './streetActors';
+import { groundHeight } from './ground';
 import { bedSounds, choreSound, remark, silenceNeighbours, updateRemark } from '../audio/neighbourSpeech';
 import type { RoomId } from '../data/houses';
 import { HOMES, STREETS } from '../data/neighbours';
@@ -52,6 +54,7 @@ export function neighbourhood(pause: () => Promise<void>) {
   let kitchen: ReturnType<typeof supper> | undefined;
   const bodies = new Map<Resident, Neighbour>();
   const previous = new Map<Resident, { task: Task; at: number; distance: number; swing: number }>();
+  const poseDelay = new Map<Resident, number>();
   const active: Active[] = [];
   let loading: Promise<void> | undefined, scene: Node | undefined;
   let welcome = false, next = 0, bumpAfter = 0;
@@ -63,6 +66,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       // The village caches bounds at first sight, including the stowed tools at
       // the origin. A later walk must not leave the page or pail behind a wall.
       onTheMove(body.j.root);
+      streetActor(id, body.j.root);
       body.j.root.visible = false;
       bodies.set(id, body);
     }).finally(() => { loading = undefined; });
@@ -81,6 +85,9 @@ export function neighbourhood(pause: () => Promise<void>) {
     })();
   }
 
+  // A lingering visitor gets one unsolicited line per encounter. Direct exchanges,
+  // a door crossing and a genuine collision remain separate events.
+  const heard = new Map<Resident, number>();
   function speak() {
     updateRemark();
     if (!active.length) return;
@@ -89,6 +96,7 @@ export function neighbourhood(pause: () => Promise<void>) {
     if (welcome) {
       const host = active.find(a => a.body.id === 'orrin' || a.body.id === 'nessa') ?? nearest;
       if (remark(host.body, 'door') === undefined) return;
+      heard.set(host.body.id, G.time);
       welcome = false;
       next = G.time + 4;
       return;
@@ -100,6 +108,7 @@ export function neighbourhood(pause: () => Promise<void>) {
     if (bumped) {
       if (bumped.body.j.root.visible && G.time < bumped.until && bumped.body.last.distanceTo(G.player.pos) < 5) {
         if (remark(bumped.body, 'bump') === undefined) return;
+        heard.set(bumped.body.id, G.time);
         answer = undefined;
         next = G.time + 4;
       }
@@ -133,6 +142,7 @@ export function neighbourhood(pause: () => Promise<void>) {
         }
       }
       const topic = a.changed && a.at < 0.3 ? remarks[a.task] : undefined;
+      if (heard.has(a.body.id)) continue;
       if (topic || a.hello && a.task === 'walk') {
         // Water runs are four rounds apart. Step by visit so all six takes can play.
         const visit = Math.floor(a.turn / 4);
@@ -143,7 +153,10 @@ export function neighbourhood(pause: () => Promise<void>) {
           : a.task === 'printCloth' ? (a.body.id === 'pip' ? [1, 5] : [1, 2])[a.turn % 2]
           : a.task === 'turnClay' ? (a.body.id === 'bram' ? [0, 2, 4] : [1, 3, 4, 5])[a.turn % (a.body.id === 'bram' ? 3 : 4)]
           : topic ? a.turn % (topic === 'rest' ? 4 : 6) : undefined;
-        if (remark(a.body, topic ?? 'hello', index) !== undefined) next = G.time + (topic === 'order' ? 5 : 8);
+        if (remark(a.body, topic ?? 'hello', index) !== undefined) {
+          next = G.time + 12;
+          heard.set(a.body.id, G.time);
+        }
         break;
       }
     }
@@ -195,6 +208,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       }
       if (e.door) open.set(e.door.house, e.door.open);
       const distance = Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z);
+      if (distance > 9 && G.time - (heard.get(e.id) ?? Infinity) > 45) heard.delete(e.id);
       const body = bodies.get(e.id);
       if (!body) { request(e.id); continue; }
       if (e.task === 'stir') cook = e;
@@ -229,7 +243,22 @@ export function neighbourhood(pause: () => Promise<void>) {
       const tool = e.task === 'printCloth' ? bench?.work
         : e.task === 'water' || e.task === 'trim' ? plants?.update(time, e, root.scale.x < 0.8) : undefined;
       if (tool && e.task !== 'printCloth') tending = true;
-      moveNeighbour(body, e, dt, time, !old, tool);
+      // Keep simulation, thresholds, gaze and prop changes at full rate. Only thin
+      // repeated skeletal solves on a distant, uninterrupted stretch of road.
+      const elapsed = dt + (poseDelay.get(e.id) ?? 0);
+      const far = !room && distance > 13 && old?.task === e.task && !e.door && !e.partner
+        && !body.attention && (e.task === 'walk' || e.task === 'deliver' || e.task === 'carry')
+        && e.speed > 0.2 && Math.abs(e.at - old.at - dt) < 0.08;
+      const range = far ? Math.min(distance, G.camera.position.distanceTo(root.position)) : 0;
+      if (range > 13 && elapsed < (offStreetView(root) ? 0.12 : range > 26 ? 1 / 12 : 1 / 24)) {
+        root.position.set(e.x, groundHeight(e.x, e.z) + (e.lift ?? 0), e.z);
+        root.rotation.y = e.facing;
+        body.last.copy(root.position);
+        poseDelay.set(e.id, elapsed);
+      } else {
+        poseDelay.delete(e.id);
+        moveNeighbour(body, e, elapsed, time, !old, tool);
+      }
       if (import.meta.env.DEV) {
         root.userData.chore = e.task;
         root.userData.waitingBehind = e.waitingBehind;

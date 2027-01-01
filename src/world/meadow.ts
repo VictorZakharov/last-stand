@@ -598,8 +598,8 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
         const far = Math.hypot(Math.max(focus.x - x0, x0 + side - focus.x), Math.max(focus.y - z0, z0 + side - focus.y));
         if (far + ROOT_STRAYS <= u.uBand.value.x) return false;
         // (and leans and bends up to half a metre past its root)
-        const spare = ROOT_STRAYS + 0.5;
-        _box.min.set(x0 - spare, RIVER.bed, z0 - spare);
+        const spare = ROOT_STRAYS + 0.85;
+        _box.min.set(x0 - spare, RIVER.bed - 0.12, z0 - spare);
         const high = x0 < HILL_BOX.x1 && x0 + side > HILL_BOX.x0 && z0 < HILL_BOX.z1 && z0 + side > HILL_BOX.z0 ? HILL.high : 0;
         _box.max.set(x0 + side + spare, high + BLADES_TOP, z0 + side + spare);
         return _frustum.intersectsBox(_box);
@@ -615,7 +615,10 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
               // (from inside the hall of heroes, only what its doorway shows)
               if (hiddenByDoorway(_box)) continue;
               // (nor behind a cottage: over the shoulder and through the eyes, where what's built never thins)
-              if (behind && walls.hiddenBehind(_box, camera.position)) continue;
+              // A tower on stilts and a river crossing are open beneath the deck.
+              // Keep nearby tiles even when a pole briefly fills the occlusion sample.
+              if (behind && _box.distanceToPoint(camera.position) > 11
+                && walls.hiddenBehind(_box, camera.position)) continue;
               const x0 = (ox + tx * S) * cell, z0 = (oz + ty * S) * cell;
               if (!anyGrass(x0, z0, x0 + w, z0 + w)) continue;
               map[listed * 2] = tx * S;

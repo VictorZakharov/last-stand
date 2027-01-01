@@ -109,7 +109,7 @@ export const inHall = (x: number, z: number): boolean =>
  *  where it opens along its north side (x in its own frame: toward the square, so its road comes straight in). Skills
  *  are cast here alone. From play, "lets make training yard 50% larger on each axis": 13 by 10 m before, grown back
  *  and east from its gate side, which the square holds where it was, the gate and its road with it. */
-export const YARD = { x: 9.69, z: 17.33, halfX: 9.75, halfZ: 7.5, gate: 1.6, gateAt: -4.9, turn: -0.3 };
+export const YARD = { x: 9.69, z: 17.33, halfX: 9.75, halfZ: 7.5, gate: 1.6, gateAt: -4.9, backGate: -2.3, turn: -0.3 };
 
 /** A point of the yard's own frame (x across it, z from its gate side to the back) in the village's. */
 export function yardToWorld(x: number, z: number): Spot {
@@ -169,7 +169,7 @@ export const PALISADE_LINE: readonly Spot[] = ([
   [-24.77, -29.27], [-16.74, -27.08], [-10.4, -25.3], [-9.5, -33.1], [-1.4, -34.8],
   // (round the hall's back it stands where it did as the village grew: the ruins fill the ground up to it)
   [6.8, -33.1], [8.6, -25.8], [16.5, -23.5],
-  // Give Pippin House and the path beside the forge room inside the north wall.
+  // Give Russet House and the path beside the forge room inside the north wall.
   [22, -24], [26, -21], [27, -10],
 ] as const).map(grown);
 export const GAP_HALF = 4.2;
@@ -251,9 +251,6 @@ function grownCottage(laid: Cottage): Cottage {
 const plots: Cottage[] = [
   RECORDS_COTTAGE,
   ...([
-  // (each a street from the next, `GROWN`; from review: "layout too cramped", with the library, the shop and the
-  // campfire within a few steps of each other south-west of the square. The library has that corner to itself now, the
-  // campfire the west green, the shop stands beside the tavern, and the cottage it took the ground of is the farm's)
   // (the farmer's, on the open grass between the river and the hall with the washing line before it, a step over the
   // footbridge from the animals and the garden. It stood by the mill, the barn and the west tower, a house too many
   // there; from Kenneth: "get rid of house in orange box, too much there already", "add house in this area")
@@ -262,15 +259,14 @@ const plots: Cottage[] = [
     [-19.4, -5.6], [-18.9, 0.4], [-16.6, 2.3]] },
   // Honeycomb Cottage, Fenn and Ena's home and the only dwelling on the mill bank.
   { x: -37.51, z: -9, facing: 1.2, size: 0.7 },
-  // (Odo's shop, a lane between it and the tavern: world/merchantHouse.ts)
+  // Odo trades next to the tavern. Kiln End has his former plot on the library lane.
   { x: 24.0, z: 2.2, facing: Math.PI + 0.16, size: 0.9, path: [[23.3, -1.0], [20.6, -3.4], [17.4, -4.7]] },
-  // (the library, its door toward the square: world/libraryHouse.ts)
-  { x: -10.8, z: 18.3, facing: Math.PI - 0.53, size: 1, loft: 0.3, path: [[-9.5, 15.4], [-6.9, 11.5], [-4.3, 6.8]] },
+  { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, loft: 0.3,
+    path: [[-8.35, 14.9], [-7.35, 12.6], [-4.5, 9.4], [-2.4, 6.2]] },
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
   { x: 16.4, z: 2.1, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[16.2, -0.7], [15.6, -3.2], [15.3, -4.4]] },
-  // Kiln End, at the little forest's edge, its path round behind the training yard.
-  { x: 8.9, z: 26.8, facing: Math.PI + 0.1, size: 0.8, path: [[8.7, 24.4], [3.4, 24.0], [-2.6, 21.6], [-3.9, 14.3]] },
-  // Pippin House, north of the tavern. The path meets the forge lane after clearing both roofs.
+  { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.8, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
+  // Russet House, north of the tavern. The path meets the forge lane after clearing both roofs.
   { x: 21.15, z: -18.1, facing: -0.35, size: 0.9, path: [[20.05, -15.4], [18.85, -12.3], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
   // (index 8: the living room's wing behind the house of records)
@@ -307,8 +303,9 @@ export const START_SPOTS: readonly StartSpot[] = [
   { name: 'by the campfire, the Thornwood\'s gate past it', at: [CAMPFIRE[0] + 1.4, CAMPFIRE[1] - 3.4], facing: 0 },
   { name: 'at the training yard, its dummies before him', at: yardToWorld(YARD.gateAt, -YARD.halfZ - 1.6), facing: 0 },
 ];
-/** the notice board's middle, and the way it faces (rad, about y: 0 faces +z): beside the Thornwood's road, facing it */
-export const NOTICE = grownAt({ x: -8.6, z: -1.6, facing: 0.25 });
+/** The well occupies the old board site. The board now stands beside the Homestead approach. */
+export const WELL = grownAt({ x: -8.6, z: -1.6 });
+export const NOTICE = { x: -12.1, z: -2.45, facing: 0.12 };
 /** how far either side of the door's middle the chest and the lectern stand, and their z: each in the corner of the
  *  door's frame and the portico's nearest column, its back to the wall's plinth course */
 const PORCH_CORNER = { x: 2.1, z: -13.95 };

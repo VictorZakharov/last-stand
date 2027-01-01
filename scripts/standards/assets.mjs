@@ -19,6 +19,8 @@ export const ALLOWED = [
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.mp3$/, why: 'Highwarden dialogue', most: 100 * KB },
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.webm$/, why: 'Highwarden dialogue', most: 52 * KB },
   { where: /^src\/audio\/bertram-welcome\.(mp3|webm)$/, why: 'the requested first greeting (#1462)', most: 180 * KB },
+  { where: /^src\/audio\/watch\/(east|north|south|west)Watch-(hello0|again0|ask[012])\.mp3$/,
+    why: 'watchtower dialogue', most: 74 * KB },
   { where: /^src\/audio\/neighbours\/(bram|ena|fenn|lark|mara|nessa|orrin|pip)-(answer|ask|bump|door|hello|order|rest|water|work)[0-5]\.mp3$/,
     why: 'requested Voicebox cottage dialogue', most: 24 * KB },
   { where: /^src\/audio\/music\//, why: 'the music (npm run check:music holds its files)', most: null },

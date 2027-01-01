@@ -5,6 +5,7 @@
 // once he's gone. A party sees
 // the same (net/villageLink.ts): the game that leads has the thoughts (`thinks`), and every game goes the ways it's told
 // (`goes`); they step clear on their own paths.
+import { offStreetView, streetActor } from '../world/streetActors';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { mulberry } from '../util';
@@ -790,7 +791,12 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   root.rotation.set(a.tips.to(Math.max(-0.4, Math.min(0.4, slope)), 0.25, dt), a.facing, 0, 'YXZ');
   // (in its burrow's dark, out of sight)
   if (kind === 'rabbit') root.visible = !(a.bout === 'hid' && still);
-  if (!fetchPose(a, pose)) a.beast.pose(pose);
+  // Sample distant skinning at a lower cadence. A local interaction, fetch
+  // or a closer camera always gets the current pose on this frame.
+  const distance = G.camera.position.distanceTo(root.position);
+  const rate = offStreetView(root) ? 8 : distance > 32 ? 9 : distance > 17 ? 18 : 0;
+  if (!fetchPose(a, pose) && (!rate || dt <= 0 || dt > 0.1 || Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z) < 10
+    || Math.floor(pose.t * rate) !== Math.floor((pose.t - dt) * rate))) a.beast.pose(pose);
   const period = fowl ? 8 : kind === 'dog' ? 16 : 21;
   const listener = Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z);
   const startled = a.pace === 2 && !still;
@@ -861,6 +867,7 @@ function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefi
   for (const animal of ANIMALS) {
     const beast = creature(animal.kind, animal.coat, skins.get(`${animal.kind} ${animal.coat}`)!, animal.kind === 'hen' || animal.kind === 'rooster' ? mats.house.dressed : coatMaterial()), at = { x: animal.x, z: animal.z };
     resolveWorld(at, HABITS[animal.kind].body + KEEPS);
+    streetActor('animal ' + roaming.length, beast.root);
     beast.root.name = `animal ${animal.kind}`;
     scene?.add(beast.root);
     roaming.push({

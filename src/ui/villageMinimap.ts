@@ -294,8 +294,9 @@ function drawYard(c: CanvasRenderingContext2D, s: number): void {
   c.save();
   c.translate(YARD.x * s, YARD.z * s);
   c.rotate(-YARD.turn);
-  const round = [[gateAt + gate, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ], [-halfX, -halfZ],
-    [gateAt - gate, -halfZ]] as const;
+  for (const round of [[[gateAt + gate, -halfZ], [halfX, -halfZ], [halfX, halfZ], [YARD.backGate + gate, halfZ]],
+    [[YARD.backGate - gate, halfZ], [-halfX, halfZ], [-halfX, -halfZ],
+    [gateAt - gate, -halfZ]]] as const) {
   stroked(c, s, round, Math.max(0.8, 0.14 * s), YARD_LOOK.rail);
   const post = Math.max(0.9, 0.2 * s);
   c.fillStyle = YARD_LOOK.post;
@@ -308,9 +309,11 @@ function drawYard(c: CanvasRenderingContext2D, s: number): void {
       c.fillRect(x * s - post / 2, z * s - post / 2, post, post);
     }
   }
+  }
   const gatePost = Math.max(1.6, 0.34 * s);
   for (const side of [-1, 1]) {
     c.fillStyle = YARD_LOOK.rail;
+    c.fillRect((YARD.backGate + side * gate) * s - gatePost / 2, halfZ * s - gatePost / 2, gatePost, gatePost);
     c.fillRect((gateAt + side * gate) * s - gatePost / 2, -halfZ * s - gatePost / 2, gatePost, gatePost);
   }
   drawYardDressing(c, s);

@@ -6,7 +6,18 @@ import { fileURLToPath } from 'node:url';
 import { api, render, setup } from './cottageVoicebox.mjs';
 import { SAYINGS } from '../../src/data/neighbourTalk.ts';
 
-const cast = {
+import { WATCH } from '../../src/data/watchLines.ts';
+
+// The same local studio and recording setup as the cottages. Run design before record.
+const watch = process.argv[3] === 'watch';
+const pages = watch ? Object.fromEntries(Object.entries(WATCH).map(([id, w]) =>
+  [id, { hello: [w.hello], again: [w.again], ask: w.asks.map(pair => pair[1]) }])) : SAYINGS;
+const cast = watch ? {
+  eastWatch: 'Measured English male watch captain in his late forties, deep, composed, slightly dry wit.',
+  northWatch: 'Friendly adult Welsh man in his thirties. Warm expressive clear tenor, eager to tell a tale.',
+  southWatch: 'Older man from Yorkshire in his seventies, mellow slightly gravelly bass, gently amused.',
+  westWatch: 'Young English man of twenty, light natural voice, quick bright delivery, a little nervous.',
+} : {
   mara: 'Warm middle-aged woman, northern English vowels, textured low alto, dry humour, measured and clear.',
   pip: 'A lively little English boy of nine with a high, light, boyish voice, eager and quick, full of curiosity.',
   fenn: 'Gentle English gentleman in his sixties, mellow gravelly bass, unhurried country lilt, amused.',
@@ -18,7 +29,8 @@ const cast = {
 };
 const transcript = 'I heard a splash, and there it was, a little boat caught in the reeds!';
 const folder = new URL('./out/', import.meta.url);
-const dest = new URL('../../src/audio/neighbours/', import.meta.url);
+const dest = new URL(watch ? '../../src/audio/watch/' : '../../src/audio/neighbours/', import.meta.url);
+const maximum = watch ? 75264 : 24576;
 const reference = id => new URL(id + '-reference.wav', folder);
 
 async function design(id) {
@@ -44,7 +56,7 @@ async function register(id) {
 async function record(id, limit, pack) {
   const profile = await register(id);
   let count = 0;
-  for (const [topic, lines] of Object.entries(SAYINGS[id])) {
+  for (const [topic, lines] of Object.entries(pages[id])) {
     for (const [index, text] of lines.entries()) {
       const hash = createHash('sha256').update(profile + text).digest('hex').slice(0, 12);
       const file = new URL([id, topic, index, hash].join('-') + '.wav', folder);
@@ -71,19 +83,19 @@ function encode(file, name) {
     '-af', 'highpass=f=75,loudnorm=I=-19:TP=-2:LRA=7', '-ar', '24000', '-ac', '1',
     '-codec:a', 'libmp3lame', '-b:a', '48k', '-f', 'mp3', 'pipe:1',
   ], { timeout: 8000 });
-  if (data.length < 2100 || data.length > 24576) throw new Error('Review ' + name + ' (' + data.length + ' bytes)');
+  if (data.length < 2100 || data.length > maximum) throw new Error('Review ' + name + ' (' + data.length + ' bytes)');
   writeFileSync(mp3, data);
 }
 
 // The same keys the game asks for. Decode every stream, also on a machine with no Voicebox.
 function verify(id) {
   const files = [], hashes = new Set();
-  for (const [topic, lines] of Object.entries(SAYINGS[id])) {
+  for (const [topic, lines] of Object.entries(pages[id])) {
     for (const index of lines.keys()) {
       const name = id + '-' + topic + index + '.mp3';
       const data = readFileSync(new URL(name, dest));
       const hash = createHash('sha256').update(data).digest('hex');
-      if (data.length < 2100 || data.length > 24576 || hashes.has(hash)) throw new Error('Review ' + name);
+      if (data.length < 2100 || data.length > maximum || hashes.has(hash)) throw new Error('Review ' + name);
       hashes.add(hash);
       files.push(name);
     }
@@ -96,15 +108,15 @@ function verify(id) {
 }
 
 const [, , action, speaker, limit] = process.argv;
-if (speaker && !Object.hasOwn(cast, speaker)) throw new Error('Unknown speaker');
-for (const id of speaker ? [speaker] : Object.keys(cast)) {
+if (!watch && speaker && !Object.hasOwn(cast, speaker)) throw new Error('Unknown speaker');
+for (const id of !watch && speaker ? [speaker] : Object.keys(cast)) {
   console.log(new Date().toISOString(), action, id);
   if (action === 'design') await design(id);
   else if (action === 'register') await register(id);
   else if (action === 'record' || action === 'pack') await record(id, Number(limit ?? 52), action === 'pack');
   else if (action === 'check' || action === 'verify') {
-    const lines = Object.values(SAYINGS[id]).flat();
-    if (new Set(lines).size !== 52) throw new Error(id + ' needs 52 distinct lines.');
+    const lines = Object.values(pages[id]).flat();
+    if (new Set(lines).size !== (watch ? 5 : 52)) throw new Error(id + ' needs distinct lines.');
     if (action === 'verify') verify(id);
   } else throw new Error('Expected check, verify, design, register, record or pack, '
     + 'optionally followed by a resident name.');

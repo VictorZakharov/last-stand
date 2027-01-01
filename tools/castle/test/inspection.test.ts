@@ -18,7 +18,7 @@ test('every docket agrees with the balance and the cellar', () => {
   }
 });
 
-test('each Ironbridge load travels on the docket and bypasses the kitchen', () => {
+test('each armoury load travels on the docket and bypasses the kitchen', () => {
   const kits = ['Swords', 'Shield', 'Bracers', 'Swords', 'Shield', 'Bracers'];
   for (let i = 0; i < RUNS; i++) {
     const arms = i % 4 === 3;
@@ -26,7 +26,8 @@ test('each Ironbridge load travels on the docket and bypasses the kitchen', () =
     assert.equal(receipt.kit, arms ? kits.shift() : undefined);
     assert.equal(receipt.received, arms ? 0 : 20);
     const lines = docket(i);
-    assert.equal(lines[0] === 'From Ironbridge', arms);
+    assert.equal(lines[0] === 'From Village forge', receipt.kit === 'Swords');
+    assert.equal(lines[0] === 'From Ironbridge', arms && receipt.kit !== 'Swords');
     assert.ok(lines[1].startsWith(receipt.kit ?? 'Roots'));
     if (receipt.kit) {
       const lot = i < 12 ? 1 : 2;

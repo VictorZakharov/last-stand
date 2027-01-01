@@ -72,16 +72,24 @@ const BODY = shapes.sphere(0.5, 9, 7), LEG = shapes.cylinder(0.5, 0.4, 1, 5).tra
 export function grazer(pile: Pile, rng: () => number, x: number, y: number, z: number, turn: number, big = false): void {
   const s = Math.sin(turn), c = Math.cos(turn), k = big ? 1.75 : 1, coat = big ? [0x6b4028, 0x3a2a20, 0xb8a58c][Math.floor(rng() * 3)] : [0xe6dfcf, 0xd9d0bb, 0xe6dfcf][Math.floor(rng() * 3)], face = big ? 0x4a3020 : 0x2f2823, on = (side: number, ahead: number): [number, number] => [x + (side * c + ahead * s) * k, z + (ahead * c - side * s) * k];
   pile.put(BODY, (px, py, pz, into) => into.set(coat).multiplyScalar(0.62 + 0.3 * (py + 0.4) + 0.25 * valueNoise3(px * 9, py * 9, pz * 9, 2)), x, y + 0.56 * k, z, turn, 0, 0, [0.5 * k, 0.5 * k, 0.86 * k]);
-  const down = rng() < 0.7, [hx, hz] = on(0, 0.52);
+  const down = rng() < 0.7 || !big, [hx, hz] = on(0, 0.52);
+  const field = pile;
+  if (!big) {
+    pile = field.flock ??= new Pile();
+    pile.bend = [x * 0.74 + z * 2.13, 1];
+  }
   pile.put(BODY, face, hx, y + (down ? 0.24 : 0.78) * k, hz, turn, down ? 1.1 : 0.5, 0, [0.19 * k, 0.22 * k, 0.36 * k]);
   if (!big) {
     // The neck joins the muzzle to the shoulders even with its nose in the grass.
     const [nx, nz] = on(0, 0.37);
+    pile.bend![1] = 0.45;
     pile.put(BODY, coat, nx, y + (down ? 0.43 : 0.68), nz, turn, down ? 0.77 : -0.48, 0, [0.31, 0.32, 0.49]);
-    const wool = pile.detail ??= new Pile();
+    const wool = field.detail ??= new Pile();
     const tuft = (side: number, forward: number, up: number, size: [number, number, number], tint = coat, roll = 0): void => {
       const [tx, tz] = on(side, forward);
-      wool.put(TUFT, tint, tx, y + up, tz, turn, 0, roll, size);
+      const head = forward > 0.45;
+      if (head) pile.bend![1] = 1;
+      (head ? pile : wool).put(TUFT, tint, tx, y + up, tz, turn, 0, roll, size);
     };
     for (const d of [-1, 1]) {
       tuft(d * 0.135, 0.49, down ? 0.34 : 0.85, [0.16, 0.058, 0.084], face, -d * 0.32);
@@ -91,7 +99,7 @@ export function grazer(pile: Pile, rng: () => number, x: number, y: number, z: n
     tuft(0, 0.5, down ? 0.385 : 0.88, [0.215, 0.145, 0.19]);
     for (let i = -1; i <= 1; i++) tuft(0, i * 0.215, 0.72 - i * i * 0.035, [0.34, 0.23, 0.33]);
   }
-  for (const side of [-0.14, 0.14]) for (const ahead of [-0.26, 0.26]) { const [lx, lz] = on(side, ahead); pile.put(LEG, face, lx, y, lz, 0, 0, 0, [0.09 * k, 0.4 * k, 0.09 * k]); }
+  for (const side of [-0.14, 0.14]) for (const ahead of [-0.26, 0.26]) { const [lx, lz] = on(side, ahead); field.put(LEG, face, lx, y, lz, 0, 0, 0, [0.09 * k, 0.4 * k, 0.09 * k]); }
 }
 /** A post and rail fence along `way`, on ground `lies` high. */
 export function railed(pile: Pile, way: readonly (readonly [number, number])[], lies: (x: number, z: number) => number, tone = 0x7a5f43): void {

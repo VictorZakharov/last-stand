@@ -13,7 +13,7 @@ import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower }
 import { climbing, watchmanNow, WATCHMEN } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
 import { ANIMALS } from '../../../src/data/villageAnimals';
-import { FARM, WORKERS, onFarm, atPost } from '../../../src/data/farmLife';
+import { FARM, WORKERS, onFarm } from '../../../src/data/farmLife';
 import { houseDoor } from '../../../src/data/houses';
 import { farmActor, farmGuestBody, farmStudy, whereabouts } from '../../../src/game/farmRounds';
 import { tableTalk } from '../../../src/game/farmInn';
@@ -29,7 +29,7 @@ import { BAIL, DRAW_STEP } from '../../../src/data/farmWater';
 import { deckAt, FOOTBRIDGE, landHeight, RIVER } from '../../../src/world/villageLand';
 import { hostAsleep } from '../../../src/game/hostHours';
 import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
-import { farmCamera, homeFilms } from './villageFilm';
+import { farmCamera, frameOf, homeFilms } from './villageFilm';
 import { wildlife } from './villageWildlife';
 import { finishNow, queued, queuedBehind } from '../../../src/game/behind';
 import { goUse, villageObject } from '../../../src/game/village';
@@ -436,6 +436,62 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
+    if (options.only.includes('orders')) {
+      const { forgeDelivery } = await import('./villageForge');
+      const { pickupNow } = await import('../../../src/game/swordPickup');
+      const { stepForge } = await import('../../../src/game/smith');
+      const picture = (label: string, x: number, z: number, dx: number, dz: number) => {
+        const eye = new Vec3(x + dx, label === 'two-man-carry' ? 2.25 : 3.45, z + dz);
+        const at = new Vec3(x, 1, z);
+        if (options.film) {
+          const width = 832, height = 468;
+          const png = frameOf(lab, { eye, at }, { width, height });
+          const name = label.replaceAll('-', '') + '-' + moments.length;
+          moments.push({ label: name, tiles: [{ view: 'screen', png, width, height }], notes: [] });
+          return;
+        }
+        const shot = seen(lab, label, eye, at);
+        moments.push(shot.moment);
+        lines.push(shot.line);
+      };
+      holdHour(11);
+      const order = await forgeDelivery(lab, options.canary, picture, options.film);
+      problems.push(...order.problems);
+      lines.push(...order.lines);
+      const team = pickupNow.pickup!.team;
+      const frame = (seconds: number) => {
+        holdHour(13.5 + seconds / 3600);
+        stepForge(1 / 60);
+      };
+      frame(-129);
+      const driver = () => G.scene.getObjectByName('castle carrier Athol');
+      for (let i = 0; i < 160 && !driver(); i++) {
+        if (queued('armoury carrier')) finishNow('armoury carrier');
+        await lab.step(5);
+        await new Promise(resolve => setTimeout(resolve, 40));
+      }
+      if (!driver()) throw new Error('Armoury carrier failed to arrive');
+      for (const [t, label] of [[-83, 'check-swords'], [-72, 'armoury-out'], [10, 'gate'],
+        [439, 'armoury-return'], [486, 'unhitched']] as const) {
+        for (let i = 60; i >= 0; i--) frame(t - i / 60);
+        const inWard = t === 10, atHome = t === 486;
+        const cargo = team.cart.body.getObjectByName('armoury swords');
+        if (team.donkey.root.visible === inWard || team.cart.node.visible === inWard
+          || driver()!.visible === (inWard || atHome) || cargo?.visible !== (t < 0)) {
+          problems.push('Wrong team or load at ' + t);
+        }
+        if (inWard || (atHome && options.film)) continue;
+        for (let k = 0; k < (options.film ? 105 : 1); k++) {
+          if (k) {
+            frame(t + (k - 0.5) / 30);
+            frame(t + k / 30);
+          }
+          picture(label, team.x, team.z, t === -83 ? 3.4 : 4.1, -2.3);
+        }
+      }
+      holdHour(11);
+      return { text: lines.join('\n'), problems, moments };
+    }
     if (options.film && options.only.includes('homes')) {
       return { text: 'Occupied homes', problems, moments: await homeFilms(lab, options.things) };
     }
@@ -662,10 +718,10 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       for (const hour of [0, 4, 11]) {
         holdHour(hour);
         await lab.step(3);
-        const guards = TOWERS.filter(t => atPost(t.id, hour)).map(t => t.id);
+        const guards = TOWERS.filter(t => posts().some(post => post.name === 'archer ' + t.id
+          && post.visible && post.children.some(mesh => mesh.visible))).map(t => t.id);
         lines.push(hour + 'h on duty ' + guards.join(', ') + ', workers outside ' + onFarm.size);
-        if (onFarm.size !== (hour === 11 ? 2 : 0) || guards.length !== (hour === 11 ? 4
-          : 2)) problems.push('wrong shift at ' + hour);
+        if (onFarm.size !== (hour === 11 ? 2 : 0) || guards.length !== 4) problems.push('wrong shift at ' + hour);
         if (hour && houses.some(id => hostAsleep(id) !== (hour === 4))) problems.push('wrong door at ' + hour);
       }
       if (options.only.includes('farm')) {

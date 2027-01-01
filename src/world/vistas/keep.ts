@@ -16,9 +16,9 @@ const STONES = [0x968d7c, 0x7d7564, 0xa49b89, 0x898170], OAK = 0x54402d, TAU = M
 export function rise(pile: Pile, cx: number, cz: number, r: number, high: number, seed: number, way?: (x: number, z: number) => number): (x: number, z: number) => number {
   const lies = (x: number, z: number): number => {
     const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz) / (r * (1 + (valueNoise3(Math.sin(Math.atan2(dx, dz)) * 2 + 5, Math.cos(Math.atan2(dx, dz)) * 2, seed, 5) - 0.5) * 0.3)), t = Math.max(0, 1 - d);
-    return t <= 0 ? -0.12 : high * (1 - (1 - t) ** 2.1) + (valueNoise3(x * 0.42, z * 0.42, seed, 6) - 0.5) * Math.min(1, t * 5) * 0.9 - 0.12;
+    return t <= 0 ? -0.12 : high * t * t * (3 - 2 * t) + (valueNoise3(x * 0.42, z * 0.42, seed, 6) - 0.5) * Math.min(1, t * 5) * 0.9 - 0.12;
   };
-  const rings = 15, sides = 64, turf = new Color(0x62753a), dry = new Color(0x8a8a4a), rock = new Color(0x837b69), earth = new Color(0x8c7350);
+  const rings = 21, sides = 72, turf = new Color(0x62753a), dry = new Color(0x8a8a4a), rock = new Color(0x837b69), earth = new Color(0x8c7350);
   const point = (k: number, j: number): { p: [number, number, number]; c: Color } => {
     const a = k / sides * TAU, d = j / rings * r * 1.2, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, y = lies(x, z), steep = Math.abs(lies(x + Math.sin(a) * 0.6, z + Math.cos(a) * 0.6) - y) / 0.6, c = new Color();
     c.copy(turf).lerp(dry, valueNoise3(x * 0.6, z * 0.6, seed + 3, 7)).lerp(rock, Math.max(0, Math.min(1, (steep - 0.62) * 3.5 + (valueNoise3(x, z, seed + 9, 3) - 0.5)))).multiplyScalar(0.66 + 0.6 * valueNoise3(x * 1.7, z * 1.7, seed + 5, 8));
@@ -72,7 +72,7 @@ export function keep(b: Blocks, H: HouseMats, rng: () => number): void {
   // (ivy up its lee side, and the stones it's shed)
   ivy(pile, rng, 700, 0.4, () => { const t = 0.2 + (rng() - 0.5) * 1.7, up = rng() ** 1.7 * (12.6 * great(t) - 0.3); return [-2.2 + Math.sin(t) * 4.42, 4.3 + up, -1 + Math.cos(t) * 4.42, t]; });
   ivy(pile, rng, 240, 0.36, () => { const t = -0.35 + (rng() - 0.5) * 1.5, up = rng() ** 1.5 * (7.6 * lesser(t) - 0.3); return [8.4 + Math.sin(t) * 2.85, 2.6 + up, 0.6 + Math.cos(t) * 2.85, t]; });
-  for (let k = 0; k < 58; k++) { const a = rng() * TAU, r = 5 + rng() ** 0.7 * 12, x = Math.sin(a) * r, z = Math.cos(a) * r, size = 0.3 + rng() ** 2 * 0.85; pile.put(k % 3 ? hewn(k) : boulderGeo(300 + k % 7, 0.6, 1), stone(STONES[k % 4], k, 0.55), x, lies(x, z) - size * 0.3, z, rng() * 6, rng() * 0.7, rng() * 0.5, [size * 1.4, size, size]); }
+  for (let k = 0; k < 58; k++) { const a = rng() * TAU, r = 5 + rng() ** 0.7 * 12, x = Math.sin(a) * r, z = Math.cos(a) * r, size = 0.3 + rng() ** 2 * 0.85; pile.put(k % 7 === 0 && r < 7 ? hewn(k) : boulderGeo(300 + k % 7, 0.6, 1), stone(STONES[k % 4], k, 0.55), x, lies(x, z) - size * 0.46, z, rng() * 6, rng() * 0.7, rng() * 0.5, [size * 1.46, size * 0.84, size]); }
   for (let k = 0; k < 130; k++) { const a = rng() * TAU, r = 4 + rng() * 14, x = Math.sin(a) * r, z = Math.cos(a) * r; tuft(pile, rng, x, lies(x, z), z, 6, 0.75, 0.45, k % 3 ? 0x74853f : 0x9a9552, 0.045); }
   for (const [x, z, high] of [[-9.5, -4, 6], [-13, 1.5, 5], [12.6, 4.5, 4.6], [14, -7, 7]]) broadleaf(pile, rng, x, lies(x, z), z, high, 0x58702f);
   for (const [x, z, high] of [[-16.5, -6, 9], [-19, -2, 7.5], [-21, -8, 10], [19, -9, 9], [22, -5, 7]]) pile.put(fir(high), firTone(0.95, high), x, lies(x, z) - 0.1, z, high, 0, 0, high);

@@ -13,6 +13,7 @@ import { restHands, sitPose } from '../entities/models/sit';
 import { damp } from '../util';
 import { G } from '../state';
 import { groundHeight } from './ground';
+import { WELL } from '../data/village';
 import { TAP, tapReach } from './fountainTap';
 import { PEOPLE } from '../data/neighbours';
 import { BAR } from '../data/tavern';
@@ -202,6 +203,18 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       pitch = 0.62 * weight;
       break;
     case 'walk':
+      if (child && !e.door) {
+        // Settle onto the loaded side. Counter-rotate above the waist and let
+        // each trailing elbow unfold a little later than the shoulder.
+        const lag = gait.armSwing(0.44);
+        j.spine.rotation.z += lag * 0.043;
+        j.chest.rotation.y += swing * 0.105;
+        j.head.rotation.y -= swing * 0.067;
+        j.head.rotation.z -= lag * 0.034;
+        j.elbowL.rotation.x -= 0.17 * stride + lag * 0.085;
+        j.elbowR.rotation.x -= 0.17 * stride - lag * 0.085;
+        pitch = stride * 0.035 * Math.sin(phase * 1.75);
+      }
       break;
     case 'check':
     case 'carry':
@@ -1015,7 +1028,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     if (task === 'fill' && t > 1.94 && t < 6.1) {
       const length = Math.max(0.01, TAP.y / scale - pail.position.y - water.position.y);
       stream.visible = true;
-      stream.position.set(-TAP.x / scale, TAP.y / scale - length / 2, tapReach(child) / scale);
+      stream.position.set((WELL.x - TAP.x) / scale, TAP.y / scale - length / 2, tapReach(child) / scale);
       stream.scale.y = length;
     }
   }

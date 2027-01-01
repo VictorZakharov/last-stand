@@ -2,7 +2,7 @@
 // Ten parchments scattered round the village and its houses' rooms; find them all and
 // the House of Records' shelf bears Hollis's Circlet: +2% movement speed, every hero, forever.
 import type { RoomId } from '../houses';
-import { YARD, yardToWorld } from '../village';
+import { NOTICE, YARD, yardToWorld } from '../village';
 import { grown } from '../villageGrown';
 
 export interface ParchmentSpot {
@@ -24,7 +24,8 @@ export interface ParchmentSpot {
 const LAID: readonly ParchmentSpot[] = [
   { id: 'fountain', hint: 'where the water remembers', at: [2.2, 6.2] },
   // (behind the board on the bare trodden ground by its lamp: in the grass beside it, it was hidden, from play)
-  { id: 'notice', hint: 'behind the board that teaches', at: [-8.45, -2.55], stand: [-8.65, -3.15], bare: true },
+  { id: 'notice', hint: 'behind the board that teaches', at: [NOTICE.x, NOTICE.z - 0.93],
+    stand: [NOTICE.x, NOTICE.z - 1.55], bare: true },
   { id: 'campfire', hint: 'where parties gather', at: [-20.8, 0.1] },
   // (on the road before the gate: moved out with the village, it lay across the road's end, half of it off the cobbles)
   { id: 'yardgate', hint: 'by the yard where shades spar', at: yardToWorld(YARD.gateAt - 0.6, -YARD.halfZ - 0.9), stays: true },

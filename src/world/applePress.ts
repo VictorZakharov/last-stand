@@ -1,4 +1,4 @@
-// Pippin House. The press and both fists share one stroke. The ratchet
+// Russet House. The press and both fists share one stroke. The ratchet
 // advances the screw only on the downstroke and holds while the bar returns.
 import { HOUSES } from '../data/houses';
 import { LitMaterial, Node, mergeGeometries } from '../engine/api/index.ts';

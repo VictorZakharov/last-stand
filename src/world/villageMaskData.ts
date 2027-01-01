@@ -2,7 +2,7 @@
 // `world/villagePrebuild.worker.ts` so `treeSpots`, `meadowMask`, its blur, and `bakeSwardPixels` run off-thread).
 import { Color } from '../engine/api/index.ts';
 import {
-  CAMPFIRE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, portalPlace, RACK, TERRACE, YARD, YARD_DUMMIES,
+  CAMPFIRE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, WELL, portalPlace, RACK, TERRACE, YARD, YARD_DUMMIES,
   yardToWorld, type Spot,
 } from '../data/village';
 import { VILLAGE_ARCH } from '../data/castle';
@@ -130,6 +130,7 @@ function wearYard(mask: MeadowMask): void {
   const worn = (x: number, z: number, r: number, left: number): void => mask.clearCircle(...yardToWorld(x, z), r, left);
   const way = (points: readonly Spot[], width: number, left: number): void =>
     mask.clearPath(points.map(([x, z]) => yardToWorld(x, z)), width, left);
+  way([[YARD.backGate, halfZ + 1.9], [YARD.backGate, halfZ], [-2.2, 3.2], [0.4, 1.6]], 1.65, 0.54);
   way([[gateAt, -halfZ], [gateAt + 0.6, -5], [-0.6, -1.2], [0.4, 1.6]], 1.7, 0.45);
   way([[-0.6, -1.2], [2.6, -2.1], [7.6, -1.8]], 1.2, 0.55);
   way([[gateAt, -5.6], [table.at[0], -5.9]], 1.0, 0.6);
@@ -198,6 +199,8 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[], yards: readon
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.88, 0.82);
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.57, 0.71);
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.26, 0.51);
+  mask.clearCircle(WELL.x, WELL.z, 1.55, 0.48);
+  mask.clearCircle(WELL.x, WELL.z + 2, 1.07, 0.53);
   mask.clearCircle(NOTICE.x, NOTICE.z, 1.3, 0.4);
   // (the ground before the castle's arch trodden, its foot bare)
   const { x: archX, z: archZ, facing } = VILLAGE_ARCH;

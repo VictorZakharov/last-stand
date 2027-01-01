@@ -13,6 +13,7 @@ import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';
 import { damp } from '../util';
 import { firstBetween, gatherNear, type Near } from '../world/drawnNear';
+import { farmGuestBody } from './farmRounds';
 import { headOf, walkerOf } from './folkPlaces';
 import { broughtNearer, nearest, settledIn } from './talkZoom';
 
@@ -69,9 +70,10 @@ let shown: Shot | null = null;
 
 // A post uses village coordinates. Losing the platform ends the conversation
 // just as leaving a room does, including when the host starts a wave.
+const farmer = (o: VillageObject) => o.id === 'marketGardener' || o.id === 'stockman' ? farmGuestBody(o.id) : undefined;
 const roomOf = (o: VillageObject) => o.room
   ? G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined
-  : !G.arena.room && aboard.tower === o.id ? G.scene : undefined;
+  : !G.arena.room && (aboard.tower === o.id || farmer(o)?.root.visible) ? G.scene : undefined;
 
 /** what of the room could come between a talk's camera and the face: this far about it (m), at its height alone, as the
  *  camera is at the face's own */
@@ -98,15 +100,17 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
       reach: { side: 0.23, up: 0.34 }, met: [x, TOWER.top, z], within: 0.1, pins: {},
     };
   }
-  const own = TALK_SHOTS[him.id] as TalkShot | undefined, root = walkerOf(him);
+  const own = TALK_SHOTS[him.id] as TalkShot | undefined, root = farmer(him)?.root ?? walkerOf(him);
   const [x, z] = root ? [root.position.x, root.position.z] : him.at;
   if (own && Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
   const hero = group.worldToLocal(G.player.pos.clone());
   const toHero = Math.atan2(hero.x - x, hero.z - z);
-  const { half: [hx, hz], bounds: { x0, x1, z0, z1 } = { x0: -hx, x1: hx, z0: -hz, z1: hz } } = HOUSES[him.room!];
+  const house = him.room && HOUSES[him.room];
+  const [hx, hz] = house?.half ?? [100, 100];
+  const { x0, x1, z0, z1 } = house?.bounds ?? { x0: -hx, x1: hx, z0: -hz, z1: hz };
   // (Highwarden's courts, walls and upper floor lie over its rooms' own level: read from that, a talk showed their legs)
   const floor = root?.position.y ?? him.floor ?? 0;
-  const joint = headOf(him);
+  const joint = farmer(him)?.joints.head ?? headOf(him);
   const high = joint ? group.worldToLocal(joint.getWorldPosition(new Vec3())).y + AWAY.face : floor + AWAY.high;
   const face: Place = [x, high, z];
   const kept = (v: number, from: number, to: number): number => Math.max(from + OFF_WALL, Math.min(to - OFF_WALL, v));
@@ -157,7 +161,7 @@ const strayed = { x: 0, z: 0 };
 
 /** `strayed` brought on toward where he is (`dt` null: there at once); whether it moved. */
 function follow(dt: number | null): boolean {
-  const root = framed && walkerOf(framed.him);
+  const root = framed && (farmer(framed.him)?.root ?? walkerOf(framed.him));
   const [x, , z] = framed?.shot.face ?? [0, 0, 0];
   const dx = root ? root.position.x - x : 0, dz = root ? root.position.z - z : 0;
   // (less of it the nearer he's brought: up close it put his hat under the questions)

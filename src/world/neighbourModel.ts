@@ -1,4 +1,5 @@
 // Residents wear layered linen, wool and leather on the village rig. One head per person, built on first sight.
+import { vesselWater } from './vesselWater';
 import { LitMaterial, Node, Vec3, mergeGeometries, type Geometry } from '../engine/api/index.ts';
 import { clothing } from '../entities/models/cottageWear';
 import { gardenDress } from '../entities/models/gardenDress';
@@ -100,7 +101,7 @@ function* make(id: Resident) {
   }
   part(mergeGeometries(details), staves ? mats.boots : mats.linen, pail);
   const water = part(shape.cylinder(r - 0.016, r - 0.016, 0.004, 28),
-    new LitMaterial({ color: 0x76acb0, roughness: 0.17 }), pail, 0, rim - 0.046, 0);
+    vesselWater(), pail, 0, rim - 0.046, 0);
   const bundle = new Node();
   j.root.add(bundle);
   part(shape.roundedBox(0.415, 0.233, 0.281, 4, 0.039), mats.linen, bundle);

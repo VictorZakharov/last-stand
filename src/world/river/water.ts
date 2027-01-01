@@ -2,6 +2,7 @@
 // carried down it, and the water parting round whoever stands in it (from Kenneth: "need animation for when walking in
 // water, like water effect when going in water", "better ripple effects"). A hero in it, a partner's too, throws a
 // splash at each step, more as he wades in, and leaves a wake.
+import { rushContact } from '../../engine/looks/riverLife';
 import { G } from '../../state';
 import { col, particles } from '../../fx/particles';
 import { wade } from '../../core/sounds/wade';
@@ -132,6 +133,8 @@ export function stirWater(dt: number): void {
   }
   const heroes = heroesOutdoors();
   for (let k = 0; k < WADERS; k++) {
+    rushContact[4 * k] = heroes[k]?.pos.x ?? -500;
+    rushContact[4 * k + 1] = heroes[k]?.pos.z ?? -500;
     if (heroes[k]) waded(heroes[k], dt, waders[k]);
     else waders[k].much = 0;
   }

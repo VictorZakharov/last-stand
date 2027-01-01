@@ -23,7 +23,7 @@ export const TOWER = {
 export const ladderAt = (y: number): number =>
   TOWER.half + TOWER.ladder.foot + (TOWER.ladder.head - TOWER.ladder.foot) * (y / TOWER.top);
 /** where its lantern hangs under the roof (x, how high, z): what lights the platform by night while the hero's up there */
-export const WATCH_LAMP = { x: 0.95, y: 6.75, z: -0.75, color: 0xffb060, strength: 16, reach: 7.5 } as const;
+export const WATCH_LAMP = { x: 0.95, y: 6.75, z: -0.75, color: 0xffb060, strength: 7.2, reach: 7.5 } as const;
 /** where on the platform its archer stands, looking out over the palisade, by a side rail (away from the ladder's head,
  *  whose label he hid; further back, the near rail hides him to his hat from the ground), and where the hero steps off the ladder */
 export const POST: Spot = [-1.0, -0.2], ARRIVES: Spot = [0.1, 0.42];

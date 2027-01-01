@@ -27,6 +27,22 @@ export const call = guard((kind: Call, metres: number) => {
   if (gain < 0.01) return;
   const [low, top, end, length, count, rasp] = calls[kind];
   const v = voice(0, 0.09), step = length * 1.32, pitch = 0.94 + Math.random() * 0.12;
+  if (kind === 'cat') {
+    // A closed, nasal onset opens into a vowel. The jaw closes before the breath runs out.
+    const k = 0.83 + Math.random() * 0.26, span = 0.52 + 0.24 * Math.random();
+    const mouth = glide(v, 'bandpass', 1.9, [[0, 525], [span * 0.36, 1300], [span, 610]]);
+    const nose = glide(v, 'lowpass', 0.9, [[0, 680], [span * 0.23, 1450], [span * 0.9, 560]]);
+    const cat = v.osc('triangle', 338 * k, nose);
+    nose.connect(mouth);
+    nose.connect(blowAt(v, 0, gain * 0.074, 0.8 * span, v.out, span * 0.16));
+    mouth.connect(blowAt(v, span * 0.13, gain * 0.126, span * 0.62, v.out, span * 0.21));
+    for (const [at, f] of [[0.12, 410], [0.31, 594], [0.47, 561], [0.78, 412], [1, 289]])
+      cat.frequency.exponentialRampToValueAtTime(f * k, v.t + span * at);
+    v.lfo(18, 8, cat.frequency);
+    v.start();
+    v.stopAt(v.t + span + 0.05);
+    return;
+  }
   const throat = glide(v, 'bandpass', 1.1, [[0, top * 1.4], [step * count, top]]);
   const note = v.osc(top > 2000 || kind === 'dove' ? 'sine' : 'sawtooth', low, throat);
   const noise = v.c.createGain();
@@ -56,6 +72,14 @@ export const outdoors = guard((kind: 'lake' | 'leaves' | 'river' | 'mill' | 'win
     [[0, hz], [seconds * 0.36, hz * 1.5], [seconds, hz * 0.68]]);
   v.loop(air);
   air.connect(blowAt(v, 0, volume * gain, seconds * 0.7, v.out, seconds * 0.3));
+  if (kind === 'river') {
+    // Low continuous wash under short, separate riffles, with no regular loop beat.
+    for (const [t, f] of [[0, 315], [0.41, 1690], [1.22, 2460], [1.88, 1100]]) {
+      const ripple = glide(v, 'bandpass', 1.1, [[t, f], [t + 0.7, f * (0.74 + Math.random() * 0.62)]]);
+      v.loop(ripple);
+      ripple.connect(blowAt(v, t, gain * (t ? 0.044 : 0.113), t ? 0.54 : 2, v.out, t ? 0.19 : 0.6));
+    }
+  }
   if (kind === 'wings') air.connect(blowAt(v, 0.14, volume * gain * 0.7, 0.12, v.out, 0.025));
   v.start();
   v.stopAt(v.t + seconds + 0.18);

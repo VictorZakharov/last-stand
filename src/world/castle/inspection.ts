@@ -17,7 +17,7 @@ type Mark = typeof home;
 
 /** One line per weighing, plus discrepancy notes in the margin. */
 export function docket(index: number) {
-  const source = merchantFor(index).town;
+  const source = armouryLoad(index) === 'Swords' ? 'Village forge' : merchantFor(index).town;
   const entry = (load: Goods, what: string) => what + ' ' + MASS[load] + ' kg';
   const grain = manifest(index, 'sack');
   const kit = armouryLoad(index);

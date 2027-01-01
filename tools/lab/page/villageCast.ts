@@ -9,6 +9,7 @@ import { finishNow, queued } from '../../../src/game/behind';
 import { heldHour, holdHour } from '../../../src/game/clock';
 import { farmGuestBody, farmStudy } from '../../../src/game/farmRounds';
 import { watchmanNow, watchmenPosted, WATCHMEN } from '../../../src/game/watchtowers';
+import type { Mesh } from '../../../src/engine/api/index.ts';
 import { Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { goInto, placeAt } from './roomsEntered';
@@ -69,7 +70,18 @@ export async function portraits(lab: Lab): Promise<Report> {
         const frame = countedFrame(lab);
         moments.push({ label, tiles: [tileOf(label, frame.canvas)], notes: [] });
       }
-      lines.push(id + ' ' + root.scale.x.toFixed(2));
+      // Count each vertex or index buffer once per rig, including its stowed props.
+      // These are runtime bytes, distinct from network transfer and texture memory.
+      const buffers = new Set<ArrayBufferLike>();
+      root.traverse(node => {
+        const mesh = node as Mesh;
+        if (!mesh.isMesh) return;
+        const { attributes, index } = mesh.geometry;
+        for (const a of Object.values(attributes)) buffers.add(a.array.buffer);
+        if (index) buffers.add(index.array.buffer);
+      });
+      const bytes = [...buffers].reduce((total, b) => total + b.byteLength, 0);
+      lines.push(id + ' ' + root.scale.x.toFixed(2) + ' geometry ' + (bytes / 1000).toFixed(1) + ' kB');
     } finally {
       if (root.parent !== parent) parent.add(root);
       root.position.copy(original);
@@ -91,8 +103,8 @@ export async function portraits(lab: Lab): Promise<Report> {
     await lab.step(6);
     for (const home of STREETS) for (const [member, id] of HOMES[home].entries()) {
       let at = 0;
-      while (at < 1360 && day(home, member, at, null)?.task !== 'rest') at++;
-      if (at >= 1360) throw new Error('No rest for ' + id);
+      while (at < 1360 && day(home, member, at, null)?.task !== 'read') at++;
+      if (at >= 1360) throw new Error('No board visit for ' + id);
       householdStudy.at = at + 2;
       await lab.step(6);
       const find = () => G.arena.shownGroup().children.find(n => n.visible && n.name === 'resident ' + id);

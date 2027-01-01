@@ -5,9 +5,8 @@ import { Vec3 } from '../engine/api/index.ts';
 import { ANVIL, SWORD_RACK } from '../data/forge';
 import { HAY, MEETS, SPARE_WAY } from '../data/swordPickup';
 import { smooth } from '../util';
-import { type CrateBox, ON } from './crateBox';
-import { byRopes, takesRope } from './crateCarry';
-import { CART, CRATE } from './donkeyCart';
+import { type CrateBox } from './crateBox';
+import { CRATE } from './donkeyCart';
 import type { Mark, Work } from './errands';
 import type { ForgeParts } from './forgeTools';
 import { oneSword, type SwordPlace } from './oneSword';
@@ -47,10 +46,6 @@ export function* smithPacks(life: SmithLife, pickup: SwordPickup, parts: ForgePa
   else yield* life.walk(meet);
   pickup.say('smith is here');
   yield* talks(man, 'smith', pickup);
-  life.doing = 'load';
-  const tail = pickup.byTail(0, ON.back), { team } = pickup;
-  pickup.moves(byRopes(pickup, box, 'on', { x: tail.x, z: tail.z, yaw: tail.yaw, y: team.onCart(V(0, ON.board, CART.tail)).y }, false, () => box.put('cart', 0, ON.board, CART.tail - ON.back, 0)));
-  yield* takesRope(man, 'smith', pickup, box, 'on', 1);
   yield* smithTrip(man, life, pickup);
 }
 

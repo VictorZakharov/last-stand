@@ -9,7 +9,7 @@ import { HOUSES } from '../data/houses';
 
 /** The library's hill: its flat top's middle and half sides in the library's own frame (across its face, out of its
  *  door), how round its corners are, how far its slope runs out, and its height (m). */
-export const HILL = { across: -0.7, out: 2.8, halfAcross: 4.9, halfOut: 3.6, round: 2.2, slope: 4.6, high: 1.25 };
+export const HILL = { across: -0.7, out: 2.8, halfAcross: 4.9, halfOut: 3.6, round: 2.2, slope: 4.6, high: 0.32 };
 /** The river, square across the Thornwood's road and well off every house (from Kenneth, of its first line: "have river
  *  perpendicular to road, no diagonal. Also houses too close to river"): its line from the wood over the north fence to the wood past the south one, half its bed's width, how far
  *  each bank slopes (cut steep on the outside of a bend, a long gravel bar on its inside), its bed, its water's height (a wade, knee deep) and how far from either end it rises to the
@@ -17,7 +17,7 @@ export const HILL = { across: -0.7, out: 2.8, halfAcross: 4.9, halfOut: 3.6, rou
 export const RIVER = {
   points: [
     [-38, -46], [-36.5, -38], [-35, -30], [-34.2, -22], [-34, -14], [-34.6, -6], [-35.2, 1], [-34.2, 6.6], [-31.2, 11],
-    [-28.1, 14.1], [-24.9, 17.3], [-23.6, 21.5], [-24, 26], [-25, 32], [-27, 38], [-30, 46],
+    [-28.6, 14.1], [-27.2, 17.3], [-26.7, 21.5], [-26, 26], [-25, 32], [-27, 38], [-30, 46],
   ] as readonly Spot[],
   half: 1.2, bank: { cut: 0.75, straight: 1.2, bar: 1.9 }, bed: -0.56, water: -0.18, rises: 3,
 };

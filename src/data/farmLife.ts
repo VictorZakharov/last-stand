@@ -1,6 +1,5 @@
 // The workers on the green across the footbridge. The short rounds run in seconds, the rest of their day by the sun.
 import type { Spot, VillageObject } from './village';
-import type { TowerId } from './watchtowers';
 import { DRAW_STEP } from './farmWater';
 import { evening } from './farmConversation';
 import { BEDS, GARDEN, GATE } from './garden';
@@ -70,11 +69,6 @@ export const farmObjects: VillageObject[] = WORKERS.map((id) => ({
   id, use: 'talk', name: FARM[id].name, at: [...FARM[id].round[0].at], stand: [...FARM[id].round[0].at],
   reach: 1.95, tall: 1.85, label: 2, wide: 0.42, verb: 'Talk', unmapped: true, away: () => !onFarm.has(id),
 }));
-
-/** Two watches overlap during the busy part of the day. */
-export function atPost(id: TowerId, hour: number): boolean {
-  return id === 'eastWatch' || id === 'westWatch' ? hour >= 2 && hour < 20 : hour >= 8 || hour < 2;
-}
 
 /** Call after hours. A resident who's just been woken stays up a little while. */
 export const HOSTS = {

@@ -13,7 +13,7 @@ import { planks, spokedWheel } from '../cartKit';
 import { BOARDS, STRAW, boarded, hayBale, hayHeap, hutch, sagging, slatted } from '../farmKit';
 import { straws } from '../flowers';
 import { stackedLogs } from '../tavernYard';
-import { well } from '../stoneProps';
+import { vesselWater } from '../vesselWater';
 import { cask, tub } from '../yardKit';
 import { standing } from '../solids';
 import { washing, washingPosts } from '../washingLine';
@@ -194,7 +194,8 @@ const trough: Build = (b, H) => {
     for (const z of [-1, 1]) b.trim(0.05, high, 0.012, s * 0.58, foot, z * (wide / 2 + 0.018), H.dressed, IRON).rotation.x = z * 0.1;
   }
   b.trim(long - 0.12, 0.27, wide - 0.05, 0, foot + 0.02, 0, H.dressed, 0x2b2a22);
-  b.trim(long - 0.13, 0.006, wide - 0.04, 0, foot + high - 0.085, 0, H.metal, 0x3f5d63);
+  const surface = vesselWater();
+  b.mesh(shapes.plane(long - 0.13, wide - 0.04).rotateX(-Math.PI / 2), surface).position.y = foot + high - 0.085;
   // (a rim board worn by muzzles, a ladle on the end, hay dropped before it)
   for (const s of [-1, 1]) {
     const rim = b.box(long + 0.05, 0.028, 0.075, 0, foot + high - 0.012, s * (wide / 2 + 0.018), H.dressed, (x, _y, _z, into) => into.setHex(0xa07d55)
@@ -209,7 +210,7 @@ const trough: Build = (b, H) => {
   }, rng), H.dressed).castShadow = false;
   const pail = b.at(1.2, 0, 0.3, 0.4);
   cask(pail, H, 0.17, 0.3, 5, { inside: 0.07 });
-  const water = pail.mesh(shapes.circle(0.135, 18).rotateX(-Math.PI / 2), H.metal, 0x3f5d63);
+  const water = pail.mesh(shapes.circle(0.135, 18).rotateX(-Math.PI / 2), surface);
   water.position.y = 0.235;
   const bail = pail.mesh(shapes.torus(0.15, 0.007, 5, 14, Math.PI), H.dressed, IRON);
   bail.position.y = 0.285;
@@ -271,7 +272,6 @@ export const ODDMENTS: readonly { name: string; build: Build; x: number; z: numb
   { name: 'crates', build: crates, x: 3.42, z: -0.35, turn: Math.PI / 2, by: 1 },
   { name: 'flower cask', build: flowers, x: -9.6, z: -7, turn: 0 },
   { name: 'flower cask', build: flowers, x: 22.6, z: 8.4, turn: 0 },
-  { name: 'well', build: well, x: 13.6, z: -13.4, turn: 0.5 },
 ];
 /** the places tried where a tree stands on a spot (m aside), and how clear of anything standing one must be */
 const ASIDE: readonly [number, number][] = [0, 1.4, 2.4, 3.4].flatMap((r) =>

@@ -14,7 +14,7 @@ export const GLASS = { through: 0.12, tint: [70, 84, 76], opacity: 0.99 } as con
 /** how bright a street lamp's panes are drawn by day and by night (their picture's colours times these): drawn in
  *  a lit glowing material with the lamp's light 0.25 m off them, they burned white and the bloom hid the whole
  *  lantern ("lights too bright, can't see geometry even"; `lab village`'s lamps check) */
-export const LANTERN_PANE = { day: new Color(0.22, 0.2, 0.18), night: new Color(1.15, 0.91, 0.67) };
+export const LANTERN_PANE = { day: new Color(0.105, 0.094, 0.077), night: new Color(0.83, 0.57, 0.32) };
 
 /** All procedural 2D canvas textures consumed by `makeMatsSteps`. */
 export interface VillageMaterialMaps {

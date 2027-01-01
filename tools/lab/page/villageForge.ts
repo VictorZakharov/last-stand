@@ -21,7 +21,8 @@ import { toVillage } from './village';
 import { untilInRealTime } from './villageWaits';
 
 /** Run the shared round in its usual steps. A misplaced unloading point must fail even if the crate gets in. */
-export async function forgeDelivery(lab: Lab, canary: boolean) {
+export async function forgeDelivery(lab: Lab, canary: boolean,
+  picture?: (label: string, x: number, z: number, dx: number, dz: number) => void, film = false) {
   await untilInRealTime(lab, () => !!pickupNow.pickup && !!smithNow.afresh, 1200);
   const { pickup, odo, rack } = pickupNow;
   const smith = smithNow.life;
@@ -31,18 +32,24 @@ export async function forgeDelivery(lab: Lab, canary: boolean) {
   let dock = Infinity, most = 0, elapsed = 0;
   const team = pickup.team;
   const closed = (hand: typeof smith.right) => !!hand && 'clasp' in hand && (hand.clasp?.share ?? 0) > 0.9;
-  for (let i = 0; i < 600 * 20; i++) {
-    stepForge(0.05);
-    elapsed = (i + 1) / 20;
+  const hz = film ? 30 : 20;
+  let frames = 0;
+  for (let i = 0; i < 600 * hz; i++) {
+    stepForge(1 / hz);
+    elapsed = (i + 1) / hz;
     away ||= odo.out && odo.shut;
     met ||= pickup.heard('odo is here') && pickup.heard('smith is here')
       && closed(odo.right) && closed(smith.right);
-    loaded ||= pickup.box.on === 'cart' && pickup.box.full === LOAD && team.going;
+    loaded ||= pickup.box.on === 'hands' && pickup.box.full === LOAD && pickup.heard('street: up')
+      && !delivered && !team.going && !!odo.left && !!smith.right;
+    if (picture && !delivered && loaded && pickup.box.at.x > 15 && pickup.box.at.z > -10) {
+      picture('two-man-carry', pickup.box.at.x, pickup.box.at.z, 3, 1.6);
+      if (++frames === (film ? 120 : 1)) picture = undefined;
+    }
     if (!delivered && pickup.heard('at the shop')) {
       delivered = true;
-      const tail = pickup.byTail(0, 0);
-      const spot = fromShop(tail.x, tail.z);
-      dock = Math.hypot(spot.x + (canary ? 10 : 0), spot.out - 3);
+      const spot = fromShop(pickup.box.at.x, pickup.box.at.z);
+      dock = Math.hypot(spot.x + (canary ? 10 : 0), spot.out - 1.98);
     }
     shared ||= delivered && pickup.box.on === 'hands' && pickup.door > 0;
     most = Math.max(most, rack.hung);
@@ -50,13 +57,13 @@ export async function forgeDelivery(lab: Lab, canary: boolean) {
   }
   const back = Math.hypot(team.x - WAITS.x, team.z - WAITS.z);
   const problems: string[] = [];
-  if (!met || !away || !loaded) problems.push('Missing meeting, shop closure or loaded cart');
+  if (!met || !away || !loaded) problems.push('Missing meeting, shop closure or paired carry');
   if (!delivered || !shared || most !== LOAD) problems.push('The two did not carry and rack the full order');
   if (!pickup.waits || !(back < 0.05) || odo.out || odo.shut) problems.push('Shop or donkey did not reset');
-  const missed = !(dock < 2);
-  if (missed) problems.push('Cart tail missed the unloading space');
+  const missed = !(dock < 0.1);
+  if (missed) problems.push('Shared crate missed the unloading space');
   const lines = [`Forge after ${elapsed.toFixed(1)} s: met ${met}, loaded ${loaded}, carried ${shared}, `
-    + `rack ${most}/${LOAD}, cart miss ${dock.toFixed(2)} m, donkey return ${back.toFixed(2)} m`];
+    + `rack ${most}/${LOAD}, crate miss ${dock.toFixed(2)} m, donkey return ${back.toFixed(2)} m`];
   return { lines, problems, caught: canary ? delivered && missed && problems.length === 1 : null };
 }
 

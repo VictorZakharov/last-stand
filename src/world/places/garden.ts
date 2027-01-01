@@ -19,7 +19,7 @@ import { bar, pumpkin, scarecrow } from './oddments';
 const OAK = 0x7a5a3c, DARK = 0x54402c, BOARD = 0x94724c, SOIL = 0x3d2b1e;
 /** split oak gone grey in the weather: the fence's pales, its posts and rails */
 const PALES = [0x7d6a52, 0x8c775b, 0x6d5b46, 0x978064, 0x75654f], RAIL = 0x65523d, POLE = 0x6f583e;
-const FLAGS = [0x8d8576, 0x9a9282, 0x7f786a], POT = 0xb5653f;
+const FLAGS = [0x86775d, 0xa39478, 0x746c56, 0x91896d, 0x9b805f], POT = 0xb5653f;
 const GREENS = [0x5e9440, 0x4c7f38, 0x74a84e];
 const v = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -185,11 +185,19 @@ function fence(b: Blocks, H: HouseMats): void {
 /** Flags laid along the paths: to the beds from the gate, past the shed's door. */
 function paths(b: Blocks, H: HouseMats): void {
   const rng = mulberry(311), laid = (x0: number, z0: number, x1: number, z1: number): void => {
-    const nx = Math.max(1, Math.round((x1 - x0) / 0.5)), nz = Math.max(1, Math.round((z1 - z0) / 0.5));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const w = (x1 - x0) / nx, d = (z1 - z0) / nz;
-      const flag = b.trim(w - 0.03 - rng() * 0.05, 0.03, d - 0.03 - rng() * 0.05, x0 + (i + 0.5) * w, 0, z0 + (j + 0.5) * d, H.dressed, FLAGS[Math.floor(rng() * 3)]);
-      flag.rotation.y = (rng() - 0.5) * 0.1;
+    const rows = Math.max(1, Math.round((z1 - z0) / 0.39));
+    let z = z0;
+    for (let j = 0; j < rows; j++) {
+      const d = (z1 - z) / (rows - j) * (j + 1 === rows ? 1 : 0.78 + rng() * 0.42);
+      for (let x = x0; x < x1 - 0.025;) {
+        const w = x1 - x < 0.91 ? x1 - x : 0.33 + rng() * 0.37;
+        const flag = b.trim(w - 0.019, 0.048 + rng() * 0.019, d - 0.017,
+          x + w / 2, -0.032, z + d / 2, H.fieldstone, FLAGS[Math.floor(rng() * FLAGS.length)]);
+        flag.rotation.y = (rng() - 0.5) * 0.066;
+        flag.rotation.x = (rng() - 0.5) * 0.029;
+        x += w;
+      }
+      z += d;
     }
   };
   laid(-4.65, -0.5, 0.1, 0.5);

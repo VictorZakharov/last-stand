@@ -59,13 +59,14 @@ function rubble(b: Blocks, H: HouseMats, x0: number, x1: number, top: (x: number
     if (high > 0.05) b.box(each, high, THICK - 0.1, x, 0, 0, H.dressed, MORTAR);
   }
   for (let y = 0, row = 0; row < 24; row++) {
-    const high = 0.15 + rng() * 0.05;
+    const high = 0.115 + rng() * 0.124;
     for (let at = x0 - (row % 2) * 0.08; at < x1 - 0.04;) {
-      const w = 0.19 + rng() * 0.19, from = Math.max(x0 - 0.02, at), to = Math.min(x1 + 0.02, at + w), x = (from + to) / 2;
+      const w = 0.145 + rng() * 0.34, from = Math.max(x0 - 0.02, at), to = Math.min(x1 + 0.02, at + w), x = (from + to) / 2;
       at += w;
       const room = Math.min(high, top(x) - y);
       if (room < 0.07 || to - from < 0.07) continue;
-      const base = RUBBLE[Math.floor(rng() * RUBBLE.length)], shade = 0.82 + rng() * 0.3, moss = Math.max(0, 0.75 - y * 0.7) * rng(), low = y;
+      const base = RUBBLE[Math.floor(rng() * RUBBLE.length)], shade = 0.68 + rng() * 0.53,
+        moss = Math.max(0, 0.85 - y * 0.56 + 0.29 * Math.cos(x * 4 + y)) * rng(), low = y;
       const stone = b.mesh(STONES[Math.floor(rng() * 4)].clone().scale((to - from) * 0.5, room * 0.5, THICK * 0.5 + 0.01 + rng() * 0.03), H.dressed,
         (_x: number, up: number, _z: number, into: Color) => into.set(base).multiplyScalar(shade * (low < 0.1 ? 0.8 : 1)).lerp(mossy.set(MOSS), Math.max(0, Math.min(0.75, moss * (0.5 + up * 9)))));
       stone.position.set(x, y + room / 2, 0);
@@ -200,31 +201,22 @@ function roof(b: Blocks, H: HouseMats, rng: Rng): void {
     at.g.rotation.x = -(Math.PI / 2 - pitch);
     return at;
   };
-  const sunny = slope(1), ribs = 6;
-  for (let k = 0; k <= ribs; k++) {
-    const x = -long / 2 + 0.05 + k * (long - 0.1) / ribs, off = (): number => (rng() - 0.5) * 0.035;
-    const middle = v(x + off(), deep * 0.5, -0.02 + off());
-    bar(sunny, H, v(x + off(), -0.05, 0), middle, 0.042, OAK);
-    bar(sunny, H, middle, v(x + off(), deep - 0.02, 0), 0.038, OAK);
-    if (k === ribs) continue;
-    const w = (long - 0.1) / ribs - 0.05;
-    // (the lower hatches up, but for one; the upper ones shut)
-    for (const half of [0, 1]) hatch(sunny, H, x + (w + 0.05) / 2, 0.07 + half * (deep - 0.14) / 2, w, (deep - 0.2) / 2, half || k === 4 ? 0 : 0.4 + rng() * 0.12, rng);
-  }
-  for (const y of [0.03, deep / 2 - 0.01]) sunny.box(long, 0.07, 0.075, 0, y, 0, H.oak);
-  // (the thatch: a thick bed in courses, straw laid down it, longer over the eave)
-  const shady = slope(-1), thick = 0.17, wide = long + 0.12;
-  const bed = shady.mesh(shapes.box(wide, deep + 0.1, thick), H.dressed, shaded(UNDER, -deep / 2, deep * 0.1, 0.35));
-  bed.position.set(0, deep / 2 - 0.05, thick * 0.35);
-  const face = thick * 0.85;
-  shady.mesh(thatched(wide, deep + 0.12, rng), H.dressed).position.set(-wide / 2, -0.1, face);
-  const loose = straws(220, 0.2, THATCH, (r) => ({ root: v((r() - 0.5) * wide, r() * 0.08, r() * thick), way: v((r() - 0.5) * 0.2, -1, (r() - 0.3) * 0.2) }), rng);
-  shady.mesh(loose, H.dressed).castShadow = false;
-  for (let k = 0; k <= 6; k++) bar(shady, H, v(-long / 2 + 0.1 + k * (long - 0.2) / 6, 0, -0.06), v(-long / 2 + 0.1 + k * (long - 0.2) / 6, deep, -0.06), 0.035, OAK, false);
-  // (its two ends, the straw's cut side)
-  for (const s of [-1, 1]) {
-    const cut = straws(170, 0.24, THATCH, (r) => ({ root: v(s * (long / 2 + 0.055), r() * deep, r() * thick * 0.8 - 0.01), way: v(s * 0.12, -1, 0) }), rng);
-    shady.mesh(cut, H.dressed).castShadow = false;
+  // Both pitches shed rain. The gable shutter still opens for ventilation.
+  const thick = 0.17, wide = long + 0.12;
+  for (const direction of [-1, 1]) {
+    const shady = slope(direction);
+    const bed = shady.mesh(shapes.box(wide, deep + 0.1, thick), H.dressed, shaded(UNDER, -deep / 2, deep * 0.1, 0.35));
+    bed.position.set(0, deep / 2 - 0.05, thick * 0.35);
+    const face = thick * 0.85;
+    shady.mesh(thatched(wide, deep + 0.12, rng), H.dressed).position.set(-wide / 2, -0.1, face);
+    const loose = straws(220, 0.2, THATCH, (r) => ({ root: v((r() - 0.5) * wide, r() * 0.08, r() * thick), way: v((r() - 0.5) * 0.2, -1, (r() - 0.3) * 0.2) }), rng);
+    shady.mesh(loose, H.dressed).castShadow = false;
+    for (let k = 0; k <= 6; k++) bar(shady, H, v(-long / 2 + 0.1 + k * (long - 0.2) / 6, 0, -0.06), v(-long / 2 + 0.1 + k * (long - 0.2) / 6, deep, -0.06), 0.035, OAK, false);
+    // (its two ends, the straw's cut side)
+    for (const s of [-1, 1]) {
+      const cut = straws(170, 0.24, THATCH, (r) => ({ root: v(s * (long / 2 + 0.055), r() * deep, r() * thick * 0.8 - 0.01), way: v(s * 0.12, -1, 0) }), rng);
+      shady.mesh(cut, H.dressed).castShadow = false;
+    }
   }
   const roll = shapes.cylinder(0.15, 0.15, long + 0.16, 12, 14).rotateZ(Math.PI / 2);
   b.mesh(roll, H.dressed, shaded(UNDER, -0.15, 0.1, 0.4)).position.set(0, ridge + 0.02, -0.03);

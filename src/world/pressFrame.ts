@@ -4,7 +4,7 @@ import { Mesh, type Node } from '../engine/api/index.ts';
 import { cylinder, torus } from '../engine/api/shapes/index.ts';
 import { box, drum, type Mats } from './rooms';
 
-/** Pippin House's staved basket and the timber frame carrying the screw. */
+/** Russet House's staved basket and the timber frame carrying the screw. */
 export function pressFrame(table: Node, M: Pick<Mats, 'panel' | 'timber' | 'oak' | 'iron' | 'brass'>) {
   const top = 0.835;
   for (const side of [-1, 1]) {

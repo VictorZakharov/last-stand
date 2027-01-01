@@ -82,6 +82,10 @@ import { TREE_KINDS } from './forest';
 import { simpleTree } from './simpleTrees';
 import { leafClusterTexture } from './foliage';
 import { cullInCells, eachInstance, gridCell } from './culling';
+import { TAP } from './fountainTap';
+import { well } from './stoneProps';
+import { ARCH_LANE, ARCH_RETURN } from '../data/swordPickup';
+import { WELL } from '../data/village';
 import { buildFountain, type FountainLight } from './fountain';
 import { squareBenches } from './squareBenches';
 import { campSeats } from './campSeats';
@@ -711,7 +715,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   yield;
   const candle = candleFlame(scene, torchLook(), lights);
   stillBuilt(scene, () => buildPalisade(scene, wall, M, rng));
-  const portals: Portal[] = stillBuilt(scene, () => [buildCryptWay(scene, wall, M, updaters), buildForestWay(scene, wall, updaters)]);
+  const hours: PlaceKit['hours'] = [];
+  const portals: Portal[] = stillBuilt(scene, () => [buildCryptWay(scene, wall, M, updaters), buildForestWay(scene, wall, updaters, hours)]);
   yield;
   const exits = {} as Village['exits'];
   for (const id of BIOME_IDS) {
@@ -761,7 +766,6 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
-  const hours: PlaceKit['hours'] = [];
   yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, chimneys, hours, raise: (...box) => levels.paint(...box) });
   markStill(scene, placesFrom);
   // (the second's light is the forge's fire's, world/places/forge.ts: the village has 10, and every lit program is made for that)
@@ -1080,7 +1084,34 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
 }
 
 /** The fountain in the middle of the square (world/fountain.ts). */
+function buildWell(scene: Node, M: Mats, obstacles: Obstacle[]): void {
+  const g = new Node();
+  g.name = 'village well';
+  g.position.set(WELL.x, 0, WELL.z);
+  scene.add(g);
+  well(new Blocks(g), M.house, 1693);
+  const stone: Mesh[] = [];
+  g.traverse(n => { if (n instanceof Mesh) stone.push(n); });
+  const brass = new LitMaterial({ color: 0xa0743d, metalness: 0.72, roughness: 0.37 });
+  const pipes: Geometry[] = [];
+  const pipe = (geo: Geometry, z: number, y: number) => pipes.push(geo.translate(TAP.x - WELL.x, y, z));
+  pipe(shapes.cylinder(0.069, 0.097, 0.074, 16), 0.856, 0.75);
+  pipe(shapes.cylinder(0.042, 0.045, 0.26, 16), 0.856, 0.884);
+  pipe(shapes.cylinder(0.033, 0.033, 0.498, 16).rotateX(Math.PI / 2), 1.084, 0.954);
+  for (const z of [0.906, 1.016, 1.256]) pipe(shapes.torus(0.039, 0.008, 6, 16), z, 0.954);
+  pipe(shapes.sphere(0.046, 12, 8), TAP.z - WELL.z, 0.954);
+  pipe(shapes.cylinder(0.03, 0.041, 0.077, 14), TAP.z - WELL.z, 0.901);
+  pipe(shapes.cylinder(0.017, 0.021, 0.1, 10), 0.856, 1.038);
+  pipe(shapes.torus(0.061, 0.012, 7, 14).rotateX(Math.PI / 2), 0.856, 1.094);
+  const tap = new Mesh(mergeGeometries(pipes), brass);
+  tap.name = 'well spout';
+  tap.castShadow = tap.receiveShadow = true;
+  g.add(tap);
+  obstacles.push({ x: WELL.x, z: WELL.z, r: 1.02, h: 0.75, drawn: stone });
+}
+
 function buildSquare(scene: Node, M: Mats, obstacles: Obstacle[], updaters: Updater[]): FountainLight {
+  buildWell(scene, M, obstacles);
   return buildFountain(scene, M.freeCoping, obstacles, updaters);
 }
 
@@ -2661,7 +2692,8 @@ function buildYard(parent: Node, wall: Wall, M: Mats): void {
   side(w0, n0, gateAt - gate, n0);
   side(gateAt + gate, n0, w1, n0);
   side(w1, n0, w1, n1);
-  side(w1, n1, w0, n1);
+  side(w1, n1, YARD.backGate + gate, n1);
+  side(YARD.backGate - gate, n1, w0, n1);
   side(w0, n1, w0, n0);
   for (const s of [-1, 1]) {
     const px = gateAt + s * gate;
@@ -2930,6 +2962,7 @@ function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lanter
     curbs.every((run) => toPolyline(x, z, run.line, run.closed) > STREET.curb);
   const clearButCurbs = (x: number, z: number): boolean => !builtAt(x, z) && insidePalisade(x, z, 1)
     && obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + STREET.clear)
+    && toPolyline(x, z, ARCH_LANE) > 2 && toPolyline(x, z, ARCH_RETURN) > 2
     && lamps.every(([lx, lz]) => Math.hypot(lx - x, lz - z) > STREET.apart);
   // (nor hard by the palisade: one just inside the Crypt's gate stood in the fence's end's shade, and by it the hero had no
   // moon shadow, `lab village --only heroShadowByLamp`)

@@ -135,6 +135,16 @@ export function lake(land: Blocks, H: HouseMats, rng: () => number, kit: PlaceKi
   const c = Math.cos(0.3), s = Math.sin(0.3), on = (x: number, z: number): [number, number] => [9 + x * c + z * s, 11.5 + z * c - x * s];
   for (let k = 0; k < 17; k++) { const [x, z] = on((rng() - 0.5) * 0.12, 3.6 - k * 0.47); pile.put(hewn(k), k % 3 ? GREY_WOOD : 0x94805f, x, 0.56, z, 0.3 + (rng() - 0.5) * 0.05, 0, 0, [1.7, 0.09, 0.42]); }
   for (const w of [-1, 1]) for (const z of [3, 0.6, -1.8, -4.1]) { const [x, q] = on(w * 0.82, z); pile.put(hewn(3), OAK, x, -0.5, q, 0.3, 0, 0, [0.19, z < -4 ? 1.95 : 1.55, 0.19]); }
+  // Mooring coils and a line of floats on the working side of the landing.
+  for (const [w, d] of [[-0.82, -4.1], [0.82, -1.8], [0.82, 0.6]]) {
+    const [x, z] = on(w, d);
+    for (let i = 0; i < 4; i++)
+      pile.put(shapes.torus(0.146, 0.023, 5, 13), 0xb19a68, x, 0.74 + i * 0.04, z, 0, Math.PI / 2);
+  }
+  for (let i = 0; i < 19; i++) {
+    const [x, z] = on(-4.3 - Math.sin(i * 0.23) * 0.52, 2.4 - i * 0.62);
+    pile.put(shapes.sphere(0.094, 7, 4), i % 4 ? 0xc7ae7c : 0x97422e, x, 0.055, z, 0);
+  }
   const [bx, bz] = on(2, -1.6), [ox, oz] = on(-2.1, -2.8);
   boat(pile, bx, 0.02, bz, 0.42, 0x7a3b2c);
   boat(pile, ox, 0.02, oz, 0.12, 0x3f5c66);

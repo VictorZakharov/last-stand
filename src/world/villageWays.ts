@@ -246,7 +246,7 @@ const GROVE_EDGE: readonly [number, number][] = [
 
 /** The Thornwood's way: a grove round a path, its edge kept, rocks, ferns and its root gate with the portal; its trees
  *  are the village's (`groveTrees`). */
-export function buildForestWay(scene: Node, wall: Wall, updaters: Updater[]): Portal {
+export function buildForestWay(scene: Node, wall: Wall, updaters: Updater[], hours: ReturnType<typeof dressRootArch>[]): Portal {
   const g = frameOf('forest');
   const rng = mulberry(717);
   keepOff(g, wall, GROVE_EDGE, 2.2, 0.4, null);
@@ -295,7 +295,7 @@ export function buildForestWay(scene: Node, wall: Wall, updaters: Updater[]): Po
   g.add(ferns);
   // (the floor's plants: none at Very low, all of them at every other level)
   asClutter(ferns, true);
-  dressRootArch(g, ENTRANCES.forest.portalOut);
+  hours.push(dressRootArch(g, ENTRANCES.forest.portalOut));
   scene.add(g);
   // Break up the flat green strips under the arch with the same cut-out leaves as its crown.
   const gate = rootGateMats();

@@ -6,8 +6,6 @@
 import { coarsened } from '../entities/models/coarse';
 import { wearLivery } from '../entities/models/watchLivery';
 import { WATCH_FACES } from '../data/watchTalk';
-import { atPost } from '../data/farmLife';
-import { hourNow } from './clock';
 import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CLASSES } from '../data/classes';
@@ -39,9 +37,9 @@ const TURN = { most: 0.8 };
 /** how far round he may look on the ladder through his own eyes (rad: to each side, up, down), eased into each: his
  *  body stays square to it (from Kenneth: "should not be able to turn body fully and go down on nothing, should be
  *  more locked in terms of camera control when in first person") */
-const LADDER_LOOK: FreeLook = { side: 1.05, up: 0.9, down: 1.15, past: 1.5, rest: Infinity, back: 2 };
+const LADDER_LOOK: FreeLook = { side: 0.85, up: 0.83, down: 0.46, past: 1.5, rest: Infinity, back: 2 };
 /** the look's own pitch on the way up and down (rad, down positive), and how far ahead of his neck his eyes are (m) */
-const LOOKS_TO = { up: -0.12, down: 0.3 }, EYES = { high: 0.9, ahead: 0.02 };
+const LOOKS_TO = { up: -0.12, down: 0.19 }, EYES = { high: 0.93, ahead: 0.105 };
 /** how quickly his look turns up or down the ladder as he does (1/s) */
 const GAZES = 5;
 const smooth = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
@@ -405,11 +403,8 @@ function wantedLive(): { tower: Tower; heroes: Player[] }[] {
 
 /** The archer on a hero's tower himself while he's up it, turned to him; his copy back as he leaves. The hero's own is first. */
 function liveArcher(dt: number): void {
-  const hour = hourNow();
   const own = aboard.tower ?? climb?.tower.id ?? null, wanted = G.mode === 'menu' && !G.arena.room ? wantedLive() : [];
   const kept = wanted.flatMap(({ tower, heroes }) => {
-    // Finish a visit before handing over the watch.
-    if (!atPost(tower.id, hour) && !live.some((one) => one.tower === tower)) return [];
     const by = posted.find((one) => one.copies.has(tower.id));
     // (not built yet: nobody is there to talk to, `manned`)
     return by ? [{ by, tower, heroes }] : [];
@@ -418,7 +413,7 @@ function liveArcher(dt: number): void {
     const { by, tower } = live[k];
     if (kept.some((one) => one.tower === tower)) continue;
     G.scene.remove(by.player.obj);
-    by.copies.get(tower.id)!.visible = atPost(tower.id, hour);
+    by.copies.get(tower.id)!.visible = true;
     live.splice(k, 1);
   }
   manned.tower = null;
@@ -471,11 +466,10 @@ function lightPlatform(night: number): void {
 
 /** Each archer's copies shown as the camera is now: one of them wherever it stands, none where he's there himself. */
 export function showArchers(): void {
-  const hour = hourNow();
   for (const { copies } of posted) {
     for (const [id, copy] of copies) {
       const far = copy.position.distanceTo(G.camera.position);
-      copy.visible = atPost(id, hour) && !live.some(({ tower }) => tower.id === id) && far < archerPlant.gonePast;
+      copy.visible = !live.some(({ tower }) => tower.id === id) && far < archerPlant.gonePast;
       const shown = LEVELS.findIndex(({ to }) => far < to);
       copy.children.forEach((figure, k) => { figure.visible = k === shown; });
     }

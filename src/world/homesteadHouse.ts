@@ -227,8 +227,14 @@ export function homesteadWing(g: Node, M: OutsideMats, h: number, rise: number):
 /** The porch's posts and the stones they stand on, in the cottage's frame at (0, 0): one either side. */
 export function porchPost(b: Blocks, H: HouseMats, side: number): void {
   const rng = mulberry(691 + side), P = PORCH;
-  const stone = b.mesh(shapes.cylinder(0.17, 0.21, 0.26, 9), H.dressed, FIELD[Math.floor(rng() * FIELD.length)]);
-  stone.position.y = 0.13;
+  // A worn fieldstone plinth, a narrower cap and a riveted iron shoe on the oak.
+  for (const [w, y, high] of [[0.41, -0.02, 0.145], [0.338, 0.122, 0.121]]) {
+    const block = b.trim(w, high, w * 0.92, 0, y, 0, H.fieldstone, FIELD[Math.floor(rng() * FIELD.length)]);
+    block.rotation.y = (rng() - 0.5) * 0.24;
+  }
+  b.trim(0.222, 0.045, 0.22, 0, 0.234, 0, H.metal, 0x413326);
+  for (const face of [-1, 1])
+    b.mesh(shapes.sphere(0.018, 8, 5), H.metal, 0xa27d48).position.set(0, 0.304, 0.104 * face);
   b.box(0.195, P.beam - 0.24, 0.19, 0, 0.24, 0, H.oak, undefined, 1.32);
   for (const y of [0.27, P.beam - 0.26]) {
     b.trim(0.207, 0.066, 0.204, 0, y, 0, H.render, 0x372f29);
