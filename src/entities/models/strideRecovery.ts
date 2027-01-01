@@ -3,7 +3,7 @@
 // this correction and takes each leg back in its own swing.
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, lerp, smooth } from '../../util';
-import { clampAnkle } from './anatomy';
+import { clampAnkle, shoulderExcess } from './anatomy';
 import type { FootShape, LegIK } from './ik';
 import { reachArm, rollOntoToe, type Joints } from './rig';
 
@@ -34,6 +34,7 @@ export class CarryThrough {
   private readonly ankles;
   private readonly step = new Quat();
   private readonly wish = new Quat();
+  private readonly incoming = new Quat();
   private readonly still = new Quat();
   private readonly toe = new Vec3();
   private readonly scale: number;
@@ -48,6 +49,11 @@ export class CarryThrough {
       .map(node => ({ node, previous: node.quaternion.clone(), velocity: new Quat() }));
   }
   follow(dt: number, moving: boolean) {
+    this.followUpper(dt, moving);
+    this.followFeet(dt, moving);
+  }
+
+  followUpper(dt: number, moving: boolean) {
     if (dt <= 0) return;
     if (!moving) {
       for (const { node, previous, velocity } of this.chain) {
@@ -55,15 +61,12 @@ export class CarryThrough {
         velocity.identity().rotateTowards(this.step, 7.5 * dt);
         previous.copy(node.quaternion);
       }
-      for (const foot of this.ankles) {
-        foot.previous.copy(foot.node.quaternion);
-        foot.bend = foot.knee.rotation.x;
-      }
       return;
     }
     const limit = 185 * dt * dt;
     for (const { node, previous, velocity } of this.chain) {
       const q = node.quaternion;
+      this.incoming.copy(velocity);
       this.step.copy(previous).invert().multiply(q);
       if (velocity.angleTo(this.step) > limit) {
         const left = this.still.angleTo(this.step);
@@ -72,13 +75,35 @@ export class CarryThrough {
         velocity.rotateTowards(this.wish, limit);
         q.copy(previous).multiply(velocity).normalize();
       } else velocity.copy(this.step);
+      // Brake the free arm before its momentum can carry it past the
+      // shoulder's range. Clipping it at the limit stopped it in one frame.
+      if (this.legs.forwardBalance && node === this.j.shoulderL) {
+        const speed = velocity.angleTo(this.still);
+        const braking = speed / (2 * limit);
+        const stop = this.wish.copy(this.still).slerp(velocity, braking).premultiply(q);
+        if (shoulderExcess(stop, true) > 0.01 && shoulderExcess(stop, true) > shoulderExcess(previous, true)) {
+          velocity.copy(this.incoming).rotateTowards(this.still, limit);
+          q.copy(previous).multiply(velocity).normalize();
+        }
+      }
       previous.copy(q);
+    }
+  }
+
+  followFeet(dt: number, moving: boolean) {
+    if (dt <= 0) return;
+    if (!moving) {
+      for (const foot of this.ankles) {
+        foot.previous.copy(foot.node.quaternion);
+        foot.bend = foot.knee.rotation.x;
+      }
+      return;
     }
     for (const [i, leg] of this.ankles.entries()) {
       const { node, knee, previous } = leg;
       const foot = this.legs.contacts[i];
       const least = leg.bend - 16 * dt;
-      if (foot.state === 'plant' && knee.rotation.x < least && Math.abs(this.legs.leansAside) > 0.04) {
+      if (foot.state === 'plant' && knee.rotation.x < least && (this.legs.forwardBalance || Math.abs(this.legs.leansAside) > 0.04)) {
         const thigh = i ? this.j.thighR : this.j.thighL;
         if (this.j.hips.worldToLocal(node.getWorldPosition(this.toe)).z < thigh.position.z) {
           finishPush(this.j, sides[i], this.legs.measureFeet()[i], least, this.step, this.toe);
@@ -186,8 +211,14 @@ export class StrideRecovery {
       boot.yaw = Math.atan2(front.x, front.z);
       const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
       j[`knee${side}`].getWorldPosition(boot.knee).sub(hip).normalize().applyQuaternion(reverse);
-      if (boot.at.y > this.floor(boot) + 0.012) {
-        const ahead = boot.at.clone().sub(last).dot(new Vec3(Math.sin(previous), 0, Math.cos(previous)));
+      const way = new Vec3(Math.sin(previous), 0, Math.cos(previous));
+      const ahead = boot.at.clone().sub(last).dot(way);
+      // When gathering a quick runner's last stride, the trailing toe
+      // can already be at full reach. Counting it as a new plant forces
+      // the pelvis down another 5 cm before the front foot can take over.
+      const leaving = legs.forwardBalance && ahead < -0.34 * this.scale
+        && here.clone().sub(last).dot(way) > 0 && boot.bend < 0.8;
+      if (leaving || boot.at.y > this.floor(boot) + 0.012) {
         boot.lift(ahead > 0 ? 0.083 : 0.19);
       }
       return boot;

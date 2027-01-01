@@ -5,7 +5,8 @@ import { clamp, lerp, smooth } from '../../util';
 import type { onFlight } from '../stairFlight';
 import { clampAnkle } from './anatomy';
 import { reachArm, type Joints } from './rig';
-import type { FootShape } from './ik';
+import type { FootShape, LegIK } from './ik';
+import type { LegEase } from './legEase';
 
 const right = new Vec3(1, 0, 0);
 const ease = (x: number) => smooth(clamp(x, 0, 1));
@@ -17,6 +18,22 @@ interface Stride {
 }
 
 export type StairPass = NonNullable<ReturnType<typeof onFlight>>;
+
+/** Apply after groundFeet. Check both ends of each sole again after smoothing the landing. */
+export function stairContacts(j: Joints, legs: LegIK, ease: LegEase, dt: number, pass?: StairPass) {
+  if (!pass || pass.weight < 1) legs.stairSupport();
+  if (pass) takeStairs(j, legs.measureFeet(), pass);
+  const steps = j.root.userData.stairFlight;
+  if (steps) {
+    legs.clearSole(0, 0);
+    legs.clearSole(1, 0);
+  }
+  ease.update(j, dt, false, undefined, true);
+  if (steps) {
+    legs.clearRiser(0, steps);
+    legs.clearRiser(1, steps);
+  }
+}
 
 /** Use the actual tread heights, with level ground before and after the flight. */
 export function takeStairs(j: Joints, soles: FootShape[], pass: StairPass) {

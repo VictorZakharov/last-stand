@@ -11,7 +11,7 @@ import { STEP_RISE, TERRACE } from '../../../src/data/village';
 import { LOFT } from '../../../src/data/houses/home';
 import { enterRoom } from '../../../src/game/rooms';
 import { openRuinsForPage } from '../../../src/game/trialsQuest';
-import { groundHeight, setAloft } from '../../../src/world/ground';
+import { setAloft } from '../../../src/world/ground';
 import { bootOf, leastMoved, placed } from './bootSlip';
 import { holdHour } from '../../../src/game/clock';
 import { capture } from './cleaveShowcase';
@@ -19,7 +19,7 @@ import { measureBody, ROM } from '../../../src/entities/models/anatomy';
 import type { LegIK } from '../../../src/entities/models/ik';
 
 /** Movement setup for checking foot contact on stairs. */
-export interface StairOptions { pictures: boolean; canary: boolean; script: boolean; film?: boolean }
+export interface StairOptions { pictures: boolean; canary: boolean; script: boolean; film?: boolean; sample?: boolean }
 
 /** Keep the player's camera position, including the pull-in under a low
  * ceiling, but frame the whole figure down to the supporting foot. */
@@ -49,7 +49,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     await lab.setup();
   }
   if (options.film) await lab.showOn({ width: 960, height: 540, ratio: 1 });
-  await toVillage(lab);
+  if (G.arena.place !== 'village' || G.mode !== 'menu') await toVillage(lab);
   holdHour(12);
   openRuinsForPage();
   await viewAs(lab, 'third');
@@ -76,7 +76,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       ? (LOFT.stair.foot - LOFT.front) / count : (TERRACE.stairFoot - TERRACE.front) / count;
     // The hall has a long, unobstructed landing at both ends. Keep running
     // past the edge so a second slowdown on level ground is visible.
-    const through = !short && name === 'hall' && lab.player.cls.id === 'warrior';
+    const through = !short && name === 'hall';
     const end = to + (through ? 2.4 * dir : 0);
     const exitDir = reverse ? -dir : dir;
     const exit = down !== reverse ? foot : foot + exitDir * (count - 1) * tread;
@@ -92,7 +92,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, gap = 0, bump = 0, velocity = 0, previous = 0;
-    let worst = '', bumpAt = '';
+    let worst = '', bumpAt = '', extendedAt = '';
     let kneeSpeed = 0, kneeFrame = 0, angleL = 0, angleR = 0;
     const steps: string[] = [];
     let stood = false;
@@ -106,7 +106,9 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       await lab.step(1, () => input);
       if (turn === 36 && !down && Math.abs(G.player.pos.z - z) < 0.001 &&
         level(z) > level(bottom) && level(z) < level(top)) stood = true;
-      if (finish === 'run' && options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
+      if (finish === 'run' && options.film && (!options.sample || name === 'hall') && f % 2 === 0) {
+        moments.push(stepPicture(lab, moments.length));
+      }
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
       const change = Math.max(Math.abs(j.kneeL.rotation.x - angleL), Math.abs(j.kneeR.rotation.x - angleR));
@@ -142,7 +144,11 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       velocity = pelvis - previous;
       previous = pelvis;
       let clearance = Infinity;
-      extension = Math.min(extension, angles['hipL.flexion'], angles['hipR.flexion']);
+      const angle = Math.min(angles['hipL.flexion'], angles['hipR.flexion']);
+      if (angle < extension) {
+        extension = angle;
+        extendedAt = `${f} (${phase}, ${past.toFixed(2)} m past edge, weight ${pass?.weight ?? '-'})`;
+      }
       for (const side of ['L', 'R'] as const) {
         const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
         const k = j[`knee${side}`].getWorldPosition(new Vec3());
@@ -161,7 +167,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
         }
         last[i] = sole;
         for (const p of sole) {
-          const off = p.y - (lab.player.cls.id === 'warrior' ? level(p.z) : groundHeight(p.x, p.z));
+          const off = p.y - level(p.z);
           clearance = Math.min(clearance, off);
           if (-off > depth) {
             depth = -off;
@@ -179,7 +185,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       air = clearance > 0.02 ? air + 1 : 0;
       // On the extended section of flat road a full run at 6 m/s has
       // about 0.15 s of flight between contacts (ik.ts, RUN_CONTACT).
-      if (through && past > 1.4) flatAir = Math.max(flatAir, air);
+      if (crossed && past > 0.5 && !j.root.userData.onStairs) flatAir = Math.max(flatAir, air);
       else if (air > flight) {
         slow = f;
         flight = air;
@@ -210,29 +216,29 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
     if (!(Math.abs(rise - (reverse ? 0 : height)) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
     if (![knee, ankle, rear, closest, extension].every(Number.isFinite)) problems.push(label + ' incomplete stride');
-    if (extension < ROM['hip.flexion'][0] - 5) problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees`);
-    if (lab.player.cls.id === 'warrior') {
-      lines.push(`${label} landing: last stair pose ${lastPose.toFixed(2)} m, stair mode ${lastStair.toFixed(2)} m, `
-        + `speed after 0.1 s ${speedOut.toFixed(2)} m/s` + (through ? `, run-out ${speedFar.toFixed(2)} m/s` : ''));
-      if (crossed < 7 || lastPose > 0.36 || lastStair > 0.5) problems.push(label + ' late return to flat ground');
-      if (through) {
-        lines.push(`${label} flat run airborne ${flatAir} frames`);
-        if (speedFar < 5 || speedOut < tread * (down ? 4.8 : 8) + 0.5) problems.push(label + ' slow on landing');
-        if (flatAir > 11) problems.push(label + ' excessive flight on flat ground');
-      }
-      lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
-        + ` at ${slippedAt.toFixed(2)}, return ${back}`);
-      if (reverse && back < 10) problems.push(label + ' never ran back');
-      if (reverse && !down && !stood) problems.push(label + ' never stopped on a step');
-      if (!reverse && stride / running < tread * (down ? 4.3 : 7.2)) problems.push(label + ' below running pace');
-      const expected = down ? count + 1 : Math.floor(count / 2) + 1;
-      if (!reverse && marks.size < expected) problems.push(label + ' missed a foot placement');
-      if (running < 25) problems.push(`${label} never ran the flight`);
-      if (slip > 0.005) problems.push(`${label} planted sole slid at phase ${slippedAt.toFixed(2)}`);
-      if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
-      if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
-      if (flight > 6) problems.push(`${label} both soles off the steps for ${flight} frames`);
+    if (extension < ROM['hip.flexion'][0] - 5) {
+      problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees at ${extendedAt}`);
     }
+    lines.push(`${label} landing: last stair pose ${lastPose.toFixed(2)} m, stair mode ${lastStair.toFixed(2)} m, `
+      + `speed after 0.1 s ${speedOut.toFixed(2)} m/s` + (through ? `, run-out ${speedFar.toFixed(2)} m/s` : ''));
+    if (crossed < 7 || lastPose > 0.36 || lastStair > 0.5) problems.push(label + ' late return to flat ground');
+    if (through) {
+      lines.push(`${label} flat run airborne ${flatAir} frames`);
+      if (speedFar < 5 || speedOut < tread * (down ? 4.8 : 8) + 0.5) problems.push(label + ' slow on landing');
+    }
+    if (flatAir > 11) problems.push(label + ' excessive flight on flat ground');
+    lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
+      + ` at ${slippedAt.toFixed(2)}, return ${back}`);
+    if (reverse && back < 10) problems.push(label + ' never ran back');
+    if (reverse && !down && !stood) problems.push(label + ' never stopped on a step');
+    if (!reverse && stride / running < tread * (down ? 4.3 : 7.2)) problems.push(label + ' below running pace');
+    const expected = down ? count + 1 : Math.floor(count / 2) + 1;
+    if (!reverse && marks.size < expected) problems.push(label + ' missed a foot placement');
+    if (running < 25) problems.push(`${label} never ran the flight`);
+    if (slip > 0.005) problems.push(`${label} planted sole slid at phase ${slippedAt.toFixed(2)}`);
+    if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
+    if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
+    if (flight > 6) problems.push(`${label} both soles off the steps for ${flight} frames`);
     // The knee can come level with the hip on a high step. The heel must stay well below it,
     // particularly on descent, and the shin should never fold right back against the thigh.
     const folded = ankle > -0.25 || (down && rear > -0.32) || knee > 0.05 || closest < 0.35;
@@ -244,7 +250,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down);
   }
   // Also release on the original short landing in both directions.
-  if (lab.player.cls.id === 'warrior') for (const down of [true, false]) {
+  for (const down of [true, false]) {
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down, 'release');
   }
   await stand(lab, [0, 10], Math.PI);
@@ -259,7 +265,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
   }
   // Turn immediately on the way down. On the way up, stop and settle before reversing.
   const centre = (LOFT.stair.x0 + LOFT.stair.x1) / 2;
-  for (const reverse of lab.player.cls.id === 'warrior' ? [false, true] : [false]) {
+  for (const reverse of [false, true]) {
     for (const down of [false, true]) {
       await walk('loft', centre, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down, reverse ? 'reverse' : 'run');
     }

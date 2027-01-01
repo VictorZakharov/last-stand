@@ -7,6 +7,8 @@ import { capture } from './cleaveShowcase';
 import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import { Vec3 } from './sceneApi';
+import { runKit } from './runGear';
+import { undrawn } from './unposed';
 
 /** One part of the run: the keys held and for how many frames (60 a second). */
 interface Part {
@@ -164,24 +166,45 @@ class ArmJumps {
 
 /** `lab runfilm`: the run filmed at 60 frames a second, a line for each part. */
 export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
-  if (take.views) return (await import('./runApproach')).runViews(lab, take);
-  if (take.approach) return (await import('./runApproach')).runApproach(lab, take);
-  if (take.corners) return (await import('./runCorners')).runCorners(lab, take);
-  if (take.stairs) return (await import('./stairs')).walkStairs(lab, {
-    pictures: false, canary: false, script: false, film: !take.measure,
-  });
-  if (take.taps) return (await import('./runTaps')).runTaps(lab, take);
+  // Run the open-ground checks before a course which ends in the village.
+  // Each sets up its own equipment and start. No extra game boots for them.
+  const reports: Report[] = [];
+  // These courses read the animated joints every tick. They need no GPU
+  // draws between measurements. Room loads and camera transitions do.
+  const open = async (run: typeof runShowcase) => {
+    reports.push(await (take.measure ? undrawn(() => run(lab, take)) : run(lab, take)));
+  };
+  if (take.taps) await open((await import('./runTaps')).runTaps);
+  if (take.corners) await open((await import('./runCorners')).runCorners);
+  if (take.views || take.approach) {
+    const { runViews, runApproach } = await import('./runApproach');
+    if (take.views) reports.push(await runViews(lab, take));
+    if (take.approach) reports.push(await runApproach(lab, take));
+  }
+  if (take.stairs) {
+    const { walkStairs } = await import('./stairs');
+    reports.push(await walkStairs(lab, {
+      pictures: false, canary: false, script: false, film: !take.measure, sample: take.sample,
+    }));
+  }
+  if (reports.length) {
+    const moments = reports.flatMap(r => r.moments ?? []);
+    moments.forEach((m, i) => { m.label = String(i).padStart(4, '0'); });
+    return { text: reports.map(r => r.text).join('\n'), problems: reports.flatMap(r => r.problems), moments };
+  }
   if (take.stops) return releases(lab, take);
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
   const worn = { wear: ['chest', 'hands'], rarity: 'legendary', view: 'third' } as const;
-  await lab.setup({ gear: 'oneHanded', weapon: 'Sword', ...worn, wear: [...worn.wear], tune: take.tune });
+  const warrior = lab.player.cls.id === 'warrior';
+  const kit = warrior ? { gear: 'oneHanded', weapon: 'Sword' } as const : runKit(lab);
+  await lab.setup({ ...kit, ...worn, wear: [...worn.wear], tune: take.tune });
   const lane = clearLane([-14, 14], 0, { long: 15, wide: 6 });
   const { forward } = waysOf(lane.facing);
   const hero = lab.player;
   hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
   turnBy(lane.facing - Math.PI - cameraYaw() + (take.side ? Math.PI / 2 : 0));
   settleCamera(hero.pos);
-  const controls = new CleaveInputs(`Running  /  ${take.weapon}`, false, true);
+  const controls = CleaveInputs.running(`Running  /  ${warrior ? take.weapon : kit.weapon}`);
   const moments: Pictured[] = [];
   const lines: string[] = [];
   const problems: string[] = [];
@@ -241,7 +264,7 @@ async function releases(lab: Lab, take: RunTake): Promise<Report> {
     hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
     turnBy(lane.facing - Math.PI - cameraYaw() + (side ? Math.PI / 2 : 0));
     settleCamera(hero.pos);
-    const controls = new CleaveInputs(weapon === 'Sword' ? 'Sheathed sword' : name, false, true);
+    const controls = CleaveInputs.running(weapon === 'Sword' ? 'Sheathed sword' : name);
     const arms = new ArmJumps(lab);
     let braking: Carriage | undefined;
     const release = side ? 90 : 107;

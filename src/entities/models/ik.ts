@@ -915,6 +915,8 @@ export class LegIK {
   private readonly ranFrom = new Vec3();
   /** the body's lean into its motion (forward, sideways), damped */
   private leanX = 0;
+  /** Free locomotion can absorb a stop in the legs and stay over the toes. */
+  forwardBalance = false;
   private leanZ = 0;
   /** how far a runner leans into the curve he runs (rad, + to his right), how fast that changes, and what of it shows */
   private curveLean = 0;
@@ -1593,11 +1595,11 @@ export class LegIK {
     // Tipped back into it, he looked about to fall over his heels)
     const pushAhead = this.runner && !stopping && ahead < 0 ? Math.max(0, push) : push;
     const k = LEAN * lean * this.w;
-    const forward = ahead * k + pushAhead * lean * this.w;
+    const forward = ahead * k + (this.forwardBalance ? Math.max(0, pushAhead) : pushAhead) * lean * this.w;
     // (and stood still, upright again quickly, as a body that has stopped stands: eased back at a moving body's rate,
     // it still leant back 2 degrees half a second after the stop, and a shot drawn then wheeling round to shoot behind
     // brought the bow arm through the string)
-    this.leanX = damp(this.leanX, Math.max(-0.12, Math.min(0.3, forward)), this.moving ? 6 : 12, g.dt);
+    this.leanX = damp(this.leanX, Math.max(this.forwardBalance ? 0 : -0.12, Math.min(0.3, forward)), this.moving ? 6 : 12, g.dt);
     // (a runner going sideways on his aim leans for what turns him, `leanIntoCurve`, and little for his speed: nothing
     // pushes a body that goes on as it was, and leant 5 degrees all the way it was still leaning so as he had to brake)
     const sideways = -aside * k * (this.runner?.asideLeans ?? 1);
@@ -3535,6 +3537,41 @@ export class LegIK {
       f.hipForward = f.hipAside = NaN;
     }
     this.legOverPose(f, this.legs[i], f.own, g.dt);
+  }
+
+  /** A trailing foot can be left behind as the step shortens on release.
+   * Flex the knee to bring it under the hip, retaining the ankle pitch. */
+  gatherHeel(i: number): void {
+    const past = HIP_BACK - this.hipFlexion(i);
+    if (past <= 0) return;
+    const { thigh, knee } = this.legs[i];
+    thigh.quaternion.premultiply(_q.setFromAxisAngle(_tipAxis.set(1, 0, 0), -past));
+    knee.rotation.x += past;
+  }
+
+  /** As the recovery hands back to a full stride, the filtered pelvis can
+   * still be a little above the height used to solve the stance leg. */
+  settleSupport(soleInset: number): void {
+    if (!this.shape) return;
+    // The corners of the bounding box extend past the rounded heel.
+    // Read the weight-bearing strip down the middle of the boot.
+    let gap = Infinity;
+    for (let i = 0; i < 2; i++) {
+      const contact = this.contacts[i];
+      if (contact.state !== 'plant' && (contact.state !== 'swing' || contact.t < 0.96)) continue;
+      const { sole, heel, toe } = this.shape[i];
+      const ankle = this.legs[i].ankle;
+      ankle.updateWorldMatrix(true, false);
+      for (const z of [-heel * 0.8, toe * 0.88]) {
+        const p = _corner.set(0, -sole, z).applyMatrix4(ankle.matrixWorld);
+        gap = Math.min(gap, p.y - groundHeight(p.x, p.z));
+      }
+    }
+    if (gap > 0.002 && gap < 0.032) {
+      // Leave the body where it is when a broad toe already bears weight.
+      const room = Math.min(this.soleGap(0), this.soleGap(1)) + soleInset;
+      this.j.body.position.y -= Math.max(0, Math.min(0.014, room, gap - 0.002)) / this.frame.scale;
+    }
   }
 
   /** The surface can fall away from both soles as the heel rolls over an

@@ -49,6 +49,7 @@ import type { ActionState, AnimState, Gear, Model } from '../../types';
 import { built, type ModelSteps } from './steps';
 import { tunable } from '../../core/tuning';
 import { RUN_FIST, RUN_FORM, RUN_LEGS, STAFF_RUN } from './runForm';
+import { LightStride } from './lightStride';
 import { newCanvas } from '../../core/canvasMaker';
 import { groundHeight } from '../../world/ground';
 
@@ -822,6 +823,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
   j.hips.add(tunicSkirt);
   const legs = new LegIK(j);
   legs.runner = RUN_LEGS;
+  const stride = new LightStride(j, legs, 0.005);
   let facing = 0, wheel = 0;
   /** how far his head wanders as he stands or sits idle (0 to 1): none as he watches a chess piece in his hand */
   let wanders = 1;
@@ -1424,8 +1426,8 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
 
   function animate(st: AnimState): void {
     const { t, dt } = st;
+    const move = stride.begin(st, fp, aim > 0.01);
     resetPose(j);
-    const move = st.move;
     const dir = st.moveDir ?? 1;
 
     // Shorten the steps under the robe. On a reversal, turn on quick steps instead of
@@ -1477,6 +1479,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
     // (the trunk a little forward over the stride, the head held up against it: the leg IK leans the whole body into the
     // speed, and at 0.12 more the trunk leant 16 degrees at a run, a runner's 11, the face to the ground)
     j.spine.rotation.x += move * 0.06 * dir; j.neck.rotation.x -= move * 0.06 * dir;
+    stride.walk(st.phase, move);
     j.body.rotation.z += (st.lean || 0) * 0.12;
 
     // hands at rest: the free one loosely curled and breathing, the other gripping the staff
@@ -1826,6 +1829,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
         clampAnkle(j.ankleR.quaternion, false, true);
       }
       groundFeet(j, 0.07);
+      stride.plant(dt, true);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (a?.ale ? drinkLift : 0));
@@ -1880,6 +1884,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
       fitArm(j, true, undefined, body, undefined, st.sit ? WRIST_INSIDE : 0);
       slant = fitArm(j, false, gripped ? gripTurn(handR, staff, _vr) : undefined, body, gripped ? SLANT : undefined, st.sit ? WRIST_INSIDE : 0).slant;
     }
+    stride.settle(dt);
     // (the haft seated in the fist as the hand holds it, diagonal across the palm by the slant the arm took)
     if (armed) seat(handR, staff, STAFF_R, slant);
     // As the staff comes upright its long end can meet the ground. Keep the grip on the shaft.
@@ -2069,6 +2074,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
     },
     reset: () => {
       aim = aimV = aimOffset = charged = 0; aimedAt = -9;
+      stride.reset();
       legs.reset(); trailL = trailR = leadL = leadR = 0; wheel = 0; facing = j.root.rotation.y; legs.tempo = 1;
       drape(0, 0, 0); fade.reset(); for (const c of cloths) c.reset(); hood.reset();
     },

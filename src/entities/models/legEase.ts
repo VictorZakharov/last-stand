@@ -22,6 +22,8 @@ export class LegEase {
   private readonly rest = new Quat();
   private readonly turn = new Quat();
 
+  constructor(private readonly swingRate = 0) {}
+
   /** The legs as solved this frame, a jump of theirs eased if `eases` (one on its way goes on), but never of a leg whose
    *  boot is `down` or will be before the ease is over (his left, his right): eased, the boot he stood on was dragged
    *  10 cm as the other stepped, and both of them 11 cm as his hips were thrown into the next cut. */
@@ -47,12 +49,13 @@ export class LegEase {
       // A target on the next tread can arrive a whole riser higher. Move
       // the chain together, keeping the boot aligned with the shin.
       let share = 1;
-      if (this.landing > 0 && this.kept && dt > 0) {
+      const rate = this.landing > 0 ? (stairs ? 18 : 16) : down[side] ? 0 : this.swingRate;
+      if (rate && this.kept && dt > 0) {
         for (let i = 0; i < joints.length; i++) {
           const angle = leg.last[i].angleTo(joints[i]);
           // On flat ground match CarryThrough's toe-off limit so its
           // first unrestricted frame doesn't have to make up lost bend.
-          if (angle > 0) share = Math.min(share, (stairs ? 18 : 16) * dt / angle);
+          if (angle > 0) share = Math.min(share, rate * dt / angle);
         }
       }
       joints.forEach((joint, i) => {

@@ -40,24 +40,30 @@ export function bearingPoints(boot: readonly Vec3[]): Vec3[] {
  *  alone moves; in the ankle's frame. */
 function vertexesOf(ankle: Node, root: Node): Vec3[] {
   const vertexes: Vec3[] = [];
+  root.updateMatrixWorld(true);
   const toAnkle = new Mat4().copy(ankle.matrixWorld).invert();
   const take = (geometry: Geometry, at: number, matrix: Mat4): void => {
     vertexes.push(new Vec3().fromBufferAttribute(geometry.attributes.position, at).applyMatrix4(matrix));
   };
-  root.updateMatrixWorld(true);
   ankle.traverse((node) => {
     const mesh = node as Mesh;
     if (!mesh.isMesh || !mesh.visible || (node as SkinnedMesh).isSkinnedMesh) return;
     const matrix = toAnkle.clone().multiply(mesh.matrixWorld);
     for (let i = 0; i < mesh.geometry.attributes.position.count; i++) take(mesh.geometry, i, matrix);
   });
+  // Dressing the Ranger removes the original boot meshes. Each new
+  // foot follows its ankle with a fixed scale and a sole-height offset.
+  const side = ankle.parent!.parent!.position.x > 0 ? 'L' : 'R';
   root.traverse((node) => {
     const mesh = node as SkinnedMesh;
     if (!mesh.isSkinnedMesh || !mesh.visible) return;
-    const bone = mesh.skeleton.bones.indexOf(ankle as Bone);
+    const bones = mesh.skeleton.bones;
+    const own = bones.indexOf(ankle as Bone);
+    const bone = own < 0 ? bones.findIndex(b => b.name === 'dressed foot.' + side) : own;
     const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
     if (bone < 0 || !skinIndex || !skinWeight) return;
     const matrix = mesh.skeleton.boneInverses[bone].clone().multiply(mesh.bindMatrix);
+    if (own < 0) matrix.premultiply(bones[bone].matrixWorld).premultiply(toAnkle);
     for (let i = 0; i < position.count; i++) {
       let share = 0;
       for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === bone) share += skinWeight.getComponent(i, k);

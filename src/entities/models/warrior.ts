@@ -92,7 +92,7 @@ import {
 import { built, type ModelSteps } from './steps';
 import { Dye } from './dye';
 import { LegEase, OVER as EASED_OVER } from './legEase';
-import { takeStairs, type StairPass } from './stairRun';
+import { stairContacts, type StairPass } from './stairRun';
 import { ItemGlows } from './itemGlow';
 import type { ActionState, AnimState, Blade, Fist, Gear, KeyedArm, LowerGrip, Model, SitHands, SitTurn, Struck } from '../../types';
 
@@ -5451,20 +5451,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       }
       // groundFeet shortens a stair stride at the hip and levels the ankle.
       // Check the corners of the boot in that pose, after both adjustments.
-      if (stairs) {
-        if (!flight || flight.weight < 1) legs.stairSupport();
-        if (flight) takeStairs(j, legs.measureFeet(), flight);
-        const steps = j.root.userData.stairFlight;
-        if (steps) {
-          legs.clearSole(0, 0);
-          legs.clearSole(1, 0);
-        }
-        legEase.update(j, dt, false, down, true);
-        if (steps) {
-          legs.clearRiser(0, steps);
-          legs.clearRiser(1, steps);
-        }
-      }
+      if (stairs) stairContacts(j, legs, legEase, dt, flight);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (a?.ale ? drinkLift : 0));
