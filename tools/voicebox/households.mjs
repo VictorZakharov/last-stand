@@ -1,8 +1,8 @@
 // Design each voice once. Keep the reference, its transcript and all the raw takes local.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { api, render, setup } from './cottageVoicebox.mjs';
 import { SAYINGS } from '../../src/data/neighbourTalk.ts';
 
@@ -74,28 +74,52 @@ async function record(id, limit, pack) {
   }
 }
 
-function encode(file, name) {
-  mkdirSync(dest, { recursive: true });
-  const mp3 = new URL(name + '.mp3', dest);
-  if (existsSync(mp3) && statSync(mp3).mtimeMs > statSync(file).mtimeMs) return;
+function encoded(file, name, opus, loudness) {
   const data = execFileSync('ffmpeg', [
     '-nostdin', '-loglevel', 'error', '-i', fileURLToPath(file), '-map_metadata', '-1',
-    '-af', 'highpass=f=75,loudnorm=I=-19:TP=-2:LRA=7', '-ar', '24000', '-ac', '1',
-    '-codec:a', 'libmp3lame', '-b:a', '48k', '-f', 'mp3', 'pipe:1',
-  ], { timeout: 8000 });
-  if (data.length < 2100 || data.length > maximum) throw new Error('Review ' + name + ' (' + data.length + ' bytes)');
-  writeFileSync(mp3, data);
+    '-af', 'highpass=f=75,loudnorm=I=' + loudness + ':TP=-2:LRA=7', '-ar', '24000', '-ac', '1',
+    '-codec:a', opus ? 'libopus' : 'libmp3lame', '-b:a', opus ? '24k' : '48k', '-f', opus ? 'webm' : 'mp3', 'pipe:1',
+  ], { timeout: 8000, windowsHide: true });
+  if (data.length < 1000 || data.length > maximum) throw new Error('Review ' + name + ' (' + data.length + ' bytes)');
+  return data;
+}
+
+function encode(file, name, pair = false) {
+  mkdirSync(dest, { recursive: true });
+  const mp3 = new URL(name + '.mp3', dest), opus = new URL(name + '.webm', dest);
+  if (pair && existsSync(opus)) return;
+  if ([mp3, opus].every(clip => existsSync(clip) && statSync(clip).mtimeMs > statSync(file).mtimeMs)) return;
+  // A previously approved MP3 must be reproduced exactly before its WAV can supply the other codec.
+  const loudness = pair ? -19 : -18;
+  const fallback = encoded(file, name, false, loudness);
+  if (pair && !readFileSync(mp3).equals(fallback)) throw new Error('Different master for ' + name);
+  const primary = encoded(file, name, true, loudness);
+  if (!pair) writeFileSync(mp3, fallback);
+  writeFileSync(opus, primary);
+}
+
+// Pair an existing cast from local master takes without contacting the studio.
+function pairTakes(id, directory) {
+  const source = directory ? pathToFileURL(directory + '/') : folder;
+  const takes = readdirSync(source);
+  for (const [topic, lines] of Object.entries(pages[id])) {
+    for (const i of lines.keys()) {
+      const matches = takes.filter(name => name.startsWith(id + '-' + topic + '-' + i + '-') && name.endsWith('.wav'));
+      if (matches.length !== 1) throw new Error('Expected one master for ' + [id, topic, i].join('-'));
+      encode(new URL(matches[0], source), id + '-' + topic + i, true);
+    }
+  }
 }
 
 // The same keys the game asks for. Decode every stream, also on a machine with no Voicebox.
 function verify(id) {
   const files = [], hashes = new Set();
   for (const [topic, lines] of Object.entries(pages[id])) {
-    for (const index of lines.keys()) {
-      const name = id + '-' + topic + index + '.mp3';
+    for (const index of lines.keys()) for (const ext of ['.mp3', '.webm']) {
+      const name = id + '-' + topic + index + ext;
       const data = readFileSync(new URL(name, dest));
       const hash = createHash('sha256').update(data).digest('hex');
-      if (data.length < 2100 || data.length > maximum || hashes.has(hash)) throw new Error('Review ' + name);
+      if (data.length < 1000 || data.length > maximum || hashes.has(hash)) throw new Error('Review ' + name);
       hashes.add(hash);
       files.push(name);
     }
@@ -108,16 +132,18 @@ function verify(id) {
 }
 
 const [, , action, speaker, limit] = process.argv;
-if (!watch && speaker && !Object.hasOwn(cast, speaker)) throw new Error('Unknown speaker');
-for (const id of !watch && speaker ? [speaker] : Object.keys(cast)) {
+const all = speaker === 'all';
+if (!watch && !all && speaker && !Object.hasOwn(cast, speaker)) throw new Error('Unknown speaker');
+for (const id of !watch && !all && speaker ? [speaker] : Object.keys(cast)) {
   console.log(new Date().toISOString(), action, id);
   if (action === 'design') await design(id);
+  else if (action === 'pair') pairTakes(id, limit);
   else if (action === 'register') await register(id);
   else if (action === 'record' || action === 'pack') await record(id, Number(limit ?? 52), action === 'pack');
   else if (action === 'check' || action === 'verify') {
     const lines = Object.values(pages[id]).flat();
     if (new Set(lines).size !== (watch ? 5 : 52)) throw new Error(id + ' needs distinct lines.');
     if (action === 'verify') verify(id);
-  } else throw new Error('Expected check, verify, design, register, record or pack, '
+  } else throw new Error('Expected check, verify, design, register, record, pair or pack, '
     + 'optionally followed by a resident name.');
 }

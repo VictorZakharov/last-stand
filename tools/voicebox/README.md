@@ -150,7 +150,10 @@ the reference audio and the full-resolution takes on the production machine.
    the reference automatically. A second run skips existing takes with the same profile and words.
    Each request has its own 110 second deadline. Budget several hours for the full cast.
 4. With the same local server, run `node tools/voicebox/households.mjs pack` to convert current
-   takes to mono MP3s in `src/audio/neighbours/`. Listen before shipping. Each command can take
+   takes to mono Opus and MP3 in `src/audio/neighbours/`. Listen before shipping. Each command can take
    a resident's lowercase name after the action to work on that voice alone.
 5. Run `node tools/voicebox/households.mjs verify` to decode each clip and check for missing,
    duplicate or oversized files. This needs only FFmpeg and the checkout.
+6. For the existing cast, `node tools/voicebox/households.mjs pair all <master-folder>` adds
+   Opus from the local WAVs. It first reproduces each fallback byte for byte to verify the take.
+   Use `pair watch <master-folder>` and `verify watch` for the tower voices.

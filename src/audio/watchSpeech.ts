@@ -1,7 +1,8 @@
 // Tower conversations take place outdoors, outside the room voices' acoustic spaces.
 import { audioContext, effectsOutput } from '../core/audio';
+import { decode } from './voiceDecode';
 
-const recordings = import.meta.glob<string>('./watch/*.mp3', { eager: true, import: 'default', query: '?url' });
+const recordings = import.meta.glob<string>('./watch/*.{mp3,webm}', { eager: true, import: 'default', query: '?url&no-inline' });
 let cancel: AbortController | undefined;
 
 export function stopWatchLine(): void {
@@ -11,17 +12,16 @@ export function stopWatchLine(): void {
 
 export function watchLine(id: string, key: string): boolean {
   stopWatchLine();
-  const file = recordings['./watch/' + id + '-' + (key === 'hello' || key === 'again' ? key + '0' : key) + '.mp3'];
-  if (!file) return false;
+  const stem = './watch/' + id + '-' + (key === 'hello' || key === 'again' ? key + '0' : key);
+  const clip = { url: recordings[stem + '.mp3'], opus: recordings[stem + '.webm'] };
+  if (!clip.url) return false;
   const ctx = audioContext(), out = effectsOutput();
   if (!ctx || !out) return true;
   cancel = new AbortController();
   const { signal } = cancel;
   void (async () => {
     try {
-      const response = await fetch(file, { signal });
-      if (!response.ok) return;
-      const take = await ctx.decodeAudioData(await response.arrayBuffer());
+      const take = await decode(ctx, clip, signal);
       if (signal.aborted) return;
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = take;

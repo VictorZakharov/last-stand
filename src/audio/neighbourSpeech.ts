@@ -14,9 +14,14 @@ import type { Task } from '../world/neighbourDay';
 import type { Neighbour } from '../world/neighbourModel';
 import { rest } from './hollis/poses';
 import { speaking } from './speech';
+import { decode } from './voiceDecode';
 
-const clips = import.meta.glob<string>('./neighbours/*.mp3', { eager: true, query: '?url&no-inline', import: 'default' });
-export const takeUrl = (id: Resident, topic: Remark, index: number) => clips['./neighbours/' + id + '-' + topic + index + '.mp3'];
+const clips = import.meta.glob<string>('./neighbours/*.{mp3,webm}', { eager: true, query: '?url&no-inline', import: 'default' });
+const take = (id: Resident, topic: Remark, index: number) => {
+  const stem = './neighbours/' + id + '-' + topic + index;
+  return { url: clips[stem + '.mp3'], opus: clips[stem + '.webm'] };
+};
+export const takeUrl = (id: Resident, topic: Remark, index: number) => take(id, topic, index).opus;
 // Sample voiced energy every 20 ms. Low-pass first so a hiss doesn't open the jaw like a vowel.
 // Smooth across neighbouring windows to lead each vowel slightly and settle into quiet gaps.
 const RATE = 50;
@@ -112,13 +117,11 @@ export function remark(body: Neighbour, topic: Remark, answer?: number): number 
   label.alpha = 1;
   const abort = new AbortController();
   line = { body, until: G.time + 2.8, abort };
-  const url = takeUrl(id, topic, index);
+  const clip = take(id, topic, index);
   const ctx = audioContext(), out = effectsOutput();
-  if (ctx && out && url) void (async () => {
+  if (ctx && out && clip.url) void (async () => {
     try {
-      const response = await fetch(url, { signal: abort.signal });
-      if (!response.ok) return;
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      const buffer = await decode(ctx, clip, abort.signal);
       if (!line || abort.signal.aborted || speaking()) return;
       const source = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
       source.buffer = buffer;
