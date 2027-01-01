@@ -4,8 +4,10 @@ import { YARD_DRESSING } from '../../../src/data/yardDressing';
 import { lookOf } from '../../../src/engine/custom';
 import { G } from '../../../src/state';
 import { heldVoices } from '../../../src/core/audio';
+import { holdHour } from '../../../src/game/clock';
 import { grownOn } from '../../../src/entities/models/person/heroHead';
 import { goInto, goOut } from './decorStand';
+import { frameDrawn } from './clipFrame';
 import { tileOf } from './hallGlow';
 import type { Lab, Pictured } from './lab';
 import { drawFrame, drawNow } from './light';
@@ -51,8 +53,8 @@ export function rainContacts(lines: string[], problems: string[]) {
 
 /** A glancing view along the square toward the two lamps on the hall steps. */
 export function wetSquare() {
-  G.camera.position.set(2.8, 1.18, 6.3);
-  G.camera.lookAt(new Vec3(2.9, 0.12, 0.8));
+  G.camera.position.set(4.1, 0.94, 4.8);
+  G.camera.lookAt(new Vec3(2.8, 0.28, -0.3));
   G.camera.updateMatrixWorld(true);
 }
 
@@ -60,12 +62,20 @@ export function rainHair(lab: Lab, moments: Pictured[], label: string) {
   const head = grownOn(G.player.model)!;
   const centre = G.player.model.joints!.head.getWorldPosition(new Vec3());
   centre.y += 0.13;
-  G.camera.position.copy(centre).add(new Vec3(0.36, 0.18, 0.25));
+  const near = G.camera.near;
+  G.camera.near = 0.045;
+  G.camera.updateProjectionMatrix();
+  G.camera.position.copy(centre).add(new Vec3(0.55, 0.2, -0.21));
   G.camera.lookAt(centre);
   G.camera.updateMatrixWorld(true);
-  head.seenFrom(0.47);
-  drawNow(lab);
-  moments.push({ label: 'hair-' + label, tiles: [tileOf(label, drawFrame(lab))], notes: [] });
+  try {
+    head.seenFrom(0.62);
+    drawNow(lab);
+    moments.push({ label: 'hair-' + label, tiles: [tileOf(label, drawFrame(lab))], notes: [] });
+  } finally {
+    G.camera.near = near;
+    G.camera.updateProjectionMatrix();
+  }
   return head.expression.wetHair ?? 0;
 }
 
@@ -115,10 +125,32 @@ export const RAIN_PREVIEW = [
   { at: 9.5, index: 1 },
 ] as const;
 
+const SHELTER = [{ at: 11, index: 5 }, { at: 13, index: 5 }, { at: 16, index: 1 }] as const;
+
+/** A second shot, the same continuing shower heard inside and out. The cut skips loading the room. */
+export async function shelterFilm(lab: Lab, choose: (index: number) => void, moments: Pictured[]) {
+  holdHour(0);
+  await goInto(lab, 'home');
+  await lab.settle(45);
+  for (const [i, stop] of SHELTER.entries()) {
+    choose(stop.index);
+    if (i === 1) {
+      await goOut(lab);
+      await lab.settle(280);
+    }
+    const until = SHELTER[i + 1]?.at ?? 17.5;
+    for (let frame = stop.at * 30; frame < until * 30; frame++) {
+      await lab.step(2);
+      if (i > 0) rainCamera('bench');
+      moments.push(frameDrawn(lab, 'shelter-' + frame, 720));
+    }
+  }
+}
+
 /** Play the continuous voice through the slider changes, then start a second shower under cover. */
 export async function rainPreview(context: OfflineAudioContext): Promise<void> {
   const listen = audio.rainSound();
-  const timeline = [...RAIN_PREVIEW, { at: 11, index: 5 }, { at: 13, index: 5 }, { at: 16, index: 1 }];
+  const timeline = [...RAIN_PREVIEW, ...SHELTER];
   for (const { at, index } of timeline) {
     if (at === 0) continue;
     void context.suspend(at).then(() => {

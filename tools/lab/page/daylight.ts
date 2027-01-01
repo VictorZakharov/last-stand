@@ -4,7 +4,7 @@ import { heldVoices } from '../../../src/core/audio';
 import { showOverlays, showPanels } from '../../../src/core/renderer';
 import { RUST } from '../../../src/engine';
 import { frameDrawn } from './clipFrame';
-import { RAIN_PREVIEW, rainAtHome, rainCamera, rainContacts, rainHair, wetSquare } from './rainPreview';
+import { RAIN_PREVIEW, rainAtHome, rainCamera, rainContacts, rainHair, shelterFilm, wetSquare } from './rainPreview';
 import { seenNow } from './seen';
 import { heldHour, holdHour } from '../../../src/game/clock';
 import { G } from '../../../src/state';
@@ -109,7 +109,8 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
             moments.push(frameDrawn(lab, 'rain-' + frame, 720));
           }
         }
-        return { text: 'Rain at 30 fps', moments, problems };
+        await shelterFilm(lab, choose, moments);
+        return { text: 'Rain and leaving shelter at 30 fps', moments, problems };
       }
       const baseline = heldVoices();
       rainContacts(lines, problems);

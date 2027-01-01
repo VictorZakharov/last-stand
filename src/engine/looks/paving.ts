@@ -72,7 +72,9 @@ fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
     if (d < distance_to_light - 0.65) { lamp = min(lamp, clearance); }
   }
   (*s).base = vec4f((*s).base.rgb * (1.0 - film * (0.16 + 0.63 * fresnel)), (*s).base.a);
-  (*s).mirror = film * (0.10 + 1.65 * fresnel) * (0.08 + 0.92 * sky);
+  (*s).mirror = film * (0.38 + 3.15 * fresnel) * (0.13 + 0.87 * sky);
+  // The open midnight sky still separates the dark shapes of the houses from the water.
+  (*s).emissive += vec3f(0.025, 0.039, 0.067) * (m.c[1].x * sky * fresnel * film);
   if (m.c[1].x > 0.0 && distance_to_light < 23.0) {
     let glass = reflected_lamp(p + ray.xz * distance_to_light);
     let glint = glass * lamp * m.c[1].x * (1.0 - smoothstep(14.0, 23.0, distance_to_light));

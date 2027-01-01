@@ -77,11 +77,11 @@ const beginRain = guard(() => {
     change(strength: number, cover: number) {
       const now = v.c.currentTime;
       const air = 1 - cover, light = Math.min(1, Math.max(0, (0.6 - strength) / 0.3));
-      outside.frequency.setTargetAtTime(1100 + (4300 + strength * 3200) * air * air, now, 0.52);
+      outside.frequency.setTargetAtTime(1100 + (4300 + strength * 3200) * air * air, now, 0.72);
       v.out.gain.setTargetAtTime(0.45 + 0.55 * air, now, 0.56);
-      wash.gain.setTargetAtTime(strength ** 1.35 * (1 - 0.52 * light), now, 0.22);
+      wash.gain.setTargetAtTime(strength ** 1.35 * (1 - 0.28 * light), now, 0.32);
       close.gain.setTargetAtTime(Math.sqrt(strength) * (1 - 0.93 * light), now, 0.12);
-      sparse.gain.setTargetAtTime(light * Math.sqrt(strength), now, 0.18);
+      sparse.gain.setTargetAtTime(light * Math.sqrt(strength) * 1.32, now, 0.18);
     },
     stop() { v.end(0.7); },
   };

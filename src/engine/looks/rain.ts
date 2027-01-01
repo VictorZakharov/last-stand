@@ -30,7 +30,7 @@ fn rain_at(p: vec2f) -> vec3f {
   return vec3f(rain_height(cell), textureSampleLevel(${map}, samp, p / ${RAIN_SPAN}.0 + 0.5, 0.0).b, cell.a);
 }
 fn pooled(depth: f32, amount: f32) -> f32 {
-  return smoothstep(0.814, 0.86, depth + amount * 0.265) * smoothstep(0.0, 0.18, amount);
+  return smoothstep(0.812, 0.857, depth + amount * 0.316) * smoothstep(0.0, 0.18, amount);
 }
 `;
 
