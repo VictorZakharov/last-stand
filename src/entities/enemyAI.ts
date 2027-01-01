@@ -29,6 +29,7 @@ import { hurtProp, hurtPropsNear, PROP_DAMAGE, setPropLife, TRAMPLES_FROM } from
 import { wardAt } from '../world/wards';
 // Circular (spawner -> enemy -> enemyAI -> spawner) but only used at runtime, which is safe.
 import { spawnEnemy } from './spawner';
+import { EnemyIndex } from './enemyIndex';
 import {
   MAX_SWARM_LAVA, MAX_SWARM_VINES, activeLavaCount, activeVineCount, lavaChunk, lavaFlight, releaseFrom, vineAt,
 } from './throws';
@@ -47,25 +48,11 @@ const _dir = new Vec3();
 const _way = { x: 0, z: 0 };
 const _blockHit: BlockingFoeHit = { foe: null, hitR: 0 };
 const _slamHits: Enemy[] = [];
-/** O(1) enemy lookup by id, refreshed lazily on cache misses rather than clearing and re-indexing all 1,000 foes every tick. */
-const _byId = new Map<number, Enemy>();
-let _byIdAt = -1;
+export const enemyIndex = new EnemyIndex<Enemy>();
+
+/** Shared by attacks and snapshot playback on both the simulator and the guests. */
 export function enemyById(id: number): Enemy | undefined {
-  const cached = _byId.get(id);
-  if (cached && !cached.removed) return cached;
-  // A fresh fight can reuse the clock with either new or recycled ids. A miss is
-  // stale if the latest spawn hasn't been indexed yet, even at the same timestamp.
-  const list = G.enemies, last = list[list.length - 1];
-  if (cached || _byIdAt !== G.time || (last && _byId.get(last.id) !== last) || _byId.size > list.length * 2 + 64) {
-    _byId.clear();
-    for (let i = 0; i < list.length; i++) {
-      const e = list[i];
-      _byId.set(e.id, e);
-    }
-    _byIdAt = G.time;
-    return _byId.get(id);
-  }
-  return undefined;
+  return enemyIndex.get(id, G.enemies);
 }
 /** Per-frame attack-token budgets in dense swarms so hundreds of stacked foes don't spawn 1,000+ vines/slams/bolts at once. */
 let _swarmSwingsAt = -1, _swarmSwings = 0;
@@ -338,7 +325,7 @@ const CORE_FX = {
   /** foe `id` thrown off a charge as it stops (`Enemy.toss`): it flies as thrown where it's simulated, and a co-op
    *  guest's copy rises and falls as the host's reports carry it on */
   toss(id: number, vx: number, vz: number, vy: number, height = 0) {
-    G.enemies.find((e) => e.id === id)?.toss(vx, vz, vy, height);
+    enemyById(id)?.toss(vx, vz, vy, height);
   },
   /** a chunk of lava thrown by foe `id` (of kind ENEMY_IDS[`kind`]) from (ox, oy, oz) to land at (tx, tz) in `flight` s
    *  (entities/throws.ts) */
@@ -352,22 +339,22 @@ const CORE_FX = {
   // --- the bosses (entities/bossKit.ts, and each boss's own) ---
   /** boss `id` entered phase `phase` (its banner, its cue; its own gameplay where it's simulated) */
   bossPhase(id: number, phase: number) {
-    const e = G.enemies.find((x) => x.id === id);
+    const e = enemyById(id);
     if (e) phaseBegun(e, phase);
   },
   /** boss `id`'s weak-spot window opened for `seconds` */
   bossWeak(id: number, seconds: number) {
-    const e = G.enemies.find((x) => x.id === id);
+    const e = enemyById(id);
     if (e) e.weak = seconds;
   },
   /** boss `id` warded by its guards (`on` 1) or no longer (0) */
   bossWard(id: number, on: number) {
-    const e = G.enemies.find((x) => x.id === id);
+    const e = enemyById(id);
     if (e) e.warded = !!on;
   },
   /** foe `id` getting out of a hero's attack (entities/evade.ts): ducked where it stands (`how` 1) or blinked to (x, z) */
   evade(id: number, how: number, x: number, z: number) {
-    G.enemies.find((e) => e.id === id)?.evade(how, x, z);
+    enemyById(id)?.evade(how, x, z);
   },
 };
 /** every effect by name: these and each foe's own (registered by its file in entities/foes/, `foeKit.ts`) */

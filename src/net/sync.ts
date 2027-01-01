@@ -12,7 +12,7 @@ import { biomeReady, readyBiome } from '../game/biomeReady';
 import { foeWarm } from '../game/warmup';
 import { G } from '../state';
 import { setSpawnSink, spawnEnemy } from '../entities/spawner';
-import { setFxSink, fx, FX, type FxName } from '../entities/enemyAI';
+import { enemyById, enemyIndex, setFxSink, fx, FX, type FxName } from '../entities/enemyAI';
 import { EVADE_HOW } from '../entities/evade';
 import { inObstacle } from '../world/collision';
 import { setDealtSink, DAMAGE_TYPES, type DealtHit } from '../combat/damage';
@@ -32,6 +32,7 @@ import { LEGAL } from '../data/legal';
 import { creditRaise } from '../game/stats';
 import { netLog } from './netlog';
 import { asGuest, fight, fightRole } from './role';
+import { PendingDamage } from './pendingDamage';
 import { Playout, Smoother, Track, type Pose } from './timeline';
 import { leadOwn, ledHere } from './ownFoeLead';
 import { clearEnemies, type Enemy } from '../entities/enemy';
@@ -89,12 +90,15 @@ const dealtUpTo = new Map<number, number>();
 
 /** guest: the host's reports waiting for their time */
 const world = new Playout<WorldMessage>();
+const readyWorld: WorldMessage[] = [];
 /** guest: each foe's reported positions on the host's clock, by id (a foe's may come before its spawn plays), and
  *  its copy's shown place eased onto its track's */
-const tracks = new Map<number, Track>();
-const smoothers = new Map<number, Smoother>();
+class FoeTrack extends Track {
+  readonly smoother = new Smoother();
+}
+const tracks = new Map<number, FoeTrack>();
 /** guest: its hits sent to the host and not yet in a snapshot played here (each foe's life shows them meanwhile) */
-let pending: { seq: number; id: number; amount: number }[] = [];
+const pending = new PendingDamage();
 /** Optional lab timing for the guest's received world updates. */
 export const snapshotTiming: {
   watch?: { now: () => number; work: number; applied: number; count: number; pending: number };
@@ -106,8 +110,9 @@ const _pose: Pose = { x: 0, z: 0, vx: 0, vz: 0, f: 0 };
 let shownAt = NaN;
 /** guest: the run and wave whose boss the reports have brought (net/fightTakeover.ts: still to come, or come) */
 let bossCame: { run: unknown; wave: number } = { run: null, wave: 0 };
-/** guest: every foe it has had a copy of (or asked the host about, and when: ms), by id */
-const copied = new Set<number>();
+/** Last played snapshot containing each id. A reported id can still be waiting for its spawn. */
+const lastSnapshot = new Map<number, number>();
+let snapshotNumber = 0;
 const asked = new Map<number, number>();
 /** how long a guest waits for the host to answer about a foe before asking again (ms) */
 const ASK_AGAIN_MS = 1000;
@@ -226,8 +231,7 @@ export function reportsLetGo(): { bossCame: boolean; uncounted: Enemy[] } {
   dealtUpTo.clear();
   world.clear();
   tracks.clear();
-  smoothers.clear();
-  pending = [];
+  pending.clear();
   outgoing = [];
   asked.clear();
   unseen.clear();
@@ -254,7 +258,7 @@ export function fightTakenUp(down: readonly number[]): void {
   // played: the server's next say where its save has everything)
   playOut(false);
   reportsLetGo();
-  copied.clear();
+  lastSnapshot.clear();
   for (const e of G.enemies) if (e.net) e.handOff = true;
   takenUp = true;
   for (const slot of down) apply({ k: 'down', s: slot });
@@ -267,10 +271,9 @@ function forget(): void {
   dealtUpTo.clear();
   world.clear();
   tracks.clear();
-  smoothers.clear();
-  pending = [];
+  pending.clear();
   outgoing = [];
-  copied.clear();
+  lastSnapshot.clear();
   asked.clear();
   unseen.clear();
   felled = [];
@@ -300,7 +303,8 @@ function sayAgain(): void {
 /** Host: the spawn reports of the foes a guest asked about, those still standing (`foesAsked`). */
 export function foesAsked(ids: number[]): SpawnEvent[] {
   if (fightRole() !== 'host' || G.mode !== 'run') return [];
-  return G.enemies.filter((e) => e.alive && !e.standIn && ids.includes(e.id)).map(spawnOf);
+  const wanted = new Set(ids);
+  return G.enemies.filter((e) => e.alive && !e.standIn && wanted.has(e.id)).map(spawnOf);
 }
 
 /**
@@ -317,23 +321,13 @@ export function foesTold(list: SpawnEvent[]): void {
     apply(shown);
     // (risen long ago on the host's: made rising, the copy stood still in the floor for its rise as the host's foe
     // walked on, and jumped 1.5 m as it ended)
-    const copy = G.enemies.find((e) => e.id === ev.id);
+    const copy = enemyById(ev.id);
     if (copy?.spawning) {
       copy.spawning = 0;
       copy.invulnerable = false;
       copy.setWorldY(0);
     }
   }
-}
-
-/** Guest: the host's snapshot names foes it has no copy of and never had: ask the host who they are. */
-function askAboutUnknown(rows: (number | string)[][]): void {
-  const now = performance.now();
-  const unknown = rows.map((row) => row[0] as number).filter((id) => !copied.has(id)
-    && now - (asked.get(id) ?? -Infinity) > ASK_AGAIN_MS);
-  if (!unknown.length) return;
-  for (const id of unknown) asked.set(id, now);
-  toHost?.({ t: 'foes?', ids: unknown });
 }
 
 /** Host, every frame: the events since the last frame, and the snapshot when one is due. */
@@ -347,18 +341,24 @@ export function sendWorld(send: (m: WorldMessage) => void, snapshot: boolean): v
 
 function snap(): Snapshot {
   const r = G.run!;
-  return {
-    r: [r.wave, PHASES.indexOf(r.phase), r2(r.timer), r2(r.waveTime), Math.round(r.score), r.multiplier, r.kills, r.remaining,
-      r.held ? 1 : 0, r2(r.clock)],
-    v: [...r.votes],
-    p: G.players.filter((p) => !p.away).map((p) => [p.slot, r2(p.bleed), r2(p.revive)]),
-    e: G.enemies.filter((e) => e.deadT < 0 && !e.standIn).map((e) => [
+  // The outgoing rows belong to their packet. Do not recycle them while a transport can still hold it.
+  const rows: Snapshot['e'] = [];
+  for (const e of G.enemies) {
+    if (!(e.deadT < 0) || e.standIn) continue;
+    rows.push([
       e.id, r2(e.pos.x), r2(e.pos.z), r2(e.facing), Math.round(e.life),
       e.action?.name ?? '', r2(e.action?.t ?? 0), r2(e.action?.dur ?? 0),
       (e.frozen > 0 ? 1 : 0) | (e.chill > 0 ? 2 : 0) | (e.dazed > 0 ? 4 : 0) | (e.burning > 0 ? 8 : 0)
         | (e.rooted > 0 ? 16 : 0) | (e.felled && !e.tossed ? (e.felled.way > 0 ? 32 : 64) : 0)
         | (e.limp > 0 ? (e.limpSide > 0 ? 128 : 256) : 0) | (e.winded > 0 ? 512 : 0),
-    ]),
+    ]);
+  }
+  return {
+    r: [r.wave, PHASES.indexOf(r.phase), r2(r.timer), r2(r.waveTime), Math.round(r.score), r.multiplier, r.kills, r.remaining,
+      r.held ? 1 : 0, r2(r.clock)],
+    v: [...r.votes],
+    p: G.players.filter((p) => !p.away).map((p) => [p.slot, r2(p.bleed), r2(p.revive)]),
+    e: rows,
     a: [...dealtUpTo],
   };
 }
@@ -369,7 +369,7 @@ export function onGuestHits(p: Player, hits: HitReport[]): void {
   for (const [seq, id, amount, crit, type, knock, ox, oz, chill, freeze, daze, carry, wayX, wayZ, evade, ex, ez, burn, root,
     ...thrown] of hits) {
     dealtUpTo.set(p.slot, Math.max(dealtUpTo.get(p.slot) ?? 0, seq));
-    const e = G.enemies.find((q) => q.id === id);
+    const e = enemyById(id);
     if (!e || !e.alive) continue;
     // (a daze alone carries how far it knocked the foe round in the carry's place)
     // (thrown off its balance, dazed or not: how far in the knock's place, its way in where it came from's)
@@ -420,7 +420,7 @@ function lootFrom(item: Item): Item {
 function onDealt(e: Enemy, hit: DealtHit): void {
   if (fightRole() !== 'guest' || G.mode !== 'run') return;
   hitSeq++;
-  pending.push({ seq: hitSeq, id: e.id, amount: hit.amount });
+  pending.add(hitSeq, e.id, hit.amount);
   const from = hit.felled ?? hit.stumble?.way ?? hit.from ?? { x: 0, z: 0 };
   outgoing.push([
     hitSeq, e.id, r2(hit.roll ?? hit.amount), hit.crit ? 1 : 0, DAMAGE_TYPES.indexOf(hit.type),
@@ -440,9 +440,9 @@ export function takeHits(): HitReport[] | null {
   return hits;
 }
 
-function trackOf(id: number): Track {
+function trackOf(id: number): FoeTrack {
   let track = tracks.get(id);
-  if (!track) tracks.set(id, (track = new Track()));
+  if (!track) tracks.set(id, (track = new FoeTrack()));
   return track;
 }
 
@@ -454,12 +454,12 @@ export function onWorld(m: WorldMessage): void {
   if (fightRole() !== 'guest' || G.mode !== 'run' || !G.run) return;
   const timer = import.meta.env?.DEV && snapshotTiming.watch;
   const start = timer ? timer.now() : 0;
-  for (const ev of m.x ?? []) {
-    if (ev.k === 'spawn') trackOf(ev.id).add(m.t, { x: ev.x, z: ev.z, vx: 0, vz: 0, f: ev.f }, undefined, false);
+  if (m.x) for (const ev of m.x) {
+    if (ev.k === 'spawn') trackOf(ev.id).position(m.t, ev.x, ev.z, ev.f, undefined);
   }
-  for (const row of m.s?.e ?? []) {
+  if (m.s) for (const row of m.s.e) {
     const [id, x, z, f] = row as number[];
-    trackOf(id).add(m.t, { x, z, vx: 0, vz: 0, f }, undefined, false);
+    trackOf(id).position(m.t, x, z, f, undefined);
   }
   world.push(m.t, m);
   if (timer) timer.work += timer.now() - start;
@@ -473,7 +473,7 @@ export function playWorld(at: number, dt: number): void {
   const start = timer ? timer.now() : 0;
   shownAt = at;
   sayAgain();
-  for (const m of world.due(at)) {
+  for (const m of world.due(at, readyWorld)) {
     if (m.x) for (const ev of m.x) apply(ev);
     if (m.s && G.run) {
       const before = timer ? timer.now() : 0;
@@ -484,13 +484,14 @@ export function playWorld(at: number, dt: number): void {
         timer.pending = pending.length;
       }
     }
-    if (!G.run) return;
+    if (!G.run) break;
   }
+  readyWorld.length = 0;
+  if (!G.run) return;
   for (const e of G.enemies) {
     const track = tracks.get(e.id);
     if (!e.net || !e.alive || !track?.at(at, _pose)) continue;
-    let smoother = smoothers.get(e.id);
-    if (!smoother) smoothers.set(e.id, (smoother = new Smoother()));
+    const smoother = track.smoother;
     // (a copy its own hero's charge carried, let go where its own game had it: eased from there onto its track)
     if (e.handOff) smoother.easeFrom(e.pos.x, e.pos.z);
     e.handOff = false;
@@ -513,14 +514,15 @@ function apply(ev: WorldEvent): void {
     case 'spawn': {
       // (a boss not readied here yet: readied now, its copy made when the host is asked of it again, `foes?`)
       if (!foeWarm(ev.ty)) { void readyNextBoss(ev.w); return; }
-      copied.add(ev.id);
+      lastSnapshot.set(ev.id, 0);
       asked.delete(ev.id);
       if (ENEMIES[ev.ty]?.boss || ev.gd) bossCame = { run: G.run, wave: ev.w };
-      const had = G.enemies.find((e) => e.id === ev.id);
+      const had = enemyById(ev.id);
       if (had && !(takenUp && (!had.alive || had.type !== ev.ty))) return;
       // (felled here in the second its server lost, or another foe's number there now: let go, the server's in its place)
       if (had) {
         if (had.alive) dropGhost(had);
+        enemyIndex.leave(had);
         had.id = -had.id;
       }
       const e = spawnEnemy(ev.ty, new Vec3(ev.x, 0, ev.z), { id: ev.id, name: ev.n, maxLife: ev.ml, hero: !!ev.h, wave: ev.w, training: !!ev.tr, guard: !!ev.gd });
@@ -529,7 +531,7 @@ function apply(ev: WorldEvent): void {
       return;
     }
     case 'die': {
-      const e = G.enemies.find((x) => x.id === ev.id);
+      const e = enemyById(ev.id);
       if (e?.alive) e.die(flingFrom(ev.f));
       if (e) bossFelledHere(e);
       forgetCopy(ev.id);
@@ -579,7 +581,6 @@ function apply(ev: WorldEvent): void {
 /** Guest: what it kept on a copy of foe `id`, let go as the copy goes. */
 function forgetCopy(id: number): void {
   tracks.delete(id);
-  smoothers.delete(id);
   unseen.delete(id);
 }
 
@@ -592,15 +593,16 @@ function forgetCopy(id: number): void {
  */
 function dropGhost(e: Enemy): void {
   e.die();
-  felled = felled.filter((one) => one !== e);
+  const i = felled.lastIndexOf(e);
+  if (i >= 0) felled.splice(i, 1);
   forgetCopy(e.id);
 }
 
 /** Drop a copy after a full second missing from the sender's snapshots. */
-function dropGhosts(standing: Set<string | number>, at: number): void {
+function dropGhosts(at: number): void {
   for (const e of G.enemies) {
     if (!e.net || !e.alive) continue;
-    if (standing.has(e.id)) { unseen.delete(e.id); continue; }
+    if (lastSnapshot.get(e.id) === snapshotNumber) { unseen.delete(e.id); continue; }
     const since = unseen.get(e.id);
     if (since === undefined || since > at) unseen.set(e.id, at);
     else if (at - since >= GHOST_MS) dropGhost(e);
@@ -610,13 +612,17 @@ function dropGhosts(standing: Set<string | number>, at: number): void {
 /** Report an explicit battlefield swap before the replacement foes are reported. */
 export function sendBiomeSwap(biome: BiomeId): void { push({ k: 'biome', b: biome }); }
 
-/** Our hits on foe `id` the host hadn't dealt yet as of the snapshot just played. */
-const pendingOn = (id: number): number => pending.reduce((sum, h) => (h.id === id ? sum + h.amount : sum), 0);
-
 function applySnapshot(s: Snapshot, at: number): void {
   const r = G.run!;
   const [wave, phase, timer, waveTime, score, mult, kills, remaining, held, clock] = s.r;
-  Object.assign(r, { wave, timer, waveTime, score, multiplier: mult, kills, remaining, held: held === 1 });
+  r.wave = wave;
+  r.timer = timer;
+  r.waveTime = waveTime;
+  r.score = score;
+  r.multiplier = mult;
+  r.kills = kills;
+  r.remaining = remaining;
+  r.held = held === 1;
   // (a timed mode's clock, the host's; held where its end was told)
   if (typeof clock === 'number' && !r.trialEnd) r.clock = clock;
   const turn = PHASES[phase];
@@ -625,7 +631,8 @@ function applySnapshot(s: Snapshot, at: number): void {
   if (turn === 'fighting' && r.phase === 'countdown') { r.phase = 'fighting'; sfx.waveStart(); emit('waveStarted', r.wave); }
   // (a run joined under way: its turn as the host has it, whatever it was, as no event of its turns came before)
   if (G.player.out === 'watching' && turn !== 'over') r.phase = turn;
-  r.votes = new Set(s.v);
+  if (r.votes.size) r.votes.clear();
+  for (const slot of s.v) r.votes.add(slot);
   // (our Continue counted by the host at last, or still on its way: counted here meanwhile, the choice still waiting)
   if (continuing && r.votes.has(G.player.slot)) continueSettled(true);
   else if (continuing) r.votes.add(G.player.slot);
@@ -635,17 +642,28 @@ function applySnapshot(s: Snapshot, at: number): void {
     p.bleed = bleed; p.revive = revive;
   }
   // (each player's life is its own game's: it comes with that player's own reports)
-  const acked = s.a?.find(([slot]) => slot === G.player.slot)?.[1] ?? 0;
-  pending = pending.filter((h) => h.seq > acked);
-  askAboutUnknown(s.e);
-  const standing = new Set(s.e.map((row) => row[0]));
-  dropGhosts(standing, at);
-  felled = felled.filter((e) => standing.has(e.id));
+  if (s.a) for (const [slot, seq] of s.a) {
+    if (slot === G.player.slot) {
+      pending.acknowledge(seq);
+      break;
+    }
+  }
+  snapshotNumber++;
+  const now = performance.now();
+  let unknown: number[] | undefined;
   for (const [id, , , , life, act, t, dur, flags] of s.e as [number, number, number, number, number, string, number, number, number][]) {
-    const e = G.enemies.find((q) => q.id === id);
+    // After a server restart even a surviving copy needs a fresh spawn confirmation.
+    if (!lastSnapshot.has(id) || asked.size && asked.has(id)) {
+      if (now - (asked.get(id) ?? -Infinity) > ASK_AGAIN_MS) {
+        (unknown ??= []).push(id);
+        asked.set(id, now);
+      }
+    }
+    lastSnapshot.set(id, snapshotNumber);
+    const e = enemyById(id);
     if (!e || !e.alive) continue;
     // the host's count, less our hits on their way to it (shown on the copy as they landed)
-    const shown = life - pendingOn(id);
+    const shown = life - pending.on(id);
     if (shown < e.life - 0.5) {
       e.hitT = 1;
       e.revealOnDamage();
@@ -664,6 +682,11 @@ function applySnapshot(s: Snapshot, at: number): void {
     if (!act) e.action = null;
     else if (!e.action || e.action.name !== act || Math.abs(e.action.t - t) > 0.2) e.action = { name: act, dur, t, events: [], cleanup: null };
   }
+  if (unknown) toHost?.({ t: 'foes?', ids: unknown });
+  dropGhosts(at);
+  let kept = 0;
+  for (const e of felled) if (lastSnapshot.get(e.id) === snapshotNumber) felled[kept++] = e;
+  felled.length = kept;
 }
 
 // --- host ---------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import { shockwave } from '../fx/effects';
 import { flash } from '../fx/lights';
 import { sfx } from '../core/audio';
 import type { Vec3 } from '../engine/api/index.ts';
+import { enemyIndex } from './enemyAI';
 import type { EnemyId } from '../data/enemies';
 
 /** Co-op: where the host reports each new enemy to the guests (set by net/sync). */
@@ -19,6 +20,7 @@ export function spawnEnemy(type: EnemyId, pos: Vec3, opts: Omit<EnemyOpts, 'pos'
 /** Only on entry does a prepared foe join the simulation, announce itself or play its effects. */
 export function enterEnemy(e: Enemy, pos: Vec3, staged = false): Enemy {
   G.enemies.push(e);
+  enemyIndex.enter(e);
   markFoeGridDirty();
   if (staged) {
     // A scene owns the entrance, including the first pose and the reveal effects.
