@@ -95,6 +95,10 @@ const tracks = new Map<number, Track>();
 const smoothers = new Map<number, Smoother>();
 /** guest: its hits sent to the host and not yet in a snapshot played here (each foe's life shows them meanwhile) */
 let pending: { seq: number; id: number; amount: number }[] = [];
+/** Optional lab timing for the guest's received world updates. */
+export const snapshotTiming: {
+  watch?: { now: () => number; work: number; applied: number; count: number; pending: number };
+} = {};
 let hitSeq = 0;
 let outgoing: HitReport[] = [];
 const _pose: Pose = { x: 0, z: 0, vx: 0, vz: 0, f: 0 };
@@ -448,6 +452,8 @@ function trackOf(id: number): Track {
  */
 export function onWorld(m: WorldMessage): void {
   if (fightRole() !== 'guest' || G.mode !== 'run' || !G.run) return;
+  const timer = import.meta.env?.DEV && snapshotTiming.watch;
+  const start = timer ? timer.now() : 0;
   for (const ev of m.x ?? []) {
     if (ev.k === 'spawn') trackOf(ev.id).add(m.t, { x: ev.x, z: ev.z, vx: 0, vz: 0, f: ev.f }, undefined, false);
   }
@@ -456,17 +462,28 @@ export function onWorld(m: WorldMessage): void {
     trackOf(id).add(m.t, { x, z, vx: 0, vz: 0, f }, undefined, false);
   }
   world.push(m.t, m);
+  if (timer) timer.work += timer.now() - start;
 }
 
 /** Guest, each frame (`dt` s) before anything moves: the host's reports played up to `at` (its clock, ms), each copy
  *  put where its track has it then. */
 export function playWorld(at: number, dt: number): void {
   if (fightRole() !== 'guest' || G.mode !== 'run' || !G.run || Number.isNaN(at)) return;
+  const timer = import.meta.env?.DEV && snapshotTiming.watch;
+  const start = timer ? timer.now() : 0;
   shownAt = at;
   sayAgain();
   for (const m of world.due(at)) {
     if (m.x) for (const ev of m.x) apply(ev);
-    if (m.s && G.run) applySnapshot(m.s, m.t);
+    if (m.s && G.run) {
+      const before = timer ? timer.now() : 0;
+      applySnapshot(m.s, m.t);
+      if (timer) {
+        timer.applied += timer.now() - before;
+        timer.count++;
+        timer.pending = pending.length;
+      }
+    }
     if (!G.run) return;
   }
   for (const e of G.enemies) {
@@ -481,6 +498,7 @@ export function playWorld(at: number, dt: number): void {
     // (a Versus foe this game's player plays: walked by his keys at once, ahead of the reports)
     if (ledHere(e)) leadOwn(e, e.net, dt);
   }
+  if (timer) timer.work += timer.now() - start;
 }
 
 function apply(ev: WorldEvent): void {

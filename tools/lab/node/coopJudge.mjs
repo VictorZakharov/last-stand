@@ -12,6 +12,7 @@ import { describeStag } from './coopStag.mjs';
 import { describeTouchRevive } from './coopTouchRevive.mjs';
 import { describeHitches } from './coopHitches.mjs';
 import { describeSlow } from './coopSlow.mjs';
+import { crowdCost, crowds } from './coopCrowd.mjs';
 import { describeResponse, pressure, reactions } from './coopResponse.mjs';
 
 /** the longest delay looked for, frames (a second and a quarter) */
@@ -1258,6 +1259,7 @@ export function judgeScenario({ name, about, host, guest, frameMs }) {
     for (const one of more ?? []) problems.push(`${name}: ${one}`);
   };
   const guestOnHost = follow(drawnAt(host, 'partner'), drawnAt(guest, 'self'));
+  if (crowds.includes(name)) add(crowdCost(name, host, guest, frameMs));
   if (name === 'response') add(describeResponse(host, guest, frameMs));
   if (name === 'pressure') {
     add(pressure('host', host));

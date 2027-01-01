@@ -55,6 +55,7 @@ import { downAsTheWaveEnds } from './coopWaveDown.mjs';
 import { fightOnServer } from './coopServer.mjs';
 import { hitchesCanaryLines } from './coopHitches.mjs';
 import { slowCanaryLines } from './coopSlow.mjs';
+import { crowds, runCrowd } from './coopCrowd.mjs';
 import { swarmTogether } from './coopSwarm.mjs';
 import * as heroColours from '../../../src/data/heroColours.ts';
 
@@ -1372,7 +1373,7 @@ export async function runCoop(side, options) {
       pair.socket = socket = await openLink(pair.pages, callPage);
       lines.push(`local WebSocket relay, ${ping} ms RTT per player, jitter ${jitter} ms per leg, ${hz} Hz`);
     }
-    const extra = ['response', 'reactions', 'pressure'];
+    const extra = ['response', 'reactions', 'pressure', ...crowds];
     for (const name of scenarios ?? Object.keys(about).filter(key => !extra.includes(key))) {
       if (!about[name]) throw labError(`coop: no scenario ${name} (there are ${Object.keys(about).join(', ')})`);
       const unplayable = await callPage(guest, 'coopUnplayable', { name });
@@ -1392,8 +1393,11 @@ export async function runCoop(side, options) {
         const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing',
           { on, film, relay: !!socket, frame: on ? step : frameMs, hz })));
         await draw(true);
-        try { await pair.run(settle + Math.ceil(frames * hz / 60), name); }
-        finally { await draw(false); }
+        try {
+          const total = settle + Math.ceil(frames * hz / 60);
+          if (crowds.includes(name)) lines.push(await runCrowd(pair, guest, name, total));
+          else await pair.run(total, name);
+        } finally { await draw(false); }
         if (film) {
           const moments = [];
           for (const [page, label] of [[side.page, guestClass], [guest, side.heroClass]]) {

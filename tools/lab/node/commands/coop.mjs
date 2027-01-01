@@ -27,6 +27,7 @@ export default {
       kind: 'list',
       usage: 'a,b',
       choices: [
+        'crowd72', 'crowd500', 'crowd1000',
         'walk', 'response', 'pressure', 'reactions', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host',
         'blink', 'staffs', 'rush', 'strike',
           'throws', 'wave', 'ping',
@@ -65,6 +66,7 @@ export default {
         'versus', 'ai-heroes',
       ],
       help:
+        'crowd72, crowd500, crowd1000 (snapshot timing and allocations), ' +
         'response (key to remote draw), pressure (send timing with 72 foes), reactions (ranger and mage), ' +
         'or the usual scenarios: walk, foes, shoot, evade (ranger or mage), ' +
         "betas alone: a beta feature (the castle) goes by the host's choice for the whole party, which nobody " +
