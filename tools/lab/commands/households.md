@@ -10,6 +10,12 @@ Use `--plants --canary` for the worktable flowers. The lab measures the closed h
 
 Use `--rounds --canary` to see every cottage resident doing all 27 daytime activities plus sleep. It seeks each person's own scheduled turn in the real room, verifies the visible model and its action and saves a frame per action under `out/resident-rounds/`. The gardeners use the farm clock and are checked by `villagelife --only farm,farmRoutes`.
 
+Use `lab villagelife --only faces,farmTalk,well,pets --class ranger` for the interaction checks. The indoor views show Ena, Nessa and Mara in their own rooms. The river check interrupts Hob and Linnet mid-fill and checks the direction and screen position of each face after they stand. The well check measures the pump foot against the lip.
+
+For video, run `lab villagelife --only pets --class ranger --film`. The dog visit begins in first person and the cat visit in third person. The five clips show petting, treats and fetch. The run without `--film` also measures the dog's change of direction, ball contact and player movement after the return. Use `lab coop --scenarios households --visits square,pottery` to compare the two players during a treat, fetch, work at the wheel and sleep.
+
+Use `lab village --only grassAtCrossings,grassStillFromAbove` to watch the grass near the four towers and three stretches of river. Keep the camera fixed while the grid moves. With `--canary`, the check must catch a deliberately thinned patch.
+
 Use `--portraits` for the cast photos under `out/village-cast/`. They show live models staged in one spot on the square, apart from Hollis at his desk.
 
 Add `--voices` to fetch every resident line through the game's asset table and check that the browser
