@@ -71,6 +71,21 @@ test('received steering starts a stride before the next position, never through 
   }
 });
 
+test('only a recent shallow turn carries the stick arc into the next step', () => {
+  function lateral(previous: Intent, span = 40): number {
+    const track = one(previous);
+    const r = { ...track.dataAt(100)!, t: 100 + span, f: 0, mv: [600, 0] as Intent };
+    track.add(r.t, r, r);
+    const at = r.t + frame - visualLead(40);
+    return new HeroMotion().sample(track, at, r, 40)!.vz;
+  }
+  assert.ok(lateral([599, -24]) > 0);
+  assert.ok(lateral([599, 24]) < 0);
+  assert.equal(lateral([599, -24], 100), 0);
+  assert.equal(lateral([0, -600]), 0);
+  assert.equal(lateral([-600, 0]), 0);
+});
+
 test('a stationary turn crosses the angle seam by the short arc', () => {
   const track = one([0, 0]);
   const r = track.dataAt(100)!;
