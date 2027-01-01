@@ -2134,7 +2134,6 @@ export class Player {
     if (motion) {
       motion.vx = v.x;
       motion.vz = v.z;
-      motion.goalSpeed = Math.hypot(motion.goal.x, motion.goal.z);
     }
   }
 

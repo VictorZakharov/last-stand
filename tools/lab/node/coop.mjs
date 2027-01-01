@@ -1449,7 +1449,10 @@ export async function runCoop(side, options) {
         await draw(true);
         try {
           console.error('relay: timing the receiving worker through the first drawn frame');
-          lines.push(...await socket.delivery(pair.inboxes));
+          const delivery = await socket.delivery(pair.inboxes);
+          lines.push(...delivery);
+          await pair.resync();
+          console.error('relay: live walk complete, checking the return to the lobby');
         } finally {
           await draw(false);
         }

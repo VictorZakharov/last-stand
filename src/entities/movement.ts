@@ -47,6 +47,7 @@ export interface StepGoal extends Flat {
 /** A push out of a solid removes the inward speed. Wall friction also takes back the
  *  part of this step held along the wall. A predicted landing must respect both limits. */
 export function slide(pos: Flat, v: Flat, px: number, pz: number, grip: number, dt: number, goal?: Flat): void {
+  if (!px && !pz) return;
   const push = Math.hypot(px, pz);
   if (push < 1e-6) return;
   const nx = px / push, nz = pz / push;

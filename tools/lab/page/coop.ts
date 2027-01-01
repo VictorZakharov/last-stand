@@ -10,6 +10,8 @@ import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
 import { POSE_APART_CHECK } from '../../../src/entities/poseApart';
 import { RUST } from '../../../src/engine';
+import { COOP } from '../../../src/data/balance';
+import { Timeline } from '../../../src/net/timeline';
 import { visualLead } from '../../../src/net/heroMotion';
 import { connect, disconnect as stopSocket, drainRelay, viaSocket } from './coopSocket';
 export { takePackets } from './coopSocket';
@@ -2122,6 +2124,10 @@ export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[
   wire.inbox.push(...arriving);
   // Drain the end of the synthetic link before timing the direct socket.
   for (const message of wire.inbox) message.due = wireTime();
+  deliver();
+  // A route change leaves the seeded jitter reserve on the game clock for several seconds.
+  // Start the local link with the same empty clock a newly joined partner gets.
+  peer.clock = new Timeline(1000 / COOP.sendRate);
   const start = realNow();
   let last = start;
   for (let i = 0; i < 160; i++) {
@@ -2129,14 +2135,16 @@ export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[
     const began = realNow();
     window.__labClock.frame = Math.min(50, began - last);
     last = began;
-    const busy = (i % 80) >= 40;
+    const busy = i % 80 >= 40;
     const until = began + (busy ? 8 : 0);
     while (realNow() < until) { /* hold the page as a long game task would */ }
+    // Preserve the worker's actual arrival spacing when mapping the real epoch to the lab clock.
+    const origin = performance.timeOrigin + realNow() - wireTime();
     for (const packet of drainRelay()) {
       const { name, data } = packet;
       const m = data as { ch?: string; data?: { t: number } };
       if (m.ch === 'pl' && m.data) stamps.set(m.data.t, packet);
-      wire.inbox.push({ name, data, due: wireTime() });
+      wire.inbox.push({ name, data, due: packet.workerAt - origin });
     }
     const before = RUST.frames;
     noteInput();
@@ -2146,6 +2154,7 @@ export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[
     wire.outbox.length = 0;
     const player = peer.player, display = player.displayMotion;
     if (RUST.frames === before || !player.obj.visible || !display) continue;
+    if (player.obj.position.x !== display.point.x || player.obj.position.z !== display.point.z) continue;
     const report = peer.track.dataAt(peer.shownAt + visualLead(peer.clock.behind));
     const stamp = report && stamps.get(report.t);
     if (!report || !stamp) continue;
