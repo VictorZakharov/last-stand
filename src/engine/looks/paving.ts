@@ -44,6 +44,18 @@ fn pave_noise(p: vec2f) -> f32 { return ground_noise_r(p); }
 
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 
+// Two outward-moving crests from a planted boot. Bend only the reflection over
+// standing water. The cobbles underneath it stay in place.
+fn boot_wave(p: vec2f, step: vec4f) -> vec2f {
+  if (step.w <= 0.0) { return vec2f(0.0); }
+  let delta = p - step.xy;
+  let r = length(delta);
+  let front = r - (0.095 + step.z * (0.47 + 0.35 * step.w));
+  let envelope = (1.0 - smoothstep(0.0, 0.115, abs(front + 0.032)))
+    * (1.0 - smoothstep(0.09, 0.56, step.z));
+  return delta / max(0.04, r) * (sin(front * 81.0) * 0.145 * envelope * step.w);
+}
+
 // Follow the reflected ray through the same roof, fountain and prop heights the drops hit.
 // Keep the floor visible through the water at steep angles. At grazing angles the surface
 // reflects silhouettes and the open sky. A lamp in front of a roof stays visible.
@@ -52,8 +64,11 @@ fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
   let t = g.cam_pos.w;
   let wave = vec2f(sin(p.x * 29.0 + p.y * 12.0 + t * 3.0), cos(p.y * 35.0 - t * 2.0));
   let ripple = wave * 0.011 + (vec2f(pave_noise(p * 19.0 + t * 0.52), ground_noise_g(p * 36.0 - t * 0.77)) - 0.5) * 0.043;
-  let water = normalize(vec3f(ripple.x, 1.0, ripple.y));
-  (*s).normal = normalize(mix((*s).normal, water, film * 0.985));
+  let crest = boot_wave(p, m.c[2]) + boot_wave(p, m.c[3]);
+  let slope = ripple + crest;
+  let water = normalize(vec3f(slope.x, 1.0, slope.y));
+  // Preserve the stone's relief under the water, especially at the edges.
+  (*s).normal = normalize(mix((*s).normal, water, film * 0.68));
   let eye = normalize(g.cam_pos.xyz - world);
   let ray = reflect(-eye, water);
   let facing = clamp(dot(eye, water), 0.0, 1.0);
@@ -71,10 +86,11 @@ fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
     sky = min(sky, clearance);
     if (d < distance_to_light - 0.65) { lamp = min(lamp, clearance); }
   }
-  (*s).base = vec4f((*s).base.rgb * (1.0 - film * (0.16 + 0.63 * fresnel)), (*s).base.a);
-  (*s).mirror = film * (0.38 + 3.15 * fresnel) * (0.13 + 0.87 * sky);
-  // The open midnight sky still separates the dark shapes of the houses from the water.
-  (*s).emissive += vec3f(0.025, 0.039, 0.067) * (m.c[1].x * sky * fresnel * film);
+  // Keep the colour of the lit street. A constant sky term here painted the whole
+  // pool grey even in the shadow of a house at midnight.
+  let reflection = fresnel * (0.075 + 0.925 * sky);
+  (*s).base = vec4f((*s).base.rgb * (1.0 - film * (0.085 + 0.38 * fresnel)), (*s).base.a);
+  (*s).mirror = film * reflection * mix(1.72, 1.09, m.c[1].x);
   if (m.c[1].x > 0.0 && distance_to_light < 23.0) {
     let glass = reflected_lamp(p + ray.xz * distance_to_light);
     let glint = glass * lamp * m.c[1].x * (1.0 - smoothstep(14.0, 23.0, distance_to_light));
@@ -117,7 +133,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   // The first centimetres run between stones. As the pool deepens, the crowns disappear below it.
   let relief = clamp((stone.g - 0.024) * 1.95, -0.044, 0.083);
   let film = pooled(top.y - relief, m.c[1].z);
-  let still = stone.rgb * damp * (1.0 - film * 0.22);
+  let still = stone.rgb * damp;
   // (the barest level, the level's fraction in shelter_lit.z: its stones unrepeated still, their broad shade
   // by the noise that picks them and no stains)
   if (fract(g.shelter_lit.z) > 0.1) {
@@ -175,12 +191,13 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 /** The paving's look: its maps read unrepeated, its vertices where its mesh has them. */
 export const pavingLook = (edges: readonly Spot[][], span: number, pools: LanternPools, rain: RainField): RustLook => movedByNumbers({
-  shader: PAVING, maps: [noiseTable(), pavingTintMap(edges), pools.map, rain.map], casts: true, numbersUsed: 8,
+  shader: PAVING, maps: [noiseTable(), pavingTintMap(edges), pools.map, rain.map], casts: true, numbersUsed: 16,
   numbers(out) {
     reliefNumbers(out, 0, { depth: 0.047, perMetre: 1 / span, fade: 34 });
     out[4] = pools.night;
     out[5] = rain.wet;
     out[6] = rain.pooled;
     out[7] = pools.height;
+    out.set(rain.waves, 8);
   },
 });

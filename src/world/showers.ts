@@ -3,6 +3,8 @@ import { Attribute, DoubleSide, InstancedGeometry, Mesh, UnlitMaterial } from '.
 import { movedByNumbers, rustLook, rustShader } from '../engine/custom';
 import { rainContact, type RainField } from '../engine/looks/rain';
 import { rainSound } from '../core/sounds/rain';
+import type { Player } from '../entities/player';
+import { RainWalk } from './rainWalk';
 import type { RainSurfaces } from './rainSurfaces';
 import { BARREL } from './yardCore';
 
@@ -98,6 +100,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 export function passingRain(field: RainField, surface: RainSurfaces) {
   const sound = rainSound();
+  const walk = new RainWalk(field, surface);
   const { barrel } = surface;
   const geometry = new InstancedGeometry();
   geometry.setAttribute('position', new Attribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -116,9 +119,11 @@ export function passingRain(field: RainField, surface: RainSurfaces) {
   mesh.userData.aheadHidden = true;
   mesh.visible = false;
   mesh.name = 'passing shower';
+  if (import.meta.env.DEV) mesh.userData.rainWalk = walk;
   return {
     mesh,
     advance(dt: number) {
+      walk.advance(dt);
       manual = Math.min(1, manual + dt * intensity / 9);
     },
     set(strength: number, daylight: number, wet: number, fill: number | null) {
@@ -136,15 +141,9 @@ export function passingRain(field: RainField, surface: RainSurfaces) {
     rainAt(x: number, z: number) {
       return intensity && !surface.covered(x, z) ? intensity : 0;
     },
-    listen(at?: { x: number; z: number }, indoors?: number) {
-      if (indoors !== undefined) return sound(indoors, 1);
-      if (!at || !intensity) return sound(0);
-      // Hear past the edge of a roof, even while the hair directly under it stays dry.
-      let sheltered = 0;
-      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-        if (surface.covered(at.x + i * 0.54, at.z + j * 0.54)) sheltered++;
-      }
-      sound(intensity, sheltered / 25);
+    listen(hero?: Player, indoors?: number) {
+      walk.follow(hero, intensity > 0.012);
+      sound(indoors ?? (hero ? intensity : 0), walk.cover, walk.inside);
     },
   };
 }

@@ -2,13 +2,32 @@
 // and open water (a). The paving and the drops must agree on where a puddle ends.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, type Material } from '../api/index.ts';
 import { lookOf, movedByNumbers, rustLook, rustShader } from '../custom';
+import { clamp, smooth } from '../../util';
 
 export const RAIN_SPAN = 96, RAIN_SCALE = 8, RAIN_SIDE = RAIN_SPAN * RAIN_SCALE;
+const SHORE = 0.812, DEEP = 0.857, RISE = 0.316, FIRST = 0.18;
 export class RainField {
   readonly bytes = new Uint8Array(RAIN_SIDE * RAIN_SIDE * 4);
   readonly map = new DataTexture(this.bytes, RAIN_SIDE, RAIN_SIDE, RGBAFormat);
   wet = 0;
   pooled = 0;
+  /** The two latest boot waves, in world metres and seconds. */
+  readonly waves = new Float32Array(8);
+
+  /** Same texel centres and linear filtering as rain_at. Average across a boot's contact patch
+   *  in the caller. Individual stones in the shader add their own fine relief. */
+  poolAt(x: number, z: number): number {
+    if (!this.pooled) return 0;
+    const u = x * RAIN_SCALE + RAIN_SIDE / 2 - 0.5, v = z * RAIN_SCALE + RAIN_SIDE / 2 - 0.5;
+    const i = Math.floor(u), j = Math.floor(v);
+    if (i < 0 || j < 0 || i >= RAIN_SIDE - 1 || j >= RAIN_SIDE - 1) return 0;
+    const a = 4 * (j * RAIN_SIDE + i) + 2, b = a + RAIN_SIDE * 4;
+    const dx = u - i, dz = v - j, data = this.bytes;
+    const depth = ((data[a] * (1 - dx) + data[a + 4] * dx) * (1 - dz)
+      + (data[b] * (1 - dx) + data[b + 4] * dx) * dz) / 255;
+    return smooth(clamp((depth + this.pooled * RISE - SHORE) / (DEEP - SHORE), 0, 1))
+      * smooth(Math.min(1, this.pooled / FIRST));
+  }
   constructor() {
     this.map.wrapS = this.map.wrapT = ClampToEdgeWrapping;
     this.map.magFilter = this.map.minFilter = LinearFilter;
@@ -30,7 +49,7 @@ fn rain_at(p: vec2f) -> vec3f {
   return vec3f(rain_height(cell), textureSampleLevel(${map}, samp, p / ${RAIN_SPAN}.0 + 0.5, 0.0).b, cell.a);
 }
 fn pooled(depth: f32, amount: f32) -> f32 {
-  return smoothstep(0.812, 0.857, depth + amount * 0.316) * smoothstep(0.0, 0.18, amount);
+  return smoothstep(${SHORE}, ${DEEP}, depth + amount * ${RISE}) * smoothstep(0.0, ${FIRST}, amount);
 }
 `;
 

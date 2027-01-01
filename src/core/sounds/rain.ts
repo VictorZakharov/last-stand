@@ -103,16 +103,20 @@ const beginRain = guard(() => {
   v.out.gain.value = 0;
   v.start();
   return {
-    change(strength: number, cover: number) {
+    change(strength: number, cover: number, inside: number) {
       const now = v.c.currentTime;
-      const air = 1 - cover, light = Math.min(1, Math.max(0, (0.6 - strength) / 0.3));
+      // A portico stops drops overhead, but the surrounding street is still audible.
+      // Only walls screen out the high frequencies and most of the distant wash.
+      const air = (1 - inside) * (1 - 0.21 * cover);
+      const light = Math.min(1, Math.max(0, (0.6 - strength) / 0.3));
       outside.frequency.setTargetAtTime(1030 + (4370 + strength * 3200) * air * air, now, 0.72);
       v.out.gain.setTargetAtTime(0.49 + 0.51 * air, now, 0.56);
       // Shorter release keeps the roof from getting louder as the outdoor mix fades up.
-      roof.gain.setTargetAtTime(cover * strength ** 0.85, now, cover > 0.5 ? 0.47 : 0.24);
+      roof.gain.setTargetAtTime(cover * (0.5 + inside * 0.5) * strength ** 0.85, now, cover > 0.5 ? 0.47 : 0.24);
       wash.gain.setTargetAtTime(strength ** 1.35 * (1 - 0.28 * light), now, 0.32);
-      close.gain.setTargetAtTime(Math.sqrt(strength) * (1 - 0.93 * light), now, 0.12);
-      sparse.gain.setTargetAtTime((0.3 + light * 1.02) * Math.sqrt(strength), now, 0.24);
+      const nearby = Math.sqrt(strength) * (1 - 0.32 * cover * (1 - inside));
+      close.gain.setTargetAtTime(nearby * (1 - 0.93 * light), now, 0.28);
+      sparse.gain.setTargetAtTime((0.3 + light * 1.02) * nearby, now, 0.32);
     },
     stop() { v.end(0.7); },
   };
@@ -121,17 +125,19 @@ const beginRain = guard(() => {
 /** One voice for the whole shower. Changes of place and weather ease on the audio clock. */
 export function rainSound() {
   let playing: ReturnType<typeof beginRain>;
-  let last = 0, underCover = 0;
-  return (strength: number, sheltered = 0) => {
+  let last = 0, underCover = 0, enclosed = 0;
+  return (strength: number, sheltered = 0, inside = sheltered) => {
     if (strength <= 0.012) {
       playing?.stop();
       playing = undefined;
       return;
     }
-    if (playing && Math.abs(strength - last) < 0.002 && underCover === sheltered) return;
+    if (playing && Math.abs(strength - last) < 0.002 && Math.abs(underCover - sheltered) < 0.005
+      && Math.abs(enclosed - inside) < 0.005) return;
     playing ??= beginRain();
-    playing?.change(strength, sheltered);
+    playing?.change(strength, sheltered, inside);
     last = strength;
     underCover = sheltered;
+    enclosed = inside;
   };
 }

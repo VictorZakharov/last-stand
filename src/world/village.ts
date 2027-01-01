@@ -222,7 +222,7 @@ export interface Village extends Biome {
   /** its light at `hour` (0-24 of the clock), into `look`: called every frame while it's shown */
   daylight(hour: number, look: BiomeLook): void;
   rainAt(x: number, z: number): number;
-  listenToRain(at?: { x: number; z: number }, insideHour?: number): void;
+  listenToRain(hero?: import('../entities/player').Player, insideHour?: number): void;
   /** the stash's chest open or shut as its panel shows (its lid swings) */
   setChest(open: boolean): void;
   /** the hero by the chest or not: it stands open for him */
@@ -810,8 +810,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   return {
     look: { ...lookAt(18), env: VILLAGE_ENV },
     rainAt: shower.rainAt,
-    listenToRain(at, insideHour) {
-      shower.listen(at, insideHour === undefined ? undefined : weatherNow(insideHour).rain);
+    listenToRain(hero, insideHour) {
+      shower.listen(hero, insideHour === undefined ? undefined : weatherNow(insideHour).rain);
     },
     obstacles,
     wall,
