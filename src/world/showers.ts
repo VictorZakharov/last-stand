@@ -10,7 +10,7 @@ import { BARREL } from './yardCore';
 
 // Recycle only the far edge of the grid as the eye moves. Everything else, including the wind,
 // is keyed to the world cell. Each pass through a cell picks a new landing site and drop size.
-const GRID = 44, LAYERS = 11;
+const GRID = 44, LAYERS = 11, BEADS = 32;
 const rain = rustShader({
   name: 'village-shower',
   hooks: rainContact('t_extra0') + /* wgsl */ `
@@ -20,7 +20,38 @@ fn rain_seed(p: vec3f) -> vec3f {
   return fract((a.xxy + a.yxx) * a.zyx);
 }
 
-fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
+// Launch two small fans of beads from the very same crests that bend the reflection.
+// Keep each bead on its trajectory through the apex. Its short streak follows its velocity.
+fn boot_spray(v: ptr<function, Vertex>, index: u32) {
+  let step = select(m.c[1], m.c[2], index >= ${BEADS}u);
+  let uv = vec2f((*v).uv.x, (*v).uv.y * 2.0 - 1.0);
+  let seed = rain_seed(vec3f(step.xy * 17.0, f32(index) + 0.33));
+  let t = step.z - 0.034 * seed.z;
+  let lift = (0.72 + 1.36 * seed.x) * sqrt(step.w);
+  let h = (lift - 4.9 * t) * t;
+  if (t < 0.0 || h <= 0.0 || seed.y > 0.24 + step.w * 0.76) {
+    (*v).position = vec3f(step.x, -1.0, step.y);
+    (*v).c0 = vec4f(0.0);
+    return;
+  }
+  let angle = (f32(index) + seed.x) * (6.2831853 / ${BEADS}.0);
+  let outward = vec2f(sin(angle), cos(angle));
+  let speed = (0.63 + seed.z * 1.42) * step.w;
+  let at = step.xy + outward * (0.083 + speed * t);
+  let pos = vec3f(at.x, rain_height(rain_cell(step.xy)) + 0.018 + h, at.y);
+  let velocity = vec3f(outward.x * speed, lift - 9.8 * t, outward.y * speed);
+  let eye = g.cam_pos.xyz - pos;
+  let across = normalize(cross(velocity, eye) + vec3f(0.00001));
+  let along = normalize(cross(eye, across) + vec3f(0.00001));
+  let size = (0.004 + 0.007 * seed.y + 0.0012 * min(length(eye), 8.0)) * sqrt(step.w);
+  (*v).position = pos + across * (size * uv.x) + (along * size + velocity * 0.006) * uv.y;
+  let alpha = (0.37 + 0.52 * seed.z) * smoothstep(0.0, 0.026, h);
+  (*v).c0 = vec4f(uv, alpha, 3.0);
+}
+
+fn vertex_hook(v: ptr<function, Vertex>, id: u32) {
+  if (id < ${2 * BEADS}u) { boot_spray(v, id); return; }
+  let instance = id - ${2 * BEADS}u;
   let side = ${GRID}u;
   let layer = f32(instance / (side * side));
   let cell = floor(g.cam_pos.xz) + vec2f(f32(instance % side), f32((instance / side) % side)) - ${GRID / 2}.0;
@@ -77,7 +108,11 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let uv = in.c0.xy;
   var shape: f32;
-  if (in.c0.w > 1.5) {
+  if (in.c0.w > 2.5) {
+    let bead = length(uv);
+    let spark = 1.0 - smoothstep(0.0, 0.52, length(uv - vec2f(-0.18, 0.29)));
+    shape = (0.39 + 0.61 * spark) * (1.0 - smoothstep(0.52, 1.0, bead));
+  } else if (in.c0.w > 1.5) {
     // Only arcs tilted toward the sky catch it. The inside of the wave is darker.
     let r = length(uv);
     let slope = abs(dot(uv, vec2f(sin(in.c0.w * 8.0), cos(in.c0.w * 8.0))));
@@ -111,8 +146,11 @@ export function passingRain(field: RainField, surface: RainSurfaces) {
   const material = rustLook(new UnlitMaterial({
     color: 0xc3d1da, transparent: true, depthWrite: false, side: DoubleSide,
   }), movedByNumbers({
-    shader: rain, maps: [field.map], numbersUsed: 4,
-    numbers(out) { out[0] = intensity; out[1] = day; out[2] = field.pooled; out[3] = barrel.position.y; },
+    shader: rain, maps: [field.map], numbersUsed: 12,
+    numbers(out) {
+      out[0] = intensity; out[1] = day; out[2] = field.pooled; out[3] = barrel.position.y;
+      out.set(field.waves, 4);
+    },
   }));
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
@@ -135,8 +173,9 @@ export function passingRain(field: RainField, surface: RainSurfaces) {
       barrel.scale.setScalar(0.273 - 0.019 * level);
       field.wet = Math.sqrt(wet);
       field.pooled = Math.min(1, wet * 0.57 + Math.min(wet, level) * 0.75);
-      mesh.visible = intensity > 0.012;
-      geometry.instanceCount = GRID * GRID * Math.max(1, Math.ceil(intensity * LAYERS));
+      const layers = intensity > 0.012 ? Math.ceil(intensity * LAYERS) : 0;
+      mesh.visible = layers > 0 || field.waves[3] > 0 || field.waves[7] > 0;
+      geometry.instanceCount = 2 * BEADS + GRID * GRID * layers;
     },
     rainAt(x: number, z: number) {
       return intensity && !surface.covered(x, z) ? intensity : 0;

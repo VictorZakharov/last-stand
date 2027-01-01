@@ -1,15 +1,12 @@
 // A roof stops drops. Walls determine how much of the street the listener can hear.
-import { Color } from '../engine/api/index.ts';
 import type { RainField } from '../engine/looks/rain';
 import type { LegIK } from '../entities/models/ik';
 import type { Player } from '../entities/player';
 import { footstep, type BootSound } from '../core/sounds/footsteps';
 import { HALL, inHall } from '../data/village';
-import { particles } from '../fx/particles';
 import { clamp, smooth } from '../util';
 import type { RainSurfaces } from './rainSurfaces';
 
-const DROP = new Color(0xb0bdc6), SHADE = new Color(0x465663);
 const SPACING = 0.5;
 const WAVE = 0.56;
 
@@ -25,21 +22,6 @@ function overhead(surface: RainSurfaces, x: number, z: number) {
     }
   }
   return covered / 81;
-}
-
-function splash(x: number, y: number, z: number, power: number) {
-  // Non-additive beads falling back to the stone, even under a bright lamp.
-  const count = 5 + Math.round(18 * power);
-  for (let i = 0; i < count; i++) {
-    const angle = (i + Math.random()) * Math.PI * 2 / count, dx = Math.sin(angle), dz = Math.cos(angle);
-    const across = (0.84 + Math.random() * 1.12) * power;
-    const vy = (0.95 + 1.23 * Math.random()) * Math.sqrt(power);
-    particles.smoke.spawn({
-      x: x + dx * 0.086, y: y + 0.027, z: z + dz * 0.086,
-      vx: dx * across, vy, vz: dz * across, ground: y, gravity: 9.8, life: 2 * vy / 9.8,
-      size: 0.054 + Math.random() * 0.043, sizeEnd: 0.02, color: DROP, colorEnd: SHADE, alpha: 0.81,
-    });
-  }
 }
 
 export class RainWalk {
@@ -88,13 +70,13 @@ export class RainWalk {
       if (feet[i].state !== 'plant') { this.down &= ~bit; continue; }
       if (walking && !(this.down & bit)) {
         const p = feet[i].P;
-        this.land(p.x, p.y, p.z, i ? 1 : -1, Math.min(1, speed / 5));
+        this.land(p.x, p.z, i ? 1 : -1, Math.min(1, speed / 5));
       }
       this.down |= bit;
     }
   }
 
-  private land(x: number, y: number, z: number, side: number, force: number) {
+  private land(x: number, z: number, side: number, force: number) {
     const field = this.field;
     const wet = field.wet && !this.surface.covered(x, z) ? field.wet : 0;
     const film = wet ? (2 * field.poolAt(x, z) + field.poolAt(x - 0.09, z) + field.poolAt(x + 0.09, z)
@@ -104,7 +86,6 @@ export class RainWalk {
     footstep(this.lastStep);
     if (pool <= 0) return;
     const power = (0.58 + 0.42 * force) * Math.sqrt(pool);
-    splash(x, y, z, power);
     field.waves.set([x, z, 0, power], this.nextWave);
     this.nextWave = 4 - this.nextWave;
   }

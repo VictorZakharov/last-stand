@@ -4,13 +4,12 @@ import { playInto } from '../../../src/core/audio';
 import { footstep, type BootSound } from '../../../src/core/sounds/footsteps';
 import { rainSound } from '../../../src/core/sounds/rain';
 import { HALL, TERRACE } from '../../../src/data/village';
-import { render } from '../../../src/core/renderer';
-import { particles } from '../../../src/fx/particles';
+import { lookOf } from '../../../src/engine/custom';
 import { G } from '../../../src/state';
 import type { RainWalk } from '../../../src/world/rainWalk';
 import { frameDrawn } from './clipFrame';
 import type { Lab, Pictured, Report } from './lab';
-import { Vec3 } from './sceneApi.ts';
+import { Mesh, Vec3 } from './sceneApi.ts';
 import { base64Of } from './sound';
 import { decibels, loudestOf, mono, peakOf, rms, wavBytes } from './soundMeasure';
 import { standAt } from './villageShots';
@@ -74,7 +73,11 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
   await lab.settle(360);
   const mesh = G.arena.shownGroup().getObjectByName('passing shower');
   const mix = mesh?.userData.rainWalk as RainWalk | undefined;
-  if (!mix || !mesh?.visible) throw new Error('Missing downpour in the village');
+  if (!mix || !(mesh instanceof Mesh) || !mesh.visible || Array.isArray(mesh.material)) {
+    throw new Error('Missing downpour in the village');
+  }
+  const shower = lookOf(mesh.material);
+  const beads = new Float32Array(12);
   let last = mix.lastStep, maxJump = 0, splashes = 0, wet = 0, dry = 0, point = 0;
   let close = false, splashShot = -1;
   const frame = async (still = false) => {
@@ -87,12 +90,10 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
       if (still) problems.push('A planted foot repeated while standing');
       if (step.pool > 0.25) {
         splashes++;
-        const beads = particles.smoke.born();
-        let near = 0;
-        for (let i = 0; i < beads.length; i += 3) {
-          if (Math.hypot(beads[i] - hero.pos.x, beads[i + 2] - hero.pos.z) < 1.6) near++;
-        }
-        if (near < 5) problems.push('Splash heard without spray near the foot');
+        shower?.numbers(beads);
+        const hit = [4, 8].some(i => beads[i + 3] > 0 && beads[i + 2] < 0.06
+          && Math.hypot(beads[i] - hero.pos.x, beads[i + 1] - hero.pos.z) < 1.6);
+        if (!hit) problems.push('Splash heard without spray near the foot');
         if (splashShot < 0 && close) splashShot = frames.length + 4;
       } else if (step.wet) wet++;
       else dry++;
@@ -110,9 +111,6 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
     const at = frames.length;
     if (film || at === 15 || at === point || at === splashShot) {
       moments.push(frameDrawn(lab, 'rainwalk-' + at, 720));
-    } else if (close && (splashShot < 0 || at < splashShot)) {
-      // The GPU advances the spray by the time since its last draw, even for newborn beads.
-      render();
     }
   };
   const pause = async (n: number) => {

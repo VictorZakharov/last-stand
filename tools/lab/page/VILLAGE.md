@@ -14,8 +14,8 @@ place, never at the end.
   It reads the local hero's actual foot plants and shelter, then renders those cues through the game's mixer.
   The Hall, open portico and street are measured while still. Each boot sound also plays alone after the clip.
   `--film` pairs the frames in `daylight/film/rainwalk` at 30 fps with `daylight/rainwalk.wav`. Fetch both before
-  another daylight picture run empties the folder. Even for stills, draw the frames just before the splash.
-  The GPU steps particles by the whole time since the last draw and can age a new bead past its death.
+  another daylight picture run empties the folder. Each splash must have a fresh wave near the foot in the
+  shader inputs. Its age on the game clock drives both the wave on the road and the spray above it.
 - `villageBloomLow.ts`: the bloom's pixels are the engine's own sizes at the share it was told (`Levels.now`'s
   `bloomSent`, Bulwark's post.rs), the bloom taken out by `rust.bloom`: it read three's bloom passes, 0 pixels both
   ways. Low's level switched in play makes its plain set aside (`plainSet.ts`), 72 pipelines, waited for with frames

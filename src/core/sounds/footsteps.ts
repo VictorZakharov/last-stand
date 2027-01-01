@@ -5,7 +5,7 @@ export interface BootSound { side: number; force: number; wet: number; pool: num
 
 export const footstep = guard(({ side, force, wet, pool }: BootSound) => {
   const v = voice(0, 0.052);
-  const lane = v.lane((0.67 + 0.33 * force) * (1.92 - 0.34 * pool), side * 0.18);
+  const lane = v.lane((0.67 + 0.33 * force) * (1.87 - 0.29 * wet - 0.23 * pool), side * 0.18);
   const k = 0.86 + 0.28 * Math.random();
   const heel = v.sweep('bandpass', 335 * k, 117 * k, 0.08, 0.88);
   v.loop(heel);
@@ -17,9 +17,9 @@ export const footstep = guard(({ side, force, wet, pool }: BootSound) => {
   if (wet > 0) {
     // A thin film squeezes sideways with a short hiss. Deeper water throws up a
     // broader splash, then several small, irregular impacts as the drops land.
-    const spray = v.sweep('bandpass', 3800 * k, 1050 * k, 0.12, 0.74);
+    const spray = v.sweep('bandpass', 3300 * k, 1050 * k, 0.12, 0.74);
     v.loop(spray);
-    spray.connect(blowAt(v, 0.009, 0.089 * wet + 0.045 * pool, 0.13 + pool * 0.12, lane, 0.009));
+    spray.connect(blowAt(v, 0.009, 0.078 * wet + 0.042 * pool, 0.14 + pool * 0.12, lane, 0.014));
     const sole = v.sweep('bandpass', 620 * k, 1540 * k, 0.105, 1.45);
     v.loop(sole);
     sole.connect(blowAt(v, 0.023, 0.086 * wet + 0.16 * pool, 0.118 + 0.092 * pool, lane, 0.014));
