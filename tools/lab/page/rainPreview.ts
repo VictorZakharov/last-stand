@@ -6,7 +6,7 @@ import { G } from '../../../src/state';
 import { heldVoices } from '../../../src/core/audio';
 import { holdHour } from '../../../src/game/clock';
 import { grownOn } from '../../../src/entities/models/person/heroHead';
-import { goInto, goOut } from './decorStand';
+import { goInto } from './roomsEntered';
 import { frameDrawn } from './clipFrame';
 import { tileOf } from './hallGlow';
 import type { Lab, Pictured } from './lab';
@@ -58,6 +58,7 @@ export function wetSquare() {
   G.camera.updateMatrixWorld(true);
 }
 
+/** The same overcast close-up when the downpour starts and after the hair has soaked through. */
 export function rainHair(lab: Lab, moments: Pictured[], label: string) {
   const head = grownOn(G.player.model)!;
   const centre = G.player.model.joints!.head.getWorldPosition(new Vec3());
@@ -97,7 +98,7 @@ export async function rainAtHome(lab: Lab, choose: (index: number) => void, line
     if (rainy !== clear + 1 || heldVoices() !== rainy) problems.push('Rain inaudible in the Homestead');
     lines.push('Homestead rain voices ' + (rainy - clear) + ', hair ' + before.toFixed(2) + ' to ' + inside.toFixed(2));
   } finally {
-    await goOut(lab);
+    await goInto(lab, undefined);
   }
   if (G.arena.room) problems.push('Did not leave the Homestead');
 }
@@ -135,7 +136,7 @@ export async function shelterFilm(lab: Lab, choose: (index: number) => void, mom
   for (const [i, stop] of SHELTER.entries()) {
     choose(stop.index);
     if (i === 1) {
-      await goOut(lab);
+      await goInto(lab, undefined);
       await lab.settle(280);
     }
     const until = SHELTER[i + 1]?.at ?? 17.5;
