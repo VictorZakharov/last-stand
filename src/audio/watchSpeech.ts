@@ -1,6 +1,6 @@
 // Tower conversations take place outdoors, outside the room voices' acoustic spaces.
 import { audioContext, effectsOutput } from '../core/audio';
-import { decode } from './voiceDecode';
+import { audioFiles, decode } from './recording';
 
 const recordings = import.meta.glob<string>('./watch/*.{mp3,webm}', { eager: true, import: 'default', query: '?url&no-inline' });
 let cancel: AbortController | undefined;
@@ -13,7 +13,7 @@ export function stopWatchLine(): void {
 export function watchLine(id: string, key: string): boolean {
   stopWatchLine();
   const stem = './watch/' + id + '-' + (key === 'hello' || key === 'again' ? key + '0' : key);
-  const clip = { url: recordings[stem + '.mp3'], opus: recordings[stem + '.webm'] };
+  const clip = audioFiles(recordings, stem);
   if (!clip.url) return false;
   const ctx = audioContext(), out = effectsOutput();
   if (!ctx || !out) return true;

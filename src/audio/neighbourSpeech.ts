@@ -13,15 +13,15 @@ import { OUTLINE } from '../ui/overlay/paint';
 import type { Task } from '../world/neighbourDay';
 import type { Neighbour } from '../world/neighbourModel';
 import { rest } from './hollis/poses';
+import { audioFiles, decode } from './recording';
 import { speaking } from './speech';
-import { decode } from './voiceDecode';
 
 const clips = import.meta.glob<string>('./neighbours/*.{mp3,webm}', { eager: true, query: '?url&no-inline', import: 'default' });
 const take = (id: Resident, topic: Remark, index: number) => {
   const stem = './neighbours/' + id + '-' + topic + index;
-  return { url: clips[stem + '.mp3'], opus: clips[stem + '.webm'] };
+  return audioFiles(clips, stem);
 };
-export const takeUrl = (id: Resident, topic: Remark, index: number) => take(id, topic, index).opus;
+export const takeUrl = (id: Resident, topic: Remark, index: number) => take(id, topic, index).url;
 // Sample voiced energy every 20 ms. Low-pass first so a hiss doesn't open the jaw like a vowel.
 // Smooth across neighbouring windows to lead each vowel slightly and settle into quiet gaps.
 const RATE = 50;
