@@ -5,6 +5,7 @@
 import { boundsOf, type Mesh, type Node, Vec3 } from './sceneApi.ts';
 import type { Fixture, Lab, Pictured, Report } from './lab';
 import { realWait } from './lab';
+import { readyForVisit } from './roomsEntered';
 import { holdThroughDoor } from './housesDoor';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
@@ -725,8 +726,8 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         if (hour && houses.some(id => hostAsleep(id) !== (hour === 4))) problems.push('wrong door at ' + hour);
       }
       if (options.only.includes('farm')) {
-        void readyEveryRoom(houses);
-        await lab.until(() => everyRoomReady(houses), BUILT_WITHIN, 'farm: rooms to open');
+        // A cold room builds on a worker. Yield browser time as well as advancing the game clock.
+        for (const id of houses) await readyForVisit(lab, id);
         holdHour(4);
         for (const id of houses) {
           intoRoomNow(id);
@@ -857,8 +858,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     }
     if (wants('far')) moments.push(...await archersFar(lab, options.canary, problems, lines));
     if (options.film && (options.only.includes('supper') || options.only.includes('benches'))) {
-      void readyEveryRoom(['tavern']);
-      await lab.until(() => everyRoomReady(['tavern']), BUILT_WITHIN, 'supper: tavern to open');
+      await readyForVisit(lab, 'tavern');
       holdHour(20);
       intoRoomNow('tavern');
       moments.push(...await villageFilmed(lab, options.only.includes('benches') ? ['benches'] : ['supper']));

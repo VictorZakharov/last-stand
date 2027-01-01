@@ -34,7 +34,7 @@ const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleCell
 
 /** A room made ready as its first visit makes it: built, its folk seated and its pipelines come, the
  *  lab's frames run meanwhile (its steps are tasks of the browser's, let go between them). */
-async function readyForVisit(lab: Lab, room: RoomId): Promise<void> {
+export async function readyForVisit(lab: Lab, room: RoomId): Promise<void> {
   if (everyRoomReady([room])) return;
   const until = window.__labClock.realNow() + READIED_BY;
   // (the keep with the ward he comes to it through, its other floors with the keep)
