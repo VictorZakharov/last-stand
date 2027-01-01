@@ -162,10 +162,7 @@ export class Stage implements StageLink {
 
   redraw(node: Node): void {
     if (node.userData.shadowMember) markBodyShadowsDirty();
-    if (node.engineId !== NONE) {
-      if (node instanceof Mesh) this.core.toPrepare.add(node);
-      this.draws.redraw(node);
-    }
+    if (node.engineId !== NONE) this.draws.redraw(node);
   }
 
   // Coming and going.
@@ -207,10 +204,7 @@ export class Stage implements StageLink {
     this.draws.nodeEntered(node);
     if (node instanceof Light) this.lights.add(node);
     else if (node instanceof Points || node instanceof Sprite || node instanceof Line) this.sprites.add(node);
-    else if (node instanceof Mesh) {
-      this.draws.add(node);
-      this.core.toPrepare.add(node);
-    }
+    else if (node instanceof Mesh) this.draws.add(node);
   }
 
   /** `node` and what's under it let go by the engine. */

@@ -127,7 +127,7 @@ export class Ahead {
    * A place first shown handed everything over in its first frame, and the browser compiled each pipeline as it was
    * first drawn with: the village's first frame after the hero was picked waited 1.3 s on the GPU with no script
    * running, and the loading screen 5.7 s (a report from play, Q8CV-74H0). Bulwark schedules loading and the first live walk.
-   * After that Stage queues only new, rebound or reparented objects, including hidden ones.
+   * After that Draws queues new or rebound meshes at their first write. Stage queues reparented branches.
    *
    * The village isn't walked while a fight is readied or fought (`AHEAD.passedOver`): its houses' layers, asked for two
    * at a time behind the lobby, were most of what a portal pressed early waited for (2.6 s of a cold 9.3 s bar, `npm run

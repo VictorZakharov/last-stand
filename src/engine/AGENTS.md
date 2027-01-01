@@ -77,8 +77,10 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 - **Two pictures are compared at a held hour** (`--hour`): the village is lit for the real clock's hour, and two runs minutes apart differ by the sun's shadows alone (1.2% of the picture, then 6% an hour on, read at first as the fountain's water moving). The same build twice at once differs in 0.01%. A night frame is moonlit and brought up by the eye's adaptation: it looks like a dim day, and `lab rust`'s light cache line says the lamps are lit ("read 1.00 bright in the open").
 - **Measure with `npm run lab -- rust`** (`tools/lab/page/rustEngine.ts`): the engine's frame pictured and timed where the hero stands (`--village --hour 12`, `--biome forest --foes 24`), `--census` the shown materials by what they ask of a renderer, `--tune rust.debug=1` the sun's reach alone (`TUNE` in `bridge.ts`).
 - `ahead.ts` keeps loading and the first live walk. Bulwark schedules a fresh walk on a world or exclusion
-  change and after resource reset. Feed `Core.toPrepare` on attachment, rebinding and reparenting, including
-  hidden meshes. Movement and posing only write transforms. The renderer places nodes when emitting them.
+  change and after resource reset. Queue reparented branches in Stage. For attachments and rebindings, feed
+  `Core.toPrepare` at the draw record's write. Keep hidden meshes on `Draws.writeLater`'s budget so two
+  queues cannot start uploading the same place at once. Movement and posing only write transforms.
+  The renderer places nodes when emitting them.
   A page caller needing Bulwark's synchronous matrix buffers must explicitly place nodes before reading them.
 - `ahead.ts` stages large offstage meshes with Bulwark before posing. Hand over the originals once so distant
   levels can share their vertices. In `geometry.ts` take a prepared packet only after checking reuse and sharing.
