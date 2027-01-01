@@ -72,10 +72,14 @@ export function wetStones(lab: Lab, moments: Pictured[], lines: string[], proble
   G.camera.lookAt(new Vec3(5.83, 0.01, 2.39));
   G.camera.updateMatrixWorld(true);
   const steps = reliefStepsNow(), scale = paving.normalScale.x;
+  const look = lookOf(paving)!;
+  const moved = look.moved;
   const reference = drawFrame(lab);
   moments.push({ label: 'cobbles', tiles: [tileOf('wet', reference)], notes: [] });
   const changed = (name: string) => {
-    const { pixels } = drawFrame(lab);
+    const frame = drawFrame(lab);
+    const { pixels } = frame;
+    moments.push({ label: 'without-' + name, tiles: [tileOf(name, frame)], notes: [] });
     let count = 0;
     for (let i = 1; i < pixels.length; i += 4) {
       if (Math.abs(pixels[i] - reference.pixels[i]) > 0.035) count++;
@@ -84,6 +88,9 @@ export function wetStones(lab: Lab, moments: Pictured[], lines: string[], proble
     if (count < pixels.length / 400) problems.push(name + ' had too little effect on wet paving');
   };
   try {
+    // movedByNumbers otherwise reuses the last material because normalScale lives
+    // outside the look's own numbers. Force a fresh description for the comparison.
+    look.moved = () => true;
     paving.normalScale.x = 0;
     paving.needsUpdate = true;
     changed('Normal map');
@@ -97,6 +104,11 @@ export function wetStones(lab: Lab, moments: Pictured[], lines: string[], proble
     paving.normalScale.x = scale;
     paving.needsUpdate = true;
     setReliefSteps(steps);
+    try {
+      drawNow(lab);
+    } finally {
+      look.moved = moved;
+    }
   }
 }
 
