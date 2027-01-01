@@ -17,7 +17,7 @@ const RESISTS = 0.72;
 /** the chain's cuts in turn: down across, back, overhead (`CLEAVE`'s forms) */
 const FORMS = [0, 1, 2];
 
-interface Cut { move: CleaveMove; clock: CutClock; run: number; stroke: SwordStroke; chop: boolean }
+interface Cut { form: number; move: CleaveMove; clock: CutClock; run: number; stroke: SwordStroke; chop: boolean }
 
 /** What he does at a moment of the chain: the action his model is handed, which cut it is and how far on. */
 export interface ChainStep { action: ActionState; cut: number; beat: number }
@@ -26,7 +26,8 @@ export interface ChainStep { action: ActionState; cut: number; beat: number }
 export class Chainer {
   private readonly cuts: Cut[] = [];
 
-  constructor(private readonly gear: Gear, style: Style, taps: number, private readonly meets = true, drawn = false) {
+  constructor(private readonly gear: Gear, style: Style, taps: number, private readonly meets = true, drawn = false,
+    private readonly recovery = 0, timing?: [number, number][]) {
     const def = cleaveOf(gear);
     let last: CleaveMove | undefined;
     for (let k = 0; k < taps; k++) {
@@ -35,32 +36,41 @@ export class Chainer {
       const { time, fireAt } = def.combo!.cuts[form];
       const move = chooseMove(style, form, 0, 0, false, last && finishOf(last));
       if (fromSheath) Object.assign(move, { fromDraw: true, side: -1 });
-      const wind = def.castTime * time * fireAt;
+      const [wind, out] = timing?.[k] ?? [def.castTime * time * fireAt, def.castTime * time * (1 - fireAt)];
       // (the first of them leaves his guard, a longer way than from the last cut's end)
-      const run = last || fromSheath ? 0 : swordPreparation(wind);
-      const dur = def.castTime * time + run;
-      const stroke = new SwordStroke(wind, dur - wind - run, GAP);
-      this.cuts.push({ move, clock: { t: 0, dur, fireAt: wind + run }, run, stroke, chop: move.cut === 'overhead' });
+      const run = last || fromSheath || gear.twoHanded ? 0 : swordPreparation(wind);
+      const dur = wind + out + run;
+      const stroke = new SwordStroke(wind, out, GAP);
+      const clock = { t: 0, dur, fireAt: wind + run };
+      this.cuts.push({ form, move, clock, run, stroke, chop: move.cut === 'overhead' });
       last = move;
     }
   }
 
   /** How long the whole chain takes (s). */
   get length(): number {
-    return this.cuts.reduce((sum, { clock }) => sum + clock.dur, 0);
+    return this.cuts.reduce((sum, { clock }) => sum + clock.dur, this.recovery);
   }
 
-  /** The chain `t` seconds in, none once it's over. */
+  /** The chain `t` seconds in, none before the tap or once it's over. */
   at(t: number): ChainStep | null {
+    if (t < 0) return null;
     let since = t;
     for (const [k, cut] of this.cuts.entries()) {
+      if (this.recovery && k === this.cuts.length - 1) {
+        // The head finishes biting at full speed. Stretch only the lift back to guard.
+        const { dur, fireAt } = cut.clock;
+        const lift = (dur - fireAt) * 0.58;
+        const past = since - (dur - lift);
+        if (past > 0) since = dur - lift + past * lift / (lift + this.recovery);
+      }
       if (since < cut.clock.dur) return { cut: k, ...this.posed(cut, since) };
       since -= cut.clock.dur;
     }
     return null;
   }
 
-  private posed({ move, clock, run, stroke, chop }: Cut, t: number): { action: ActionState; beat: number } {
+  private posed({ form, move, clock, run, stroke, chop }: Cut, t: number): { action: ActionState; beat: number } {
     const { dur, fireAt } = clock;
     const cleave = cleaveBeat(move, t, fireAt, dur, run, 0);
     cleave.stroke = stroke.at(t - run, false, chainLink(move));
@@ -69,7 +79,8 @@ export class Chainer {
     cleave.bodies = [];
     cleave.room = 1;
     if (cleave.landed) checkedInBody(cleave, { t, dur, fireAt }, this.gear, { run, chop });
-    return { action: { name: 'swing', t: cleave.beat / 2, cleave, hand: move.side }, beat: cleave.beat };
+    // The game orders a step under each blow by its form. Without it he swings from his idle stance.
+    return { action: { name: 'swing', form, t: cleave.beat / 2, cleave, hand: move.side }, beat: cleave.beat };
   }
 }
 

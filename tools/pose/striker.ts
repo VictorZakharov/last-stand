@@ -16,6 +16,7 @@ import type { ActionState, Gear, Model } from '../../src/types.ts';
 import { COVERS, FLASHES, PASSES, sleeveShare } from '../lab/page/sleeveShare.ts';
 import { roundFaults, type Tip } from '../lab/page/powerRound.ts';
 import { Chainer, checkedInBody } from './chainer.ts';
+import { recoveryOf, stepInto } from './strikeBody';
 import type { Motion } from './motion.ts';
 import { arcFault, arcOf } from './arc.ts';
 import { powerFaults, powerLine, powerOf, type CutStep } from './power.ts';
@@ -82,6 +83,7 @@ export class Striker {
   private readonly flow = new TrunkFlow();
   /** how far on the strike let go is (1 its blow), 0 before */
   private beat = 0;
+  overhead = false;
   private readonly chain?: Chainer;
   /** the steps of the blow under way, which it is, and what is said of each blow */
   private blow: CutStep[] = [];
@@ -104,7 +106,10 @@ export class Striker {
     this.model.setGear?.(gearOf(motion));
     this.camera = new PerspectiveCamera(LENS, aspect, 0.02, 60);
     this.style = styleOf(motion);
-    if (motion.taps) this.chain = new Chainer(gearOf(motion), this.style, motion.taps[1], !motion.misses, motion.drawn);
+    if (motion.taps) {
+      this.chain = new Chainer(gearOf(motion), this.style, motion.taps[1], !motion.misses, motion.drawn,
+        recoveryOf(motion.strikeBody), motion.strikeBody?.timing);
+    }
     for (let t = 0; t < SETTLES; t += STEP) this.animate(null);
     this.grips = { right: this.model.tip?.parent, left: this.model.offTip?.parent };
   }
@@ -159,6 +164,7 @@ export class Striker {
   }
 
   private step(t: number): void {
+    if (this.motion.strikeBody?.travel) this.model.root.position.set(0, 0, 0);
     const due = this.motion.strikes?.find(([at]) => Math.abs(at - t) < STEP / 2);
     if (due) this.cast = { strike: this.madeOf(due[1]), hold: due[2], pulled: due[3] ?? PULLED, t: 0 };
     const held = this.cast && this.actionOf(this.cast);
@@ -172,6 +178,8 @@ export class Striker {
     const up = this.cast?.strike === 'overhead' ? LOOKS_UP : 0;
     this.pitch += Math.max(-LOOK_SPEED * STEP, Math.min(LOOK_SPEED * STEP, up - this.pitch));
     this.animate(action);
+    this.overhead = action?.cleave?.move.cut === 'overhead';
+    stepInto(this.model.joints!, t, this.motion.strikeBody);
     this.beat = fangs ? fangs.beat
       : tapped ? tapped.beat : this.cast?.let === undefined ? 0 : action?.cleave?.stroke?.beat ?? 2;
     if (this.eyes) this.read(t);

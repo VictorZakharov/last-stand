@@ -95,11 +95,24 @@ was waiting for commands. What went wrong, so it isn't done again:
   puts each piece where the motion has it. How the game itself carries it over is the game's code.
 - This PC too busy (a page over 20 s to come up): film on a lent PC (`loaner run ... npm run -s pose -- x.json --film`),
   which keeps its frames in `out/x-frames` as it has no ffmpeg; `loaner get` them, then `--join` here.
+- `chainer.ts` waits for the first tap and passes each cut's form to the model, as Rending Cleave does. With no form
+  the torso struck and both boots stayed in the idle stance. A standing two-hander starts at its guard without the
+  lone Sword's extra preparation.
 - `power.ts` reads whether a blow is sure of itself: wound far enough, at its fastest as it lands, checked in the body,
   then driven on. The two-handers were "weak and unsure" to the owner while every check passed: each braked before its
   blow and was fastest in the empty air past it (a Greataxe landed at 16 m/s and left at 31). Read this before tuning keys.
 - `shieldFaults.ts` reads a weapon passing through his own shield, and how much of his view a shield covers.
 - The forearms are read by the hand as drawn (`drawnHand`), never the hand's joint, which is turned otherwise.
+- `strikeBody.ts` tries torso keys for a two-handed chain in the studio. `recover` adds seconds to the final lift
+  after contact. To see the Greataxe study beside its starting pose, run
+  `node tools/pose/pose.mjs tools/pose/motions/greataxe-drive.json --views back,right,front,left --film`
+  with `--tries "strikeBody.share=0|strikeBody.share=1;greataxeLow.at=32,-27,25"`. The second setting puts the grip
+  further out on the first follow-through so the axe slows on the way into the return.
+- `strikeWeapon.ts` poses the leading fist and haft in the studio before the Warrior solves both arms. Try
+  `node tools/pose/pose.mjs tools/pose/motions/greataxe-thunder.json --views back,right,front,left --fx --film`.
+  `timing` sets the wind and follow-through per blow. `travel` and `boots` use seconds from the start of the film,
+  with boot spots in world space. The sparring partner takes a step on contact and falls on the chop. This rough
+  shows the blade alone, since the trail drawn on a travelling strike came away from the axe.
 - `strikeFaults.ts` is what the strikes' `LOOK` lines are told from, each fault planted in its test.
 - `sleeve flashes across his eyes` is told for a single frame (`readSleeve`, `striker.ts`): a mean over the strike hid it.
 - `--fx` draws a strike's trail, marks and wounds on real foes at night (`effects.ts`); `arc.ts` reads whether a heavy head
