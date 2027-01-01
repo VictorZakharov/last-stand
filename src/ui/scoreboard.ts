@@ -105,7 +105,7 @@ const titles = (): string => COLUMNS.map(([cls, title]) =>
 function rowHtml(r: ScoreRow): string {
   const n = r.numbers;
   const ping = r.rtt === null ? '—' : `${Math.round(r.rtt)} ms`;
-  const behind = r.behind === null ? '' : under(`shown ${Math.round(r.behind)} ms behind`);
+  const behind = r.behind === null ? '' : under(`~${Math.round(r.behind)} ms behind`);
   const blocked = n.mitigated >= 1 ? under(`${short(n.mitigated)} blocked`) : '';
   const who = `<div class="sb-name">${esc(r.name)}</div>${under(`${esc(r.who)}${r.state ? ` · ${r.state}` : ''}`)}`;
   const rtt = `<div class="sb-rtt"><div class="sb-ms q-${quality(r.rtt)}">${ping}</div>${graph(r.pings, r.rtt)}</div>`;
@@ -127,8 +127,7 @@ function headline(): string {
   return session.code ? `Lobby · room ${esc(session.code)}` : 'Lobby';
 }
 
-const FOOT = 'Ping: each player\'s round trip to the co-op server. A partner is shown on your screen a little behind'
-  + ' its own game.';
+const FOOT = 'Ping measures a round trip to the relay. Estimated movement delay includes both connections and prediction.';
 
 /** The board's markup now. */
 const boardHtml = (): string => `<div class="sb-head">${headline()}</div>`

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUICK, WEIGHTY, stepVelocity } from '../entities/movement.ts';
-import { HeroMotion, visualLead, Steering, type Intent } from './heroMotion.ts';
+import { HeroMotion, shownDelay, visualLead, Steering, type Intent } from './heroMotion.ts';
 import { COMBAT_HZ, PartnerPlayout, ReportClock, Track } from './timeline.ts';
 
 const frame = 1000 / 60;
@@ -35,11 +35,53 @@ test('preview cannot cross a stun or replay a cast, dash or shot twice', () => {
 });
 
 const one = (mv?: Intent, vx = 0, x = 0) => {
-  const track = new Track<{ mv?: Intent; t: number; vx: number; vz: number; x: number; z: number }>();
+  const track = new Track<{ f?: number; mv?: Intent; t: number; vx: number; vz: number; x: number; z: number }>();
   const report = { x, z: 0, vx, vz: 0, f: 0, t: 100, mv };
   track.add(report.t, report, report);
   return track;
 };
+
+test('movement age needs both round trips and subtracts only the lead in use', () => {
+  assert.equal(shownDelay(80, 80, 40, 37), 83);
+  assert.equal(shownDelay(60, 100, 40), 120);
+  assert.equal(shownDelay(0, 0, 20, 30), 0);
+  assert.equal(shownDelay(80, null, 40), null);
+  assert.equal(shownDelay(null, 80, 40), null);
+  assert.equal(shownDelay(80, 80, null), null);
+});
+
+test('received steering starts a stride before the next position, never through an action or gap', () => {
+  const at = 100 - visualLead(40);
+  for (const barrier of ['none', 'action', 'gap']) {
+    const hero = new HeroMotion(), track = one([0, 0]);
+    const combat = Object.freeze({ x: 0, z: 0, f: 0 });
+    assert.equal(hero.sample(track, at, combat, 40), undefined);
+    const start = { t: barrier === 'gap' ? 200 : 150, x: 3, z: 0, vx: 1, vz: 0, f: 0, mv: [600, 0] as Intent };
+    if (barrier === 'action') {
+      const cast = { ...start, t: 125, mv: undefined };
+      track.add(cast.t, cast, cast);
+    }
+    track.add(start.t, start, start);
+    const shown = hero.sample(track, at + frame, combat, 40);
+    if (barrier === 'none') {
+      assert.ok(shown && shown.x > 0 && shown.x < 0.02 && shown.vx > 0);
+      assert.equal(shown.goalSpeed, 6);
+    } else assert.equal(shown, undefined);
+    assert.ok(Number.isNaN(track.carriedFrom));
+  }
+});
+
+test('a stationary turn crosses the angle seam by the short arc', () => {
+  const track = one([0, 0]);
+  const r = track.dataAt(100)!;
+  r.f = Math.PI - 0.1;
+  const next = { ...r, t: 150, f: -r.f };
+  track.add(next.t, next, next);
+  const shown = new HeroMotion().sample(track, 125 - visualLead(40), r, 40);
+  assert.ok(shown && Math.abs(shown.facing - Math.PI) < 1e-6);
+  assert.equal(shown.x, 0);
+  assert.equal(shown.vx, 0);
+});
 
 test('steering changes can go out between ordinary reports, repeated input and small stick noise wait', () => {
   const sender = new Steering();
@@ -101,6 +143,21 @@ test('corrections are eased, bounded and discarded on stale, incompatible or dis
   assert.equal(hero.sample(one([0, 0]), 250, combat, 40), undefined);
   assert.equal(hero.sample(one([0, 0]), 20, combat, 40), undefined);
   assert.equal(hero.sample(one([0, 0], 0, -0.2), 100, combat, 40)!.x, -0.2);
+});
+
+test('a cast after a stop never revives the previous stride or heading', () => {
+  const hero = new HeroMotion(), combat = { x: 0, z: 0, f: 1 };
+  hero.sample(one([600, 0], 6), 100, combat, 40);
+  hero.reset();
+  const track = one([0, 0]);
+  track.dataAt(100)!.f = combat.f;
+  assert.equal(hero.sample(track, 100, combat, 40), undefined);
+  const cast = { ...combat, t: 150, vx: 0, vz: 0 };
+  track.add(cast.t, cast, cast);
+  const held = hero.sample(track, 100 + frame, combat, 40)!;
+  assert.equal(held.facing, combat.f);
+  assert.equal(held.goalSpeed, 0);
+  assert.equal(held.vx, 0);
 });
 
 test('a future cast must not make the model step backwards as combat catches up', () => {
