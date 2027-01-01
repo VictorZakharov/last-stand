@@ -32,7 +32,8 @@ function plates(small: boolean): Uint32Array {
   return Uint32Array.from(out);
 }
 
-function piece(mesh: SkinnedMesh, side?: 'L' | 'R') {
+/** Collect hand triangles by bone influence, excluding those that cross the wrist. */
+export function piece(mesh: SkinnedMesh, side?: 'L' | 'R') {
   const original = mesh.geometry;
   const { position, normal, skinIndex, skinWeight, uv } = original.attributes;
   const channels = new Map<number, number>();
@@ -68,7 +69,7 @@ function piece(mesh: SkinnedMesh, side?: 'L' | 'R') {
   }
   const count = hand.length / 3;
   const weights = Array.from({ length: stride }, (_, i) => i < 3 ? 0.005 : 0.006);
-  return { mesh, original, count, reduce(target: number, plate?: Uint32Array) {
+  return { mesh, original, hand, count, reduce(target: number, plate?: Uint32Array) {
     const kept = plate ?? simplify.simplifyWithAttributes(Uint32Array.from(hand), Float32Array.from(position.array), 3,
       data, stride, weights, null, 3 * Math.min(count, target), 1, ['LockBorder', 'ErrorAbsolute', 'Sparse'])[0];
     // Compact every stream together. Never mutate a shared sculpt or its pooled levels.
