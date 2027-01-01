@@ -366,10 +366,7 @@ export function firesMoved(root: Node, by: Mat4): void {
 export function buildFire(scene: Node, spec: FireSpec, updaters: Updater[]): void {
   const { at, radius, height, light } = spec;
   const rng = streamAt(at);
-  const bed = emberMat(at, radius, BED_HEAT);
-  const coals = new Mesh(coalsGeo(radius, spec.dish, rng), bed);
-  coals.position.copy(at);
-  scene.add(coals);
+  const heap = coalsGeo(radius, spec.dish, rng);
   const seed = rng();
   const flames = flameMat(radius, height, seed);
   // (the shader, the embers and the smoke read the world: laid out in a group turned and moved, as the yard's torches
@@ -383,6 +380,11 @@ export function buildFire(scene: Node, spec: FireSpec, updaters: Updater[]): voi
     knowLogs(flames.uniforms.uLogs.value, spec.logs ?? [], scene.matrixWorld, inWorld);
   };
   place();
+  // The mesh belongs to the room. The glow, like the flame above it, reads world positions.
+  // In the keep the room can already be a storey above the origin when the fire is built.
+  const coals = new Mesh(heap, emberMat(inWorld, radius, BED_HEAT));
+  coals.position.copy(at);
+  scene.add(coals);
   flames.uniforms.uGlow.value = spec.glow ?? 1;
   if (spec.bowl) flames.uniforms.uBowl.value = spec.bowl.map(([y, r]) => new Vec2(y, r));
   // The entrance face is depth tested before the ray march. A tall proxy alone

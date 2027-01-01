@@ -58,6 +58,9 @@ place, never at the end.
 - `villageDragTimed.ts`, `panelsTaken.ts`: the panels a swap had taken away are named by the element that held them,
   as it stood before the drop (one written afresh is off the page by the time it's named). A count alone said 303, and
   the bag, the stash and the skill bar were each suspected: 299 were the closed pause menu's keyboard and mouse.
+- `villageFires.ts` after `sweepWithinBudgets` includes the keep. The upstairs coal beds were lit 4.5 m below
+  their flames. Build each glow in world space once and use `firesMoved` only for later moves. Count all
+  instances of a bed and leave falling smith sparks out of the rising ember check.
 - `villageFires.ts`: "1 of 28 fires' shaders told elsewhere" was the Hall of Records' hearth, dark in play since
   #1076: its room is built at the world's middle and then set 7.8 m before the living room, and its fire kept the place
   it was built at (`firesMoved` in `src/world/fire.ts` tells it again). The fires are the whole scene's (a room's
@@ -136,6 +139,8 @@ place, never at the end.
   settle 240 frames: after a check that left him in the hall its columns were still a ghost of 0.01 at 90, and the
   stair's cheek, whose frame has the portico in it, read 0.47% opened. Find such a thing by drawing the same frames
   again and counting what differs from one to the next: none should.
+- `villageHeroKept.ts` and `villageHeroFar.ts` count dressed parts drawn outside the merged meshes too.
+  The slot that owns a pooled piece can change through a swap. Match the geometry that stayed on the hero.
 - `villageHeroKept.ts`: each frame is read once he's drawn as he stays (`heroSettled.ts`), and the line says how many
   of his slots the pool drew in each. Read as they came, it passed run alone (both frames by the ladder's rungs) and
   failed after other checks (29 pixels of the 20 allowed): the slots the swap kept had been cut into clusters while

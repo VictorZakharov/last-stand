@@ -9,12 +9,14 @@
 import { Box3, InstancedMesh, LookMaterial, Mat4, Material, Mesh, Node, Uniform, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
+import { UPPER } from '../../../src/data/castleKeep';
 import { YARD, yardToWorld } from '../../../src/data/village';
 import { groundHeight } from '../../../src/world/ground';
 import { faceCamera } from '../../../src/core/renderer';
 import { particles } from '../../../src/fx/particles';
 import * as fire_ from '../../../src/world/fire';
 import type { LightsChecked } from './villageLights';
+import { goInto, outOfRooms } from './roomsEntered';
 
 /** the frames watched, how near a fire an ember must rise (m), how far the canary throws one (m), and the most a
  *  fire's shader may be off where its flames stand (m) */
@@ -162,6 +164,24 @@ export async function firesWhereTheyStand(lab: Lab, canary: boolean): Promise<Li
   faceCamera(YARD.turn);
   await lab.step(SETTLE);
   const gate = await lab.screen('its gate', ['no fires on its posts']);
+  const moments = [gate];
+  // After the sweep the keep is in the measured scene too. Show the fireplace whose coals
+  // used to glow one floor below it, without making a gate check alone build the whole keep.
+  if (G.arena.roomIsBuilt?.('castleKeep')) {
+    await goInto(lab, 'castleKeep');
+    try {
+      const bed = at.find(p => p.y > UPPER.top && p.x < -12 && p.z < -11);
+      if (!bed) throw new Error('lab: the riders’ upstairs hearth is missing');
+      G.player.place(new Vec3(bed.x + 1.1, UPPER.top, bed.z + 1.8), Math.PI);
+      await lab.step(SETTLE);
+      G.camera.position.copy(bed).add(new Vec3(0.3, 0.56, 1.55));
+      G.camera.lookAt(bed.clone().add(new Vec3(0, 0.19, 0)));
+      G.camera.updateMatrixWorld(true);
+      moments.push(await lab.screenNow('upstairs hearth'));
+    } finally {
+      outOfRooms();
+    }
+  }
   const wrong = astray || off || glowing.off || onGate;
-  return { lines: [line, ...glowing.missed], problems: wrong ? [line] : [], caught: null, moments: [gate] };
+  return { lines: [line, ...glowing.missed], problems: wrong ? [line] : [], caught: null, moments };
 }
