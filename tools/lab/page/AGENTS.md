@@ -157,6 +157,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   the game has done since the engine (from play: "forgot to render other heroes in hall"). Its run is left for the
   village first (`toLobby`): the set-up's run kept him out of it. Every boot asks for the heroes as it ends, `--cold`
   too, so read as the boot left them it measured nothing.
+- `handBudget.ts`: see `uiStates/AGENTS.md` for hand counts and wrist films.
 - `haze.ts`: the weapons are the named ones a blow is measured by and whatever else a hand holds (`isHeld`: the staff, the bow): by name alone the mage's and the ranger's runs said "no weapons in the frame" with the staff filling a third of it.
 - `heroHeads.ts`: waits for his grown head.
 - `heroLooks.ts` checks the Ranger's brims after the outfit settles in the village and the close view has his finest head. Otherwise the shoulder and beard can change detail during the still frames. Keep the near plane just ahead of the head's framing box. At 1 cm even the bareheaded Ranger's coat seams flickered.

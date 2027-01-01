@@ -7,6 +7,7 @@ import { isDressed, isHeroWho, modelOf, type Grows, type HeroModel, type LookGro
 import { headSkin, levelsOf, type Bound } from './bodyLevels';
 import { beardEvened, fewerHairs } from './fewerHairs';
 import { cuffsApart } from './cuffs';
+import { shadeFingers } from './fingerSkin';
 import { pieces } from './pieces';
 import { hairByEars, softenTemples } from './temples';
 import { sharedTwist } from './twists';
@@ -170,7 +171,10 @@ async function grow({ who, fineness, told }: Asked): Promise<void> {
   // A GPU piece can end halfway through a pair of hair vertices. Thin only complete strips.
   for (const part of parts) if (part.kind === HAIR) part.meshes = pieces(part.meshes[0]);
   const marks = person_marks(him, LEVEL[fineness]), body = made && bodyOf(made);
-  if (body && isHeroWho(who)) body.parts = cuffsApart(body, body.names.length + CELLS);
+  if (body && isHeroWho(who)) {
+    if (modelOf(who) === 'ranger') shadeFingers(body, body.names.length + CELLS);
+    body.parts = cuffsApart(body, body.names.length + CELLS);
+  }
   const forLevels = body && [...body.parts, ...parts.filter(({ follow }) => follow).map(headSkin)].map(copied);
   const face: GrownFace = { who, fineness, marks, marksSize: Math.sqrt(marks.length / 4), parts, fewer, ms: performance.now() - began };
   const head = body ? { ...face, body } as GrownHead : face;

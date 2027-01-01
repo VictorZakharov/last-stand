@@ -1361,7 +1361,8 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     j.elbowR.rotation.x -= 0.21 * resting;
     // (and at a run its palm turned in, as a runner's: it faced back, and down as the arm came forward; through his own
     // eyes, its fingers open there, it stays as it was)
-    j.handR.rotation.y -= Math.max(1.48 * resting, fp ? 0 : 1.1 * runs);
+    j.handR.rotation.y -= Math.max(1.27 * resting, fp ? 0 : 1.1 * runs);
+    j.handR.rotation.x += 0.15 * resting;
     j.shoulderL.rotation.z -= 0.068 * resting;
     j.elbowL.rotation.x -= 0.085 * resting;
     hook(handR, 0, 0);
@@ -1707,7 +1708,10 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     }
     // Let the fingers hang open, then roll the thumb out of its string hook only while the hand is free.
     hook(handR, hk, pinch);
-    relaxHand(handR, resting * (1 - onW) * (1 - pinch), undressed);
+    const relaxed = resting * (1 - onW) * (1 - pinch);
+    // Ease the dressed palm away from the thumb side after fitting the elbow.
+    if (undressed && !fp && relaxed > 0) j.handR.rotateZ(-0.21 * relaxed);
+    relaxHand(handR, relaxed, undressed);
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
     if (onW === 0 && !shooting && stowT < 0) stride.settle(dt);
