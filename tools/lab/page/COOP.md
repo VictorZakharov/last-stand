@@ -37,11 +37,17 @@ place, never at the end.
   With `--threads`, repeat the last crowd three times after any smaller ones. Compare the marked host frames
   only against a build with identical marks. A peak in elapsed time may have little thread time. Keep Chrome's
   V8 events inside the section they interrupted. Adding them again would double-count the pause.
+  Chrome samples thread and elapsed clocks separately. A single thread cannot use more CPU than elapsed.
+  Retain the wall time and count such pairs as invalid, excluding their CPU sections from every percentile
+  and peak. Missing marks and backwards clocks still fail. Multi-thread totals can exceed wall time, but
+  each component must be valid. The strict whole-image check requires every frame.
+  Host hero time includes player work and the local solve with legs and skirt cloth broken out. The renderer
+  total adds the bridge, local writes, draws, bodies and engine once each. Panels and preparation are separate.
   Partner CPU adds the disjoint pose sections back together. `pose local` is a main-thread solve. `pose apply`
   includes polls without a reply. `pose matrices` counts actual applications and times their world transforms.
   `pose send` measures submissions. Compare counts too, so skipped poses cannot masquerade as faster work.
   Give both pages the real work clock and restore it on exit. With the simulated clock, the 2 ms scene
-  preparation budget never expired. A complete walk ran after the draw every 601 frames.
+  preparation budget never expired. Before incremental preparation a full walk ran every 601 frames.
 - `coopHelpers.ts`: the party's pages aren't in its slots' order (a party of four's third page joined in slot 3):
   `coopHelperSlot` says each page's, and the node side reads the raise log by slot. `coopHelperShowsDown` holds a
   fall to every game, the host's word reaching the others a link's delay after his own.

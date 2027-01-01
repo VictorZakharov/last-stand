@@ -69,6 +69,8 @@ export interface View {
 /** A mesh drawn on its node. */
 interface Entry {
   mesh: Mesh;
+  /** First write or a new binding. Hidden meshes wait for their paced write before the pipeline request. */
+  prepare: boolean;
   /** its records in the engine */
   drawn: number[];
   skin: number;
@@ -171,7 +173,7 @@ export class Draws {
   /** `mesh` drawn from the next frame. */
   add(mesh: Mesh): void {
     const entry: Entry = {
-      mesh, drawn: [], skin: NONE, under: [], solid: 0, casters: 0, arms: 0, eachFrame: false, materials: [], geometry: null,
+      mesh, prepare: true, drawn: [], skin: NONE, under: [], solid: 0, casters: 0, arms: 0, eachFrame: false, materials: [], geometry: null,
       ownOn: NONE,
     };
     this.entries.set(mesh, entry);
@@ -214,7 +216,10 @@ export class Draws {
 
   /** What `node` draws to be written again at the next frame. */
   redraw(node: Node): void {
-    if (this.entries.has(node as Mesh)) this.pending.add(node as Mesh);
+    const entry = this.entries.get(node as Mesh);
+    if (!entry) return;
+    entry.prepare = true;
+    this.pending.add(entry.mesh);
   }
 
   /** `node` just entered the engine (`Stage.enter`): wake any meshes deferred on its `engineId`. */
@@ -454,6 +459,7 @@ export class Draws {
   writeAhead(mesh: Mesh): void {
     const entry = this.entries.get(mesh);
     if (!entry || !this.view || !this.later.delete(entry)) return;
+    entry.prepare = false; // The explicit handover or full scene walk already prepared this mesh.
     this.write(entry);
   }
 
@@ -465,6 +471,12 @@ export class Draws {
   /** `entry`'s records written again where what they're written under changed. */
   private write(entry: Entry): void {
     const mesh = entry.mesh;
+    // Let writeLater set the upload pace. An independent queue of all newly attached
+    // meshes could start another batch on the same frame when an entire place joins.
+    if (entry.prepare) {
+      entry.prepare = false;
+      this.core.toPrepare.add(mesh);
+    }
     // A merged body can replace hundreds of pieces. No record here can depend on their materials,
     // geometry or instance sets until a layer, view or casting change queues the mesh again.
     // Keep the node for bones and explicit draws (recordNow), including the outline mask.

@@ -160,3 +160,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#sound-and-camer
   (`drawEveryFrame`), as a measure reads the canvas in the task that drew it, so a measure of a paused screen's frames
   turns it off and draws what it reads itself (`lab guidewalk`: a still page's UI changed, its frames drawn over held
   to the frame drawn whole, 0 pixels apart; `--canary=over` leaves them as drawn).
+- `textures.ts` chooses the backing of new 2D canvases once the renderer is known. WebGL2 and the active
+  WebGPU worker need bytes from the page. Use `willReadFrequently` at the first context creation for both.
+  Keep direct copies on page WebGPU. Check `lab lobbystart --crypt --gpu-worker --threads` through the first
+  walk and bitmap delivery. A 126 ms callback near the Crypt spent only 6 ms on the page thread.

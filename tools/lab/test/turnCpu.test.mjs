@@ -33,7 +33,8 @@ test('a turn reports the first movement and the peak angle of every repeat even 
     for (const m of trace) {
       const label = m.name.replace('/0/', '/' + i + '/');
       const list = label.startsWith('lab-frame/') ? marks : sections;
-      list.push({ ...m, name: label, ts: m.ts + i * 40000, tts: m.tts * cost });
+      // At 8x cost even the innermost section must fit its wall interval.
+      list.push({ ...m, name: label, ts: m.ts * 3 + i * 100000, tts: m.tts * cost + i * 40000 });
     }
   }
   const text = phaseWork(marks, phases, sections);

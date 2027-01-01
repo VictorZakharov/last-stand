@@ -4324,6 +4324,16 @@ export class Legs {
         wasm.legs_capture_arms(this.__wbg_ptr);
     }
     /**
+     * A page with current world matrices need only send two hands. It
+     * needn't transfer and reconstruct the full rig before and after IK.
+     * @param {Float64Array | number[]} matrices
+     */
+    capture_hands(matrices) {
+        const ptr0 = passArrayF64ToWasm0(matrices, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.legs_capture_hands(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
      * Each foot as the page reads it, `FOOT` numbers: its state (0 planted, 1 swinging, 2 a timed step), where it
      * stands (x, y, z), its yaw, whether it has a stance's spot and the spot (x, z) and its turn out, where its stride
      * lands (x, y, z) and how far through it it is; and the lab's reads: dragged, out of reach, where it is in its window,
@@ -4421,6 +4431,20 @@ export class Legs {
     }
     reset() {
         wasm.legs_reset(this.__wbg_ptr);
+    }
+    /**
+     * Chest world matrix followed by shoulder, elbow and hand turns on
+     * each side. Only the two hands change. Return them in the first eight slots.
+     * @param {Float64Array} turns
+     * @param {number} weight
+     * @returns {boolean}
+     */
+    restore_hands(turns, weight) {
+        const val2 = +weight;
+        var ptr0 = passArrayF64ToWasm0(turns, wasm.__wbindgen_export);
+        var len0 = WASM_VECTOR_LEN;
+        const ret = wasm.legs_restore_hands(this.__wbg_ptr, ptr0, len0, turns, val2);
+        return ret !== 0;
     }
     /**
      * @param {number} phase
@@ -6897,7 +6921,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7522(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7529(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -7315,7 +7339,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2024, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7499);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7506);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -7378,14 +7402,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7522(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7522(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7529(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7529(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7499(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7506(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7499(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7506(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

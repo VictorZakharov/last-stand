@@ -1478,6 +1478,11 @@ export class Legs {
     cadence(): number;
     capture_arms(): void;
     /**
+     * A page with current world matrices need only send two hands. It
+     * needn't transfer and reconstruct the full rig before and after IK.
+     */
+    capture_hands(matrices: Float64Array | number[]): void;
+    /**
      * Each foot as the page reads it, `FOOT` numbers: its state (0 planted, 1 swinging, 2 a timed step), where it
      * stands (x, y, z), its yaw, whether it has a stance's spot and the spot (x, z) and its turn out, where its stride
      * lands (x, y, z) and how far through it it is; and the lab's reads: dragged, out of reach, where it is in its window,
@@ -1507,6 +1512,11 @@ export class Legs {
      */
     reads(out: Float64Array): void;
     reset(): void;
+    /**
+     * Chest world matrix followed by shoulder, elbow and hand turns on
+     * each side. Only the two hands change. Return them in the first eight slots.
+     */
+    restore_hands(turns: Float64Array, weight: number): boolean;
     set_off(phase: number): number;
     /**
      * Its feet's shapes (sole, toe, heel, the left then the right), as the page reads them at its first update.
@@ -2229,6 +2239,7 @@ export interface InitOutput {
     readonly legs_body_phase: (a: number, b: number, c: number) => number;
     readonly legs_cadence: (a: number) => number;
     readonly legs_capture_arms: (a: number) => void;
+    readonly legs_capture_hands: (a: number, b: number, c: number) => void;
     readonly legs_feet: (a: number, b: number, c: number, d: any) => void;
     readonly legs_ground: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => void;
     readonly legs_hips_turn: (a: number) => number;
@@ -2240,6 +2251,7 @@ export interface InitOutput {
     readonly legs_put: (a: number, b: number, c: number) => void;
     readonly legs_reads: (a: number, b: number, c: number, d: any) => void;
     readonly legs_reset: (a: number) => void;
+    readonly legs_restore_hands: (a: number, b: number, c: number, d: any, e: number) => number;
     readonly legs_set_off: (a: number, b: number) => number;
     readonly legs_shape: (a: number, b: number, c: number) => void;
     readonly legs_stance: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
@@ -2383,8 +2395,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_7499: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_7522: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7506: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7529: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

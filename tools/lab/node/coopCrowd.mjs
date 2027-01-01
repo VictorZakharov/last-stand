@@ -25,7 +25,7 @@ export function hostCost({ marks, sections, events }, expected) {
   const frames = threadTimes(marks, [], true);
   const parts = splitCpu([...marks, ...sections]);
   if (frames.length !== expected || parts.size !== expected ||
-      frames.some((row, i) => row.cpu === null || row.label !== String(i))) {
+      frames.some((row, i) => (row.cpu === null && !row.overrun) || row.label !== String(i))) {
     throw new Error('incomplete host frame clocks');
   }
   const time = (row, name) => parts.get(row.label).times.get(name);
@@ -33,14 +33,18 @@ export function hostCost({ marks, sections, events }, expected) {
   if (sent.length < expected / 5 || sent.some(row => time(row, 'send') === undefined)) {
     throw new Error('missing host snapshots or handoffs');
   }
+  const valid = frames.filter(row => !row.overrun);
+  if (!valid.length || !sent.some(row => !row.overrun)) throw new Error('no usable host CPU clocks');
   const stats = values => {
+    if (!values.length) return 'unavailable';
     values.sort((a, b) => a - b);
     return [0.5, 0.95, 0.99, 1].map(q => (values[Math.ceil(values.length * q) - 1] / 1000).toFixed(2)).join('/');
   };
-  const desc = (name, rows, read) => name + ' ' + stats(rows.map(read));
+  const desc = (name, rows, read) => name + ' ' + stats(rows.filter(r => !r.overrun).map(read));
   const lines = [
     'host ' + expected + ' frames, ' + sent.length + ' snapshots, p50/p95/p99/max ms',
-    desc('elapsed', frames, r => r.elapsed), desc('thread', frames, r => r.cpu),
+    'elapsed ' + stats(frames.map(r => r.elapsed)), desc('thread', valid, r => r.cpu),
+    'invalid CPU clocks ' + (frames.length - valid.length),
     desc('snapshot CPU', sent, r => time(r, 'snapshot')),
     desc('send CPU', sent, r => time(r, 'send')),
   ];
@@ -54,14 +58,24 @@ export function hostCost({ marks, sections, events }, expected) {
     const active = posed.filter(row => time(row, name) !== undefined);
     if (active.length) lines.push(desc(name + ' x' + active.length, active, row => time(row, name)));
   }
-  const prep = frames.filter(r => time(r, 'prepare') >= 250);
+  const groups = [
+    ['hero', 'player', 'hero solve', 'hero cloth', 'hero legs'],
+    ['renderer', 'bridge', 'place', 'draws', 'bodies', 'engine'],
+  ];
+  for (const [name, ...keys] of groups) {
+    lines.push(desc(name, valid, row => keys.reduce((sum, key) => sum + (time(row, key) ?? 0), 0)));
+    for (const key of keys) lines.push(desc(key, valid, row => time(row, key) ?? 0));
+  }
+  lines.push(desc('panels', valid, row => time(row, 'panels') ?? 0));
+  const prep = valid.filter(r => time(r, 'prepare') >= 250);
   lines.push('scene preparation CPU >= 0.25 ms ' + (prep.map(r =>
     '#' + r.label + ' ' + (time(r, 'prepare') / 1000).toFixed(2)).join(', ') || 'none'));
-  const peaks = key => [...frames].sort((a, b) => b[key] - a[key]).slice(0, 3);
-  const slowPose = posed.reduce((a, b) => cost(a) >= cost(b) ? a : b);
+  const peaks = key => [...(key === 'cpu' ? valid : frames)].sort((a, b) => b[key] - a[key]).slice(0, 3);
+  const slowPose = valid.reduce((a, b) => cost(a) >= cost(b) ? a : b);
   const text = [...new Set([...peaks('elapsed'), ...peaks('cpu'), slowPose])].map(frame =>
     '  host #' + frame.label + ' elapsed ' + (frame.elapsed / 1000).toFixed(2) + ', thread ' +
-    (frame.cpu / 1000).toFixed(2) + ' ms, ' + cpuParts(parts.get(frame.label), events));
+    (frame.overrun ? 'unavailable (clock exceeds elapsed)' :
+      (frame.cpu / 1000).toFixed(2) + ' ms, ' + cpuParts(parts.get(frame.label), events)));
   return [lines.join(', '), ...text].join('\n');
 }
 

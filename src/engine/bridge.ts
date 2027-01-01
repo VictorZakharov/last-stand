@@ -129,6 +129,7 @@ export class Bridge {
 
   /** What's kept of what was handed over forgotten: the next frame hands everything over again. */
   private forget(): void {
+    this.core.preparation.reset();
     this.bodies.forget();
     this.draws.forget();
     this.geometries.forget();

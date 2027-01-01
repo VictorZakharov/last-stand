@@ -23,6 +23,25 @@ function phase(prefix, label, thread, from, to, us) {
     { ...part, name: stem + 'end', ts: to, tts: 1000 + us }];
 }
 
+test('a single clock overrun invalidates CPU even when an enclosing task is available', () => {
+  const marks = phase('lab-frame', '0', 1, 0, 5180, 6260);
+  const [row] = threadTimes(marks, [{ pid: 1, tid: 1, ts: 0, dur: 6500, tdur: 6270 }]);
+  assert.equal(row.elapsed, 5180);
+  assert.equal(row.overrun, true);
+  assert.equal(row.cpu, null);
+  assert.equal(row.bound, undefined);
+  assert.throws(() => imageWork(marks, 1, false), /exceeds elapsed/);
+});
+
+test('overlapping threads can cost more than wall time with valid individual clocks', () => {
+  const marks = [...phase('lab-frame', '0', 1, 0, 5000, 5000),
+    ...phase('bulwark-render', '0', 2, 500, 5500, 4500),
+    ...phase('bulwark-present', '0', 1, 5500, 5700, 150)];
+  assert.equal(imageWork(marks, 1, true)[0].cpu, 9650);
+  marks[3].tts += 501;
+  assert.throws(() => imageWork(marks, 1, true), /exceeds elapsed/);
+});
+
 test('delivery accounts for the same steps even when CPU order differs from play order', () => {
   const marks = [0, 1, 2].flatMap(i => {
     const start = 500000 * i;

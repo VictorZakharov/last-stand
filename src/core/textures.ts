@@ -12,18 +12,18 @@ export function canvasOf(size: number, height = size): HTMLCanvasElement {
   return newCanvas(size, height);
 }
 
-/** On WebGL2, wgpu's `copy_external_image_to_texture` reads 2D canvases through `getImageData`; CPU-backed canvases
- *  avoid 16–39 ms D3D11 GPU→CPU readback stalls while leaving WebGPU's GPU-to-GPU upload path untouched. */
-let webgl2Readback = false;
+/** WebGL2 and worker renderers need pixel bytes from the page. Keep those canvases CPU-backed
+ *  to avoid stalling on a GPU readback. Page WebGPU copies the picture directly on the GPU. */
+let readback = false;
 
-/** Marks whether the engine is running on the WebGL2 backend (called once from `engine/index.ts` at boot). */
-export function setWebGL2Readback(on: boolean): void {
-  webgl2Readback = on;
+/** Select the backing before the first context is created. */
+export function setTextureReadback(on: boolean): void {
+  readback = on;
 }
 
 /** 2D context that is never null (canvas 2D is always available in browsers). */
 export function ctx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
-  return webgl2Readback ? c.getContext('2d', { willReadFrequently: true })! : c.getContext('2d')!;
+  return readback ? c.getContext('2d', { willReadFrequently: true })! : c.getContext('2d')!;
 }
 
 /**
