@@ -4,6 +4,7 @@ import { playInto } from '../../../src/core/audio';
 import { footstep, type BootSound } from '../../../src/core/sounds/footsteps';
 import { rainSound } from '../../../src/core/sounds/rain';
 import { HALL, TERRACE } from '../../../src/data/village';
+import { render } from '../../../src/core/renderer';
 import { particles } from '../../../src/fx/particles';
 import { G } from '../../../src/state';
 import type { RainWalk } from '../../../src/world/rainWalk';
@@ -109,6 +110,9 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
     const at = frames.length;
     if (film || at === 15 || at === point || at === splashShot) {
       moments.push(frameDrawn(lab, 'rainwalk-' + at, 720));
+    } else if (close && (splashShot < 0 || at < splashShot)) {
+      // The GPU advances the spray by the time since its last draw, even for newborn beads.
+      render();
     }
   };
   const pause = async (n: number) => {

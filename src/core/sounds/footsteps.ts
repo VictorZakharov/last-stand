@@ -5,7 +5,7 @@ export interface BootSound { side: number; force: number; wet: number; pool: num
 
 export const footstep = guard(({ side, force, wet, pool }: BootSound) => {
   const v = voice(0, 0.052);
-  const lane = v.lane(0.67 + 0.33 * force, side * 0.18);
+  const lane = v.lane((0.67 + 0.33 * force) * (1.92 - 0.34 * pool), side * 0.18);
   const k = 0.86 + 0.28 * Math.random();
   const heel = v.sweep('bandpass', 335 * k, 117 * k, 0.08, 0.88);
   v.loop(heel);
