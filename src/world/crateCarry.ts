@@ -4,7 +4,7 @@
 import { clamp, smooth } from '../util';
 import { BESIDE, type CrateBox } from './crateBox';
 import { CRATE } from './donkeyCart';
-import { type Spot, wayThrough } from './donkeyTeam';
+import { alongWay, type Spot, wayThrough } from './donkeyTeam';
 import type { Work } from './errands';
 import { groundThere } from './shopWay';
 import type { Man, SwordPickup } from './swordPickup';
@@ -36,10 +36,9 @@ export function* byRopes(pickup: SwordPickup, box: CrateBox, leg: string, throug
   const way = wayThrough([[from.x, from.z], ...through], 0.05);
   const last = way.length - 1, finish = way[last];
   yield* passes(last * 0.05 / CARRY.pace * 1.25, s => {
-    const distance = paced(s) * last, i = Math.min(last - 1, Math.floor(distance)), f = distance - i;
-    const x = way[i][0] * (1 - f) + way[i + 1][0] * f, z = way[i][1] * (1 - f) + way[i + 1][1] * f;
-    const behind = way[Math.max(0, i - 11)], ahead = way[Math.min(last, i + 11)];
-    const turn = Math.atan2(ahead[0] - behind[0], ahead[1] - behind[1]) - yaw;
+    const distance = paced(s) * last;
+    const { x, z, yaw: facing } = alongWay(way, distance, 11);
+    const turn = facing - yaw;
     box.yaw = yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * smooth(Math.min(1, distance / 18));
     at.set(x, high + groundThere(x, z) + 0.009 * Math.sin(distance * 0.48) * Math.sin(Math.PI * s), z);
   });

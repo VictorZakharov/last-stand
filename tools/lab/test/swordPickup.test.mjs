@@ -95,15 +95,34 @@ for (let trip = 0; trip < 3; trip++) {
     work.next();
     odo.setsOut();
     const closest = {};
+    const motion = [{}, {}];
     for (let t = 0; !odo.alone && t < 240; t += STEP) {
       pickup.tick(STEP, t);
       odo.tick(STEP);
       smith.dt = STEP;
       work.next(STEP);
       const a = smith.stands, b = odo.stands;
+      // Follow each body, not just the smooth centre of the box. A snapped tangent
+      // used to pull the outside walker forward and kick the other one backwards.
+      if (pickup.heard('street: up') && !pickup.heard('street: there')) {
+        for (const [i, p] of [a, b].entries()) {
+          const m = motion[i];
+          if (m.last) {
+            const vx = (p.x - m.last.x) / STEP, vz = (p.z - m.last.z) / STEP;
+            if (m.vx !== undefined) {
+              m.peak = Math.max(m.peak ?? 0, Math.hypot(vx - m.vx, vz - m.vz) / STEP);
+            }
+            m.vx = vx;
+            m.vz = vz;
+          }
+          m.last = { x: p.x, z: p.z };
+        }
+      }
       const gap = Math.hypot(a.x - b.x, a.z - b.z);
       if (gap < (closest[smith.doing]?.gap ?? Infinity)) closest[smith.doing] = { gap, t, a, b };
     }
+    context.diagnostic('peak acceleration in m/s², smith and Odo: ' + motion.map(m => m.peak?.toFixed(2)));
+    for (const m of motion) assert.ok(m.peak > 0 && m.peak < 4, 'jerk on a turn: ' + m.peak);
     assert.ok(odo.alone, 'both men must reach the shop, set the crate down and say goodbye');
     context.diagnostic('minimum separation on the street: ' + closest.carry.gap.toFixed(3) + ' m');
     for (const [phase, pair] of Object.entries(closest)) {

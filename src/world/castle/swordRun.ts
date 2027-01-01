@@ -3,7 +3,7 @@
 import { VILLAGE_ARCH } from '../../data/castle';
 import { ARCH_LANE as lane, ARCH_RETURN, WAITS } from '../../data/swordPickup';
 import { clamp, smooth } from '../../util';
-import { type Spot, wayThrough } from '../donkeyTeam';
+import { alongWay, type Spot, wayThrough } from '../donkeyTeam';
 import { armouryLoad, ROUND, RUNS } from './dayBook';
 import { DELIVERY } from './freightRoute';
 
@@ -21,10 +21,8 @@ function route(points: Spot[]) {
     // One second to get under way, one to stop.
     const r = 1 / duration;
     const at = f < r ? f * f / (2 * r) : f > 1 - r ? 1 - r - (1 - f) ** 2 / (2 * r) : f - r / 2;
-    const pos = at * last / (1 - r), i = Math.min(last - 1, Math.floor(pos)), a = pos - i;
-    const p = route[i], q = route[i + 1], behind = route[Math.max(0, i - 6)], ahead = route[Math.min(last, i + 6)];
-    return { x: p[0] + (q[0] - p[0]) * a, z: p[1] + (q[1] - p[1]) * a,
-      yaw: Math.atan2(ahead[0] - behind[0], ahead[1] - behind[1]), travel: pos * step,
+    const pos = at * last / (1 - r);
+    return { ...alongWay(route, pos, 6), travel: pos * step,
       speed: last * step / (duration - 1) * clamp(Math.min(t, duration - t), 0, 1) };
   };
 }

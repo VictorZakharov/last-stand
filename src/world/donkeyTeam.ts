@@ -42,6 +42,28 @@ export function wayThrough(through: readonly Spot[], step = 0.12): Spot[] {
   return out;
 }
 
+/** Continuous position and heading between the equal-distance samples. A carrier offset from
+ *  the centre moves with the tangent too, so rounding just the heading to a sample kicks him
+ *  sideways. Reflect the first and last neighbours to keep both end positions exact. */
+export function alongWay(way: readonly Spot[], distance: number, reach: number): Stood {
+  const last = way.length - 1;
+  function point(k: number): Spot {
+    const u = clamp(k, 0, last), i = Math.min(last - 1, Math.floor(u)), f = u - i;
+    const b = way[i], c = way[i + 1], a = way[i - 1], d = way[i + 2];
+    const left = (1 - f) ** 3 / 6, right = f ** 3 / 6;
+    function value(n: number) {
+      const start = b[n], end = c[n];
+      return start + f * (end - start)
+        + (a ? left * (a[n] - 2 * start + end) : 0)
+        + (d ? right * (d[n] - 2 * end + start) : 0);
+    }
+    return [value(0), value(1)];
+  }
+  const [x, z] = point(distance);
+  const [bx, bz] = point(distance - reach), [fx, fz] = point(distance + reach);
+  return { x, z, yaw: Math.atan2(fx - bx, fz - bz) };
+}
+
 export class DonkeyTeam {
   /** where its saddle is over the ground, and the way it faces (rad about y: 0 faces +z) */
   x = 0;

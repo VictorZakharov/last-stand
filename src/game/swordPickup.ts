@@ -372,7 +372,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
       rack.node.visible = !!stage.room;
       counter();
       if (shown) {
-        if (run?.phase !== 'castle') rope.step(dt, donkey);
+        if (rope.mesh.visible) rope.step(dt, donkey);
         swingShopDoor(pickup.door);
         if (run?.phase !== 'castle') hearsIt();
       }

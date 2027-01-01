@@ -3,7 +3,10 @@ import { forgeDialogue } from '../../../src/audio/forgeRecordings';
 import { setVolumes, volumeSettings } from '../../../src/core/audio';
 import { stageCamera } from '../../../src/core/renderer';
 import { forgeToWorld, GRINDSTONE, SWORD_RACK } from '../../../src/data/forge';
-import { Vec3 } from '../../../src/engine/api/index.ts';
+import { type Node, Vec3 } from '../../../src/engine/api/index.ts';
+import { fistAxisLocal, type HandJoints } from '../../../src/entities/models/hands';
+import { GRIP_MOST, readHand } from './keeperGrips';
+import { CRATE } from '../../../src/world/donkeyCart';
 import { particles } from '../../../src/fx/particles';
 import { forge } from '../../../src/world/places/forge';
 import { byTrestles } from '../../../src/world/trestles';
@@ -20,6 +23,34 @@ import { canvasOf, readOpaque } from './pixels';
 import { toVillage } from './village';
 import { untilInRealTime } from './villageWaits';
 
+/** Read the lead as drawn, including the loose side, rather than testing the position requested of the wrist. */
+export function watchLead() {
+  let samples = 0, centre = 0, loose = 0, sunk = 0, thumb = 0, tail = Infinity;
+  return {
+    read(driver: Node, line: Node) {
+      const hand = driver.userData.leadHand as HandJoints;
+      const grip = line.getObjectByName('drover grip'), end = line.getObjectByName('lead end');
+      if (!hand?.holds || !grip || !line.visible || !end) throw new Error('Missing hand or rope on the road');
+      const from = grip.getWorldPosition(new Vec3());
+      const way = new Vec3(0, 1, 0).transformDirection(grip.matrixWorld);
+      const fist = hand.vis.localToWorld(fistAxisLocal(hand, hand.holds.r, new Vec3()));
+      const reading = readHand(hand, { from, way, r: 0.011 });
+      centre = Math.max(centre, fist.distanceTo(from) * 1000);
+      tail = Math.min(tail, end.scale.y);
+      loose = Math.max(loose, reading.loose);
+      sunk = Math.max(sunk, reading.sunk);
+      thumb = Math.max(thumb, reading.thumb);
+      samples++;
+    },
+    report(lines: string[], problems: string[]) {
+      lines.push(`Lead over ${samples} frames, mm off centre ${centre.toFixed(2)}, fingers ${loose.toFixed(2)}, `
+        + `thumb ${thumb.toFixed(2)}, sunk ${sunk.toFixed(2)}, shortest tail ${Math.round(tail * 1000)} mm`);
+      if (samples < 200 || centre > 1 || loose > GRIP_MOST.loose || sunk > GRIP_MOST.sunk
+        || thumb > GRIP_MOST.thumb || tail < 0.08) problems.push('Athol lost the lead');
+    },
+  };
+}
+
 /** Run the shared round in its usual steps. A misplaced unloading point must fail even if the crate gets in. */
 export async function forgeDelivery(lab: Lab, canary: boolean,
   picture?: (label: string, x: number, z: number, dx: number, dz: number) => void, film = false) {
@@ -33,7 +64,8 @@ export async function forgeDelivery(lab: Lab, canary: boolean,
   const team = pickup.team;
   const closed = (hand: typeof smith.right) => !!hand && 'clasp' in hand && (hand.clasp?.share ?? 0) > 0.9;
   const hz = film ? 30 : 20;
-  let frames = 0;
+  let frames = 0, carried = 0, reach = 0, worst = '';
+  const fists: [Vec3, Vec3] = [new Vec3(), new Vec3()];
   for (let i = 0; i < 600 * hz; i++) {
     stepForge(1 / hz);
     elapsed = (i + 1) / hz;
@@ -42,6 +74,19 @@ export async function forgeDelivery(lab: Lab, canary: boolean,
       && closed(odo.right) && closed(smith.right);
     loaded ||= pickup.box.on === 'hands' && pickup.box.full === LOAD && pickup.heard('street: up')
       && !delivered && !team.going && !!odo.left && !!smith.right;
+    if (pickup.heard('street: up') && !pickup.heard('street: there')) {
+      const box = pickup.box;
+      for (const i of [0, 1] as const) {
+        (i ? smith : odo).held(fists);
+        const grip = box.point((i ? 1 : -1) * (CRATE.wide / 2 + 0.064), CRATE.grip, 0);
+        const gap = grip.distanceTo(fists[i]);
+        if (gap > reach) {
+          reach = gap;
+          worst = `${i ? 'smith' : 'Odo'} at ${elapsed.toFixed(2)} s`;
+        }
+      }
+      carried++;
+    }
     if (picture && !delivered && loaded && pickup.box.at.x > 15 && pickup.box.at.z > -10) {
       picture('two-man-carry', pickup.box.at.x, pickup.box.at.z, 3, 1.6);
       if (++frames === (film ? 120 : 1)) picture = undefined;
@@ -64,6 +109,8 @@ export async function forgeDelivery(lab: Lab, canary: boolean,
   if (missed) problems.push('Shared crate missed the unloading space');
   const lines = [`Forge after ${elapsed.toFixed(1)} s: met ${met}, loaded ${loaded}, carried ${shared}, `
     + `rack ${most}/${LOAD}, crate miss ${dock.toFixed(2)} m, donkey return ${back.toFixed(2)} m`];
+  lines.push(`Street carry ${carried} frames, maximum fist to handle centre ${(reach * 1000).toFixed(1)} mm, ${worst}`);
+  if (!carried || reach > 0.025) problems.push('The crate slipped out of a hand');
   return { lines, problems, caught: canary ? delivered && missed && problems.length === 1 : null };
 }
 

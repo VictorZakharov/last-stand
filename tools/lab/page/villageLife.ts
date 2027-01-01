@@ -438,12 +438,19 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
     if (options.only.includes('orders')) {
-      const { forgeDelivery } = await import('./villageForge');
+      const { forgeDelivery, watchLead } = await import('./villageForge');
       const { pickupNow } = await import('../../../src/game/swordPickup');
       const { stepForge } = await import('../../../src/game/smith');
       const picture = (label: string, x: number, z: number, dx: number, dz: number) => {
+        if (options.things.length && !options.things.includes(label)) return;
         const eye = new Vec3(x + dx, label === 'two-man-carry' ? 2.25 : 3.45, z + dz);
         const at = new Vec3(x, 1, z);
+        if (label === 'lead-grip' || label === 'armoury-return' || label === 'armoury-out') {
+          const man = driver()!, close = label === 'lead-grip';
+          at.copy(man.position).add(new Vec3(-0.42, 1.07, close ? 0.25 : -0.65).applyQuaternion(man.quaternion));
+          eye.copy(at).add(new Vec3(close ? -0.69 : -1.95, close ? 0.24 : 0.82, close ? 0.87 : 3.05)
+            .applyQuaternion(man.quaternion));
+        }
         if (options.film) {
           const width = 832, height = 468;
           const png = frameOf(lab, { eye, at }, { width, height, quality: 0.9 });
@@ -472,6 +479,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         await new Promise(resolve => setTimeout(resolve, 40));
       }
       if (!driver()) throw new Error('Armoury carrier failed to arrive');
+      const lead = watchLead(), line = G.scene.getObjectByName('village halter line')!;
       for (const [t, label] of [[-83, 'check-swords'], [-72, 'armoury-out'], [10, 'gate'],
         [439, 'armoury-return'], [486, 'unhitched']] as const) {
         for (let i = 60; i >= 0; i--) frame(t - i / 60);
@@ -482,14 +490,19 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
           problems.push('Wrong team or load at ' + t);
         }
         if (inWard || (atHome && options.film)) continue;
-        for (let k = 0; k < (options.film ? 105 : 1); k++) {
+        const leading = t === -72 || t === 439;
+        for (let k = 0; k < (options.film || leading ? 105 : 1); k++) {
           if (k) {
             frame(t + (k - 0.5) / 30);
             frame(t + k / 30);
           }
+          if (leading) lead.read(driver()!, line);
+          if (k && !options.film) continue;
           picture(label, team.x, team.z, t === -83 ? 3.4 : 4.1, -2.3);
+          if (t === 439) picture('lead-grip', team.x, team.z, 0, 0);
         }
       }
+      lead.report(lines, problems);
       holdHour(11);
       return { text: lines.join('\n'), problems, moments };
     }
