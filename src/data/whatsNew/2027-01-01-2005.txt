@@ -1,0 +1,1 @@
+Co-op heroes respond sooner when they move, stop or attack.
