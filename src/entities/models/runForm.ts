@@ -96,6 +96,10 @@ export interface RunLegs {
    *  (m/s: the same turn at half of it takes a quarter of the lean); and how quickly he takes the lean up (1/s) */
   curveMost: number;
   curveSpeed: number;
+  /** Also limit banking by the speed on the ground during a pivot (m/s for full lean). */
+  curveAt: number;
+  /** Extra room on each side of the centre line at full bank, in metres. */
+  curveTrack: number;
   curveRate: number;
   /** the share of that lean he takes swerving from side to side, a turn kept to for `swervesFrom` or less (s); and how
    *  much longer he keeps to one that has all of it */
@@ -125,7 +129,8 @@ export interface RunLegs {
 export const RUN_LEGS: RunLegs = tunable('runLegs', {
   behind: 0.87, push: 1.25, loaded: 0.75, leaves: 0.38, point: 0.44, pointJogs: 0.25, pointed: 0.12, pointedJogs: 0.2,
   square: 0.6, joins: 0.28, clears: 0.015, sink: 0.035, sinkJogs: 0.061, walkTop: 2, runFrom: 2.6, setsOff: 0.125, setsOffOn: 0.11, setsOffAhead: 0.05, pushLean: 0.25,
-  curveMost: 0.3, curveSpeed: 6, curveRate: 12, swerves: 0.3, swervesFrom: 0.35, swervesOver: 0.45, plants: 0.1,
+  curveMost: 0.3, curveSpeed: 6, curveRate: 12, curveAt: 0, curveTrack: 0,
+  swerves: 0.3, swervesFrom: 0.35, swervesOver: 0.45, plants: 0.1,
   quickens: 0.5, trunkStays: 0.35, asideLeans: 0.35,
   backPace: 1.2, backLands: 0.4, backApart: 0, aimsLow: 0,
 });
@@ -138,7 +143,9 @@ export const RANGER_LEGS: RunLegs = tunable('rangerLegs', { ...RUN_LEGS, aimsLow
  *  legs don't lean him by it again (by both, he hung so far out over the foot he pushed from that it slid 29 cm as he turned
  *  back). Backing up as he strikes, he keeps a fighter's stance (under his hips, his feet came down on one line with his
  *  knees together, his blows throwing his hips over them). */
-export const WARRIOR_LEGS: RunLegs = tunable('warriorLegs', { ...RUN_LEGS, pushLean: 0, backApart: 0.16 });
+export const WARRIOR_LEGS: RunLegs = tunable('warriorLegs', {
+  ...RUN_LEGS, pushLean: 0, backApart: 0.16, curveMost: 0.155, curveAt: 4.6, curveTrack: 0.095,
+});
 
 /** A run with a staff in one hand (rad). */
 export interface StaffRun {

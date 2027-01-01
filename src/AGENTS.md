@@ -41,6 +41,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 
 ## Gotchas
 
+- `main.ts` calls `Player.changeView` on a player's view cycle. Keep it out of `syncView`, which also runs every frame and during scripted camera changes. `lab runfilm --class warrior --views` starts side-on and holds D through V at speed and at the fountain. Check the world grip on return as well as facing. Resetting the two-hander's shoulder timer for the first-person grip made him lift it again.
 - `main.ts` keeps a hidden co-op host on the same clock as a late frame (`tickTo` in `core/steadySteps.ts`).
   On one 100 ms worker tick the host may send two snapshots. Stamping both at dispatch loses the second pose
   on the guest when the timestamps match, or makes the guest infer a sprint when they are a millisecond apart.

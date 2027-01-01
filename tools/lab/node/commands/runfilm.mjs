@@ -13,6 +13,15 @@ export default {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     tune: SETUP_OPTIONS.tune,
+    approach: { kind: 'switch', help: 'check the final step at the fountain and hall wall, the free palm and S-turns' },
+    corners: { kind: 'switch', help: 'turn directly left and right at four points in the stride' },
+    sample: { kind: 'switch', help: 'one corner phase, running approaches or the restart after taps' },
+    stairs: { kind: 'switch', help: 'film the Sunken Stair, hall and loft, up and down, at 30 fps' },
+    stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
+    taps: { kind: 'switch', help: 'check posture and boot contact at 2 to 5 presses a second, including reversals' },
+    trace: { kind: 'switch', help: 'with --approach, --corners or --taps, trace the Greataxe footfalls' },
+    views: { kind: 'switch', help: 'cycle views standing, running across the screen and pressing into the fountain' },
+    measure: { kind: 'switch', help: 'report the movement checks without filming' },
     side: { kind: 'switch', help: 'seen from his side as he sets off, where his lean shows' },
     weapon: {
       kind: 'choice',
@@ -21,14 +30,26 @@ export default {
       help: 'his Sword at his belt (none, the default) or drawn first',
     },
   },
+  check(options) {
+    if (options.sample && !options.corners && !options.approach && !options.taps) {
+      throw Error('--sample needs --corners, --taps or --approach');
+    }
+    if (options.stairs) options.cold ??= 'rooms:records,home';
+  },
   each(side, options) {
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
-    const take = { weapon: options.weapon ?? 'none', side: options.side, tune };
-    return side.command('runfilm', take, { ms: 86000, at: 'filming the run' });
+    const { weapon = 'none', side: profile, stops, measure, taps, trace, approach, corners, stairs, views } = options;
+    const take = { weapon, side: profile, tune, stops, measure, taps, trace, approach, corners, stairs, views,
+      sample: options.sample };
+    const ms = (stairs || stops) && !measure ? 125000 : 86000;
+    return side.command('runfilm', take, { ms, at: 'filming the run' });
   },
   textOf: asText,
   problemsOf: problemsIn,
   finish(results, options, session) {
+    if (options.measure) {
+      return results.map(([, result]) => result.text).join('\n');
+    }
     const root = session.outFor('runfilm');
     mkdirSync(root, { recursive: true });
     const dir = mkdtempSync(join(root, 'take-'));

@@ -4,6 +4,9 @@
 // stride was left behind and the hips went 20 to 26 degrees past their ranges, or a foot stepped out of turn and the
 // legs galloped. The leg IK plans its strides by the same motion (`predictMotion`).
 
+import type { Obstacle } from '../types';
+import type { Relaxed } from '../world/seatKit';
+
 /** how quickly the velocity eases towards the one asked for (1/s) */
 const EASE = 9;
 /** the most the feet can speed the body up by along the way it goes (m/s²: a sprinter's start is 8 to 10) */
@@ -23,6 +26,9 @@ export const WEIGHTY: Footing = { push: 8.5, brake: 9.8 };
 /** walking to a spot, how much of what his feet can brake by he slows with, and how quickly the last of it is eased (1/s:
  *  under half of `EASE`, so he isn't carried past and back) */
 const STOPS = { share: 0.85, settles: 4 };
+// A solid takes away the entire remaining normal speed on contact. Allow
+// the velocity another 0.11 s to settle before reaching it.
+const SOLID_SETTLE = 2.75;
 /** the step the prediction moves on by (s: the game's own frame) */
 const PREDICT_STEP = 1 / 60;
 
@@ -63,10 +69,90 @@ export function stepVelocity(v: Flat, goal: Flat, dt: number, { push, brake }: F
  *  brake from by there, the velocity's own lag behind what's asked of it (`EASE`) allowed for. Slowed over the last metre
  *  whatever his speed and weight, the Warrior went a metre past the spot he was sent to and walked back, two in quicker
  *  boots. */
-export function paceToStop(left: number, { brake }: Footing, speed = 0): number {
-  const slows = STOPS.share * brake, lags = slows / STOPS.settles;
+export function paceToStop(left: number, { brake }: Footing, speed = 0, settles = STOPS.settles): number {
+  const slows = STOPS.share * brake, lags = slows / settles;
   // (to go by at `speed`, asked of him that much sooner than there: his own speed is a moment behind it)
   return Math.sqrt((speed + lags) ** 2 + 2 * slows * Math.max(0, left - speed / EASE)) - lags;
+}
+
+/** Inverse of paceToStop for a full stop. Include the time spent easing the velocity. */
+export function stoppingRoom(speed: number, { brake }: Footing, settles = STOPS.settles): number {
+  return speed * speed / (2 * STOPS.share * brake) + speed / settles;
+}
+
+export const roomForSolid = (speed: number, footing: Footing) => stoppingRoom(speed, footing, SOLID_SETTLE);
+export const paceAtSolid = (room: number, footing: Footing) => paceToStop(room, footing, 0, SOLID_SETTLE);
+
+/** Shorten the stride over a flight of steps. Look for successive changes
+ * in the same direction so an isolated kerb or a drop to another floor
+ * doesn't make him walk. Return whether a boot is on or near the flight. */
+export function stairPace(goal: Flat, pos: Flat, footing: Footing, height: (x: number, z: number) => number): boolean {
+  const speed = Math.hypot(goal.x, goal.z);
+  if (speed < 0.01) return false;
+  const ux = goal.x / speed, uz = goal.z / speed;
+  const sample = (d: number) => height(pos.x + d * ux, pos.z + d * uz);
+  const step = 0.4;
+  // Count the rise underfoot only if another still lies ahead. Sampling
+  // two changes behind him restarted the climb on level ground.
+  let previous = sample(-step), last = 0, at = -10;
+  const look = Math.min(6, stoppingRoom(speed, footing)) + 1.6;
+  for (let i = 0; i * step < look; i++) {
+    const here = sample(i * step), rise = here - previous;
+    previous = here;
+    if (Math.abs(rise) < 0.09) continue;
+    if (Math.abs(rise) > 0.45) {
+      last = 0;
+      continue;
+    }
+    if (i - at <= 2 && rise * last > 0) {
+      const left = Math.max(0, (at - 1) * step);
+      // The short loft treads take about two thirds of a hall step.
+      // Estimate the grade across both samples so one tall riser is
+      // insufficient to switch to the slower climb.
+      const steep = Math.abs(rise + last) > 0.68 * (i - at + 1) * step;
+      const pace = steep ? 0.73 : rise > 0 ? 1.1 : 1.06;
+      const factor = Math.min(1, paceToStop(left, footing, pace) / speed);
+      goal.x *= factor;
+      goal.z *= factor;
+      return left < 1.6;
+    }
+    at = i;
+    last = rise;
+  }
+  return false;
+}
+
+/** Sweep the player's circle along the requested path. Brake only into
+ * the nearest solid, leaving the component along its face free to slide. */
+export function slowForProps(goal: Flat, pos: Flat, girth: number, footing: Footing,
+  obstacles: readonly Obstacle[], up: boolean, relaxed?: Relaxed | null): void {
+  const speed = Math.hypot(goal.x, goal.z);
+  if (speed < 1e-3) return;
+  const ux = goal.x / speed, uz = goal.z / speed;
+  let nearest = roomForSolid(speed, footing);
+  let nx = 0, nz = 0, room = Infinity;
+  for (const o of obstacles) {
+    if (o.aloft !== undefined && o.aloft !== up) continue;
+    const dx = o.x - pos.x, dz = o.z - pos.z;
+    const radius = o.r + (relaxed?.circles.includes(o) ? Math.min(girth, relaxed.r) : girth);
+    const along = dx * ux + dz * uz;
+    if (along <= 0 || along > nearest + radius) continue;
+    const across = dx * uz - dz * ux;
+    if (Math.abs(across) >= radius) continue;
+    const hit = along - Math.sqrt(radius * radius - across * across);
+    if (hit >= nearest) continue;
+    const distance = Math.hypot(dx, dz);
+    nearest = hit;
+    room = distance - radius;
+    nx = dx / distance;
+    nz = dz / distance;
+  }
+  if (room === Infinity) return;
+  const into = goal.x * nx + goal.z * nz;
+  const most = paceAtSolid(room, footing);
+  if (into <= most) return;
+  goal.x -= nx * (into - most);
+  goal.z -= nz * (into - most);
 }
 
 /** Where a body moving at `v` and steered towards `goal` will be after `time` (s), from where it is now, and its

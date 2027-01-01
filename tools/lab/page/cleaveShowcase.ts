@@ -199,7 +199,7 @@ function cutNow(hero: Player, tick: number): string {
 }
 
 /** One frame of a take, drawn as the player sees it. */
-export function capture(lab: Lab, index: number, controls: CleaveInputs, plain: boolean, quality: number,
+export function capture(lab: Lab, index: number, controls: CleaveInputs | null, plain: boolean, quality: number,
   labels = false,
   panels = false): Pictured {
   const hidden = plain ? frameParts().filter(p => /^(the particles |what's blended:)/.test(p.name)
@@ -213,7 +213,7 @@ export function capture(lab: Lab, index: number, controls: CleaveInputs, plain: 
     if (plain) dazedField.clear();
     render();
     const frame = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
-    controls.paint(frame, true);
+    controls?.paint(frame, true);
     return { label: String(index).padStart(4, '0'), notes: [], tiles: [
       { view: 'fight', width: frame.width, height: frame.height, png: frame.toDataURL('image/jpeg', quality) },
     ] };

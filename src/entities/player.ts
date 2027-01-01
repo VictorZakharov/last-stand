@@ -11,7 +11,8 @@ import { drinkChoice } from '../game/drinkChoice';
 const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
-import { paceToStop, QUICK, stepVelocity, WEIGHTY, type Footing } from './movement';
+import { paceAtSolid, paceToStop, QUICK, roomForSolid, slowForProps, stairPace, stepVelocity, WEIGHTY, type Footing } from './movement';
+import { stairsAhead, paceOnFlight, onFlight, type Flight } from './stairFlight';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
@@ -434,10 +435,44 @@ export class Player {
     return this.active && this.steered && !this.dash && !this.casting && !this.channel && !this.staggered &&
       !this.sitting.placed && !this.flying && !this.lift && this.knock.lengthSq() < 0.01 ? this.goal : null;
   }
+  private brakingForObstacle = false;
+  private onStairs = false;
+  private flight?: Flight;
   /** how far his weapon's light is over him, out of the way of the blow (0 to 1) */
   private struckLit = 0;
   /** The direction the player is steering, before an attack asks for a stride. */
   moveHeading?: number;
+  private heldCourse?: { stick: number; heading: number; yaw: number };
+
+  /** V changes where we watch from. Enter the eyes looking along the body
+   * and keep a held direction across both that turn and the glide back to
+   * the saved overhead view. A new direction uses the new camera as usual. */
+  changeView(eyes: boolean, turnCamera: (radians: number) => void): void {
+    // viewArms changes the render layers after animation. Pose the world
+    // body on the first frame out, before the camera can reveal it.
+    if (this.eyes && !eyes) this.model.firstPerson?.(false);
+    if (eyes && !this.casting && !this.channel && !this.seized && !this.sitting.placed) {
+      const delta = this.facing - Math.PI - cameraYaw();
+      turnCamera(Math.atan2(Math.sin(delta), Math.cos(delta)));
+      this.turnedIn = 0;
+    }
+    const { x, y } = this.keys.stick;
+    this.heldCourse = this.moveHeading !== undefined && (x || y)
+      ? { stick: Math.atan2(x, y), heading: this.moveHeading, yaw: cameraYaw() } : undefined;
+  }
+
+  private steeringYaw(x: number, z: number): number {
+    const held = this.heldCourse;
+    if (held && (x || z)) {
+      const delta = Math.atan2(x, z) - held.stick;
+      if (Math.cos(delta) > 0.999) {
+        const look = viewMode() === 'top' ? 0 : cameraYaw() - held.yaw;
+        return held.heading - held.stick + look;
+      }
+    }
+    this.heldCourse = undefined;
+    return cameraYaw();
+  }
   private steered = false;
   readonly aim = new Vec3();
   /** the foe whose body the aim is on (the local hero's: the eye's ray met it, `input.foe`) */
@@ -1077,12 +1112,15 @@ export class Player {
 
   /** Stand at a spot facing a direction, as if always there. */
   place(pos: Vec3, facing: number): void {
+    this.onStairs = false;
+    this.flight = undefined;
     this.pos.set(pos.x, 0, pos.z);
     this.remote.display = undefined;
     if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
     // (standing: a hero placed while walking glided on from the spot, a third of a metre)
     this.vel.set(0, 0, 0);
     this.facing = facing;
+    this.heldCourse = undefined;
     this.sitting.clear();
     this.obj.position.set(pos.x, groundHeight(pos.x, pos.z), pos.z);
     this.model.root.rotation.y = facing;
@@ -1321,6 +1359,7 @@ export class Player {
 
   // --- input & skills -------------------------------------------------------------
   handleInput(dt: number): void {
+    this.brakingForObstacle = false;
     // (the seat the cursor rests on, outlined once E would sit him on it: none paused, out of the run, in a wave; through
     // the eyes the crosshair's, as over the shoulder, #720: "Sitting options should appear in all camera views")
     const peace = G.mode !== 'run' || G.run?.phase !== 'fighting';
@@ -1386,7 +1425,7 @@ export class Player {
     if (this.chilledUntil > G.time) speed *= PVP.chill;
     if (bareWarrior(this)) speed *= 1 + BOLT_SWAT.pace;
     // (an AI hero's stick is the world's way: no camera turns it)
-    const yaw = ROOM_HERO || this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const yaw = ROOM_HERO || this.keys.world ? 0 : this.steeringYaw(mx, mz), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
     // (walking of himself to a spot: along its way round what's in it, slowing as his feet can brake)
@@ -1422,7 +1461,32 @@ export class Player {
     // and a push the other way, `entities/movement.ts`)
     this.goal.set(tx, 0, tz);
     if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
-    this.slowForWall(this.goal);
+    const directed = len > 0 && !this.dash && !this.sitting.walking && !(skill && !skill.impl.channel && skill.impl.pursue);
+    if (this.cls.id === 'warrior') {
+      if (!peace || this.dash || this.sitting.walking) {
+        this.onStairs = false;
+        this.flight = undefined;
+      } else if (tx || tz) {
+        this.flight = G.arena.place === 'village'
+          ? stairsAhead(this.pos, this.goal, this.footing, G.arena.room, standsAloft()) : undefined;
+        this.onStairs = this.flight ? paceOnFlight(this.flight, this.pos, this.goal, this.footing)
+          : stairPace(this.goal, this.pos, this.footing, groundHeight);
+      } else if (this.flight?.clear(this.pos.z)) {
+        // Momentum can carry him past the edge after the key is released.
+        this.flight = undefined;
+        this.onStairs = false;
+      }
+    }
+    this.slowForWall(this.goal, directed);
+    if (directed) {
+      slowForProps(this.goal, this.pos, this.radius, this.footing, G.arena.obstacles, standsAloft(),
+        this.sitting.relaxed ?? heroReading.relaxed(this));
+      // A held key is still intent to run, but the pose needs to know that
+      // the world is taking away the forward stride before actual contact.
+      // A glancing collision still loads the support. Dropping the brace
+      // as the tangent grew snapped the torso back on the last running step.
+      this.brakingForObstacle = this.goal.lengthSq() < 0.98 * (tx * tx + tz * tz);
+    }
     stepVelocity(this.vel, this.goal, dt, this.footing);
     this.steered = true;
 
@@ -2010,32 +2074,33 @@ export class Player {
    * The speed `goal` asks of him out toward the wall no more than he can brake from in the room left before it (as
    * one slows walking up to a wall): stopped by it in a frame from a run, the legs were thrown past their ranges.
    */
-  private slowForWall(goal: Vec3): void {
+  private slowForWall(goal: Vec3, directed: boolean): void {
     const brake = Math.min(WALL_BRAKE, BRAKE_SHARE * this.footing.brake);
-    this.slowForRim(goal, brake);
+    this.slowForRim(goal, brake, directed);
     const speed = Math.hypot(goal.x, goal.z);
     if (speed < 1e-3) return;
-    const reach = (speed * speed) / (2 * brake);
+    const reach = directed ? roomForSolid(speed, this.footing) : (speed * speed) / (2 * brake);
     const { pos, radius } = this;
     // (a little under his girth: a wall he slides along is beside him, never before him)
     if (!G.arena.wall.faceAhead(pos.x, pos.z, goal.x / speed, goal.z / speed, radius - WALL_BESIDE, reach, FACE_AHEAD)) return;
     const { off, nx, nz } = FACE_AHEAD;
     const into = -(goal.x * nx + goal.z * nz);
-    const most = Math.sqrt(2 * brake * Math.max(0, off - WALL_BESIDE));
+    const most = directed ? paceAtSolid(off - WALL_BESIDE, this.footing)
+      : Math.sqrt(2 * brake * Math.max(0, off - WALL_BESIDE));
     if (into <= most) return;
     goal.x += nx * (into - most);
     goal.z += nz * (into - most);
   }
 
   /** The same by an arena's rim, straight out from its middle. */
-  private slowForRim(goal: Vec3, brake: number): void {
+  private slowForRim(goal: Vec3, brake: number, directed: boolean): void {
     const r = Math.hypot(this.pos.x, this.pos.z);
     if (r < 1e-3) return;
     const ux = this.pos.x / r, uz = this.pos.z / r;
     const out = goal.x * ux + goal.z * uz;
     if (out <= 0) return;
     const room = G.arena.wall.roomOut(this.pos.x, this.pos.z, this.radius);
-    const most = Math.sqrt(2 * brake * Math.max(0, room));
+    const most = directed ? paceAtSolid(room, this.footing) : Math.sqrt(2 * brake * Math.max(0, room));
     if (out <= most) return;
     goal.x -= ux * (out - most);
     goal.z -= uz * (out - most);
@@ -2574,7 +2639,9 @@ export class Player {
       const leg = legLength(this.model);
       const goalSpeed = this.dash ? 0 : Math.hypot(this.goal.x, this.goal.z);
       const change = legs?.runner;
-      const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change));
+      const steps = this.flight ? (this.vel.z * this.flight.up < 0 ? 4.8 : 4) : 2.75;
+      const stairRate = this.onStairs ? Math.PI * Math.min(steps, Math.max(goalSpeed, gs) / 0.24) : 0;
+      const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change), stairRate);
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     }
     let action: ActionState | null = showcase;
@@ -2757,9 +2824,18 @@ export class Player {
    *  partner's at his chair, whose place goes round it at no speed: `PosedCopy.pose` tells his mirror's.) */
   private tellLegs(): void {
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    const data = this.model.joints?.root.userData;
+    if (data && this.cls.id === 'warrior') {
+      data.onStairs = this.local && !this.dash && this.steered && this.onStairs;
+      data.stairFlight = data.onStairs ? this.flight : undefined;
+      data.stairPass = data.onStairs && this.flight ? onFlight(this.flight, this.pos, this.vel, this.facing) : undefined;
+    }
     // (leaning into a curve, but not through his own eyes)
     if (this.local && !this.dash && this.steered) {
-      if (this.model.joints) this.model.joints.root.userData.headed = this.goal;
+      if (this.model.joints) {
+        this.model.joints.root.userData.headed = this.goal;
+        this.model.joints.root.userData.brakingForObstacle = this.brakingForObstacle;
+      }
       legs?.intend(this.turnsBack() ? NO_WAY : this.goal, this.facesWay, this.footing, !this.eyes);
     } else if (this.chair.at) legs?.intend(this.goal, this.facesWay, undefined, !this.eyes);
   }
@@ -2864,6 +2940,14 @@ export class Player {
       return;
     }
     this.tellLegs();
+    // The legs meet fixed marks. Bring the arm swing into opposition with
+    // those contacts gradually, whatever foot led onto the first step.
+    const stair = this.model.joints?.root.userData.stairPass;
+    if (stair && !action && !this.eyes) {
+      const target = (stair.s + 0.58) * Math.PI;
+      const advance = angleDamp(this.phase, target, 12, dt) - this.phase;
+      this.phase += stair.weight * Math.max(-5 * dt, Math.min(5 * dt, advance));
+    }
     // (a co-op partner posed one frame in a few as he's seen from afar or not at all, at Very low one in
     // `poseEvery` at least, the time between given to that one, the copies taking turns by their place; where he stands and
     // faces above every frame: `posePace.ts`. The local hero and the hall's are posed every frame)

@@ -18,6 +18,8 @@ import { ovalTube, wristBent, wristOf } from './wrist';
 import { fineRungs } from './fineRungs';
 import { FurSway } from './furSway';
 import { Carriage, SENT_RUNNING } from './carriage';
+import { SwordRun } from './swordRun';
+import { WarriorStop } from './warriorStop';
 import { LegIK, IK } from './ik';
 import { RUN_FORM, WARRIOR_LEGS } from './runForm';
 import { fitArm, forgetArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
@@ -90,6 +92,7 @@ import {
 import { built, type ModelSteps } from './steps';
 import { Dye } from './dye';
 import { LegEase, OVER as EASED_OVER } from './legEase';
+import { takeStairs, type StairPass } from './stairRun';
 import { ItemGlows } from './itemGlow';
 import type { ActionState, AnimState, Blade, Fist, Gear, KeyedArm, LowerGrip, Model, SitHands, SitTurn, Struck } from '../../types';
 
@@ -1544,6 +1547,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   const overBoot = new OverBoot({ root: j.root, body: j.body, hips: [j.thighL, j.thighR], leg: j.P.thighL + j.P.shinL });
   legs.runner = WARRIOR_LEGS;
   const carriage = new Carriage();
+  const swordRun = new SwordRun();
+  const runStop = new WarriorStop();
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   yield;
@@ -1755,6 +1760,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   }
 
   function setGear(gear: Gear): void {
+    runStop.reset();
     carry.release();
     carry.pose(undefined);
     rollR.reset(); rollL.reset();
@@ -2125,6 +2131,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   const shieldInView = new ShieldInView();
   const shieldArm = { root, neck: j.neck, chest: j.chest, shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, upper: j.P.upperL, fore: j.P.foreL };
   let flaskOut = 0, shieldHang = 0, drinkOn = 0;
+  function fitShield(dt: number): void {
+    strapShield(j.handL, j.elbowL, j.shoulderL, shield, armDressed, 1 - shieldHang);
+    offLeg.hold(j.shoulderL, shield, [j.thighL, j.kneeL, j.ankleL], 1 - shieldHang, dt);
+  }
   /** which way the shield hangs as it eases off: out beside his leg from a sit, else before his chest from a draught
    *  (from which is the more now, it turned from out to ahead as the sit ended, eased 5% on, and went 50 cm) */
   let hangOut = false;
@@ -3907,8 +3917,14 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       pairLast = [hewHeld(ARM_R), hewHeld(ARM_L)];
       pairGone = 0;
     }
+    // Read the balance of the arms and the gear in the last running pose before clearing it.
+    const stopLoad = runStop.begin(j, dt, legs, !fp && st.dead < 0 && !st.action && !st.sit && !st.over &&
+      !st.puts && !st.flinch && !st.guard && !st.chairStep, wielded, offHeld?.group.name ?? '', grip, gripL, shield,
+      wielded === 'Sword' && !offHeld && !shield.visible && (st.swordDraw ?? 1) < 0.28, held?.off != null, surface);
     resetPose(j);
-    const move = st.move;
+    const flight = !fp && !st.action && !st.sit && !st.over && !st.puts
+      ? j.root.userData.stairPass as StairPass | undefined : undefined;
+    const move = flight ? lerp(st.move, 0.68, flight.weight) : st.move;
     const dir = st.moveDir ?? 1;
     const two = held?.off != null;
     // (both hands empty: no weapon, no shield; he fights with his fists, models/warriorFists.ts)
@@ -3940,13 +3956,24 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     idle(j, t, 1 - move * 0.6);
     // a fighter's stance: side-on with the left side forward (the feet, below), the knees soft, the weight
     // settling from foot to foot and the body swaying over them, the chest and head turned back to the front
-    if (!fp) {
+    if (!fp || (!st.action && !st.sit && !st.over && st.dead < 0)) {
       const amt = 1 - Math.min(1, move * 2), sway = Math.sin(t * 0.5) + 0.35 * Math.sin(t * 1.13 + 1), br = Math.sin(t * 1.8);
-      j.hips.rotation.y += -0.3 * amt; j.spine.rotation.y += 0.1 * amt; j.chest.rotation.y += 0.12 * amt; j.neck.rotation.y += 0.08 * amt;
-      j.body.position.x += 0.02 * sway * amt; j.hips.rotation.z += 0.045 * sway * amt; j.spine.rotation.z += -0.03 * sway * amt; j.neck.rotation.z += -0.02 * sway * amt;
-      j.body.position.y += -0.035 * amt; j.spine.rotation.x += 0.05 * amt;
-      // (the shoulders rise with each breath)
-      j.shoulderL.position.y = j.shoulderR.position.y = shY + 0.006 * br * amt;
+      // The boots are still supporting him in first person. Straightening
+      // the hips for that grip moved the planted foot at the fountain.
+      // Cancel the pelvis turn above the belt for the view arms alone.
+      if (fp) _hq.copy(j.hips.quaternion);
+      j.hips.rotation.y -= 0.3 * amt;
+      j.hips.rotation.z += 0.045 * sway * amt;
+      j.body.position.x += 0.02 * sway * amt;
+      j.body.position.y -= 0.035 * amt;
+      if (fp) j.spine.quaternion.premultiply(_hq.premultiply(_fq.copy(j.hips.quaternion).invert()));
+      else {
+        j.spine.rotation.y += 0.1 * amt; j.chest.rotation.y += 0.12 * amt; j.neck.rotation.y += 0.08 * amt;
+        j.spine.rotation.z -= 0.03 * sway * amt; j.neck.rotation.z -= 0.02 * sway * amt;
+        j.spine.rotation.x += 0.05 * amt;
+        // (the shoulders rise with each breath)
+        j.shoulderL.position.y = j.shoulderR.position.y = shY + 0.006 * br * amt;
+      }
     }
     // (through the eyes the arms barely swing with the stride: a swinging arm sweeps a weapon across the view)
     const cy0 = j.chest.rotation.y, hy0 = j.hips.rotation.y, eL0 = j.elbowL.rotation.x, eR0 = j.elbowR.rotation.x;
@@ -3963,7 +3990,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     const looseR = 0, looseL = shield.visible || offHeld || bare || freeR ? 0 : 1;
     const swung = walkCycle(j, st.phase, move, { stride: 0.55, knee: 1.0, arm: armR, armL, bob: 0.08, dir, run: true, pump, pumpL, looseR, looseL, counter: two ? 1 : lone && freeR ? 2.4 : 1.7, drive: two || fp ? 0 : 1, setsOff: fp ? 0 : carriage.setsOff, steadies: dt, form: RUN_FORM, ownArms: true });
     const runK = fp ? 0 : runShareOf(move);
-    if (!fp && !st.sit && !readied && st.dead < 0) carriage.carry(j, dt, 1, lone && freeR, j.root.userData.headed ?? null);
+    // Keep reading the real distance even when only his arms are drawn.
+    // Otherwise the first frame back sees an entire view's travel at once.
+    if (!st.sit && !readied && st.dead < 0) carriage.carry(j, dt, fp ? 0 : 1, lone && freeR, j.root.userData.headed ?? null, stopLoad);
     // (the wrists against each forearm's swing, the shoulder's and the elbow's together)
     const wrist = WRIST * (1 - (1 - RUN_WRIST) * runK), levelR = held && !two ? RUN_LEVEL * runK : 0, levelL = offHeld ? RUN_LEVEL * runK : 0;
     if (!fp) {
@@ -4276,11 +4305,14 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     else spinOutT = Math.max(0, spinOutT - dt);
     if (a && a.name !== 'buff' && a.name !== 'cast' && a.name !== 'stagger' && a.name !== 'drink') fightT = t;
     // (a two-hander onto the shoulder out of a fight; off it at once for a move, which the move's fade brings down)
-    const shoulderIt = two && !fp && (!a || a.name === 'drink') && t - fightT > SHOULDER_AFTER;
+    // A change of camera doesn't take the axe off his shoulder. Track the
+    // carry while the first-person hands use their own grip, including any
+    // real attack that would have lowered it.
+    const shoulderIt = two && (!a || a.name === 'drink') && t - fightT > SHOULDER_AFTER;
     if (!shoulderIt && shouldered > 0.5) takingHold = TAKE_HOLD;
     else takingHold = Math.max(0, takingHold - dt);
     shoulderT = shoulderIt ? Math.min(1, shoulderT + dt / SHOULDER_LIFT) : 0;
-    shouldered = smooth(shoulderT);
+    shouldered = fp ? 0 : smooth(shoulderT);
     lastName = raw?.name ?? ''; lastK = raw?.t ?? 1; lastCharged = charged;
     // (bare, the arms keep his own shoulders through the eyes, as the ranger's do: a fighter's guard at his cheeks is
     // seen where it is, and a punch goes out from him to its arm's length. From shoulders under the eyes, at a lens of
@@ -5410,11 +5442,28 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       // (nor the last strides of a run, his boots still coming down under him as he strikes: 39 cm there)
       const recover = (lone || chainedLast) && t - cutT < 1 && stood && a?.under?.name !== 'charge';
       const down = st.chairStep ? undefined : legs.feet.map((foot) => legs.downWithin(foot, EASED_OVER));
-      legEase.update(j, dt, !fp && (!!st.chairStep || recover), down);
+      const stairs = j.root.userData.onStairs && !a && !st.sit && !st.over && !st.puts;
+      if (!stairs) legEase.update(j, dt, !fp && (!!st.chairStep || recover), down);
       // (eased between two poses an ankle bent past what either asks)
       if (!fp && lone && ROM_ON) {
         clampAnkle(j.ankleL.quaternion, true, true, true);
         clampAnkle(j.ankleR.quaternion, false, true, true);
+      }
+      // groundFeet shortens a stair stride at the hip and levels the ankle.
+      // Check the corners of the boot in that pose, after both adjustments.
+      if (stairs) {
+        if (!flight || flight.weight < 1) legs.stairSupport();
+        if (flight) takeStairs(j, legs.measureFeet(), flight);
+        const steps = j.root.userData.stairFlight;
+        if (steps) {
+          legs.clearSole(0, 0);
+          legs.clearSole(1, 0);
+        }
+        legEase.update(j, dt, false, down, true);
+        if (steps) {
+          legs.clearRiser(0, steps);
+          legs.clearRiser(1, steps);
+        }
       }
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
@@ -5710,6 +5759,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       j.neck.rotation.y -= 0.29 * reach;
       j.chest.updateWorldMatrix(true, true);
     }
+    const runningFree = lone && freeR && !fp && !st.over && !st.puts && !st.flinch && !st.guard;
+    swordRun.carry(j, legs, carriage, dt, move, st.phase, runningFree ? 1 - smooth(draw / 0.28) : 0);
     caseHeld = a ? Math.max(0, caseHeld - dt * CASE_LET_GO) : carriage.clasps;
     carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined, caseHeld);
     if (!fp) {
@@ -6165,8 +6216,12 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     }
     else if (!fp && st.dead < 0 && !twoHeld && !leftEased) {
       // The free hand hangs with its palm to his thigh. As the pose left it, its back faced forwards.
-      leftHang = damp(leftHang, lone && !a && !grippedL && !st.sit && draw === 1 ? 1 - Math.min(1, move * 2) : 0, 9, dt);
-      if (leftHang > 0.01) {
+      // Keep the thumb forward through the arm swing. With a long weapon
+      // the hand is free only as far as it has come off the lower grip.
+      const loose = held && !shield.visible && !offHeld && !st.sit && !st.over && !st.puts
+        && !a && !st.guard && !st.flinch && draw === 1;
+      leftHang = damp(leftHang, loose ? (two ? leftAway : 1) : 0, 9, dt);
+      if (leftHang > 0.01 && !grippedL && !shield.visible) {
         j.handL.updateWorldMatrix(true, false);
         const axis = _hd.set(0, 1, 0).transformDirection(j.handL.matrixWorld);
         const palm = _hw3.set(0, 0, -1).transformDirection(j.handL.matrixWorld);
@@ -6188,7 +6243,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       slantL = slantEased(0, slantL, dt, !!a || leftAt === now);
       if (offHeld && !st.sit) rolls.L.settle(t, dt);
       // (the hand's turn is the forearm's: left to the wrist, the bracer still faced forwards over a turned hand)
-      if (leftHang > 0.01 && !grippedL) {
+      if (leftHang > 0.01 && !grippedL && !shield.visible) {
         const { w, y } = j.handL.quaternion;
         const turn = 2 * Math.atan2(y, w);
         const share = 0.8 * leftHang * Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -6202,10 +6257,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     fadeLeftSwitch(st.sit && !fp && st.dead < 0 && two ? leftMode : -1, twoHeld, dt);
     // (the shield along the arm it is strapped to, whichever way the pose and his lean turned the two, then the whole arm
     // held out from a knee that comes up beside it: shieldStrap.ts; sat or drinking it hangs from it already)
-    if (shield.visible && !fp && st.dead < 0) {
-      strapShield(j.handL, j.elbowL, j.shoulderL, shield, armDressed, 1 - shieldHang);
-      offLeg.hold(j.shoulderL, shield, [j.thighL, j.kneeL, j.ankleL], 1 - shieldHang, dt);
-    }
+    if (shield.visible && !fp && st.dead < 0 && !stopLoad) fitShield(dt);
     // Bring the left hand down inside the knee. The usual off-hand reach lets it hang
     // outside until the grip is in range, then takes it through the thigh.
     if (pickKeyed && pickK < 0.6) {
@@ -6259,6 +6311,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       clearPoint(j.shoulderL, offHeld!, floor);
     }
     // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
+    swordRun.pump(j, legs, body, st.phase, dt);
+    runStop.apply(dt);
+    // The last catch step changes both the knee and the elbow. Fit the shield to their final positions.
+    if (stopLoad && shield.visible) fitShield(dt);
     st.over?.legs?.();
     const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     // (the cloth round each armhole part of the way with its arm, as posed)
@@ -6359,6 +6415,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       poseHand(handR, lerp(0.5 + Math.sin(t * 1.3) * 0.05, FIST.curl, closing), lerp(0.1, FIST.spread, fistedR));
       relaxHand(handR, 0.8 * (1 - closing));
       if (freeR && !fp) palmIn(handR, -1, hanging);
+      swordRun.relax(j, handR.vis.quaternion);
       // The palm turns after the arm fit while he lowers himself into the chair.
       if (st.sit && bare && !fp && !st.over) wristInGrip(false, handR.vis.quaternion);
     }
@@ -6414,6 +6471,17 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 0, flaskWant);
     st.puts?.things();
     if (st.over) { st.over(); st.puts?.stays(); sets.bend(); }
+    if (!fp && !a && !st.over && !st.sit && !st.puts && st.dead < 0 && !st.guard && j.root.userData.headed) {
+      // Fit the visible palm after the idle/run blend. Rotating the joint here would move the
+      // weapon or shield away from the grip the arm has just solved for.
+      for (const left of [true, false]) {
+        const wrist = left ? j.handL : j.handR, palm = (left ? handL : handR).vis;
+        _wg[0].copy(wrist.quaternion).multiply(palm.quaternion);
+        if (clampWrist(_wg[0], left, _wg[1], GRIPPED_FLEXION)) {
+          palm.quaternion.copy(wrist.quaternion).invert().multiply(_wg[1]);
+        }
+      }
+    }
     wrists.L.bend(handL.vis);
     wrists.R.bend(handR.vis);
     if (!gloved) { wrapL(); wrapR(); }
@@ -6522,6 +6590,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
     reset: () => { atEase = 1; legs.reset(); overBoot.reset(); legEase.reset(); fade.reset(); offLeg.reset(); hiltsOff.R.reset(); hiltsOff.L.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+      swordRun.reset();
+      runStop.reset();
       pairEnd = null; wasPair = false; pairLast = undefined; pairGone = 1;
       carry.release(); carry.pose(undefined);
       rollR.reset(); rollL.reset(); mountAll();

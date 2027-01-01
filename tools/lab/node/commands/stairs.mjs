@@ -13,6 +13,9 @@ export default {
     script: { kind: 'switch', help: 'build the hero with the script leg solver' },
     canary: { kind: 'switch', help: 'check that a leg folded into the torso is caught' },
   },
+  check(options) {
+    options.cold ??= 'rooms:records,home';
+  },
   each(side, options) {
     return side.command('stairs', {
       pictures: Boolean(options.pictures), canary: Boolean(options.canary), script: Boolean(options.script),

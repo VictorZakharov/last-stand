@@ -46,7 +46,7 @@ replaceWith('skills.ts', ['combat/skills/index']);
 // (all a hero's code reads of the arena's builder is the floor)
 replaceWith('../../src/world/ground.ts', ['world/arena']);
 replaceWith('unplayed.ts', ['combat/boltSwat', 'combat/colossusState', 'combat/skills/colossusActions']);
-replaceWith('yard.ts', ['data/village', 'game/yardBounds']);
+replaceWith('yard.ts', ['data/village', 'entities/stairFlight', 'game/yardBounds']);
 
 // The library exposes every tree through one lookup table. Keep the entries used by either arena, or by the forest's
 // list of trees in a file of its own.

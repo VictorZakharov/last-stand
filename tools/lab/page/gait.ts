@@ -356,7 +356,7 @@ function plannedSwing(legs: LegIK, seconds: number): number {
 
 /** Each foot on the ground (planted) or not, as the leg IK has it, for a film's note. */
 function feetNow(legs: LegIK): string {
-  return legs.feet.map((foot, side) => `${SIDES[side]}${foot.state === 'plant' ? '_' : '^'}`).join('');
+  return legs.contacts.map((foot, side) => `${SIDES[side]}${foot.state === 'plant' ? '_' : '^'}`).join('');
 }
 
 /** How far apart two ankles are across the way the body goes (m), or nothing when it hardly moves. */
@@ -382,7 +382,7 @@ class StepWatch {
   private stanceBefore = [0, 0];
 
   constructor(legs: LegIK) {
-    this.wasDown = legs.feet.map((foot) => foot.state === 'plant');
+    this.wasDown = legs.contacts.map((foot) => foot.state === 'plant');
   }
 
   /** This frame's feet: a hop is a take-off or a landing within `HOP_GAP` of the other foot's, both in the air
@@ -396,10 +396,10 @@ class StepWatch {
     velocity: Vec3,
   ): boolean {
     let hopped = false;
-    legs.feet.forEach((foot, side) => {
+    legs.contacts.forEach((foot, side) => {
       const down = foot.state === 'plant';
       const other = 1 - side;
-      const otherDown = legs.feet[other].state === 'plant';
+      const otherDown = legs.contacts[other].state === 'plant';
       if (this.wasDown[side] && !down) {
         this.leftAt[side] = frame;
         this.leftFrom[side].copy(ankles[side]);
@@ -603,7 +603,7 @@ async function runScenario(
     run.moving++;
     run.covered += moved;
     run.plannedDuty += planOf(legs).duty;
-    const down = legs.feet.map((foot) => foot.state === 'plant');
+    const down = legs.contacts.map((foot) => foot.state === 'plant');
     down.forEach((isDown, side) => {
       if (isDown) run.planted[side]++;
     });
@@ -670,7 +670,7 @@ function followBalance(run: GaitRun, lab: Lab, legs: LegIK, shapes: ReturnType<t
   const frame = run.stillFor.length - 1;
   const way = run.stillFor[frame] === 0 ? run.lastWay[frame] : null;
   const ankles = [lab.joints.ankleL, lab.joints.ankleR];
-  const feet = legs.feet.map((foot, side) => {
+  const feet = legs.contacts.map((foot, side) => {
     return { planted: foot.state === 'plant', ankle: ankles[side], shape: shapes[side] };
   });
   run.balance.push(sampleOf(lab.joints, buildOf(lab), lab.player.pos, feet, way));
@@ -991,7 +991,7 @@ function addCounts(total: Record<string, number>, counts: Record<string, number>
 
 /** Counts the planted feet dragged this frame, and each one's run of such frames, and those on their toes. */
 function followReach(run: GaitRun, legs: LegIK): void {
-  legs.feet.forEach((foot, side) => {
+  legs.contacts.forEach((foot, side) => {
     const planted = foot.state === 'plant';
     // (where the IK says: an A/B's older side may not)
     const dragged = planted && Boolean((foot as { dragged?: boolean }).dragged);

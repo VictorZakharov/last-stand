@@ -12,7 +12,7 @@ import { keepBootPaceHidden } from './core/hiddenBoot';
 import { engineDevice, revealDrawn, sceneReady } from './engine/pipelinesAside';
 import { frameSent } from './perf/gpuAhead';
 import { RUST, rustSwitching } from './engine';
-import { drawVillageAhead, initRenderer, overFrame, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
+import { drawVillageAhead, initRenderer, overFrame, updateCamera, render, zoomBy, orbitBy, lookBy, turnBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
 import { CAMERA, COOP } from './data/balance';
 import { chooseParty } from './ui/screens/expedition/expedition';
 import { extendedParty, mobTeamFightsOn, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
@@ -1699,6 +1699,7 @@ function choiceKeys(): void {
  *  the pointer be taken). */
 function nextView() {
   view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+  if (G.player.active && !possessedHere()) G.player.changeView(view === 'first', turnBy);
   if (G.mode === 'menu' && view !== 'top') openPanels(null);
 }
 

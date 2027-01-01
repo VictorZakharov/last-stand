@@ -17,6 +17,13 @@ const VIEWS: Record<string, [number, number, number]> = {
   left: [1, 0.12, 0],
   right: [-1, 0.12, 0],
   corner: [0.75, 0.35, 1],
+  chase: [-0.55, 0.46, -1],
+  track: [0, 0.56, -1],
+  meet: [0, 0.42, 1],
+  cross: [-1, 0.29, -0.12],
+  boots: [0.79, 0.24, 1],
+  heels: [-0.85, 0.16, -1],
+  instep: [1, 0.14, 0.12],
   /** as the village is seen from above */
   top: [-0.2, 1.15, -1],
 };
@@ -44,10 +51,13 @@ const CRATE_HELD = { ahead: 0.53, high: 0.74, lean: 0.06 };
 
 /** Who walks, what he carries, and how he's pictured. */
 export interface WalkerAsked {
-  /** who: `smith`, `odo` or `bertram` */
+  /** who: `smith`, `odo`, `bertram` or the `warrior` */
   task: string;
-  /** `walk` with his hands empty, or `carry` a crate across him */
+  /** `walk` with hands empty, `carry` a crate, or the Warrior's running course */
   from: string;
+  /** A single Warrior weapon, a sheathed Sword by default. */
+  weapon?: string;
+  shield?: boolean;
   after: number;
   seconds: number;
   views: string[];
@@ -177,25 +187,33 @@ function standStill(errands: Errands, doer: Doer): void {
   }
 }
 
-/** The camera of `view`, on him where he is. */
-function cameraOf(view: string, root: Node): ReturnType<typeof cameraOn> {
+/** Follow the root on the ground, keeping the rise of the runner in the frame. */
+export function cameraOf(view: string, root: Node, frame = FRAMED): ReturnType<typeof cameraOn> {
   if (!VIEWS[view]) throw new Error(`no view ${view} (the views: ${Object.keys(VIEWS).join(', ')})`);
   const { x, z } = root.position;
-  const { half, low, high } = FRAMED;
+  const { half, low, high } = ['boots', 'heels', 'instep'].includes(view)
+    ? { half: 0.37, low: -0.045, high: 0.77 } : frame;
   const round = new Box3(new Vec3(x - half, low, z - half), new Vec3(x + half, high, z + half));
   return cameraOn(round, VIEWS[view], [0, 1, 0], LENS, SHAPE);
 }
 
-function jpegOf(image: ImageData): string {
+/** One tile for a walker or runner strip. */
+export function jpegOf(image: ImageData, heading?: (pen: CanvasRenderingContext2D) => void): string {
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
-  canvas.height = image.height;
-  canvas.getContext('2d')!.putImageData(image, 0, 0);
+  canvas.height = image.height + (heading ? 80 : 0);
+  const pen = canvas.getContext('2d')!;
+  pen.putImageData(image, 0, canvas.height - image.height);
+  heading?.(pen);
   return canvas.toDataURL('image/jpeg', FRAME_QUALITY);
 }
 
 /** `asked` played and pictured, its values set for that long. */
 export async function playWalker(asked: WalkerAsked): Promise<WalkerPlayed> {
+  if (asked.task === 'warrior') {
+    const { runWarrior } = await import('./runner');
+    return runWarrior(asked);
+  }
   if (!['walk', 'carry'].includes(asked.from)) throw new Error(`he does no ${asked.from}: walk, or carry (a crate)`);
   if (!WHO[asked.task]) throw new Error(`nobody called ${asked.task} walks here (${Object.keys(WHO).join(', ')})`);
   if (!made.has(asked.task)) made.set(asked.task, WHO[asked.task]());

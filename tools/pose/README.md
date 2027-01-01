@@ -71,6 +71,34 @@ npm run pose -- --walker smith --from carry --seconds 12 --views corner --film  
 npm run pose -- --walker smith --seconds 7 --views left --film --tries "workWalk.on=0|1"    # the bare gait beside his
 ```
 
+For the Warrior with one Sword sheathed, compare the current motion and the study on the same steering input.
+The camera travels with him and keeps its compass direction. On bends the floor dots are half a metre apart
+along the route. The film shows his actual speed and a plan of his path with an arrow for his facing.
+Use `--from run` for a straight line. With `--from stop` he releases the key after 0.6 seconds.
+For a stop with a two-hander on his shoulder or both hands empty, use `--weapon Greataxe` or `--weapon bare`.
+These studies use the cloth outfit so the arms and knees stay visible. `--after 17` adds 17 simulation frames
+before the first picture to release on a different stride. The two takes use identical inputs.
+Compare the previous and current releases with `--tries "warriorStop.on=0|1"`.
+The Warrior accepts `--film --fps 60` to keep every simulation tick at normal speed (repeat `--fps 60` with
+`--join` for frames from another machine). Add `--frames` to `--film` on a machine without ffmpeg to save
+all takes for joining elsewhere. Use `--views boots,instep,heels` to inspect foot contact close up.
+The contact lines count frames from release. `--set "stopTrace.every=3"` reads every third frame too.
+For the mace and round shield use `--weapon Mace --shield`. The camera follows the root, so check how far
+the neck goes back relative to it as well as the angle of the trunk. The studio uses `warriorStop.shieldKg`
+as the effective mass at the centre of the disc. Release on opposite feet with `--after 0` and `--after 17`.
+
+```bash
+node tools/pose/pose.mjs --walker warrior --from cuts --views track --seconds 3.6 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from curve --views meet --seconds 4.8 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from swerve --views top --seconds 3.2 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from reverse --views cross --seconds 3.9 --tries "swordRun.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --from stop --views cross --seconds 2.1 --tries "warriorStop.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --weapon Greataxe --from stop --views left,track,right,front --seconds 2.1 --tries "warriorStop.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --weapon bare --from stop --views left,track,right,front --seconds 2.1 --tries "warriorStop.on=0|1" --film
+node tools/pose/pose.mjs --walker warrior --weapon Mace --shield --from stop --views right,track,left,front --seconds 2.1 --tries "warriorStop.on=0|1" --fps 60 --film
+node tools/pose/pose.mjs --walker warrior --from run --views right --at 0,0.1,0.2,0.3 --tries "swordRun.load=2|4"
+```
+
 Trying one pose after another, keep the studio up: its page and his room stay built, and a try takes one to three seconds.
 Values the code names with `tunable` are set live, so nothing is loaded again; a save of the code loads the page again by
 itself, 10 to 30 s.

@@ -257,9 +257,9 @@ class StopWatch {
     const velocity = lab.player.vel;
     const speed = Math.hypot(velocity.x, velocity.z);
     const way = speed > 1e-3 ? new Vec2(velocity.x / speed, velocity.z / speed) : new Vec2(0, 1);
-    this.wasDown = legs.feet.map((foot) => foot.state === 'plant');
-    this.levelWas = legs.feet.map((foot) => foot.P.y);
-    this.yawWas = legs.feet.map((foot) => foot.yaw);
+    this.wasDown = legs.contacts.map((foot) => foot.state === 'plant');
+    this.levelWas = legs.contacts.map((foot) => foot.P.y);
+    this.yawWas = legs.contacts.map((foot) => foot.yaw);
     this.anklesWere = this.ankles();
     this.result = {
       run,
@@ -292,7 +292,7 @@ class StopWatch {
     this.followStill(frame);
     this.followBothUp();
     this.traceFrame(ankles);
-    this.legs.feet.forEach((foot, side) => this.followFoot(frame, foot, side, ankles));
+    this.legs.contacts.forEach((foot, side) => this.followFoot(frame, foot, side, ankles));
     this.anklesWere = ankles;
   }
 
@@ -306,7 +306,7 @@ class StopWatch {
 
   /** Counts a frame with both feet up once one has landed. */
   private followBothUp(): void {
-    if (this.legs.feet.some((foot) => foot.state === 'plant')) {
+    if (this.legs.contacts.some((foot) => foot.state === 'plant')) {
       this.landed = true;
       this.upRun = 0;
     } else if (this.landed) {
@@ -319,7 +319,7 @@ class StopWatch {
   /** Keeps this frame for `--trace`. */
   private traceFrame(ankles: Vec3[]): void {
     const velocity = this.lab.player.vel;
-    const feet = this.legs.feet;
+    const feet = this.legs.contacts;
     this.result.frames.push({
       speed: Math.hypot(velocity.x, velocity.z),
       body: this.lab.player.pos.clone(),
@@ -371,7 +371,7 @@ class StopWatch {
     const body = this.lab.player.pos;
     const bodyLevel = groundHeight(body.x, body.z);
     result.restedAt.copy(body);
-    this.legs.feet.forEach((foot, side) => {
+    this.legs.contacts.forEach((foot, side) => {
       result.drawnBack[side] = Math.max(0, this.furthest[side] - alongWay(ankles[side], result.way));
       result.endsOffLevel[side] = Math.abs(foot.P.y - bodyLevel) > SAME_LEVEL;
     });

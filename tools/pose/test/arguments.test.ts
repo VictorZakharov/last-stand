@@ -46,6 +46,26 @@ test('who walks is read as the keeper\'s task is', () => {
   assert.equal(asked.keeper, null);
 });
 
+test('a Warrior film and its separate join accept the same simulation rate', () => {
+  const film = ['--walker', 'warrior', '--film'];
+  assert.equal(readArguments(film).fps, undefined);
+  assert.equal(readArguments([...film, '--fps', '60']).fps, 60);
+  assert.equal(readArguments(['--join', 'stop', '--fps', '60']).fps, 60);
+  assert.throws(() => readArguments([...film, '--fps', '120']), /--fps/);
+  assert.throws(() => readArguments(['--walker', 'smith', '--film', '--fps', '60']), /--fps/);
+});
+
+test('a Warrior can film all shield takes for joining on another machine', () => {
+  const asked = readArguments([
+    '--walker', 'warrior', '--weapon', 'Mace', '--shield', '--film', '--frames', '--fps', '60',
+  ]);
+  assert.equal(asked.walker.shield, true);
+  assert.equal(asked.walker.weapon, 'Mace');
+  assert.equal(asked.frames, true);
+  assert.throws(() => readArguments(['--walker', 'smith', '--shield']), /--shield/);
+  assert.throws(() => readArguments(['--walker', 'warrior', '--frames']), /--film/);
+});
+
 test('the merchant\'s task is read as the keeper\'s is', () => {
   const asked = readArguments(['--merchant', 'stock', '--from', 'first jar', '--seconds', '2.4']);
   assert.deepEqual(asked.merchant, { task: 'stock', from: 'first jar', after: 0, seconds: 2.4 });

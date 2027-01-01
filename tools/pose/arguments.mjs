@@ -6,12 +6,14 @@ const SWITCHES = {
   '--film': 'film', '--watch': 'watch', '--keep': 'keep', '--stop': 'stop', '--join': 'join', '--where': 'where',
   '--bake': 'bake', '--check': 'check', '--quick': 'quick', '--steps': 'steps', '--fx': 'fx',
   '--told': 'told',
+  '--frames': 'frames',
 };
 /** the ones that take a word, read as the function says, for a play */
 const TAKES = {
   '--views': ['views', (word) => word.split(',')],
   '--at': ['moments', (word) => word.split(',').map(Number)],
   '--every': ['every', Number],
+  '--fps': ['fps', Number],
   '--high': ['high', Number],
   '--name': ['name', String],
   '--room': ['room', String],
@@ -24,6 +26,7 @@ export const FOLK = ['keeper', 'merchant', 'scholar', 'walker'];
 /** and the ones for a task of theirs alone */
 const FOLK_TAKES = {
   '--from': ['from', String],
+  '--weapon': ['weapon', String],
   '--after': ['after', Number],
   '--then': ['then', String],
   '--unseen': ['unseen', Number],
@@ -61,7 +64,8 @@ export function readArguments(words) {
   const folk = { task: '', from: 'walk', after: 0, seconds: 3 };
   for (let k = 0; k < words.length; k++) {
     const word = words[k];
-    if (word in SWITCHES) asked[SWITCHES[word]] = true;
+    if (word === '--shield') folk.shield = true;
+    else if (word in SWITCHES) asked[SWITCHES[word]] = true;
     else if (FOLK.some((who) => word === `--${who}`)) asked[word.slice(2)] = Object.assign(folk, { task: words[++k] });
     else if (word in TAKES) {
       const [field, read] = TAKES[word];
@@ -73,6 +77,12 @@ export function readArguments(words) {
     else asked.files.push(resolve(word));
   }
   // (a room's views are its own eyes, every one of them where none is named: roomEyes in the lab)
+  if (folk.shield && asked.walker?.task !== 'warrior') throw new Error('pose: --shield needs --walker warrior');
+  if (asked.frames && !asked.film) throw new Error('pose: --frames needs --film');
+  const runner = asked.walker?.task === 'warrior' && asked.film;
+  if (asked.fps !== undefined && (![30, 60].includes(asked.fps) || !(asked.join || runner))) {
+    throw new Error('pose: --fps 30 or 60 with --walker warrior --film or --join');
+  }
   if (!asked.room) asked.views ??= ['front', 'left'];
   const whole = FOLK.some((who) => asked[who]) || asked.room || asked.keep || asked.stop || asked.bake || asked.check;
   if (!asked.files.length && !whole) {

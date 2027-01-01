@@ -3,9 +3,8 @@
 - **Stairs** (`rig.ts`, `shortenStep`). A running swing can span several risers. Interpolating the two contact heights
   lifted the Ranger's trailing ankle 61 cm above his hip on the Sunken Stair. Limit the lift relative to the moving
   hip before grounding the boot, using the last contact as well as the tread underneath. A check of the ground nearby
-  alone missed the last half of the swing as he stopped on the level below the hall and the loft. `npm run lab -- stairs`
-  reads both knees and ankles through those stops as well as the climb and descent. Both leg solvers pass through
-  `groundFeet` here.
+  alone missed the end of the swing below the hall and loft. `lab stairs` checks knees and ankles through the stops.
+  Both solvers use `groundFeet`. For the Warrior's running steps see `stairFlight.ts` in `src/entities/AGENTS.md`.
 
 Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), kept here as only work on the legs needs it: the leg IK (`models/ik.ts`) that places every walker's feet, a walk and a run as a person's, going round, stops, steps by the dais's edges, the body and arms swinging with the legs (`walkCycle` in `models/rig.ts`), the stance a pose asks for, and the head's look-at. Read it before changing any of them, measure with `npm run lab -- gait`, `stops`, `feet` and `form` against `main`, and add what you learn to it.
 
@@ -24,9 +23,9 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), 
   `carriage.ts`: thrown furthest forward at his first step (by the push alone he leant 10 degrees setting off and 17 at full speed),
   low through a turn round. Each push has one lean: his trunk's for starts and stops (`WARRIOR_LEGS`' `pushLean` is 0), the legs'
   into a turn (by both, a foot slid 29 cm as he turned back and he swayed 23 degrees swerving). Setting off he sinks onto the foot he pushes from, then his hips go out ahead of it, tipped with his back
-  (`leads`, `tips`, `DRIVES`: kept over his feet, only his chest leant and the leg he drove from never straightened; seen from the side
-  alone, `runfilm --side`), and braking they sit back (`sits`) and sink into the knee after the foot is down (`sunk`), his back leaning against the run first and
-  bowing over the foot only once he's under 2.6 m/s (`folds`, `BOWS_TILL`). Braking hard, his
+  (`leads`, `tips`, `DRIVES`, `runfilm --side`). `warriorStop.ts` gathers the last stride into a solid from the boots as shown.
+  On a reversal the hips stay over the braking leg as the shoulders lead. Keep `swordRun.ts`'s extra roll small. It adds
+  to the bank from `WARRIOR_LEGS` in a corner. Braking hard, his
   left hand takes his scabbard, and stays on it while he runs over `PINS_FROM` (`CLASPS`: thrown wide, it folded in
   through the hilt), the right folds down before him, and sent another way his head and shoulders go round first
   (`LEADS_ROUND`, from `userData.headed`, the way he's steered). Sent back against his run his feet land wide (`BRACED_OUT`, in the script and

@@ -15,6 +15,7 @@
 // `LookAt` turns the neck and head onto a point of interest, within limits.
 import { Bone, Euler, Geometry, Mat4, Mesh, Node, Quat, SkinnedMesh, Vec2, Vec3 } from '../../engine/api/index.ts';
 import type { Joints } from './rig';
+import type { Flight } from '../stairFlight';
 import { reachArm, updateJoints } from './rig';
 import { groundHeight } from '../../world/ground';
 import { tunable } from '../../core/tuning';
@@ -806,7 +807,7 @@ const _rootAt = new Vec3(), _rootScale = new Vec3(), _facing = new Vec3();
 const _runSwing = new Vec2(), _runLeft = new Vec2(), _runLands = new Vec2();
 const _runNow = new Vec2();
 const _velocity = new Vec3(), _spot = new Vec3(), _ankleAt = new Vec3();
-const _point = new Vec3(), _target = new Vec3(), _toFoot = new Vec3();
+const _point = new Vec3(), _target = new Vec3(), _toFoot = new Vec3(), _stepHip = new Vec3();
 const _airAt = new Vec3(), _peelAt = new Vec3(), _candidate = new Vec3();
 const _hipNext = new Vec3(), _legGone = new Vec3(), _legTo = new Vec3(), _peelFrom = new Vec3(), _footAt = new Vec3();
 const _hipsForward = new Vec3();
@@ -839,6 +840,17 @@ export interface LegOpts {
 
 export class LegIK {
   readonly feet = [new Foot(), new Foot()];
+  private placed?: Foot[];
+  private placing = false;
+
+  /** Final footfalls for observers. The gait keeps running underneath a pose that takes
+   * its own steps, so it can take over again without a reset. */
+  get contacts() { return this.placing ? this.placed! : this.feet; }
+
+  poseFeet() {
+    this.placing = true;
+    return this.placed ??= [new Foot(), new Foot()];
+  }
   /** false: the walk cycle's own legs this frame (an enemy off screen or far away), restarting under the hips when it
    *  is back */
   active = true;
@@ -1223,6 +1235,7 @@ export class LegIK {
   /** the next frame starts from the pose as it stands (a teleport, a respawn) */
   reset(): void {
     this.rust?.reset();
+    this.placing = false;
     this.fresh = true;
   }
 
@@ -1259,6 +1272,7 @@ export class LegIK {
    * the pose's (a step in, a lunge), its foot planted where the pose puts it, while the other one steps.
    */
   update(dt: number, phase: number, dead: number, weight = 1, lean = 1, legW?: readonly [number, number]): void {
+    this.placing = false;
     if (!IK) return;
     if (this.rust) {
       this.rust.update({ dt, phase, dead, weight, lean, legW }, this.active, this.rooted, () => this.shapeNumbers());
@@ -1618,10 +1632,13 @@ export class LegIK {
     this.cutFor = along < CUT_ALONG && goes ? CUT_LASTS : Math.max(0, this.cutFor - g.dt);
     const turns = this.cutFor > 0 ? smooth((toTurn - QUICK_FROM) / QUICK_OVER) * Math.abs(wanted) / most : 0;
     this.cuts = damp(this.cuts, turns, QUICK_RATE, g.dt);
-    this.curveLeanTo = wanted;
+    // At a reversal he's asking for a full run while nearly standing. Keep the
+    // quick turning steps above, but bank only as far as his travel warrants.
+    const travel = steered && form.curveAt ? Math.min(1, this.vNow.length() / form.curveAt) : 1;
+    this.curveLeanTo = wanted * travel * travel;
     // (gathered and let go smoothly: a key pressed turns the push on at once)
     const dt = Math.min(g.dt, 0.05), rate = form.curveRate;
-    this.curveLeanRate += (rate * rate * (wanted - this.curveLean) - 2 * rate * this.curveLeanRate) * dt;
+    this.curveLeanRate += (rate * rate * (this.curveLeanTo - this.curveLean) - 2 * rate * this.curveLeanRate) * dt;
     this.curveLean += this.curveLeanRate * dt;
     this.curveLeans = this.curveLean * lean * this.w;
     this.j.body.rotation.z += this.curveLeans;
@@ -2476,7 +2493,7 @@ export class LegIK {
     if (f.state === 'swing' && speed > 0.5) this.swingInHipFrame(g, f, runner);
     // (back out to its own side over the first half of its swing: at once, a foot leaving from across the pelvis's
     // middle jumped 19 cm sideways in its first frame up)
-    this.keepToSide(f.pos, smooth(f.t * 2));
+    this.keepToSide(f.pos, smooth(f.t * 2), GAP + this.turnTrack());
     // (and passes the other leg a little further out, as it comes in to land: in a line all the way, it would brush
     // the other ankle)
     if (f.state === 'swing') this.keepToSide(f.pos, Math.sin(Math.PI * f.t), SWING_GAP);
@@ -2538,7 +2555,8 @@ export class LegIK {
   private clearStep(g: GaitFrame, f: Foot, i: number, yaw: number, swung: number, landYaw: number): number {
     const shape = this.shape![i], sc = g.scale;
     const toX = f.B.x - f.pos.x, toZ = f.B.z - f.pos.z, way = Math.hypot(toX, toZ);
-    const looked = Math.min(way, CLEAR_AHEAD * sc);
+    const stairs = this.j.root.userData.onStairs;
+    const looked = Math.min(way, (stairs ? 0.48 : CLEAR_AHEAD) * sc);
     const standing = standingStep(f), lands = standing ? STANDING_LANDS : CLEAR_LANDS;
     const landing = smooth((f.t - lands) / (1 - lands));
     // (a runner's toes skim the ground, read as they will be tipped this frame and from his ankle as it is, not from a
@@ -2547,7 +2565,7 @@ export class LegIK {
     const runs = this.runner && f.state === 'swing' ? this.runnersShare(g, f) + this.runsBack(g) : 0;
     const clears = CLEAR + ((this.runner?.clears ?? CLEAR) - CLEAR) * runs;
     const margin = (standing ? STANDING_CLEAR : 1) * clears * sc * smooth(f.t / 0.25) * (1 - landing);
-    const tip = f.tip + f.tipTurned * runs;
+    const tip = f.tip + f.tipTurned * (stairs ? 1 : runs);
     const across = Math.cos(tip) * sc, down = Math.sin(tip) * sc;
     const sole = shape.sole * sc * (1 - Math.cos(tip)) * runs;
     let lowest = -Infinity;
@@ -2556,7 +2574,7 @@ export class LegIK {
       const x = f.pos.x + toX * s, z = f.pos.z + toZ * s;
       for (const along of [-shape.heel, 0, 0.5 * shape.toe, shape.toe]) {
         const ground = groundHeight(x + Math.sin(yaw) * along * across, z + Math.cos(yaw) * along * across);
-        lowest = Math.max(lowest, ground + margin + along * down - sole - ahead * CLEAR_SLOPE);
+        lowest = Math.max(lowest, ground + margin + along * down - sole - ahead * (stairs ? 0.72 : CLEAR_SLOPE));
       }
     }
     if (landing > 0) lowest += (this.under(i, f.pos.x, f.pos.z, landYaw, sc) - lowest) * landing;
@@ -2660,7 +2678,7 @@ export class LegIK {
     }
     if (this.moving && !resting) this.drawToTrack(g, f.B);
     const backs = (this.runner?.backApart ?? 0) * this.runsBack(g);
-    this.keepToSide(f.B, 1, resting ? EDGE_GAP : Math.max(GAP + this.bracedOut(), backs));
+    this.keepToSide(f.B, 1, resting ? EDGE_GAP : Math.max(GAP + Math.max(this.bracedOut(), this.turnTrack()), backs));
     if (this.moving) f.landShift = damp(f.landShift, this.offRiser(g, f, i, landYaw), 20, g.dt);
     // (a stopping body's stride lands on its landing, as far from the hip as that is now, not as far ahead of where
     // the hip will be: the hips come back over the body as its lean comes off, and the foot aimed by them landed 15 to
@@ -3190,6 +3208,14 @@ export class LegIK {
     return BRACED_OUT * Math.max(0, 1 - this.footing.brake / QUICK.brake) * against * Math.min(1, speed / BRACED_SPEED);
   }
 
+  /** A tight corner carries the lifted boot inward with the bank. Open the
+   * next stride during recovery, leaving the boot on the ground fixed. */
+  private turnTrack(): number {
+    const form = this.runner;
+    if (!form?.curveTrack || !this.facesWay) return 0;
+    return form.curveTrack * smooth(Math.abs(this.curveLeans) / form.curveMost);
+  }
+
   /** Moves a moving foot's landing `q` in towards the pelvis's middle to a walk's or a run's track, if it is further
    *  out, as far as the body goes the way it faces (sideways, a person's feet aren't in a line: drawn in strafing
    *  with a shot drawn, a foot landed by the middle was across it once the pelvis turned, and went again early). */
@@ -3504,6 +3530,114 @@ export class LegIK {
       f.hipForward = f.hipAside = NaN;
     }
     this.legOverPose(f, this.legs[i], f.own, g.dt);
+  }
+
+  /** The surface can fall away from both soles as the heel rolls over an
+   * edge. Keep the lower boot bearing weight until the other takes it. */
+  stairSupport(): void {
+    this.clearSole(0, 0);
+    this.clearSole(1, 0);
+    if (!this.shape) return;
+    const left = this.soleGap(0), right = this.soleGap(1);
+    const i = left <= right ? 0 : 1;
+    const gap = Math.min(left, right);
+    if (gap < 0.005) return;
+    const { thigh, knee, ankle } = this.legs[i], j = this.j;
+    ankle.getWorldQuaternion(_above);
+    const target = ankle.getWorldPosition(_target);
+    target.y -= gap - 0.003;
+    const a = j.P.thighL, b = j.P.shinL;
+    const reach = j.hips.worldToLocal(target).sub(thigh.position);
+    // Keep some knee flexion rather than locking the support leg.
+    reach.setLength(Math.min(reach.length(), 0.985 * (a + b))).add(thigh.position);
+    reachArm(thigh, knee, a, b, target, _pole.set(i ? -0.08 : 0.08, 0, 1), -1);
+    ankle.quaternion.copy(knee.getWorldQuaternion(_tip).invert().multiply(_above));
+    clampAnkle(ankle.quaternion, i === 0, true);
+  }
+
+  /** Sample across the boot. On short treads an edge can come up under
+   * the middle of the sole even when both ends clear the floor. */
+  private soleGap(i: number, catchLip = false): number {
+    const shape = this.shape![i], ankle = this.legs[i].ankle;
+    const half = (shape.heel + shape.toe) * SOLE_HALF;
+    const f = this.j.root.userData.stairFlight as Flight | undefined;
+    const intervals = f ? 16 : this.j.root.userData.onStairs ? 4 : 1;
+    // During a pivot the turned toe can cross the lip between sole
+    // samples. Check one sample spacing ahead before swinging clear.
+    const guard = f && catchLip && !this.j.root.userData.stairPass ? (shape.heel + shape.toe) / intervals : 0;
+    ankle.updateWorldMatrix(true, false);
+    let gap = Infinity;
+    for (let c = 0; c <= intervals; c++) {
+      const along = (shape.toe + shape.heel) * c / intervals - shape.heel;
+      for (let side = -1; side <= 1; side += 2) {
+        const p = _corner.set(side * half, -shape.sole, along).applyMatrix4(ankle.matrixWorld);
+        const level = f ? f.surface(p.z + guard * f.up) : groundHeight(p.x, p.z);
+        if (catchLip && f) {
+          // When the knee is still catching up, keep the toe on the near
+          // side of the riser until it can clear it.
+          if (level - p.y > 0.018 && level > f.low) {
+            const lip = f.start + f.up * (Math.round((level - f.low) / f.rise) - 1) * f.run;
+            gap = Math.min(gap, (lip - p.z) * f.up - guard - 0.003);
+          }
+        } else gap = Math.min(gap, p.y - level);
+      }
+    }
+    return gap;
+  }
+
+  /** Finish a stopped or reversed step from the hip without snapping the knee shut. */
+  clearRiser(i: number, f: Flight): void {
+    if (!this.shape) return;
+    const over = -this.soleGap(i, true);
+    if (over <= 0) return;
+    const { thigh, ankle } = this.legs[i];
+    const height = thigh.getWorldPosition(_stepHip).y - ankle.getWorldPosition(_target).y;
+    const turn = Math.min(0.27, Math.atan2(over, height));
+    const axis = _tipAxis.set(1, 0, 0).applyQuaternion(this.j.hips.getWorldQuaternion(_tip).invert());
+    thigh.quaternion.premultiply(_q.setFromAxisAngle(axis, f.up * turn));
+  }
+
+  /** Account for the finished boot roll and pitch. Raise a corner still
+   * below a tread by bending the knee, keeping the foot's heading. */
+  clearSole(i: number, margin: number, bendLimit = Infinity): void {
+    const shape = this.shape?.[i];
+    if (!shape) return;
+    const { thigh, knee, ankle } = this.legs[i], j = this.j;
+    const a = j.P.thighL, b = j.P.shinL;
+    const stairs = j.root.userData.onStairs;
+    const foot = this.feet[i];
+    if (stairs && !j.root.userData.stairPass && foot.state === 'swing') {
+      margin += 0.026 * smooth(foot.t / 0.2) * smooth((1 - foot.t) / 0.15);
+    }
+    for (let pass = 0; pass < (stairs ? 5 : 3); pass++) {
+      const lift = Math.max(0, margin - this.soleGap(i));
+      const target = ankle.getWorldPosition(_target);
+      const hip = thigh.getWorldPosition(_stepHip);
+      const high = hip.y - 0.42 * (a + b) * this.frame.scale;
+      if (lift < 0.001 && (!stairs || target.y <= high)) return;
+      ankle.getWorldQuaternion(_above);
+      target.y += lift;
+      if (stairs && target.y > high) {
+        // A toe over a second riser can ask for the knee above the belt.
+        // Bring this step closer before lifting it to the higher tread.
+        target.y = high;
+        target.x += (hip.x - target.x) * 0.38;
+        target.z += (hip.z - target.z) * 0.38;
+      }
+      j.hips.worldToLocal(target);
+      if (bendLimit < Math.PI && target.z < thigh.position.z) {
+        // In a bank, carry the trailing boot a little farther behind at
+        // toe-off if lifting it straight up would wrench the knee shut.
+        const lengthSq = a * a + b * b + 2 * a * b * Math.cos(bendLimit);
+        const back = Math.sqrt(Math.max(0, lengthSq - (target.x - thigh.position.x) ** 2 - (target.y - thigh.position.y) ** 2));
+        target.z = Math.min(target.z, thigh.position.z - back);
+      }
+      const pole = stairs ? _pole.set(i ? -0.08 : 0.08, 0, 1)
+        : j.hips.worldToLocal(knee.getWorldPosition(_pole)).sub(thigh.position);
+      reachArm(thigh, knee, a, b, target, pole, -1);
+      ankle.quaternion.copy(knee.getWorldQuaternion(_tip).invert().multiply(_above));
+      clampAnkle(ankle.quaternion, i === 0, true);
+    }
   }
 
   /** The leg as shown, as much of the way from the pose to the solver's as it is the solver's. */
@@ -3963,6 +4097,16 @@ export class LegIK {
     if (!shape) return groundHeight(x, z);
     const sx = Math.sin(yaw) * sc, sz = Math.cos(yaw) * sc, ball = BALL * shape.toe;
     const heel = groundHeight(x - sx * shape.heel, z - sz * shape.heel);
+    if (this.j.root.userData.onStairs) {
+      // A boot can span two narrow treads. Keep the whole toe clear of the
+      // next riser even with the foot turned out slightly.
+      const half = SOLE_HALF * (shape.toe + shape.heel);
+      const X = x + sx * shape.toe, Z = z + sz * shape.toe;
+      return Math.max(heel, groundHeight(x, z), groundHeight(X, Z),
+        groundHeight(X + sz * half, Z - sx * half), groundHeight(X - sz * half, Z + sx * half),
+        groundHeight(x - sx * shape.heel + sz * half, z - sz * shape.heel - sx * half),
+        groundHeight(x - sx * shape.heel - sz * half, z - sz * shape.heel + sx * half));
+    }
     return Math.max(groundHeight(x, z), heel, groundHeight(x + sx * ball, z + sz * ball));
   }
 

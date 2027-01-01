@@ -87,6 +87,10 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   importing `rootCage.ts` would have pulled her code into the page's first chunk. `Player.vines` counts the vines
   holding him (each `root` a hold of its own, all let go by `letGo` or a dash), for the row's ×N.
 - `impact.ts`: `docs/agents/cleave.md`.
+- `movement.ts` pairs `roomForSolid` and `paceAtSolid` at walls, rims and circles. Keep tangent speed.
+  `runfilm --approach` checks the last step at the fountain and hall wall. Even at rest a boot fell 12 cm in one frame.
+- `movement.ts` checks successive rises or drops under a Warrior away from the three village flights.
+  A kerb or a single drop leaves his pace alone.
 - `partnerChair.ts`: a chess chair a co-op partner draws out and in, shown on the other games: `docs/agents/sitting.md`,
   `lab coop --scenarios chess-chair`.
 - `player.ts`: a hero is moved through the world in steps of `WORLD_STEP` (0.1 m) at most, each kept off the props and the wall (`moveThroughWorld`): a dash moves him 0.45 m a frame at 60 frames a second and 1.45 m at 20, and tested once a frame his middle passed the training yard's fence (a slab 0.12 m thick) and was pushed off it on its far side, out of the yard (#870, Bloodrush; `lab village --only dashKeptInYard`, at 20 frames a second all 5 dashes went through). A walk is one step a frame as before. A walk along a route (`routeStep`) heads for its next point once within
@@ -125,6 +129,10 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   a motion of the pose studio's (`docs/agents/sitting.md`, before changing how it moves; `lab sitmotions` reads it).
 - `sitOffLegs.ts`: what stands on the ground by a hero as he sits held out of his legs, as thick as he's dressed
   (`legsReach` on his root). A dressed ranger's bowstring went through his boot on a log (`lab sit --class ranger --seats log`).
+- `stairFlight.ts` and `models/stairRun.ts` use actual treads on the hall, ruins and loft stairs. Collision
+  smooths them. Take two up, one down. On reversal keep the toe behind the riser until it clears.
+  Release the speed limit at the last edge. Counting risers behind him restarted the climb on flat ground.
+  Check with `lab runfilm --class warrior --stairs`.
 - `swarmCoreBridge.ts` assigns dense field ids from navigation's save keys. Resolve the field after choosing a target and checking engagement range. Send a new field before taking the step's views, as growing Wasm memory detaches them. Send each target's current position even if the field's directions are unchanged. `lab crossing` checks two targets and two size classes in the same step.
 - `swarmCoreBridge.ts`: the kept swarm spaces a crowd by a share of each pair's overlap a pass (`swarmSpace.share`,
   0.3) and lets go half a foe's speed into the way it was pushed (`damp`, 0.5); a packed foe walking keeps its walk

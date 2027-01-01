@@ -44,9 +44,9 @@ async function playAlone(asked) {
 }
 
 /** The films' frames a PC with no ffmpeg took made their mp4s. */
-async function joinAll({ files }) {
+async function joinAll({ files, fps }) {
   const { joinFrames } = await import('./plays.mjs');
-  for (const file of files) console.log(joinFrames(basename(file, '.json')));
+  for (const file of files) console.log(joinFrames(basename(file, '.json'), fps));
 }
 
 /** The motions made into the game's files, or played beside them: whether all went well. */

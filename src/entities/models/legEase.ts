@@ -18,13 +18,18 @@ export class LegEase {
     last: [new Quat(), new Quat(), new Quat()], solved: [new Quat(), new Quat(), new Quat()], turned: [0, 0, 0], off: [new Quat(), new Quat(), new Quat()], left: 0,
   }));
   private kept = false;
+  private landing = 0;
   private readonly rest = new Quat();
   private readonly turn = new Quat();
 
   /** The legs as solved this frame, a jump of theirs eased if `eases` (one on its way goes on), but never of a leg whose
    *  boot is `down` or will be before the ease is over (his left, his right): eased, the boot he stood on was dragged
    *  10 cm as the other stepped, and both of them 11 cm as his hips were thrown into the next cut. */
-  update(j: Joints, dt: number, eases: boolean, down: readonly boolean[] = NEITHER): void {
+  update(j: Joints, dt: number, eases: boolean, down: readonly boolean[] = NEITHER, stairs = false): void {
+    // Limit joint speed through both contacts of the first ordinary stride.
+    // A key release on the short loft landing can otherwise shut a knee
+    // by 30 degrees in a frame as the support foot changes.
+    this.landing = stairs ? 0.65 : Math.max(0, this.landing - dt);
     LEGS.forEach((names, side) => {
       const leg = this.legs[side], joints = names.map(name => j[name].quaternion);
       // (the thigh by its way in the body, not on the hips: they turn over a planted foot)
@@ -39,10 +44,22 @@ export class LegEase {
         const share = Math.min(...turned.map((angle, i) => angle > 1e-4 ? Math.min(1, (leg.turned[i] + JUMPS / 2) / angle) : 1));
         joints.forEach((joint, i) => leg.off[i].copy(joint).invert().premultiply(this.turn.copy(leg.last[i]).slerp(joint, share)));
       }
+      // A target on the next tread can arrive a whole riser higher. Move
+      // the chain together, keeping the boot aligned with the shin.
+      let share = 1;
+      if (this.landing > 0 && this.kept && dt > 0) {
+        for (let i = 0; i < joints.length; i++) {
+          const angle = leg.last[i].angleTo(joints[i]);
+          // On flat ground match CarryThrough's toe-off limit so its
+          // first unrestricted frame doesn't have to make up lost bend.
+          if (angle > 0) share = Math.min(share, (stairs ? 18 : 16) * dt / angle);
+        }
+      }
       joints.forEach((joint, i) => {
         leg.turned[i] = turned[i];
         leg.solved[i].copy(joint);
         if (leg.left > 0) joint.premultiply(this.turn.copy(this.rest).slerp(leg.off[i], smooth(leg.left)));
+        if (share < 1) joint.slerp(leg.last[i], 1 - share);
         leg.last[i].copy(joint);
       });
       joints[0].premultiply(this.turn.copy(j.hips.quaternion).invert());
@@ -50,5 +67,5 @@ export class LegEase {
     this.kept = true;
   }
 
-  reset(): void { this.kept = false; }
+  reset(): void { this.kept = false; this.landing = 0; }
 }
