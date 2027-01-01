@@ -5,6 +5,7 @@ import { Bone, Geometry, Material, Node, Quat, Skeleton } from '../../engine/api
 import type { Pose } from '../animals';
 import { Bodies } from './bodies';
 import { Footfalls, type Foot } from './footfalls';
+import type { Lively } from './lively';
 import { clamp01, ramp, v, type Rig } from './pelt';
 
 /** A way it holds itself, in the plane it walks in: its hips' height and place, each part's own lean (rad, nose down),
@@ -26,7 +27,12 @@ export interface Skin { near: Geometry; far: Geometry }
  *  far its jaw hangs (rad). */
 export interface Kind {
   rig: Rig; size: number; head: number; unit: number; stride: number; pace: number; planted: number; lift: number; supple: number; lids: number;
-  holds: Record<'feed' | 'lie' | 'sit' | 'stand' | 'stretch' | 'walk', Hold>;
+  holds: Record<'feed' | 'lie' | 'sit' | 'stand' | 'stretch' | 'walk', Hold> & {
+    /** half way down to lie, and half way up: on its knees, its haunches still up (a sheep, a cow) */
+    kneel?: Hold;
+  };
+  /** what it does of itself over all that, each part in its own time (beasts/lively.ts) */
+  lives?: (now: Pose, t: number, held: { lie: number; feed: number; walk: number }) => Lively;
   washes?: readonly [y: number, z: number];
   waves: { tip: number; root: number; lags: number; laid: number };
   jaw?: (now: Pose, t: number, held: { sit: number; lie: number; feed: number; trot: number }) => number;
@@ -39,15 +45,16 @@ export interface Kind {
   flop?: number;
   /** how deep its head nods as each fore foot takes its weight (rad; a cat's is nearly still), how far its trunk goes
    *  forward and back over its feet and its barrel swings to its sides at each stride (m), how high the knee of a foreleg
-   *  is folded as it's carried on (rad), and how often its tail's flicked (a goat's) */
-  gait?: { nods: number; surge: number; barrel: number; folds: number; flicks: number };
+   *  is folded as it's carried on (rad), and how often its tail's flicked (a goat's); `level`, its back tips by its own length and no cat's (1 or none),
+   *  and how much of a paw's give there is in a hoof as a planted leg goes back under it (`heels`: 1 all of it) */
+  gait?: { nods: number; surge: number; barrel: number; folds: number; flicks: number; level?: number; heels?: number };
 }
 
 /** (a slow walk: left hind, left fore, right hind, right fore) */
 const STEPS = { hipL: 0, shoulderL: 0.75, hipR: 0.5, shoulderR: 0.25 };
 /** (a trot: each fore foot with the hind one across from it) */
 const TROTS = { hipL: 0, shoulderL: 0.5, hipR: 0.5, shoulderR: 0 };
-const X = v(1, 0, 0), Y = v(0, 1, 0);
+const X = v(1, 0, 0), Y = v(0, 1, 0), Z = v(0, 0, 1);
 
 /** how far out a paw is set down: nearer its middle than it stands made */
 const under = (paw: number, top: number): number => paw * 0.8 + top * 0.2;
@@ -86,10 +93,13 @@ export class Quadruped {
   private swung = 0;
   private was = 0;
   readonly steps: Footfalls;
+  /** from its hips to its ribs (m of its sculpt), by which its back tips as the one rises over the other */
+  private readonly long: number;
 
-  constructor(private readonly kind: Kind, skin: Skin, material: Material) {
+  constructor(private readonly kind: Kind, skin: Skin, material: Material | readonly Material[]) {
     const { joints, at: AT, bone: BONE } = kind.rig;
     this.pieces = { stride: kind.stride * kind.size };
+    this.long = Math.max(0.3, (AT.get('ribs')![2] - AT.get('pelvis')![2]) * (kind.gait?.level ?? 0));
     const { stand } = kind.holds, feet = (['L', 'R'] as const).flatMap((n) => ([['paw', 'shoulder', stand.front], ['foot', 'hip', stand.hind]] as const).map(([foot, top, z]) => (
       { name: foot + n, at: STEPS[`${top}${n}`], trots: TROTS[`${top}${n}`], lead: kind.leads?.[top === 'hip' ? 1 : 0] ?? 0, x: under(AT.get(foot + n)![0], AT.get(top + n)![0]), z })));
     const { trot } = kind, fast = trot && { ...trot, stride: trot.stride * kind.size, speed: trot.stride * kind.size * trot.pace };
@@ -119,17 +129,18 @@ export class Quadruped {
     const pivot = Math.min(1, Math.abs(now.going?.turn ?? 0) / 2.5) * Math.max(0, 1 - (now.going?.speed ?? 0) / 0.55);
     const up = Math.max(0, 1 - lie - sit - stretch), walk = Math.max(now.walk, pivot * 0.8) * up, t = now.t;
     const { holds, unit } = this.kind, feed = now.feed * up;
-    const h = mixed([[holds.stand, (up - walk) * (1 - now.feed)], [holds.walk, walk * (1 - now.feed)], [holds.feed, feed], [holds.sit, sit], [holds.lie, lie], [holds.stretch, stretch]]);
+    const h = mixed([[holds.stand, (up - walk) * (1 - now.feed)], [holds.walk, walk * (1 - now.feed)], [holds.feed, feed], [holds.sit, sit], [holds.lie, holds.kneel ? Math.max(0, lie * 2 - 1) : lie], [holds.stretch, stretch], ...(holds.kneel ? [[holds.kneel, Math.min(lie, 1 - lie)] as const] : [])]);
+    const lively = this.kind.lives?.(now, t, { lie, feed, walk });
     const breath = Math.sin(t * 2.2), lick = Math.sin(t * 13), beat = (now.going ? this.steps.round : now.round) * Math.PI * 2;
     // (what a sound animal's trunk does over its legs: the hip or the shoulder over a planted foot is held up and the other
     // sinks, each goes forward with its own foot, its back bending between. At a walk its hips are lowest as a hind foot
     // comes down and its withers as a fore one does; at a trot both at once, as its legs give under it. The other way
     // about, its hips sinking on the leg that bore it, it went as if lame: Victor, of the dog, "still half disabled")
-    const { supple, gait } = this.kind, trot = now.going ? this.steps.trot : 0, fore = beat - (1 + trot) * Math.PI / 2, lively = walk * supple;
+    const { supple, gait } = this.kind, trot = now.going ? this.steps.trot : 0, fore = beat - (1 + trot) * Math.PI / 2, loose = walk * supple;
     const heaves = (at: number): number => ((trot - 1) * Math.cos(at * 2 - 0.3) * 0.0055 + trot * (Math.cos(at * 2 + 0.35) * 0.0105 - (this.kind.trot?.sinks ?? 0))) * unit * walk;
-    const hips = { yaw: -Math.cos(beat) * 0.1 * lively, roll: Math.sin(beat) * 0.06 * lively, y: heaves(beat) };
-    const withers = { yaw: -Math.cos(fore) * 0.075 * lively, roll: Math.sin(fore) * 0.045 * lively, y: heaves(fore) };
-    const tips = (hips.y - withers.y) / 0.3, sway = Math.sin(beat) * lively;
+    const hips = { yaw: -Math.cos(beat) * 0.1 * loose, roll: Math.sin(beat) * 0.06 * loose, y: heaves(beat) };
+    const withers = { yaw: -Math.cos(fore) * 0.075 * loose, roll: Math.sin(fore) * 0.045 * loose, y: heaves(fore) };
+    const tips = (hips.y - withers.y) / this.long, sway = Math.sin(beat) * loose;
     const bend = Math.max(-1, Math.min(1, (now.going?.turn ?? 0) * 0.42)) * up;
     h.pelvis += tips;
     h.loin += tips;
@@ -148,7 +159,7 @@ export class Quadruped {
     // feeding it goes down to its paws)
     const look = now.look * (1 - wash) * (1 - stretch * 0.7) * (1 - feed);
     const nod = wash * (0.42 + 0.13 * lick);
-    const nods = Math.cos(fore * 2 - 1) * (gait ? gait.nods * walk * (1 - 0.5 * trot) : (0.06 - 0.025 * trot) * lively);
+    const nods = Math.cos(fore * 2 - 1) * (gait ? gait.nods * walk * (1 - 0.5 * trot) : (0.06 - 0.025 * trot) * loose);
     const crane = h.neck - h.ribs + nods + wash * 0.2, bowed = this.has('nape') ? 0.42 : 0;
     this.bone('neck').rotation.set(crane * (1 - bowed), look * 0.45 - withers.yaw * 0.6 + wash * 0.22 + bend * 0.3 * (1 - leans) - rubs * 0.07, -withers.roll * 0.5 + rubs * 0.12);
     if (bowed) this.bone('nape').rotation.set(crane * bowed, look * 0.2 + bend * 0.14, 0);
@@ -165,6 +176,7 @@ export class Quadruped {
     const flops = Math.sin(beat * 2 - 1.4) * (this.kind.flop ?? 0) * walk * (0.4 + 0.6 * trot);
     this.bone('earL').rotation.set(flops - 0.1 * stretch, 0.5 * flick - look * 0.15, 0);
     this.bone('earR').rotation.set(flops - 0.1 * stretch, -0.3 * Math.max(0, Math.sin(t * 0.61)) ** 40 - look * 0.15, 0);
+    if (lively) this.stirs(lively);
     if (now.bite) {
       const chew = now.bite * (0.5 + 0.5 * Math.cos(t * 13));
       // Both meet the palm. The low cat needs to crane further.
@@ -189,7 +201,19 @@ export class Quadruped {
     this.legs(now, h, walk, wash, lick, up, pivot);
     this.swung += dt * now.wag * 0.75;
     this.was = t;
-    this.tail(h, t, now.wag, sit + lie, walk, beat, bend, leans);
+    this.tail(h, t, now.wag, sit + lie, walk, beat, bend, leans, lively);
+  }
+
+  /** What it does of itself laid over its pose. */
+  private stirs({ neck, head, yaw, roll, jaw, grind, shiver, earL, earR }: Lively): void {
+    const turn = (name: string, x: number, y: number, z: number): void => { const { rotation } = this.bone(name); rotation.set(rotation.x + x, rotation.y + y, rotation.z + z); };
+    turn('ribs', 0, 0, shiver * 0.5);
+    turn('neck', neck * 0.6, yaw * 0.45, roll * 0.3 - shiver * 0.4);
+    turn('nape', neck * 0.4, yaw * 0.3, roll * 0.2);
+    turn('head', head, yaw * 0.25, roll * 0.5 + shiver);
+    turn('jaw', jaw, grind, 0);
+    turn('earL', earL[2], -earL[1], earL[0]);
+    turn('earR', earR[2], earR[1], -earR[0]);
   }
 
   /** Each paw's ball put where it's to be: its last bone leant, then the two above it bent to reach that. */
@@ -205,8 +229,9 @@ export class Quadruped {
       // (going down to sit or lie, or getting up, it steps its feet to where they'll be, one side and then the other)
       const down = 1 - up, moves = down > 1e-3 ? ((front ? h.front : h.hind) - home * up) / down - home : 0, turn = n === 'L' ? ramp(0, 0.7, down) : ramp(0.3, 1, down);
       const lift = foot.high * LIFT * (1 + pivot * 0.65 + 0.3 * (now.going ? this.steps.trot : 0)) * up + Math.sin(turn * Math.PI) * Math.min(0.02 * this.kind.unit, Math.abs(moves) * 0.16);
+      const give = this.kind.gait?.heels ?? 1, heels = front ? give : (1 + give) / 2;
       // (its heel comes up behind it before the paw leaves, and the paw hangs as it's carried forward)
-      const heel = (!swing ? ramp(0.55, 1, gone) * 0.55 - ramp(0.45, 0, gone) * 0.22 : 0.55 + Math.sin(swing * Math.PI) ** 2 * 0.5 - 0.77 * swing * swing * (3 - 2 * swing)) * full;
+      const heel = (!swing ? (ramp(0.55, 1, gone) * 0.55 - ramp(0.45, 0, gone) * 0.22) * heels : 0.55 * heels + Math.sin(swing * Math.PI) ** 2 * 0.5 - 0.77 * heels * swing * swing * (3 - 2 * swing)) * full;
       // (a foreleg's knee folded under it, its shin trailing, and straightened before it's set down)
       const folds = front && swing ? Math.sin(Math.min(1, swing * 1.25) * Math.PI) ** 2 * (this.kind.gait?.folds ?? 0) * full : 0;
       const washes = front && n === 'L' ? wash : 0, rest = home + moves * turn;
@@ -286,15 +311,17 @@ export class Quadruped {
 
   /** Its tail, bone by bone in the world's own directions: swung softly as it stands, laid still round it as it sits,
    *  only its tip stirring. */
-  private tail(h: Hold, t: number, wag: number, laid: number, walk: number, beat: number, bend: number, upright: number): void {
-    const { waves } = this.kind, TAIL = h.yaw.length, above = new Quat().setFromAxisAngle(X, h.pelvis), world = new Quat(), pitch = new Quat();
+  private tail(h: Hold, t: number, wag: number, laid: number, walk: number, beat: number, bend: number, upright: number, lively?: Lively): void {
+    const { waves } = this.kind, TAIL = h.yaw.length, above = new Quat().setFromAxisAngle(X, h.pelvis), world = new Quat(), pitch = new Quat(), aside = new Quat();
     // (flicked from side to side a few times, and let be)
     const often = this.kind.gait?.flicks ?? 0, flicks = often ? Math.max(0, Math.sin(t * often) - 0.55) / 0.45 * Math.sin(t * 23) * 0.55 * (1 - laid * 0.5) : 0;
     for (let k = 0; k < TAIL; k++) {
       const along = k / (TAIL - 1), keen = clamp01((wag - 3) / 8);
       const wave = Math.sin(this.swung - along * waves.lags) * (waves.tip * along + waves.root * keen) * (1 - laid * (1 - waves.laid)) * (1 - walk * 0.4)
         + Math.sin(beat - along * 1.6) * 0.16 * walk + Math.sin(t * 1.3) * Math.max(0, along - 0.72) * 1.7 * laid * (1 - waves.laid);
-      world.setFromAxisAngle(Y, h.yaw[k] + wave + flicks * (0.4 + along) - bend * 0.55 * along).multiply(pitch.setFromAxisAngle(X, h.rise[k] + (Math.min(1.75, 0.9 + k * 0.4) - h.rise[k]) * upright));
+      world.setFromAxisAngle(Y, h.yaw[k] + wave + flicks * (0.4 + along) - bend * 0.55 * along).multiply(pitch.setFromAxisAngle(X, h.rise[k] + (Math.min(1.75, 0.9 + k * 0.4) - h.rise[k]) * upright + (lively?.lifts ?? 0) * (1 - along * 0.6)));
+      // (a tail that hangs is swung to the side, where turned about it would only spin)
+      if (lively) world.premultiply(aside.setFromAxisAngle(Z, lively.swing(k)));
       this.bone(`tail${k}`).quaternion.copy(this.q.copy(above).invert()).multiply(world);
       above.copy(world);
     }

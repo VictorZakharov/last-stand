@@ -124,7 +124,7 @@ export function fur(skin: Geometry, count: number, seed: number, lies: Lies, ton
     const corners = edge === undefined ? [foot0.clone().add(across), foot0.clone().sub(across), tip]
       : [foot0.clone().addScaledVector(across, 0.6), foot0.clone().addScaledVector(across, -0.6), tip, out3.clone().add(across), out3.clone().sub(across)];
     const ends = edge === undefined ? [1, 1, 1.1] : [0.8, 0.8, edge, 1, 1];
-    const faces = edge === undefined ? how.flat ? [[1, 0, 2]] : [[0, 1, 2], [1, 0, 2]] : [[0, 1, 3], [1, 4, 3], [3, 4, 2], [1, 0, 3], [4, 1, 3], [4, 3, 2]];
+    const faces = edge === undefined ? how.flat ? [[1, 0, 2]] : [[0, 1, 2], [1, 0, 2]] : how.flat ? [[3, 4, 2], [1, 0, 3], [4, 1, 3]] : [[0, 1, 3], [1, 4, 3], [3, 4, 2], [1, 0, 3], [4, 1, 3], [4, 3, 2]];
     for (const order of faces) for (const k of order) {
       out.position.push(...corners[k].toArray());
       out.normal.push(up.x, up.y, up.z);

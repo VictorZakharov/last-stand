@@ -10,7 +10,7 @@ import type { Creature } from '../../../src/world/animals';
 import { G } from '../../../src/state';
 import { lastDrawn } from './light';
 
-const KINDS: AnimalKind[] = ['cat', 'dog', 'goat', 'hen', 'rooster'];
+const KINDS: AnimalKind[] = ['cat', 'cow', 'dog', 'goat', 'hen', 'rooster', 'sheep'];
 /** how many frames of each are read, one after another */
 const FRAMES = 16;
 /** a pixel in so many each way is read */

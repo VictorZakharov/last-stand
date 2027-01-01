@@ -8,7 +8,7 @@ import { filmWritten } from '../sceneFilm.mjs';
 export default {
   summary: 'the village\'s watchtowers climbed and their archers talked to, its animals watched walking, its '
     + 'garden walked, its props pictured (`--only climb,'
-      + 'ladder,hold,far,cat,dog,goat,hen,rooster,scuffle,animals,shadows,garden,'
+      + 'ladder,hold,far,cat,cow,dog,goat,hen,rooster,sheep,scuffle,animals,shadows,garden,'
     + 'props,weights`; '
     + '`ground`: the open ground, mapped; `--film`)',
   help: 'climb each watchtower as a player does, talk to its archer and climb down, watch the animals walk, walk the '

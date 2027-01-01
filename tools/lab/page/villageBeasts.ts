@@ -1,4 +1,4 @@
-// `lab villagelife --only cat,dog,goat,hen,rooster`: an animal held in each way it holds itself and seen from its side,
+// `lab villagelife --only cat,cow,dog,goat,hen,rooster,sheep`: an animal held in each way it holds itself and seen from its side,
 // its front, its back and close to its face, on the yard's bare earth by the hour asked for; and its walk read for a
 // planted foot that slides or one that goes under the ground.
 import { Mesh, Node, Vec3 } from './sceneApi.ts';
@@ -26,6 +26,7 @@ const HELD: Record<AnimalKind, [string, Partial<Pose>][]> = {
     ['stands', {}], ...WALKS, ['sits', { sit: 1, wag: 13 }], ['sniffs', { feed: 1 }], ['stretches', { stretch: 1 }],
     ['lies', { lie: 1 }],
   ],
+  cow: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['chews', { chew: 1 }], ['kneels', { lie: 0.5 }], ['lies', { lie: 1, chew: 1 }]],
   goat: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['looks round', { look: 0.9 }], ['lies', { lie: 1 }]],
   // (its times: scratching the earth, shaking its feathers up)
   hen: [['stands', {}], ...WALKS, ['pecks', { feed: 1 }], ['scratches', { dig: 1, t: 0.5 }], ['shakes', { t: 7.9 }]],
@@ -37,6 +38,7 @@ const HELD: Record<AnimalKind, [string, Partial<Pose>][]> = {
     ['stands', {}], ...WALKS, ['pecks', { feed: 1 }], ['crows', { crow: 1 }], ['faces another', { ruff: 1, low: 1 }],
     ['leaps', { ruff: 1, air: 1, kick: 1, flap: 1, t: 0.35 }],
   ],
+  sheep: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['looks up', { look: 0.9, hark: 1 }], ['kneels', { lie: 0.5 }], ['lies', { lie: 1, chew: 1 }]],
 };
 /** where it's looked at from: the turn round from its nose (rad), how far off, how high and how high it looks (m, for a
  *  cat: each kind's by its size) */
@@ -51,6 +53,7 @@ const SEEN: Record<AnimalKind, { size: number; ahead: number; face: number; near
   goat: { size: 2.4, ahead: 0.46, face: 0.88, near: 0.71 }, hen: { size: 1.02, ahead: 0.1, face: 0.4, near: 0.62 },
   rabbit: { size: 0.8, ahead: 0.12, face: 0.26, near: 0.4 }, rooster: { size: 1.35, ahead: 0.12, face: 0.58,
     near: 0.72 },
+  cow: { size: 4.6, ahead: 1.12, face: 1.24, near: 1.35 }, sheep: { size: 2.5, ahead: 0.55, face: 0.84, near: 0.7 },
 };
 /** how much lower its face is held as it sits, lies, feeds or bows (a share of its height) */
 const LOWER: Record<string, number> = {

@@ -14,6 +14,7 @@ import { keep } from '../vistas/keep';
 import { lake } from '../vistas/lake';
 import { buildLand } from '../vistas/land';
 import { mill } from '../vistas/mill';
+import { readPastures } from '../vistas/pasture';
 
 const BUILDS: Record<Vista, (b: Blocks, H: HouseMats, rng: () => number, kit: PlaceKit) => void> = { arches, keep, lake, mill };
 
@@ -30,4 +31,5 @@ export function build(kit: PlaceKit): void {
     kit.scene.add(node);
     BUILDS[what](new Blocks(node), H, mulberry(1300 + k * 9), kit);
   });
+  readPastures();
 }

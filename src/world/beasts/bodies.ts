@@ -4,6 +4,7 @@
 // drawn from the body in view, and the village's sun drew 85 thousand triangles a frame, main's 8 (`lab rust --village`).
 import { Mat4, SkinnedMesh, type Geometry, type Material, type Node, type Skeleton } from '../../engine/api/index.ts';
 import { coarsened } from '../../entities/models/coarse';
+import { bandOf, FULLEST } from './levels';
 import type { Skin } from './quadruped';
 
 /** how far off each coarser body comes on, and how near the finer one comes back (m): apart, so none flips on a line */
@@ -42,9 +43,13 @@ export class Bodies {
   private readonly meshes: SkinnedMesh[];
   private shown = 0;
 
-  constructor(skin: Skin, material: Material, root: Node, skeleton: Skeleton) {
+  /** each with a material of its own, one body comes as the other goes (levels.ts) */
+  private readonly blends: boolean;
+
+  constructor(skin: Skin, material: Material | readonly Material[], root: Node, skeleton: Skeleton) {
+    this.blends = Array.isArray(material);
     this.meshes = [skin.near, skin.far, ...distant(skin)].map((geometry, k) => {
-      const mesh = new SkinnedMesh(geometry, material);
+      const mesh = new SkinnedMesh(geometry, this.blends ? (material as readonly Material[])[k] : material as Material);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.visible = k === 0;
       root.add(mesh);
@@ -55,6 +60,11 @@ export class Bodies {
 
   /** Drawn as it's seen from `metres` off. */
   seenFrom(metres: number): void {
+    if (this.blends) {
+      // (all that may have a pixel of it: both, where the one comes as the other goes)
+      this.meshes.forEach((mesh, k) => { const [comes, , , gone] = bandOf(k); mesh.visible = metres > comes - FULLEST && metres < gone + FULLEST; });
+      return;
+    }
     while (this.shown < STEPS.length && metres > STEPS[this.shown].out) this.shown++;
     while (this.shown > 0 && metres < STEPS[this.shown - 1].back) this.shown--;
     this.meshes.forEach((mesh, k) => { mesh.visible = k === this.shown; });

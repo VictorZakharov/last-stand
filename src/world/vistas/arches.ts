@@ -62,7 +62,7 @@ export function arches(b: Blocks, H: HouseMats, rng: () => number): void {
   for (let k = 0; k < 90; k++) { const x0 = -36 + k * 0.8, x1 = x0 + 0.8, lane = (x: number, d: number): [number, number, number] => [x, Math.abs(d) > 1.2 ? 0.04 : 0.32 + 0.03 * Math.cos(d * 5), road(x) + d], tones = [edge, ruts, mid, ruts, edge]; [-1.5, -0.9, 0, 0.9].forEach((d, j) => { const d1 = [-0.9, 0, 0.9, 1.5][j], [c0, c1] = [tones[j], tones[j + 1]].map((c) => c.clone().multiplyScalar(0.8 + 0.4 * valueNoise3(x0, d, 3, 5))); pile.face([lane(x0, d), lane(x0, d1), lane(x1, d), lane(x1, d), lane(x0, d1), lane(x1, d1)], [c0, c1, c0, c0, c1, c1], [0, 1, 0]); }); }
   dryWall(pile, rng, Array.from({ length: 9 }, (_, k): [number, number] => [-35 + k * 3.6, road(-35 + k * 3.6) + 3.2]), () => 0.2);
   pile.put(hewn(3), stone(0xb1a892, 3, 0.3), -4.5, 0.1, road(-4.5) - 2.1, 0.2, 0, 0.06, [0.5, 1.15, 0.28]);
-  for (const [x, z] of [[-20, 16.5], [-17.4, 18], [-23, 18.6], [-13.6, 17.2], [-15, 20.4], [15, 15.6], [18, 17]]) grazer(pile, rng, x, 0, z, rng() * 6);
+  for (const [x, z] of [[-20, 16.5], [-17.4, 18], [-23, 18.6], [-13.6, 17.2], [-15, 20.4], [15, 15.6], [18, 17]]) grazer(pile, rng, x, z, rng() * 6);
   // --- the beacon: a drum tower on its rise, an iron basket on it heaped with coals and burning
   const [hx, hz] = [8.5, -21], lies = rise(pile, hx, hz, 13.5, 5.4, 71, (x, z) => Math.abs(x - hx - 2.4 * Math.sin((z - hz) * 0.5)) + (z < hz + 1 ? 9 : 0)), top = 5.1 + 7;
   drum(pile, rng, hx, 5.0, hz, 1.95, 6.6, () => 1, [[0.15, 2.4], [-0.9, 4.6]]);

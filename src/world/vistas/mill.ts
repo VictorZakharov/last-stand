@@ -87,7 +87,7 @@ export function mill(b: Blocks, H: HouseMats, rng: () => number, kit: PlaceKit):
   railed(pile, [[-9, -9.5], [-3, -12.5], [6, -12.5], [9.5, -8]], () => 0);
   railed(pile, [[-23.6, 17.4], [-15.6, 18.8], [-8.6, 19.9], [-3, 20.2]], () => 0);
   railed(pile, [[2.6, 20.2], [10, 19.6], [17, 18.6], [24.4, 17.2]], () => 0);
-  for (const [x, z] of [[-3, -17], [1.6, -15.4], [5.4, -18.6], [-6.5, -20]]) grazer(pile, rng, x, 0, z, rng() * 6, true);
+  for (const [x, z] of [[-3, -17], [1.6, -15.4], [5.4, -18.6], [-6.5, -20]]) grazer(pile, rng, x, z, rng() * 6, true);
   for (const [x, z, high] of [[-24.5, -7, 7], [-21.5, -20, 8], [-8, -23, 7.5], [9, -23.5, 8], [24, -19, 8.5], [27, -5, 6.5], [-11.6, -4.6, 4.6]]) broadleaf(pile, rng, x, Math.max(0, lies(x, z)), z, high, [0x5f7a35, 0x6d8038, 0x587030][Math.floor(rng() * 3)]);
   for (let k = 0; k < 90; k++) { const a = rng() * TAU, r = 3.6 + rng() * 9, x = Math.sin(a) * r, z = Math.cos(a) * r; tuft(pile, rng, x, lies(x, z), z, 6, 0.6, 0.4, k % 4 ? 0x74853f : 0xb09a56, 0.045); }
   pile.lay(b, H);

@@ -43,10 +43,13 @@ export function strands(): { colour: Uint8Array; relief: Uint8Array; mean: numbe
   return { colour, relief, mean };
 }
 
-let made: LitMaterial | undefined;
+let made: LitMaterial | undefined, sheets: (() => LitMaterial) | undefined;
 /** The coats' material, one for them all: each takes its colours from its vertices, as bright as they're painted. */
-export function coatMaterial(): LitMaterial {
-  if (made) return made;
+export const coatMaterial = (): LitMaterial => (made ??= anotherCoat());
+
+/** A material of hair, its two maps the same for every one. */
+export function anotherCoat(): LitMaterial {
+  if (sheets) return sheets();
   const { colour, relief, mean } = strands();
   const map = (bytes: Uint8Array): DataTexture => {
     const t = new DataTexture(bytes, SIDE, SIDE, RGBAFormat);
@@ -58,10 +61,14 @@ export function coatMaterial(): LitMaterial {
     t.needsUpdate = true;
     return t;
   };
-  made = new LitMaterial({ map: map(colour), normalMap: map(relief), normalScale: new Vec2(0.8, 0.8), roughness: 0.82, metalness: 0, vertexColors: true });
-  made.color.setScalar(1 / mean);
-  made.name = 'fur';
-  return seeThrough(made, 'prop');
+  const hair = map(colour), lies = map(relief);
+  sheets = () => {
+    const one = new LitMaterial({ map: hair, normalMap: lies, normalScale: new Vec2(0.8, 0.8), roughness: 0.82, metalness: 0, vertexColors: true });
+    one.color.setScalar(1 / mean);
+    one.name = 'fur';
+    return seeThrough(one, 'prop');
+  };
+  return sheets();
 }
 
 const LEG = /^(shoulder|elbow|wrist|paw|hip|stifle|hock|foot)/;

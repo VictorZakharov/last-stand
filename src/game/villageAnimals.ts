@@ -6,17 +6,18 @@
 // the same (net/villageLink.ts): the game that leads has the thoughts (`thinks`), and every game goes the ways it's told
 // (`goes`); they step clear on their own paths.
 import { offStreetView, streetActor } from '../world/streetActors';
-import { Vec3 } from '../engine/api/index.ts';
+import { type Material, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { mulberry } from '../util';
 import type { Player } from '../entities/player';
 import { heroesOutdoors, leadsVillage, shareLife, tellVillage, villageClock } from '../net/villageLink';
-import { ANIMALS, BOOTS, BURROW, burrowed, burrowFloor, DRINKS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
+import { ANIMALS, BOOTS, BURROW, burrowed, burrowFloor, DRINKS, HABITS, SCULPTED, type Animal, type Habits, type Rest } from '../data/villageAnimals';
 import { Eased, glance, Manner, SETS_OFF, SLOWS, TROTS_OFF, TURNS } from '../world/beasts/manner';
 import { beastSkins, creature, type Creature, type Pose } from '../world/animals';
 import { skinsAhead } from '../world/beasts/skinsAhead';
 import type { Skin } from '../world/beasts/quadruped';
 import { coatMaterial } from '../world/beasts/coat';
+import { herdCoats } from '../world/beasts/herdCoat';
 import { onTheMove } from '../world/behindWalls';
 import { roamers } from '../world/places/oddments';
 import { inRiver } from '../world/villageLand';
@@ -32,6 +33,7 @@ import { MILL } from '../data/windmill';
 import { nearestOfRiver } from '../world/river/water';
 import { roosters } from '../core/sounds/rooster';
 import { buildLater } from './behind';
+import { forgetFlocks, setOut, updateFlocks } from './farFlock';
 import { familiar, frighten, petId, wary } from './petTrust';
 import { PET_PAUSE, PET_RANGE, fetchPose, petFrame, visitingHero } from './petVisits';
 import { invitation, MEET, settled, stroke } from '../world/dogGreeting';
@@ -605,7 +607,7 @@ function thinks(a: Roaming, t: number): void {
   } else if (t > a.thirsts && kind !== 'rooster') {
     a.thirsts = t + thirst();
     takesTrip(a, true);
-  } else nextWalk(a, null);
+  } else if (!(ofHerd(a) && a.does === 'feed' && rng() < 0.7 && cropsOn(a))) nextWalk(a, null);
   if (!a.way.length) a.until = t + 2;
 }
 function comes(a: Roaming, h: Seen, away: number): boolean {
@@ -668,14 +670,14 @@ function goes(a: Roaming, dt: number, t: number): void {
     a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, yaw)) : 0, startled ? 0.073 : hurries || eager ? 0.1 : TURNS, dt) * dt;
     // (with some way to go it trots, and drops back to a walk before it gets there)
     a.trots = a.pace === 1 && !!habits.trot && left > (a.trots ? 0.9 : 2.4);
-    const own = hurries ? habits.runs : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk * (a.bout === 'come' ? COMING : rubs ? RUBBING : 1);
+    const own = hurries ? habits.runs : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk * (a.bout === 'come' ? COMING : rubs ? RUBBING : creeps(a) ? CREEP : 1);
     // (at no one pace: each wanders by its own, the same in every game of a party's)
     const wanders = hurries ? 1 : 1 + 0.1 * Math.sin(t * 0.61 + a.animal.x) + 0.06 * Math.sin(t * 1.43 + a.animal.z);
     const desired = (tunnel ? Math.min(own, 1.65) : eager ? Math.min(1.85, own + left * 0.72) : own) * wanders;
     const pace = desired * (1 + Math.max(-0.35, Math.min(0.5, a.lag * 0.6)));
     a.lag -= (pace - desired) * Math.min(1, a.speed / Math.max(pace, 0.01)) * dt;
     const wants = up ? pace * Math.max(0, Math.cos(turn)) ** (hurries || eager ? 2 : 6) * Math.min(1, 0.1 + left * 1.9) : 0;
-    a.speed = a.pressing.to(wants, startled ? 0.1 : hurries ? 0.15 : eager ? 0.2 : a.speed > own * 1.35 ? EASES_OFF : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
+    a.speed = a.pressing.to(wants, startled ? 0.1 : hurries ? 0.15 : eager ? 0.2 : a.speed > own * 1.35 ? EASES_OFF : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF * (a.animal.kind === 'cow' ? 2.6 : a.animal.kind === 'sheep' ? 1.8 : 1), dt);
     // Plant the paws and turn first. Residual speed must not drag them backwards.
     const go = Math.min(next, a.speed * dt * (pivot || tunnel ? Math.max(0, Math.min(1, 2 * Math.cos(turn))) : 1));
     // (never sideways: along the way it faces, nudged onto its line by the turn above)
@@ -709,7 +711,8 @@ function arrives(a: Roaming): void {
   }
   if (a.bout === 'home') a.bout = 'day';
   if (a.bout !== 'day') return;
-  const does = habits.rests[Math.floor(rng() * habits.rests.length)];
+  // (a step on through the grass, and it crops there too)
+  const does = ofHerd(a) && a.does === 'feed' && rng() < 0.75 ? 'feed' : habits.rests[Math.floor(rng() * habits.rests.length)];
   stops(a, does, does === 'stretch' ? 2.6 : habits.stops[0] + rng() * (habits.stops[1] - habits.stops[0]));
 }
 
@@ -776,6 +779,7 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   a.manner.ease(pose, {
     does: !still ? null : a.does === 'feed' && met && kind !== 'goat' && !fowl ? 'look' : a.does, look: rubs || greeting ? 0 : looks,
     wag: kind === 'dog' ? (his ? 16 : met ? 13 : 3) : 1.6, pecks: fowl ? pecks : drinks ? 0.93 + 0.07 * Math.sin(t * 13) : undefined, rubs,
+    herd: ofHerd(a) ? { creeps: creeps(a), chews: still && !met && (a.does === 'lie' || (a.does === 'look' && Math.sin(t * 0.13 + seed) > 0)), harks: met || (still && a.does === 'look') } : undefined,
   }, !a.beast.steps.resting, dt);
   pose.t = t + a.animal.x;
   const { root } = a.beast, sx = Math.sin(a.facing), cz = Math.cos(a.facing), reach = habits.body * 0.9;
@@ -862,12 +866,16 @@ export function queueAnimals(): void {
   }));
 }
 
+/** What a kind's drawn in: a bird in the houses' grain, the rest in hair, those of a flock in one for each level. */
+const coatsOf = (kind: Animal['kind'], feathers: Material): Material | readonly Material[] =>
+  (kind === 'hen' || kind === 'rooster' ? feathers : kind === 'sheep' || kind === 'cow' ? herdCoats() : coatMaterial());
+
 /** Each animal stood on its bones and set down, one a piece. */
 function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefined> {
-  const skins = ahead ?? (yield* beastSkins(ANIMALS));
+  const skins = ahead ?? (yield* beastSkins(SCULPTED));
   const { mats } = G.arena.village, scene = roamers.node;
   for (const animal of ANIMALS) {
-    const beast = creature(animal.kind, animal.coat, skins.get(`${animal.kind} ${animal.coat}`)!, animal.kind === 'hen' || animal.kind === 'rooster' ? mats.house.dressed : coatMaterial()), at = { x: animal.x, z: animal.z };
+    const beast = creature(animal.kind, animal.coat, skins.get(`${animal.kind} ${animal.coat}`)!, coatsOf(animal.kind, mats.house.dressed)), at = { x: animal.x, z: animal.z };
     resolveWorld(at, HABITS[animal.kind].body + KEEPS);
     streetActor('animal ' + roaming.length, beast.root);
     beast.root.name = `animal ${animal.kind}`;
@@ -878,6 +886,8 @@ function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefi
     });
     yield;
   }
+  // (and those that graze past the palisade)
+  yield* setOut(skins, scene);
   // (never left out of a frame by where they first stood, behind a house or not)
   if (scene) onTheMove(scene);
 }
@@ -885,6 +895,7 @@ function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefi
 /** The animals let go, to be queued afresh (a harness's: `lab village --only folkInTime`). */
 export function forgetAnimals(): void {
   for (const { beast } of roaming) beast.root.removeFromParent();
+  forgetFlocks();
   roaming.length = 0;
   scuffle = null;
   asked = false;
@@ -911,6 +922,36 @@ export function holdAnimalsHome(on: boolean): void {
     Object.assign(a, { x: a.animal.x, z: a.animal.z, facing: 0, speed: 0, does: 'look' });
     show(a, { speed: 0, turn: 0 }, 0, 1);
   }
+}
+
+/** how long and how broad the trunk of one of a flock is that a hero can't walk through: half of each (m) */
+const TRUNK = { sheep: [0.3, 0.25], cow: [0.72, 0.34] } as const;
+/** This game's hero, walking, kept out of a sheep's and a cow's body: one steps aside for him, but a cow is slow to. */
+function keepsOut(h: Seen | undefined, dt: number): void {
+  if (!h || h.speed < 0.3) return;
+  const { pos } = h.who;
+  for (const a of roaming) {
+    if (!ofHerd(a)) continue;
+    const [long, broad] = TRUNK[a.animal.kind as keyof typeof TRUNK], dx = pos.x - a.x, dz = pos.z - a.z, sx = Math.sin(a.facing), cz = Math.cos(a.facing);
+    const on = Math.max(-long, Math.min(long, dx * sx + dz * cz)), ox = dx - sx * on, oz = dz - cz * on, off = Math.hypot(ox, oz), short = broad + h.who.radius - off;
+    if (short <= 0 || off < 1e-3) continue;
+    const by = Math.min(short, dt * 5);
+    pos.x += ox / off * by;
+    pos.z += oz / off * by;
+    resolveWorld(pos, h.who.radius);
+  }
+}
+/** whether it's one of a flock: a sheep or a cow (flockDay.ts has what those past the palisade do) */
+const ofHerd = ({ animal: { kind } }: Roaming): boolean => kind === 'sheep' || kind === 'cow';
+/** how far from where it's going one that grazes puts its head down and crops its way there (m), and how slowly it does */
+const CREEPS = 1.3, CREEP = 0.27;
+const creeps = (a: Roaming): boolean => ofHerd(a) && a.does === 'feed' && a.bout === 'day' && a.pace === 0 && a.way.length === 1 && farLeft(a.x, a.z, a.way) < CREEPS;
+/** A step or two on through the grass, its head down: whether there was room. */
+function cropsOn(a: Roaming): boolean {
+  const heads = a.facing + (rng() - 0.5) * 1.3, on = 0.45 + rng() * 0.75, x = a.x + Math.sin(heads) * on, z = a.z + Math.cos(heads) * on;
+  if (Math.hypot(x - a.animal.x, z - a.animal.z) > a.animal.range || !openWay(a.x, a.z, x, z, a.habits.body)) return false;
+  minds(a, 'day', [[x, z]]);
+  return true;
 }
 
 const running = new WeakSet<Roaming>();
@@ -944,6 +985,7 @@ export function updateAnimals(dt: number, active = false): void {
     return;
   }
   seeFarCopies(G.camera.position);
+  updateFlocks(dt);
   // (each of them, however far: one never told stayed at its whole sculpt across the village)
   for (const { beast, x, z } of roaming) beast.seenFrom(Math.hypot(G.camera.position.x - x, G.camera.position.y, G.camera.position.z - z));
   // (nor on a frame no time went by in, a game held still: how fast a hero goes is told by it)
@@ -962,6 +1004,7 @@ export function updateAnimals(dt: number, active = false): void {
     }
   }
   petFrame(dt, active, roaming, local?.still ?? 0, routes);
+  keepsOut(local, dt);
   const t = villageClock(), near = roaming.filter((a) => { const h = nearest(a); return Math.hypot(h.x - a.x, h.z - a.z) < SEEN; });
   if (scuffle && near.includes(scuffle.pair[0]) && near.includes(scuffle.pair[1])) scuffle.step(dt, near.filter(({ animal }) => animal.kind !== 'rooster'), leading);
   for (const a of near) {

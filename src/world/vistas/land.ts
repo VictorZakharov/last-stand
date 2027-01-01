@@ -4,7 +4,6 @@
 import { Attribute, Color, Geometry, LitMaterial, Mesh, Node } from '../../engine/api/index.ts';
 import { rustLook } from '../../engine/custom';
 import { farLandLook } from '../../engine/looks/distance';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import { seeThrough } from '../../core/seeThrough';
 import { valueNoise3 } from '../../core/patterns';
 import { TOWERS } from '../../data/watchtowers';
@@ -66,40 +65,12 @@ export function croft(pile: Pile, rng: () => number, x: number, y: number, z: nu
   for (const px of [-0.36, 0.2]) { put(hewn(0), 0x4a3524, w * px, 0.72, d / 2 + 0.02, [0.72, 0.74, 0.07]); put(hewn(0), 0xffc878, w * px, 0.79, d / 2 + 0.05, [0.54, 0.58, 0.06]); }
 }
 
-const TUFT = shapes.sphere(0.5, 6, 4);
-const BODY = shapes.sphere(0.5, 9, 7), LEG = shapes.cylinder(0.5, 0.4, 1, 5).translate(0, 0.5, 0);
-/** A sheep at grass, or a cow (`big`), looking `turn`. */
-export function grazer(pile: Pile, rng: () => number, x: number, y: number, z: number, turn: number, big = false): void {
-  const s = Math.sin(turn), c = Math.cos(turn), k = big ? 1.75 : 1, coat = big ? [0x6b4028, 0x3a2a20, 0xb8a58c][Math.floor(rng() * 3)] : [0xe6dfcf, 0xd9d0bb, 0xe6dfcf][Math.floor(rng() * 3)], face = big ? 0x4a3020 : 0x2f2823, on = (side: number, ahead: number): [number, number] => [x + (side * c + ahead * s) * k, z + (ahead * c - side * s) * k];
-  pile.put(BODY, (px, py, pz, into) => into.set(coat).multiplyScalar(0.62 + 0.3 * (py + 0.4) + 0.25 * valueNoise3(px * 9, py * 9, pz * 9, 2)), x, y + 0.56 * k, z, turn, 0, 0, [0.5 * k, 0.5 * k, 0.86 * k]);
-  const down = rng() < 0.7 || !big, [hx, hz] = on(0, 0.52);
-  const field = pile;
-  if (!big) {
-    pile = field.flock ??= new Pile();
-    pile.bend = [x * 0.74 + z * 2.13, 1];
-  }
-  pile.put(BODY, face, hx, y + (down ? 0.24 : 0.78) * k, hz, turn, down ? 1.1 : 0.5, 0, [0.19 * k, 0.22 * k, 0.36 * k]);
-  if (!big) {
-    // The neck joins the muzzle to the shoulders even with its nose in the grass.
-    const [nx, nz] = on(0, 0.37);
-    pile.bend![1] = 0.45;
-    pile.put(BODY, coat, nx, y + (down ? 0.43 : 0.68), nz, turn, down ? 0.77 : -0.48, 0, [0.31, 0.32, 0.49]);
-    const wool = field.detail ??= new Pile();
-    const tuft = (side: number, forward: number, up: number, size: [number, number, number], tint = coat, roll = 0): void => {
-      const [tx, tz] = on(side, forward);
-      const head = forward > 0.45;
-      if (head) pile.bend![1] = 1;
-      (head ? pile : wool).put(TUFT, tint, tx, y + up, tz, turn, 0, roll, size);
-    };
-    for (const d of [-1, 1]) {
-      tuft(d * 0.135, 0.49, down ? 0.34 : 0.85, [0.16, 0.058, 0.084], face, -d * 0.32);
-      for (let i = -1; i <= 1; i++) tuft(d * 0.167, i * 0.21, 0.57, [0.21, 0.34, 0.32], i ? coat : 0xd6cbb6);
-    }
-    tuft(0, -0.42, 0.53, [0.13, 0.21, 0.14]);
-    tuft(0, 0.5, down ? 0.385 : 0.88, [0.215, 0.145, 0.19]);
-    for (let i = -1; i <= 1; i++) tuft(0, i * 0.215, 0.72 - i * i * 0.035, [0.34, 0.23, 0.33]);
-  }
-  for (const side of [-0.14, 0.14]) for (const ahead of [-0.26, 0.26]) { const [lx, lz] = on(side, ahead); field.put(LEG, face, lx, y, lz, 0, 0, 0, [0.09 * k, 0.4 * k, 0.09 * k]); }
+/** A sheep put down to graze, or a cow (`big`), looking `turn`: it lives there from then on (pasture.ts, game/farFlock.ts). */
+export function grazer(pile: Pile, rng: () => number, x: number, z: number, turn: number, big = false): void {
+  const coat = rng();
+  // (one more of the view's own numbers than it needs: what's put down after stands where it did)
+  rng();
+  pile.herd.push({ x, z, turn, big, coat });
 }
 /** A post and rail fence along `way`, on ground `lies` high. */
 export function railed(pile: Pile, way: readonly (readonly [number, number])[], lies: (x: number, z: number) => number, tone = 0x7a5f43): void {
@@ -170,7 +141,7 @@ export function buildLand(scene: Node, H: HouseMats): void {
     for (let k = 0; k < n; k++) { const x = cx + (k - 1) * 8.5 * Math.cos(a) + rng() * 3, z = cz - (k - 1) * 8.5 * Math.sin(a) + rng() * 3; croft(by(cx, cz), rng, x, lies(x, z), z, a + Math.PI + (rng() - 0.5) * 0.9); }
     const side = (t: number, d: number): [number, number] => [cx + t * Math.cos(a) - d * Math.sin(a), cz - t * Math.sin(a) - d * Math.cos(a)];
     dryWall(by(cx, cz), rng, [side(-15, 1), side(-13, 9), side(2, 11), side(14, 8)], lies);
-    for (let k = 0; k < 6; k++) { const [x, z] = side(-10 + rng() * 21, 3 + rng() * 5.5); grazer(by(cx, cz), rng, x, lies(x, z), z, rng() * 6, a > 2.3); }
+    for (let k = 0; k < 6; k++) { const [x, z] = side(-10 + rng() * 21, 3 + rng() * 5.5); grazer(by(cx, cz), rng, x, z, rng() * 6, a > 2.3); }
   }
   for (let k = 0; k < 90; k++) { const a = rng() * TAU, r = 70 + rng() * 26, x = Math.sin(a) * r, z = Math.cos(a) * r; if (!inView(x, z, 0.45) && !inRiver(x, z, 2)) tuft(by(x, z), rng, x, 0, z, 5, 1.3, 0.8, 0x6d7f3a, 0.09); }
   alongRiver(rng, by, lies);

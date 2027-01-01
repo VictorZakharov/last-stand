@@ -1,18 +1,19 @@
 // How what stands past the palisade is put up (world/places/vistas.ts): hundreds of stones, leaves and trees a view,
 // each laid straight into one geometry in the houses' grain, so a whole view is one draw and none is a node of its own.
-import { Color, Euler, Geometry, LitMaterial, Mat4, Attribute, Quat, Vec3, type Mesh } from '../../engine/api/index.ts';
+import { Color, Euler, Geometry, Mat4, Attribute, Quat, Vec3, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { grazing } from '../../engine/looks/grazing';
-import { rustLook } from '../../engine/custom';
 import { valueNoise3 } from '../../core/patterns';
 import type { Blocks, HouseMats, Tone } from '../houseKit';
+import { laysDown, type PutDown } from './pasture';
 
 const P = new Vec3(), N = new Vec3(), S = new Vec3(), Q = new Quat(), E = new Euler(), M = new Mat4(), T = new Color();
 
 export class Pile {
-  detail?: Pile;
-  flock?: Pile;
-  bend?: [number, number];
+  /** who grazes in it, put down by `grazer` (land.ts), and how the ground they stand on lies (flat if not said) */
+  readonly herd: PutDown[] = [];
+  lies?: (x: number, z: number) => number;
+  /** where in `at` each thing put down whole is, for who must walk round it (pasture.ts) */
+  private readonly solids: [number, number][] = [];
   private readonly at: number[] = [];
   private readonly normal: number[] = [];
   private readonly uv: number[] = [];
@@ -24,12 +25,12 @@ export class Pile {
     Q.setFromEuler(E.set(tip, turn, roll, 'YXZ'));
     M.compose(P.set(x, y, z), Q, S.set(...s));
     if (typeof tone === 'number') T.set(tone);
+    this.solids.push([this.at.length, this.at.length + n * 3]);
     for (let i = 0; i < n; i++) {
       const k = index ? index.getX(i) : i;
       P.fromBufferAttribute(position, k);
       if (typeof tone !== 'number') tone(P.x * s[0], P.y * s[1], P.z * s[2], T);
-      if (this.bend) this.uv.push(...this.bend);
-      else this.uv.push((P.x + P.z) * s[0] * 0.5, (P.y + P.z * 0.3) * s[1] * 0.5);
+      this.uv.push((P.x + P.z) * s[0] * 0.5, (P.y + P.z * 0.3) * s[1] * 0.5);
       P.applyMatrix4(M);
       N.fromBufferAttribute(normal, k);
       N.set(N.x / s[0], N.y / s[1], N.z / s[2]).applyQuaternion(Q).normalize();
@@ -56,17 +57,8 @@ export class Pile {
   lay(b: Blocks, H: HouseMats): Mesh {
     const g = new Geometry();
     for (const [name, values, size] of [['position', this.at, 3], ['normal', this.normal, 3], ['uv', this.uv, 2], ['color', this.colour, 3]] as const) g.setAttribute(name, new Attribute(Float32Array.from(values), size));
-    if (this.detail) {
-      const group = b.at(0, 0, 0);
-      group.g.name = 'near fleece';
-      group.g.userData.mergeApart = true;
-      group.g.userData.fleece = true;
-      this.detail.lay(group, H);
-    }
-    if (this.flock) this.flock.lay(b, H);
-    const finish = this.bend
-      ? rustLook(new LitMaterial({ vertexColors: true, roughness: 1 }), grazing) : H.dressed;
-    const mesh = b.mesh(g, finish);
+    laysDown(b.g, this.herd, this.at, this.solids, this.lies);
+    const mesh = b.mesh(g, H.dressed);
     mesh.castShadow = false;
     return mesh;
   }

@@ -1,6 +1,6 @@
 // Sculpts the village's animals off the main thread as the lobby loads (beasts/skinsAhead.ts), each kind and coat sent
 // as it's done.
-import { ANIMALS } from '../../data/villageAnimals';
+import { SCULPTED } from '../../data/villageAnimals';
 import { packed, type PackedPiece } from '../../entities/models/form/packed';
 import { beastSkins } from '../animals';
 import { distant } from './bodies';
@@ -8,7 +8,7 @@ import { distant } from './bodies';
 /** A skin as it crosses: its bodies from the finest to the coarsest, one the same as another by its place. */
 export interface PackedSkin { key: string; bodies: (PackedPiece | number)[] }
 
-const steps = beastSkins(ANIMALS);
+const steps = beastSkins(SCULPTED);
 let step = steps.next();
 while (!step.done) step = steps.next();
 for (const [key, skin] of step.value) {

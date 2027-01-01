@@ -5,11 +5,13 @@ import { Material, Node } from '../engine/api/index.ts';
 import type { AnimalKind } from '../data/villageAnimals';
 import { distant } from './beasts/bodies';
 import { CAT, catSkin } from './beasts/cat';
+import { COW, cowSkin } from './beasts/cow';
 import { DOG, dogSkin } from './beasts/dog';
 import { GOAT, goatSkin } from './beasts/goat';
 import { Fowl, HEN, henSkin } from './beasts/hen';
 import { Rabbit, rabbitSkin } from './beasts/rabbit';
 import { Rooster, roosterSkin } from './beasts/rooster';
+import { SHEEP, sheepSkin } from './beasts/sheep';
 import type { Footfalls, Going } from './beasts/footfalls';
 import { Quadruped, type Skin } from './beasts/quadruped';
 
@@ -26,6 +28,9 @@ export interface Pose {
   fetch?: number;
   eager?: number;
   stroke?: { touch: number; along: number; flatPalm?: boolean };
+  /** how far it is into chewing the cud, how hard it listens at what it has looked up at, and how far it shakes itself
+   *  (a sheep's, a cow's: 0..1 each) */
+  chew?: number; hark?: number; shake?: number;
   wash?: number; stretch?: number; dig?: number; rubs?: number; going?: Going;
   /** How far the rabbit has ducked under the earthen arch. */
   tuck?: number;
@@ -35,17 +40,19 @@ export interface Pose {
 /** An animal as it's walked about, whichever way it's made. */
 export interface Creature { readonly root: Node; readonly pieces: { readonly stride: number }; seenFrom(metres: number): void; pose(now: Pose): void; readonly steps: Footfalls }
 
-const SKINS: Record<AnimalKind, (coat: number) => Generator<void, Skin, undefined>> = { cat: catSkin, dog: dogSkin, goat: goatSkin, hen: henSkin, rabbit: rabbitSkin, rooster: roosterSkin };
-const FOURS = { cat: CAT, dog: DOG, goat: GOAT };
+const SKINS: Record<AnimalKind, (coat: number) => Generator<void, Skin, undefined>> = { cat: catSkin, cow: cowSkin, dog: dogSkin, goat: goatSkin, hen: henSkin, rabbit: rabbitSkin, rooster: roosterSkin, sheep: sheepSkin };
+const FOURS = { cat: CAT, cow: COW, dog: DOG, goat: GOAT, sheep: SHEEP };
 /** how big a hen is over the frame she's sculpted in, and a rooster of each coat */
 const HENS = 1.08, ROOSTERS = [1.27, 1.17];
 
-/** One of `kind` and `coat` in the skin `beastSkins` made of it. */
-export function creature(kind: AnimalKind, coat: number, skin: Skin, material: Material): Creature {
+/** One of `kind` and `coat` in the skin `beastSkins` made of it; a sheep or a cow in a coat for each of its levels
+ *  (beasts/herdCoat.ts). */
+export function creature(kind: AnimalKind, coat: number, skin: Skin, coats: Material | readonly Material[]): Creature {
+  const material = coats instanceof Material ? coats : coats[0];
   if (kind === 'hen') return new Fowl(HEN, skin, material, HENS);
   if (kind === 'rabbit') return new Rabbit(skin, material);
   if (kind === 'rooster') return new Rooster(skin, material, ROOSTERS[coat]);
-  return new Quadruped(FOURS[kind], skin, material);
+  return new Quadruped(FOURS[kind], skin, coats);
 }
 
 /** Every kind and coat asked for, sculpted once each, by `<kind> <coat>`. */

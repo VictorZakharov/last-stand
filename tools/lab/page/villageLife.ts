@@ -77,7 +77,7 @@ export interface VillageLifeOptions {
 }
 
 /** the animals, each a part of its own to ask for */
-const KINDS = ['cat', 'dog', 'goat', 'hen', 'rooster'] as const;
+const KINDS = ['cat', 'cow', 'dog', 'goat', 'hen', 'rooster', 'sheep'] as const;
 /** the frames the archers and animals are given to be built behind the lobby, and a climb to end */
 const BUILT_WITHIN = 6000, CLIMB_WITHIN = 560;
 /** the furthest his body may move in a frame of a climb (m: at 60 a second, 2.4 m/s up is 0.04) */
@@ -335,7 +335,7 @@ async function animals(lab: Lab, problems: string[], lines: string[], moments: P
     done.add(label);
     G.player.place(new Vec3(a.x + 6, 0, a.z + 3), 0);
     await lab.step(12);
-    const size = a.animal.kind === 'goat' ? 2.3 : a.animal.kind === 'dog' ? 2 : 1, side = a.facing + 1.05;
+    const size = a.animal.kind === 'cow' ? 4.4 : a.animal.kind === 'goat' || a.animal.kind === 'sheep' ? 2.3 : a.animal.kind === 'dog' ? 2 : 1, side = a.facing + 1.05;
     const { moment, line } = seen(lab, label, new Vec3(a.x + Math.sin(side) * size, 0.42 * size,
       a.z + Math.cos(side) * size), new Vec3(a.x, 0.18 * size, a.z));
     moments.push(moment);

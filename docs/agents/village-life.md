@@ -2,7 +2,7 @@
 
 From Kenneth: "Also add random props around the village. Add animals walking around. maybe archers on towers around the
 perimeter / able to climb ladder and talk to them". Read before changing any of the four. Its measure:
-`npm run lab -- villagelife` (`--only climb,cat,dog,goat,hen,rooster,scuffle,animals,pets,garden,props,weights`, `--towers eastWatch`; `--only ground` maps the open ground
+`npm run lab -- villagelife` (`--only climb,cat,cow,dog,goat,hen,rooster,sheep,scuffle,animals,pets,garden,props,weights`, `--towers eastWatch`; `--only ground` maps the open ground
 and says where a plot fits).
 
 ## Watchtowers
@@ -51,7 +51,7 @@ and says where a plot fits).
   comes, and the leg bends to reach it. Holds are eased on a spring (`beasts/manner.ts`), and none walks off till it's on
   its feet. From Kenneth, of the clock's: "Dog needs work on smoother animations, and same for cat, seems too robotic".
 - **A bird's head goes on once for each step**, and is held over the ground between ("head not moving naturally, not with
-  each step it takes like a real chicken would do"). `villagelife --only cat,dog,goat,hen,rooster` fails on a foot that
+  each step it takes like a real chicken would do"). `villagelife --only cat,cow,dog,goat,hen,rooster,sheep` fails on a foot that
   slides or is held up, a joint that jolts, and a head out of step; it pictures every hold.
 - Two roosters live with the hens (`beasts/rooster.ts`; coats 0 copper, 1 silver). They crow now and then
   (`core/sounds/rooster.ts`) and **have a scuffle every minute or three** (`game/roosterScuffle.ts` says when and where,
@@ -117,6 +117,30 @@ and says where a plot fits).
   with its mips), combed by the bone each point is nearest: from the nose back, down each leg, and down the breast and
   the rump (round and back there too, it all ran out from one point as a star). They wore the houses' dirt before, and
   read as clay. What isn't furred (eyes, nose, horns) takes the tile's plain corner (`BARE`).
+
+## The sheep and the cows
+
+- From Kenneth, of grazers made of stretched balls: "I'd sculpt proper bodies, faces and wool, with more detail the closer
+  you get", "I expect great animations"; of their levels: "transition should be seamless between detail".
+- `beasts/sheep.ts` (a dark face, curled horns, a black one) and `beasts/cow.ts` (red with a white face, dun, black and
+  white) are on four legs as the goats are. **Wool is locks** (`beasts/wool.ts`): the fleece's own distance field bulges
+  lock by lock and the colour goes dark in the same partings; a smooth field was a balloon whatever was painted on it.
+- **What one does of itself is its `lives`** (`beasts/lively.ts`, laid over the pose by `Quadruped.stirs`): the tug at
+  each bite, the jaw thrown sideways on the cud, one ear at a time, a tail swung to the side about z (about y a tail
+  that hangs only spins). All read off the animal's own clock, so nothing of it is sent.
+- **They go down on their knees first** and get up haunches first (`holds.kneel`, met half way through `lie`).
+- A hoof has no paw's heel (`gait.heels`): with a dog's, each planted foreleg buckled at the knee as it went back.
+- **Past the palisade each flock has its day** (`game/flockDay.ts`): ten minutes worked out once from the flock's seed, which
+  ends as it began, read by `villageClock`. So a party sees the same with no messages. `grazer` (`vistas/land.ts`) puts
+  them down and `vistas/pasture.ts` reads what stands on their ground off the stones as laid. `game/farFlock.ts` poses
+  them: 20 times a second from a tower, 6 from the ground, not at all behind the palisade's logs.
+- **Levels give way pixel by pixel** (`beasts/levels.ts`, `engine/looks/levels.ts`): for a few metres both bodies are drawn,
+  each in the pixels the other leaves. A material a level (`beasts/herdCoat.ts`, apart from `coat.ts`: the skins' worker reads that and may
+  not reach a look). Up a tower each finer one reaches further out (`ALOFT`). Whole from up there, one flock was 600
+  thousand triangles for locks of wool a third of a pixel wide.
+- Three sheep and a cow graze inside, by the river over from the kitchen garden (`ANIMALS`), led and shared as the goats are. They
+  crop their way on a step at a time (`cropsOn`), look up at a hero, and step aside; a hero can't walk through them (`keepsOut`).
+- `node --test tools/lab/test/flockDay.test.mjs` holds a day to its ground, its end and its neighbours.
 
 ## The birds
 

@@ -76,6 +76,7 @@ export function keep(b: Blocks, H: HouseMats, rng: () => number): void {
   for (let k = 0; k < 130; k++) { const a = rng() * TAU, r = 4 + rng() * 14, x = Math.sin(a) * r, z = Math.cos(a) * r; tuft(pile, rng, x, lies(x, z), z, 6, 0.75, 0.45, k % 3 ? 0x74853f : 0x9a9552, 0.045); }
   for (const [x, z, high] of [[-9.5, -4, 6], [-13, 1.5, 5], [12.6, 4.5, 4.6], [14, -7, 7]]) broadleaf(pile, rng, x, lies(x, z), z, high, 0x58702f);
   for (const [x, z, high] of [[-16.5, -6, 9], [-19, -2, 7.5], [-21, -8, 10], [19, -9, 9], [22, -5, 7]]) pile.put(fir(high), firTone(0.95, high), x, lies(x, z) - 0.1, z, high, 0, 0, high);
-  for (const [x, z] of [[-10, 11], [-8.4, 13.2], [-12, 12.6], [-5.5, 14], [12.6, 12]]) grazer(pile, rng, x, lies(x, z), z, rng() * 6);
+  for (const [x, z] of [[-10, 11], [-8.4, 13.2], [-12, 12.6], [-5.5, 14], [12.6, 12]]) grazer(pile, rng, x, z, rng() * 6);
+  pile.lies = lies;
   pile.lay(b, H);
 }
