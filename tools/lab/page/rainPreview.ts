@@ -11,6 +11,13 @@ const weather = Object.values(import.meta.glob<typeof import('../../../src/world
 const audio = Object.values(import.meta.glob<typeof import('../../../src/core/sounds/rain')>(
   '../../../src/core/sounds/rain.ts', { eager: true }))[0];
 
+/** Tests of direct sunlight need a clear sky even at hours which happen to be rainy on Auto. */
+export function clearSky() {
+  const previous = weather?.heldWeather();
+  weather?.holdWeather(weather.WEATHER.findIndex(stop => stop.label === 'Clear'));
+  return () => weather?.holdWeather(previous);
+}
+
 /** Inspect the map bound for drawing, including the barrel opening and the roof over the hall. */
 export function rainContacts(lines: string[], problems: string[]) {
   const mesh = G.arena.shownGroup().getObjectByName('passing shower');

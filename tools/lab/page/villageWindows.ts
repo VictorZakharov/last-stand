@@ -13,6 +13,7 @@ import { faceCamera, viewMode } from '../../../src/core/renderer';
 import { TERRACE } from '../../../src/data/village';
 import { drawFrame, type Canvas } from './light';
 import { canvasOf } from './pixels';
+import { clearSky } from './rainPreview';
 import { viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
 
@@ -94,6 +95,7 @@ function withAndWithout(lab: Lab, dark: boolean): [Canvas, Canvas] {
 /** The share of the hall's frame the morning sun lights through its windows. */
 export async function windowsLetSunIn(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const kept = viewMode();
+  const restoreWeather = clearSky();
   holdHour(HOUR);
   try {
     await viewBy(lab, 'third');
@@ -119,6 +121,7 @@ export async function windowsLetSunIn(lab: Lab, canary: boolean): Promise<Lights
       G.player.obj.visible = true;
     }
   } finally {
+    restoreWeather();
     holdHour(null);
     await viewBy(lab, kept);
   }
