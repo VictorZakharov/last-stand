@@ -21,6 +21,7 @@ const SCRATCH = /^(_|scratch)/;
 /** What isn't written: the ways across the floor, which navigation.ts saves itself, what only a mesh drawn needs, and what
  *  a ray met of the wall, cleared before each. */
 const LEFT_OUT: Record<string, string[]> = {
+  'src/entities/enemyAI.ts': ['enemyIndex'], // rebuilt from the restored list in entry.ts
   'src/entities/models/ossuary.ts': ['simplifier'],
   'src/world/navigation.ts': ['grid', 'fields', 'heap', 'heapCost', 'hsize', 'popCost'],
   'src/world/wall.ts': ['met', 'near'],

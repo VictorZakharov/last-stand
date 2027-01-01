@@ -9,6 +9,7 @@ import { Mesh, Node, Vec3 } from './sceneApi.ts';
 import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
 import { POSE_APART_CHECK } from '../../../src/entities/poseApart';
+import { CrowdFrame, crowdSizes } from './coopCrowd';
 import { PoseFrames } from './coopPose';
 import { RUST } from '../../../src/engine';
 import { COOP } from '../../../src/data/balance';
@@ -452,6 +453,7 @@ export interface FoeSample {
 
 /** What one game shows in one frame of a scenario. */
 export interface Sample {
+  crowd?: ReturnType<CrowdFrame['end']>;
   /** Real elapsed milliseconds in the game update, independent of the simulated link. */
   dispatch?: { input: number; player: number };
   /** Sample rendered roots independently of the positions used by combat. */
@@ -1386,6 +1388,17 @@ export function coopLoadUnscoped(_lab: Lab, { on }: { on: boolean }): void {
   wire.unscoped = on;
 }
 
+let crowdFrame: CrowdFrame | undefined;
+for (const size of crowdSizes) {
+  SCENARIOS['crowd' + size] = {
+    ...SCENARIOS.response, frames: 30 + 6 * 49 + 60,
+    about: 'guest snapshot cost while starting and stopping beside ' + size + ' foes',
+    foes: Array.from({ length: size }, (_, i) => ({
+      type: 'thornling', dazed: true, at: [(i % 40 - 20) * 0.75, Math.floor(i / 40) - 15],
+    })),
+  };
+}
+
 /** The scenarios, by name, and what each plays. */
 export const COOP_SCENARIOS = Object.fromEntries(Object.entries(SCENARIOS).map(([name, s]) => [name, s.about]));
 
@@ -1941,7 +1954,9 @@ export function coopResponsesFilm(): string[] {
 }
 
 /** Sets scenario `name` up on this page: its hero on its spot, the foes spawned on the host, nothing recorded yet. */
-export async function coopScenario(lab: Lab, { name, canary }: { name: string; canary?: boolean }): Promise<void> {
+export async function coopScenario(lab: Lab, { name, canary, threads }: {
+  name: string; canary?: boolean; threads?: boolean;
+}): Promise<void> {
   const scenario = SCENARIOS[name];
   if (!scenario) throw new Error(`lab: coop: no scenario ${name}`);
   // (the wall's module loaded only for its scenario: a tree without the wall still plays the others)
@@ -1967,6 +1982,7 @@ export async function coopScenario(lab: Lab, { name, canary }: { name: string; c
   const touchRaiser = scenario.touchRaiser === play.role && play.extra === null;
   await touchReviveSetUp(lab, { raiser: touchRaiser, canary: Boolean(canary) });
   play.scenario = name;
+  crowdFrame = name.startsWith('crowd') ? new CrowdFrame(threads && play.role === 'host') : undefined;
   endTiming?.();
   endTiming = undefined;
   if (name === 'pressure') {
@@ -2041,6 +2057,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (!scenario || play.extra !== null) return {};
     const at = Math.floor((play.frame + frame - SETTLE_FRAMES) * 60 / motionHz);
     if (at < 0) return {};
+    crowdFrame?.begin(play.role === 'guest', at);
     const input = play.role === 'host' ? scenario.hostInput(at) : scenario.guestInput(at);
     pressed = !!input.keys?.length;
     // Scripted key presses bypass the browser event that clears the player's idle flag.
@@ -2052,6 +2069,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     return input;
   };
   const record = (frame: number): void => {
+    const costs = crowdFrame && play.frame + frame >= SETTLE_FRAMES ? crowdFrame.end() : undefined;
     play.turnFrame = frame + 1;
     watchHall();
     watchTags();
@@ -2064,7 +2082,8 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (play.scenario === 'pressure' && Number.isFinite(sentAt - playerAt)) {
       sample.dispatch = { input: sentAt - inputAt, player: sentAt - playerAt };
     }
-    if (lab.drawing && ['response', 'walk', 'reactions'].includes(play.scenario)) {
+    if (costs) sample.crowd = costs;
+    if (lab.drawing && (crowdFrame || ['response', 'walk', 'reactions'].includes(play.scenario))) {
       const partner = G.players.find(p => !p.local)!;
       const pos = partner.obj.position;
       sample.roots = { self: [G.player.obj.position.x, G.player.obj.position.z],
@@ -2076,7 +2095,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
         responsesFilm.push(filmFrame(lab, { at, from: new Vec3(1, 0.4, -1), distance: 4.6, fov: 36 }));
       }
     }
-    if (play.scenario === 'response') {
+    if (crowdFrame || play.scenario === 'response') {
       sample.response = { pressed, relay: checkPose, root: sample.roots?.partner ?? null };
     }
     if (checkPose && play.scenario === 'walk') sample.motion = walkReports();
@@ -2177,6 +2196,8 @@ export async function coopDelivery(lab: Lab, { arriving, hz }: { arriving: Arriv
 
 /** What this game recorded of the scenario. */
 export function coopSamples(): Sample[] {
+  crowdFrame?.stop();
+  crowdFrame = undefined;
   endTiming?.();
   endTiming = undefined;
   return play.samples;
@@ -2195,7 +2216,7 @@ function sampleNow(): Sample {
     partner: partner ? [partner.pos.x, partner.pos.z] : null,
     shown: { self: self.obj.visible, partner: partner ? partner.obj.visible : null },
     playout: playoutNow(),
-    foes: G.enemies.filter(foe => foe.alive && !foe.standIn).map(foe => foeSample(foe, self)),
+    foes: crowdFrame ? [] : G.enemies.filter(foe => foe.alive && !foe.standIn).map(foe => foeSample(foe, self)),
     struck: play.struck.take(),
     loosed: loosedArrows(),
     acts: { self: actOf(self), partner: partner ? actOf(partner) : null },

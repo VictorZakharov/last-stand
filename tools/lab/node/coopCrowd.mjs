@@ -1,0 +1,113 @@
+// Keep guest allocation profiling in a separate tail, including when tracing the host.
+import { beginFrameTrace, threadTimes } from './frameThreads.mjs';
+import { splitCpu, cpuParts } from './turnCpu.mjs';
+import { responses } from './coopResponse.mjs';
+
+/** The same three opt-in scenarios exposed by the page. */
+export const crowds = ['crowd72', 'crowd500', 'crowd1000'];
+const TAIL = 60;
+
+/** Count V8's estimated allocation bytes once for each stack inside guest world ingestion or playback. */
+export function worldBytes(node, sites = new Map(), world = false) {
+  const { url, functionName } = node.callFrame;
+  const inside = world || (url.includes('/net/sync.ts') && ['playWorld', 'onWorld'].includes(functionName));
+  let bytes = inside ? node.selfSize : 0;
+  if (bytes) {
+    const name = functionName || '(anonymous)';
+    sites.set(name, (sites.get(name) ?? 0) + bytes);
+  }
+  for (const child of node.children) bytes += worldBytes(child, sites, inside);
+  return bytes;
+}
+
+/** Separate work on Chrome's main thread from time waiting for it. Each mark belongs to the host only. */
+export function hostCost({ marks, sections, events }, expected) {
+  const frames = threadTimes(marks, [], true);
+  const parts = splitCpu([...marks, ...sections]);
+  if (frames.length !== expected || parts.size !== expected ||
+      frames.some((row, i) => row.cpu === null || row.label !== String(i))) {
+    throw new Error('incomplete host frame clocks');
+  }
+  const time = (row, name) => parts.get(row.label).times.get(name);
+  const sent = frames.filter(row => time(row, 'snapshot') !== undefined);
+  if (sent.length < expected / 5 || sent.some(row => time(row, 'send') === undefined)) {
+    throw new Error('missing host snapshots or handoffs');
+  }
+  const stats = values => {
+    values.sort((a, b) => a - b);
+    return [0.5, 0.95, 0.99, 1].map(q => (values[Math.ceil(values.length * q) - 1] / 1000).toFixed(2)).join('/');
+  };
+  const desc = (name, rows, read) => name + ' ' + stats(rows.map(read));
+  const lines = [
+    'host ' + expected + ' frames, ' + sent.length + ' snapshots, p50/p95/p99/max ms',
+    desc('elapsed', frames, r => r.elapsed), desc('thread', frames, r => r.cpu),
+    desc('snapshot CPU', sent, r => time(r, 'snapshot')),
+    desc('send CPU', sent, r => time(r, 'send')),
+  ];
+  const prep = frames.filter(r => time(r, 'prepare') >= 250);
+  lines.push('scene preparation CPU >= 0.25 ms ' + (prep.map(r =>
+    '#' + r.label + ' ' + (time(r, 'prepare') / 1000).toFixed(2)).join(', ') || 'none'));
+  const peaks = key => [...frames].sort((a, b) => b[key] - a[key]).slice(0, 3);
+  const text = [...new Set([...peaks('elapsed'), ...peaks('cpu')])].map(frame =>
+    '  host #' + frame.label + ' elapsed ' + (frame.elapsed / 1000).toFixed(2) + ', thread ' +
+    (frame.cpu / 1000).toFixed(2) + ' ms, ' + cpuParts(parts.get(frame.label), events));
+  return [lines.join(', '), ...text].join('\n');
+}
+
+/** Keep the same input sequence throughout and include objects that die during the sample. */
+export async function runCrowd(pair, guest, name, total, traced = 0) {
+  console.error(`coop ${name}: ${total - TAIL} frames then ${TAIL} allocation frames`);
+  const finish = traced && await beginFrameTrace(pair.pages[0], true, { slices: true });
+  let trace;
+  try { await pair.run(total - TAIL, name); }
+  finally { if (finish) trace = await finish(); }
+  const report = trace ? hostCost(trace, traced - TAIL) + '\n' : '';
+  const session = await guest.context().newCDPSession(guest);
+  try {
+    await session.send('HeapProfiler.startSampling', {
+      samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true,
+    });
+    await pair.run(TAIL, name);
+    const { profile } = await session.send('HeapProfiler.stopSampling');
+    const sites = new Map();
+    const bytes = worldBytes(profile.head, sites);
+    const top = [...sites].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return report + `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
+      top.map(([fn, size]) => `, ${fn} ${size}`).join('');
+  } finally {
+    await session.detach();
+  }
+}
+
+function times(values) {
+  if (!values.length) return 'no samples';
+  values.sort((a, b) => a - b);
+  return [0.5, 0.95, 1].map(q => values[Math.ceil(values.length * q) - 1].toFixed(2)).join(' / ');
+}
+
+/** Catch an empty, unacknowledged or undrawn fight instead of rewarding a missing workload. */
+export function crowdCost(name, host, guest, frameMs) {
+  const size = Number(name.slice(5));
+  const h = host.slice(0, -TAIL), g = guest.slice(0, -TAIL);
+  const rows = g.map(s => s.crowd);
+  const updates = rows.filter(r => r.count);
+  const replies = [...responses(h, g, frameMs), ...responses(g, h, frameMs)];
+  const hits = rows.reduce((n, r) => n + r.hits, 0);
+  const pending = Math.max(0, ...updates.map(r => r.pending));
+  const failures = [];
+  for (const [role, samples] of [['host', h], ['guest', g]]) {
+    const sizes = new Set(samples.map(s => s.crowd.size));
+    if (sizes.size !== 1 || !sizes.has(size)) failures.push(`${role} saw ${[...sizes]} foes`);
+    if (samples.some(s => !s.roots?.partner || !(s.crowd.elapsed > 0))) failures.push(`${role} missed a draw`);
+  }
+  if (rows.length < 300 || updates.length < 70 || !updates.some(r => r.applied > 0)) {
+    failures.push(`${updates.length} updates in ${rows.length} frames`);
+  }
+  if (replies.length !== 12) failures.push(`${replies.length} of 12 responses`);
+  if (!pending || hits < 100) failures.push(`${hits} hits, peak ${pending} pending`);
+  console.error([`${name}: ${hits} hits, ${pending} pending, ${replies.length} starts`, ...failures].join(', '));
+  return { problems: failures, line: `${size} foes, ${updates.length} guest update frames (median / p95 / max, ms), ` +
+    `apply ${times(updates.map(r => r.applied))}, world ${times(updates.map(r => r.work))}, ` +
+    `guest frame ${times(rows.map(r => r.elapsed))}, host frame ${times(h.map(s => s.crowd.elapsed))}, ` +
+    `input to partner draw ${times(replies)}` };
+}

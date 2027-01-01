@@ -5,6 +5,7 @@ import { openPeer as nativePeer, type PeerWire } from '../../src/headless/fight.
 import { startSteps } from '../../src/headless/fightPeer.ts';
 import { aiParty } from './aiParty.ts';
 import { bossesLoading, waitForBosses } from '../../src/headless/bossLoads.ts';
+import { enemyIndex } from '../../src/entities/enemyAI.ts';
 import { buildModel } from '../../src/entities/models/index.ts';
 import { G } from '../../src/state.ts';
 import { fieldSeeds, forgetFields, growFields, swarmField } from '../../src/world/navigation.ts';
@@ -46,6 +47,7 @@ function* restore(saved: string): Generator<void> {
   const [shapes, rows, changed, lets, weak, ways] = (yield* unpackSteps(saved)) as any[];
   yield;
   yield* thaw({ shapes, rows, changed, lets, weak }, buildModel as (kind: string) => Model);
+  enemyIndex.rebuild(G.enemies);
   yield* growFields(ways);
   markFoeGridDirty();
 }

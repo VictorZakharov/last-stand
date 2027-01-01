@@ -244,29 +244,65 @@ const turnBetween = (a: number, b: number): number => Math.atan2(Math.sin(b - a)
  * the last one carried on along its way a moment, then held.
  */
 export class Track<T = undefined> {
-  private samples: Sample<T>[] = [];
+  private readonly samples: Sample<T>[] = [];
+  private oldest = 0;
+
+  /** Logical index zero is the oldest retained report, including after wrapping. */
+  private sample(i: number): Sample<T> {
+    const slot = this.oldest + i;
+    return this.samples[slot >= KEPT ? slot - KEPT : slot];
+  }
+
+  /** Index just past the requested time. Playback normally reads the newest two samples. */
+  private upper(t: number): number {
+    let next = this.samples.length;
+    while (next && this.sample(next - 1).t > t) next--;
+    return next;
+  }
+
   /** the report the last read was carried on from, past it (none: the read was between reports) */
   carriedFrom = NaN;
 
   /** A report at `t` (the sender's clock, ms). `velocity` false: worked out from its neighbours. */
   add(t: number, pose: Pose, data: T, velocity = true): void {
-    const list = this.samples;
-    const last = list[list.length - 1];
-    if (last && t <= last.t) return;
-    const sample: Sample<T> = { t, ...pose, data };
-    if (!velocity && last) {
-      const dt = (t - last.t) / 1000;
-      sample.vx = (sample.x - last.x) / dt;
-      sample.vz = (sample.z - last.z) / dt;
-      const before = list[list.length - 2];
-      if (before) {
-        const span = (t - before.t) / 1000;
-        last.vx = (sample.x - before.x) / span;
-        last.vz = (sample.z - before.z) / span;
+    this.record(t, pose.x, pose.z, pose.f, data, velocity, pose.vx, pose.vz);
+  }
+
+  /** World reports carry only coordinates. Avoid building a temporary pose for each foe. */
+  position(t: number, x: number, z: number, f: number, data: T): void {
+    this.record(t, x, z, f, data, false, 0, 0);
+  }
+
+  private record(t: number, x: number, z: number, f: number, data: T, velocity: boolean, vx: number, vz: number): void {
+    const n = this.samples.length;
+    if (n) {
+      const last = this.sample(n - 1);
+      if (t <= last.t) return;
+      if (!velocity) {
+        const dt = (t - last.t) / 1000;
+        vx = (x - last.x) / dt;
+        vz = (z - last.z) / dt;
+        if (n > 1) {
+          const before = this.sample(n - 2);
+          const span = (t - before.t) / 1000;
+          last.vx = (x - before.x) / span;
+          last.vz = (z - before.z) / span;
+        }
       }
     }
-    list.push(sample);
-    if (list.length > KEPT) list.shift();
+    if (n < KEPT) {
+      this.samples.push({ t, x, z, vx, vz, f, data });
+      return;
+    }
+    const slot = this.samples[this.oldest];
+    slot.t = t;
+    slot.x = x;
+    slot.z = z;
+    slot.vx = vx;
+    slot.vz = vz;
+    slot.f = f;
+    slot.data = data;
+    if (++this.oldest === KEPT) this.oldest = 0;
   }
 
   get empty(): boolean {
@@ -275,48 +311,40 @@ export class Track<T = undefined> {
 
   /** The latest report's own data at or before `t` (the first one's before any). */
   dataAt(t: number, adjacent?: { previous?: T; next?: T }): T | undefined {
-    // Playback reads near the newest end. The visual predictor needs both neighbours
-    // of this exact report, including an intervening action. Don't rescan or copy the track.
-    const list = this.samples;
-    let i = list.length - 1;
-    while (i > 0 && list[i].t > t) i--;
+    const i = Math.max(0, this.upper(t) - 1);
     if (adjacent) {
-      adjacent.previous = list[i - 1]?.data;
-      adjacent.next = list[i + 1]?.data;
+      adjacent.previous = i ? this.sample(i - 1).data : undefined;
+      adjacent.next = i + 1 < this.samples.length ? this.sample(i + 1).data : undefined;
     }
-    return list[i]?.data;
+    return this.samples.length ? this.sample(i).data : undefined;
   }
 
   /** A number read from the reports either side of `t` (`read`: the one before's data, the one after's, and how far
    *  `t` is from the first to the second, 0..1), so it moves evenly where `dataAt` steps. Past the last report it's
    *  read from the last two, further on than 1 for as long as he's carried on (`CARRY_ON`); 0 with no reports. */
   between(t: number, read: (before: T, after: T, share: number) => number): number {
-    const list = this.samples;
-    let next = 0;
-    while (next < list.length && list[next].t <= t) next++;
-    const last = list.length - 1;
+    const last = this.samples.length - 1;
     if (last < 0) return 0;
-    const after = list[Math.min(next, last)];
-    const before = list[Math.max(0, Math.min(next, last) - 1)];
-    const until = Math.min(t, list[last].t + CARRY_ON);
+    const i = Math.min(this.upper(t), last);
+    const after = this.sample(i);
+    const before = this.sample(Math.max(0, i - 1));
+    const until = Math.min(t, this.sample(last).t + CARRY_ON);
     const share = after.t > before.t ? Math.max(0, (until - before.t) / (after.t - before.t)) : 0;
     return read(before.data, after.data, share);
   }
 
   /** Where it was at `t` (the sender's clock, ms), into `out`. Returns false with no reports. */
   at(t: number, out: Pose): boolean {
-    const list = this.samples;
     this.carriedFrom = NaN;
-    if (!list.length) return false;
-    let next = 0;
-    while (next < list.length && list[next].t <= t) next++;
-    if (next === 0) return copyPose(list[0], out);
-    if (next === list.length) {
-      this.carriedFrom = list[list.length - 1].t;
-      return carryOn(list[list.length - 1], t, out);
+    if (!this.samples.length) return false;
+    const next = this.upper(t);
+    if (!next) return copyPose(this.sample(0), out);
+    const a = this.sample(next - 1);
+    if (next === this.samples.length) {
+      this.carriedFrom = a.t;
+      return carryOn(a, t, out);
     }
-    const a = list[next - 1];
-    const b = list[next];
+    const b = this.sample(next);
     if (Math.hypot(b.x - a.x, b.z - a.z) > LEAP) return copyPose(a, out);
     between(a, b, t, out);
     return true;
@@ -409,7 +437,8 @@ export class Smoother {
       this.offZ = this.from.z - pose.z;
       this.from = null;
     }
-    this.last = { ...pose };
+    if (last) copyPose(pose, last);
+    else this.last = { ...pose };
     const keep = Math.exp(-dt / EASE);
     this.offX *= keep;
     this.offZ *= keep;
@@ -429,10 +458,16 @@ export class Playout<T> {
   }
 
   /** The events whose time is at or before `t`, in the order they came. */
-  due(t: number): T[] {
+  due(t: number, out: T[] = []): T[] {
+    out.length = 0;
+    const items = this.items;
     let count = 0;
-    while (count < this.items.length && this.items[count].t <= t) count++;
-    return this.items.splice(0, count).map((entry) => entry.item);
+    while (count < items.length && items[count].t <= t) out.push(items[count++].item);
+    if (count) {
+      items.copyWithin(0, count);
+      items.length -= count;
+    }
+    return out;
   }
 
   clear(): void {

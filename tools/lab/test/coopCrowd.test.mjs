@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { crowdCost, hostCost, worldBytes } from '../node/coopCrowd.mjs';
+
+function steps() {
+  return Array.from({ length: 384 }, (_, i) => {
+    const pressed = i >= 30 && (i - 30) % 49 < 12;
+    const self = [pressed ? 1 : 0, 0];
+    return {
+      self, roots: { partner: self }, response: { pressed, root: self },
+      crowd: { size: 72, hits: 1, applied: 0.2, work: 0.3, pending: 3, elapsed: i >= 324 ? 99 : 5, count: i % 3 === 0 },
+    };
+  });
+}
+
+test('a missing copy, hit backlog, timestamp or movement fails the crowd check', () => {
+  const host = steps(), guest = steps();
+  const read = () => crowdCost('crowd72', host, guest, 1000 / 60);
+  assert.deepEqual(read().problems, []);
+  assert.match(read().line, /108 guest update frames/);
+  assert.match(read().line, /guest frame 5.00 \/ 5.00 \/ 5.00/);
+  guest[1].crowd.size++;
+  for (const row of guest) row.crowd.pending = 0;
+  guest[3].crowd.elapsed = 0;
+  host[30].response.root = null;
+  assert.equal(read().problems.length, 4);
+});
+
+test('allocation estimates include transitive work once and skip unrelated frames', () => {
+  const frame = (functionName, selfSize, children = []) => ({
+    callFrame: { functionName, url: '/src/net/sync.ts' }, selfSize, children,
+  });
+  const tree = frame('step', 10, [
+    frame('onWorld', 4, [frame('record', 2)]),
+    frame('playWorld', 7, [frame('applySnapshot', 6)]),
+    frame('render', 100),
+  ]);
+  const sites = new Map();
+  assert.equal(worldBytes(tree, sites), 19);
+  assert.deepEqual(Object.fromEntries(sites), { onWorld: 4, record: 2, playWorld: 7, applySnapshot: 6 });
+});
+
+test('a stalled host frame reports its elapsed peak separately from the busiest frame and snapshot work', () => {
+  const at = (name, ts, tts) => ({ pid: 1, tid: 2, name, ts, tts });
+  const marks = [
+    at('lab-frame/0/start', 0, 0), at('lab-frame/0/end', 11000, 4000),
+    at('lab-frame/1/start', 12000, 5000), at('lab-frame/1/end', 19000, 11000),
+  ];
+  const sections = [
+    at('lab-cpu/0/snapshot/start', 1000, 500), at('lab-cpu/0/snapshot/end', 1200, 600),
+    at('lab-cpu/0/send/start', 1300, 700), at('lab-cpu/0/send/end', 1600, 900),
+  ];
+  const trace = { marks, sections, events: [] };
+  const text = hostCost(trace, 2);
+  assert.match(text, /host #0 elapsed 11.00, thread 4.00/);
+  assert.match(text, /host #1 elapsed 7.00, thread 6.00/);
+  assert.match(text, /snapshot CPU 0.10.*send CPU 0.20/);
+  assert.throws(() => hostCost(trace, 3));
+  assert.throws(() => hostCost({ ...trace, sections: [] }, 2));
+  marks[1].tts = undefined;
+  assert.throws(() => hostCost(trace, 2));
+});

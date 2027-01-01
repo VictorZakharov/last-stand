@@ -63,9 +63,9 @@ the 60 and 144 Hz movement replay across four seeds per link. It uses the real s
 rules, including analog steering, full reversals and a two-leg route. The comparison in this test is
 against the combat track within the same run.
 
-`pressure` records 240 moving frames under 72 foes. It uses elapsed time on each page, from the scripted input
-and from the end of that page's local player update to the handoff to the transport. Compare on the same
-machine. These measurements exclude the network and are separate from the simulated link clock.
+`pressure` times 240 frames with 72 foes, input and local update end to send, excluding network time.
+
+`crowd72,crowd500,crowd1000` time frames, snapshots, input and allocations. [Host CPU](../page/COOP.md) with `--threads`.
 
 `reactions` pairs a Mage with a Ranger. It times three presses per hero through the partner's first pose
 request, actual replay and skill fire, then a sidestep and Veilstep (including the time its key is held).

@@ -27,6 +27,7 @@ export default {
       kind: 'list',
       usage: 'a,b',
       choices: [
+        'crowd72', 'crowd500', 'crowd1000',
         'walk', 'response', 'pressure', 'reactions', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host',
         'blink', 'staffs', 'rush', 'strike',
           'throws', 'wave', 'ping',
@@ -65,6 +66,7 @@ export default {
         'versus', 'ai-heroes',
       ],
       help:
+        'crowd72, crowd500, crowd1000 (snapshot timing and allocations), ' +
         'response (key to remote draw), pressure (send timing with 72 foes), reactions (ranger and mage), ' +
         'or the usual scenarios: walk, foes, shoot, evade (ranger or mage), ' +
         "betas alone: a beta feature (the castle) goes by the host's choice for the whole party, which nobody " +
@@ -167,6 +169,7 @@ export default {
         'one of its own',
     },
     relay: { kind: 'switch', help: 'carry movement over local relay workers, --ping and --jitter per player' },
+    threads: { kind: 'switch', help: 'compare host elapsed and thread time, running the last crowd three times' },
     hz: { kind: 'number', usage: 'rate', help: 'with --relay, draw the measured paths at 60 or 144 Hz' },
     ping: { kind: 'number', usage: 'ms', help: 'the link\'s least round trip (300 by default)' },
     jitter: { kind: 'number', usage: 'ms', help: 'how much later each way a message may come (60 by default)' },
@@ -200,6 +203,9 @@ export default {
   },
   each(side, options) {
     const { scenarios, ping, jitter, party } = options;
+    if (options.threads && (!scenarios?.length || scenarios.some(name => !name.startsWith('crowd')))) {
+      throw new Error('coop --threads requires crowd scenarios');
+    }
     const canary = Boolean(options.canary);
     const relay = Boolean(options.relay), hz = options.hz ?? 60;
     if ((options.hz !== undefined && !relay) || (relay && (!scenarios?.length || (party ?? 2) !== 2 ||
@@ -214,7 +220,9 @@ export default {
     const pictures = Boolean(options.pictures);
     const film = Boolean(options.film);
     return runCoop(side, {
-      scenarios, ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled,
+      // Keep the smaller warmup waves once. Option parsing removes duplicate scenario names.
+      scenarios: options.threads ? [...scenarios, scenarios.at(-1), scenarios.at(-1)] : scenarios,
+      ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled, threads: options.threads,
     });
   },
   textOf: asText,

@@ -18,7 +18,7 @@ import { groundHeight } from '../world/ground';
 import { resolveWorld } from '../world/collision';
 import { beginFoeGridBatch, clearFoeGrid, endFoeGridBatch, markFoeGridDirty, trackFoeGridRemove, trackFoeGridStep } from '../world/foeGrid';
 import { TRAMPLES_FROM, trampleProps } from '../world/destructible';
-import { AI, fx, lured } from './enemyAI';
+import { AI, enemyIndex, fx, lured } from './enemyAI';
 import { drive, possessed } from './possessed';
 import { swallowDone, swallowStep, type Swallowed } from './swallow';
 import { carrying, flown, HAND_OFF, hoistOf, placeBefore, throwOf, tipOf, tossOf, type Carry, type Toss } from './carry';
@@ -1956,6 +1956,7 @@ export class Enemy {
   get drawnWhole(): boolean { return !!(this.def.boss || this.def.ownsBody); }
 
   dispose(): void {
+    enemyIndex.leave(this);
     this.removed = true;
     releaseSwarmCoreSlot(this);
     if (this.corpse) liveCorpses = Math.max(0, liveCorpses - 1);
