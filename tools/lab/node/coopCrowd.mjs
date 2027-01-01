@@ -1,6 +1,7 @@
 // The measured frames run without a profiler. Sample allocations in a separate tail on the same guest.
 import { responses } from './coopResponse.mjs';
 
+/** The same three opt-in scenarios exposed by the page. */
 export const crowds = ['crowd72', 'crowd500', 'crowd1000'];
 const TAIL = 60;
 

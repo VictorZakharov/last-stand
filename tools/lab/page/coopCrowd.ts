@@ -3,6 +3,7 @@ import { G } from '../../../src/state';
 import { hitEnemy } from '../../../src/combat/damage';
 import { snapshotTiming } from '../../../src/net/sync';
 
+/** Matched counts for ordinary, busy and dense waves. */
 export const crowdSizes = [72, 500, 1000] as const;
 
 /** One timing window from input sampling through the frame's return to the lab. */
@@ -32,7 +33,10 @@ export class CrowdFrame {
     const { now, work, applied, count, pending } = this.timer;
     const elapsed = now() - this.start;
     this.timer.work = this.timer.applied = this.timer.count = this.timer.pending = 0;
-    return { elapsed, work, applied, count, pending, hits: this.hits, size: G.enemies.length };
+    // The friendly-fire stand-in is a player, never a row in the sender's snapshot.
+    let size = 0;
+    for (const foe of G.enemies) if (!foe.standIn && foe.alive) size++;
+    return { elapsed, work, applied, count, pending, hits: this.hits, size };
   }
 
   /** End timing before a different scenario or the return to the lobby. */

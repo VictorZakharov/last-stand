@@ -2195,6 +2195,7 @@ export async function coopDelivery(lab: Lab, { arriving, hz }: { arriving: Arriv
 /** What this game recorded of the scenario. */
 export function coopSamples(): Sample[] {
   crowdFrame?.stop();
+  crowdFrame = undefined;
   endTiming?.();
   endTiming = undefined;
   return play.samples;
