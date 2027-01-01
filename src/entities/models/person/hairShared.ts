@@ -4,7 +4,7 @@
 import { Attribute, Color, Geometry, Node, SRGBColorSpace, type Mat4, type Mesh } from '../../../engine/api/index.ts';
 import type { Worn } from '../head';
 import type { PartMesh } from './growing';
-import { flattened, type Skull } from './underWorn';
+import { flattened, type Skull } from './underWorn.ts';
 
 export type Rgb = readonly [number, number, number];
 /** a hair's geometry by what he wears on his head */
@@ -54,11 +54,13 @@ export function dye(hair: Hair, rgb: Rgb | null): void {
   undye(hair);
   if (!rgb) return;
   let colours = dyed.get(shape);
-  if (!colours) dyed.set(shape, colours = new Map());
-  let kept = colours.get(colour);
+  let kept = colours?.get(colour);
   if (!kept) {
-    const own = grown.get(shape)!, color = new Attribute(coloursIn(shape.colors, rgb), 4), bare = like(own.bare, { color });
+    const tinted = coloursIn(shape.colors, rgb);
+    if (!tinted) return;
+    const own = grown.get(shape)!, color = new Attribute(tinted, 4), bare = like(own.bare, { color });
     const inIt = (geometry: Geometry): Geometry => (geometry === own.bare ? bare : like(geometry, { color }));
+    if (!colours) dyed.set(shape, colours = new Map());
     colours.set(colour, kept = { worn: { bare, hat: inIt(own.hat), covered: inIt(own.covered) }, users: 0 });
   }
   kept.users++;
@@ -76,13 +78,21 @@ export function undye(hair: Hair): void {
   hair.colour = '';
 }
 
-function coloursIn(own: Float32Array, rgb: Rgb): Float32Array {
-  const to = new Color().setRGB(...rgb, SRGBColorSpace), wanted = [to.r, to.g, to.b], drawn = own.slice();
+/** Lashes and lid lines have zero half-width. At lower detail they share a mesh with brows and beard (fewerHairs.ts).
+ *  Leave them out of both the average and the dye, keeping the original geometry when they're the whole mesh. */
+function coloursIn(own: Float32Array, rgb: Rgb): Float32Array | null {
   const lightOf = (at: number): number => 0.2126 * own[at] + 0.7152 * own[at + 1] + 0.0722 * own[at + 2];
-  let light = 0;
-  for (let at = 0; at < own.length; at += 4) light += lightOf(at);
-  const by = own.length / 4 / Math.max(1e-6, light);
+  let light = 0, points = 0;
   for (let at = 0; at < own.length; at += 4) {
+    if (own[at + 3] === 0) continue;
+    light += lightOf(at);
+    points++;
+  }
+  if (!points) return null;
+  const to = new Color().setRGB(...rgb, SRGBColorSpace), wanted = [to.r, to.g, to.b], drawn = own.slice();
+  const by = points / Math.max(1e-6, light);
+  for (let at = 0; at < own.length; at += 4) {
+    if (own[at + 3] === 0) continue;
     const each = by * lightOf(at);
     for (let c = 0; c < 3; c++) drawn[at + c] = wanted[c] * each;
   }
