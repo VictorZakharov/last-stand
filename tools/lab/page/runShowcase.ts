@@ -168,28 +168,30 @@ class ArmJumps {
 export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
   // Run the open-ground checks before a course which ends in the village.
   // Each sets up its own equipment and start. No extra game boots for them.
-  const courses = (['taps', 'corners', 'views', 'approach', 'stairs'] as const).filter(k => take[k]);
-  if (take.measure && courses.length > 1) {
-    const reports: Report[] = [];
-    for (const key of courses) {
-      const one = { ...take, taps: false, corners: false, views: false, approach: false, stairs: false, [key]: true };
-      reports.push(await runShowcase(lab, one));
-    }
-    return { text: reports.map(r => r.text).join('\n'), problems: reports.flatMap(r => r.problems) };
-  }
+  const reports: Report[] = [];
   // These courses read the animated joints every tick. They need no GPU
   // draws between measurements. Room loads and camera transitions do.
-  if (take.measure && (take.corners || take.taps)) {
-    const run = take.taps ? (await import('./runTaps')).runTaps : (await import('./runCorners')).runCorners;
-    return undrawn(() => run(lab, take));
+  const open = async (run: typeof runShowcase) => {
+    reports.push(await (take.measure ? undrawn(() => run(lab, take)) : run(lab, take)));
+  };
+  if (take.taps) await open((await import('./runTaps')).runTaps);
+  if (take.corners) await open((await import('./runCorners')).runCorners);
+  if (take.views || take.approach) {
+    const { runViews, runApproach } = await import('./runApproach');
+    if (take.views) reports.push(await runViews(lab, take));
+    if (take.approach) reports.push(await runApproach(lab, take));
   }
-  if (take.views) return (await import('./runApproach')).runViews(lab, take);
-  if (take.approach) return (await import('./runApproach')).runApproach(lab, take);
-  if (take.corners) return (await import('./runCorners')).runCorners(lab, take);
-  if (take.stairs) return (await import('./stairs')).walkStairs(lab, {
-    pictures: false, canary: false, script: false, film: !take.measure,
-  });
-  if (take.taps) return (await import('./runTaps')).runTaps(lab, take);
+  if (take.stairs) {
+    const { walkStairs } = await import('./stairs');
+    reports.push(await walkStairs(lab, {
+      pictures: false, canary: false, script: false, film: !take.measure, sample: take.sample,
+    }));
+  }
+  if (reports.length) {
+    const moments = reports.flatMap(r => r.moments ?? []);
+    moments.forEach((m, i) => { m.label = String(i).padStart(4, '0'); });
+    return { text: reports.map(r => r.text).join('\n'), problems: reports.flatMap(r => r.problems), moments };
+  }
   if (take.stops) return releases(lab, take);
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
   const worn = { wear: ['chest', 'hands'], rarity: 'legendary', view: 'third' } as const;

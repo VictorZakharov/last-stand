@@ -19,7 +19,7 @@ import { measureBody, ROM } from '../../../src/entities/models/anatomy';
 import type { LegIK } from '../../../src/entities/models/ik';
 
 /** Movement setup for checking foot contact on stairs. */
-export interface StairOptions { pictures: boolean; canary: boolean; script: boolean; film?: boolean }
+export interface StairOptions { pictures: boolean; canary: boolean; script: boolean; film?: boolean; sample?: boolean }
 
 /** Keep the player's camera position, including the pull-in under a low
  * ceiling, but frame the whole figure down to the supporting foot. */
@@ -49,7 +49,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     await lab.setup();
   }
   if (options.film) await lab.showOn({ width: 960, height: 540, ratio: 1 });
-  await toVillage(lab);
+  if (G.arena.place !== 'village' || G.mode !== 'menu') await toVillage(lab);
   holdHour(12);
   openRuinsForPage();
   await viewAs(lab, 'third');
@@ -106,7 +106,9 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       await lab.step(1, () => input);
       if (turn === 36 && !down && Math.abs(G.player.pos.z - z) < 0.001 &&
         level(z) > level(bottom) && level(z) < level(top)) stood = true;
-      if (finish === 'run' && options.film && f % 2 === 0) moments.push(stepPicture(lab, moments.length));
+      if (finish === 'run' && options.film && (!options.sample || name === 'hall') && f % 2 === 0) {
+        moments.push(stepPicture(lab, moments.length));
+      }
       j.root.updateWorldMatrix(true, true);
       const angles = measureBody(j);
       const change = Math.max(Math.abs(j.kneeL.rotation.x - angleL), Math.abs(j.kneeR.rotation.x - angleR));

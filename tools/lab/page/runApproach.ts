@@ -151,7 +151,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   if (!Number.isFinite(fountain) || hero.gear.weapon !== gear.weapon) throw Error('missed fountain or weapon');
   const full = hero.stats.moveSpeed;
   try {
-    for (const name of take.sample ? ['run', 'wall'] : ['walk', 'run', 'wall']) {
+    for (const name of take.sample && !take.stairs ? ['run', 'wall'] : ['walk', 'run', 'wall']) {
       const walking = name === 'walk', wall = name === 'wall';
       const wallZ = (HALL.columnZ[0] + HALL.columnZ[1]) / 2;
       const clearance = () => wall ? TERRACE.x + HALL.inHalf - hero.radius - hero.pos.x
@@ -170,7 +170,8 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
       const speeds: string[] = [];
       for (let t = 0; t < 294; t++) {
         const before = hero.pos.clone();
-        await step(t, t < 24 ? [] : t < 216 ? ['d'] : t < 250 ? wall ? ['w', 'd'] : ['w'] : []);
+        const keys = t < 24 ? [] : t < 216 ? ['d'] : t < 250 ? wall ? ['w', 'd'] : ['w'] : [];
+        await step(t, keys, !(take.sample && take.stairs && wall));
         const speed = hero.pos.distanceTo(before) * 60;
         if (t < 216) {
           const { forward, left } = waysOf(hero.facing);
