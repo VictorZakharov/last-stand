@@ -1,14 +1,11 @@
 // A single performance on two stems. Both are aligned to the scene clock,
 // including the opening silence, so the sliders stay independent on replay.
 import { audioContext, effectsOutput, musicOutput } from './audio';
-import { readySample, releaseSample, sampleBuffer } from './samples';
-import dialogue from '../audio/sounds/hollis-dialogue.webm?url';
-import fallback from '../audio/sounds/hollis-dialogue.mp3?url';
-import strings from '../audio/sounds/hollis-strings.mp3?url';
+import { readySample, releaseSample, sample, sampleBuffer } from './samples';
 
 export const HOLLIS_STEMS = [
-  { id: 'hollis-dialogue', url: dialogue, fallback, gain: 1.56, mark: 0, output: effectsOutput },
-  { id: 'hollis-strings', url: strings, gain: 0.76, mark: 0, output: musicOutput },
+  { ...sample('hollis-dialogue', 1.56), output: effectsOutput },
+  { ...sample('hollis-strings', 0.76), output: musicOutput },
 ];
 
 export function readyHollis(): void {

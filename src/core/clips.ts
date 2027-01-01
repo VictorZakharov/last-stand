@@ -3,15 +3,24 @@
 // and caches each as it's fetched), so a player who never meets its skill downloads none of it. Until one is in, or
 // where it can't be (offline before it was ever fetched, no WebAudio), its sound's procedural stand-in plays.
 import { audioContext } from './audio';
-import { decode } from '../audio/voiceDecode';
+import { audioFiles, decode, type AudioFiles } from '../audio/recording';
 
-/** One recorded clip: its file's address and, once it's in, its samples. */
-export class Clip {
+const urls = import.meta.glob<string>('../audio/sfx/sfx-*.{webm,mp3}',
+  { eager: true, query: '?url&no-inline', import: 'default' });
+
+/** The two URLs stay in the bundle. Only want() fetches the audio. */
+export class Clip implements AudioFiles {
+  readonly url: string;
+  readonly fallback: string;
   /** its samples, decoded in the game's context: null till they're in */
   buffer: AudioBuffer | null = null;
   private asked: Promise<void> | null = null;
 
-  constructor(readonly url: string, readonly fallback?: string) {}
+  constructor(name: string) {
+    const files = audioFiles(urls, '../audio/sfx/sfx-' + name);
+    this.url = files.url;
+    this.fallback = files.fallback;
+  }
 
   /** Fetched and decoded, once (asked again after a failure, as the game asks again). */
   want(): Promise<void> {

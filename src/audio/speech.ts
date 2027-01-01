@@ -8,7 +8,7 @@ import { G } from '../state';
 import { castleHeads } from '../world/castle/talking';
 import { rest, type SpeechPose } from './hollis/poses';
 import { feltIn, type Said } from './lips';
-import { decode, type VoiceFiles } from './voiceDecode';
+import { decode, type AudioFiles } from './recording';
 import { VoiceRoom } from './voiceRoom';
 import { spaceAt } from './voiceSpace';
 
@@ -26,7 +26,7 @@ export function lineBag<T extends string>(...lines: T[]): () => T {
 
 type Scene = 'approach' | 'farewell' | 'talk' | 'chess' | 'chessFarewell' | 'shop' | 'order';
 type Speaker = 'scholar' | 'odo' | 'bertram' | CastleSpeaker;
-export interface Recording extends VoiceFiles {
+export interface Recording extends AudioFiles {
   prepared?: Promise<AudioBuffer | null>;
   fits?: (duration: number) => boolean;
   /** how he looks as he says it (a talk's own line says so in its words: data/moods.ts) */

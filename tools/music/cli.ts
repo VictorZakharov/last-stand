@@ -5,14 +5,14 @@ import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { TRACKS, type TrackId } from '../../src/data/music.ts';
-import { type Audio, decode, encodeMp3, readWav, resample } from './audio.ts';
+import { type Audio, decode, encodeMp3, encodeOpus, readWav, resample } from './audio.ts';
 import { CHUNK_RATE, KBPS, type ChunkManifest, decodeChunks, layOut, once, writeChunks } from './chunks.ts';
 import { checkJoins, cleanJoin, type Lateness } from './joins.ts';
 import { findLoops, likenessAlong, type Loop, loopFrom, loopSeconds, SHORTEST, WINDOW } from './loops.ts';
 import { ONSET_HOP, onsetsNear, padded } from './onsets.ts';
 import { findPeriods } from './period.ts';
 import { clean, even, fadeLevel, levelDb, seams } from './seam.ts';
-import { cutClip, loopClip, readClip, type Reading } from './sfx.ts';
+import { clipPaths, cutClip, loopClip, readClip, type Reading } from './sfx.ts';
 import { drawMap } from './similarity.ts';
 import { makeTrack } from './track.ts';
 
@@ -28,7 +28,8 @@ const CANARY_LATE = 37;
 /** how far the onsets' canary shifts the piece (s), and how far round `--near` onsets are looked for by default */
 const ONSET_SHIFT = 0.25;
 const ONSET_WITHIN = 1.0;
-/** a sound effect's MP3 quality (LAME's VBR: 7 is about 60 kbps mono), a clip's fade out by default (s) */
+/** Mono effects use Opus (kb/s). A loop needs the track's higher MP3 quality to keep its seam clean. */
+const SFX_KBPS = 28;
 const SFX_QUALITY = 7;
 const SFX_FADE = 0.1;
 
@@ -43,10 +44,10 @@ const USAGE = `usage: npm run music -- <command>
   levels <mp3>...                                  how loud each track is, and the gain matching the first
   onsets <mp3> --near s [--within s] [--canary]    the strongest onsets round a moment (a cutscene's hit)
   seam <mp3> --start s --end s [--canary]          an MP3's loop seam as a browser decodes and loops it
-  sfx <clip> [--from s --to s --fade s --gain dB --out mp3]
-                                                   a sound effect's onset, end and level; cut mono into --out
-  sfxloop <clip> --out mp3 [--from s --to s --crossfade s --gain dB]
-                                                   a sound effect made into a loop, its seam checked`;
+  sfx <clip> [--from s --to s --fade s --gain dB --out name.webm]
+                                                   measure or cut a mono effect into Opus WebM and MP3
+  sfxloop <clip> --out name.webm [--from s --to s --crossfade s --gain dB]
+                                                   loop an effect and check the seam in both formats`;
 
 /** The piece's likeliest periods. */
 function showPeriods(path: string): void {
@@ -216,6 +217,20 @@ function readingLine(reading: Reading): string {
     `${reading.onset.toFixed(3)} s, its sound ended by ${reading.end.toFixed(3)} s`;
 }
 
+/** Encode both files from the same cut and report each as decoded. */
+function writeEffect(source: string, out: string, audio: Audio, quality: number): string[] {
+  const paths = clipPaths(source, out);
+  mkdirSync(dirname(out), { recursive: true });
+  encodeOpus(audio, paths[0], SFX_KBPS);
+  encodeMp3(audio, paths[1], quality, RATE);
+  for (const path of paths) {
+    const made = decode(path, RATE);
+    console.log(`  ${path}, ${(statSync(path).size / 1024).toFixed(1)} KB` +
+      ` as decoded: ${made.seconds.toFixed(3)} s, ${readingLine(readClip(made))}`);
+  }
+  return paths;
+}
+
 /** A sound effect read (its onset, its end, its level), and cut from `from` to `to` into `out` where given. */
 function sfx(path: string, line: CommandLine): void {
   const audio = decode(path, RATE);
@@ -229,13 +244,10 @@ function sfx(path: string, line: CommandLine): void {
     fadeOut: seconds(line, 'fade', SFX_FADE),
     gainDb: seconds(line, 'gain', 0),
   };
-  mkdirSync(dirname(out), { recursive: true });
-  encodeMp3(cutClip(audio, cut), out, SFX_QUALITY, RATE);
-  const made = decode(out, RATE);
   console.log(`  cut ${cut.from.toFixed(3)} to ${cut.to.toFixed(3)} s`
     + ` (${(cut.to - cut.from).toFixed(3)} s), faded out ` +
-    `over ${cut.fadeOut} s, ${cut.gainDb} dB: ${out}, ${(statSync(out).size / 1024).toFixed(1)} KB`);
-  console.log(`  as decoded: ${made.seconds.toFixed(3)} s, ${readingLine(readClip(made))}`);
+    `over ${cut.fadeOut} s, ${cut.gainDb} dB`);
+  writeEffect(path, out, cutClip(audio, cut), SFX_QUALITY);
 }
 
 /** A sound effect made into a loop and written to `out`, its seam checked as a browser decodes it. */
@@ -246,13 +258,12 @@ function sfxLoop(path: string, line: CommandLine): void {
   const from = seconds(line, 'from', 0);
   const to = seconds(line, 'to', audio.seconds);
   const loop = loopClip(audio, from, to, seconds(line, 'crossfade', 0.4), seconds(line, 'gain', 0));
-  mkdirSync(dirname(out), { recursive: true });
-  encodeMp3(loop.audio, out, SFX_QUALITY, RATE);
-  console.log(`${basename(path)}: ${from} to ${to} s made into a loop: ${out}, ${loop.audio.seconds.toFixed(3)} s, ` +
-    `${(statSync(out).size / 1024).toFixed(1)} KB; loop it from ${loop.loopStart.toFixed(4)} s to ` +
+  console.log(`${basename(path)}: ${from} to ${to} s, loop from ${loop.loopStart.toFixed(4)} s to ` +
     `${loop.loopEnd.toFixed(4)} s`);
-  console.log(`  as decoded: ${readingLine(readClip(decode(out, RATE)))}`);
-  if (!showSeams(out, loop.loopStart, loop.loopEnd)) process.exitCode = 1;
+  for (const file of writeEffect(path, out, loop.audio, QUALITY)) {
+    console.log(`  ${file}`);
+    if (!showSeams(file, loop.loopStart, loop.loopEnd)) process.exitCode = 1;
+  }
 }
 
 /** Each track's loudness (its RMS, dB) and the gain that plays it as loud as the first. */

@@ -1,20 +1,13 @@
 // Recordings are warmed when the hero starts the corresponding gesture.
-import clap from '../../audio/sfx/sfx-emote-clap.mp3?url&no-inline';
-import soft from '../../audio/sfx/sfx-emote-clap-soft.mp3?url&no-inline';
-import { voiceFiles } from '../../audio/voiceDecode';
 import { Clip } from '../clips';
 import { guard, playClip, swellAt, voice } from '../audio';
 
-const urls = import.meta.glob<string>('../../audio/sfx/sfx-emote-*.{webm,mp3}',
-  { eager: true, query: '?url&no-inline', import: 'default' });
-
 function reaction(name: string): Clip {
-  const { url, fallback } = voiceFiles(urls, '../../audio/sfx/sfx-emote-' + name);
-  return new Clip(url, fallback);
+  return new Clip('emote-' + name);
 }
 
 export const CHEERS = [reaction('cheer'), reaction('whoop'), reaction('hurrah')] as const;
-export const CLAPS = [new Clip(clap), new Clip(soft)] as const;
+export const CLAPS = [reaction('clap'), reaction('clap-soft')] as const;
 export const GREETINGS = [reaction('hello-2'), reaction('hello-3')] as const;
 export const HUMS = [reaction('think-1'), reaction('think-2'), reaction('think-3'), reaction('think-4')] as const;
 export const NODS = [reaction('nod-2'), reaction('nod-4')] as const;

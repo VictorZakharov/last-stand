@@ -18,6 +18,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   dB): the chamber's beam strikes on the one it found at 34.011 s in "chamber-awakening" (round 21). `--canary`
   shifts the piece 250 ms and must find the onset moved with it.
 - `seam --canary` must catch a seam put 37 ms off: a check that hears nothing there measured nothing.
+- `sfx` and `sfxloop` both encode WebM and MP3 from one cut, including for an older MP3 output path.
+  Check the seam in both formats. The Moonleap float recut at LAME quality 7 had a step 1.52 times
+  the original after a 50 ms decoder delay. Quality 5 kept it at 1.00 for 52 more bytes.
 - **The chunks are coded CELT alone** (`-application lowdelay` in `encodeOpus`, `audio.ts`): in libopus's default
   mode each file's first 300 ms or so came out 3 to 4 samples out of line with the track (a hybrid mode at its
   start), and every join was heard. CELT's decoder still settles over a file's first 40 ms or so, which the tenth of

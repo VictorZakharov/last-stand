@@ -4,11 +4,18 @@
 // slider rules it. A sound is placed by a moment in it (`mark`: its climax, its burst) on the moment it must land on:
 // started early or part way in, so that moment falls where it's asked whatever was missed of its start.
 import { audioContext, effectsOutput } from './audio';
-import { decode } from '../audio/voiceDecode';
+import { audioFiles, decode, type AudioFiles } from '../audio/recording';
+
+const urls = import.meta.glob<string>('../audio/sounds/*.{webm,mp3}',
+  { eager: true, query: '?url&no-inline', import: 'default' });
 
 /** A sound from a file: its id, its url, its gain (its peak brought under the music's), and the moment in it that's
  *  placed (s). */
-export interface SampleDef { id: string; url: string; fallback?: string; gain: number; mark: number }
+export interface SampleDef extends AudioFiles { id: string; gain: number; mark: number }
+
+export function sample(id: string, gain: number, mark = 0): SampleDef {
+  return { id, ...audioFiles(urls, '../audio/sounds/' + id), gain, mark };
+}
 
 /** A sound playing: when its mark lands on the context's clock, and whether it was cut. */
 export interface SamplePlaying {

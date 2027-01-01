@@ -193,27 +193,32 @@ test('assets: Trials recordings are limited to the named effects and dialogue', 
 });
 
 const example = ext => readFileSync(new URL('../../src/audio/hollis/pages.' + ext, import.meta.url));
-const audio = (files, changed = [], read = file => example(file.split('.').at(-1))) =>
-  audioProblems(new Set(files), new Set(changed), read);
+const audio = (files, read = file => example(file.split('.').at(-1))) => audioProblems(new Set(files), read);
 
-test('assets: every voice needs both formats even without a diff or after a deletion', () => {
+test('assets: every standalone recording needs both formats, including existing effects and scene music', () => {
   for (const name of ['hollis/pages', 'castle/smith-a', 'forge/odo1', 'bertram-welcome',
-    'sounds/hollis-dialogue', 'sfx/sfx-emote-cheer', 'future/reply']) {
+    'sounds/hollis-dialogue', 'sfx/sfx-emote-cheer', 'sfx/sfx-emote-clap', 'sfx/sfx-dove-coo',
+    'sfx/sfx-moonleap-float', 'sfx/sfx-wordwatch-note', 'sounds/cave-touch', 'sounds/hollow-star',
+    'sounds/hollis-strings', 'future/reply']) {
     const mp3 = 'src/audio/' + name + '.mp3';
     const webm = 'src/audio/' + name + '.webm';
     assert.deepEqual(audio([mp3, webm]), []);
     assert.match(audio([mp3])[0].message, /Opus/);
-    assert.match(audio([mp3], [webm])[0].message, /Opus/);
     assert.match(audio([webm])[0].message, /MP3/);
   }
+  assert.match(audio(['public/effect.mp3'])[0].message, /Opus/);
+  assert.deepEqual(audio(['docs/preview.webm']), []);
 });
 
-test('assets: only untouched legacy effects and separately checked music can stay MP3-only', () => {
-  const effect = 'src/audio/sfx/sfx-dove-coo.mp3';
+test('assets: a streamed MP3 needs its Opus chunks and manifest', () => {
   const track = 'src/audio/music/theme.mp3';
-  assert.deepEqual(audio([effect, track, 'src/audio/music/theme/1.webm'], [track]), []);
-  assert.match(audio([effect], [effect])[0].message, /Opus/);
-  assert.match(audio([effect], [effect.replace('.mp3', '.webm')])[0].message, /Opus/);
+  const manifest = 'src/audio/music/theme/chunks.json';
+  const first = 'src/audio/music/theme/theme.00.webm';
+  assert.deepEqual(audio([track, manifest, first]), []);
+  assert.match(audio([track])[0].message, /Opus/);
+  assert.match(audio([track, manifest])[0].message, /Opus/);
+  assert.match(audio([track, first])[0].message, /Opus/);
+  assert.match(audio([manifest, first])[0].message, /MP3/);
 });
 
 test('assets: a renamed file, empty file or another WebM codec cannot pass for Opus', () => {
@@ -221,11 +226,11 @@ test('assets: a renamed file, empty file or another WebM codec cannot pass for O
   const wrong = example('webm');
   wrong.write('A_FAKE', wrong.indexOf('A_OPUS'));
   for (const bad of [example('mp3'), Buffer.alloc(0), wrong]) {
-    const [issue] = audio(files, [], file => file === files[1] ? bad : example('mp3'));
+    const [issue] = audio(files, file => file === files[1] ? bad : example('mp3'));
     assert.equal(issue.file, files[1]);
     assert.match(issue.message, /Opus/);
   }
-  assert.match(audio(files, [], () => example('webm'))[0].message, /MP3/);
+  assert.match(audio(files, () => example('webm'))[0].message, /MP3/);
 });
 
 test('assets: villagers use Opus in WebM with a separate MP3 fallback', () => {

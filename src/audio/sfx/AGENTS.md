@@ -2,7 +2,7 @@
 
 Recorded effects for skills, the Dove pavilion, the heroes' emotes and Wordwatch, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
 effects): the only sound effects that aren't made by `core/audio.ts`'s voices. Each is fetched and decoded the first
-time a hero has its skill, a placed Dove pavilion first sounds or a hero reacts (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
+time a hero has its skill, a placed Dove pavilion first sounds or a hero reacts (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps both formats out of the
 offline precache, `MUSIC`, and caches each as it's fetched), and its skill's procedural sound plays till it's in.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
@@ -13,9 +13,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 - **Never edit a clip by hand.** Each is cut from the owner's file by `npm run music -- sfx` (a loop by `sfxloop`,
   which prints where it loops): the originals aren't committed (no binary asset is but what the game ships), and the
-  cuts below make each again. Use [Opus first](../AGENTS.md) for new or replaced effects. Name the WebM
-  `sfx-<skill>-<sound>.webm` and keep the same stem for any MP3 fallback. Check the tool and loader both
-  handle Opus when adding a clip. The original MP3s are mono at 44.1 kHz, LAME VBR quality 7 (about 60 kbps).
+  cuts below make each again. Each listed MP3 is the fallback for a same-stem Opus WebM. Both commands
+  write the pair. Give `Clip` the name without the `sfx-` prefix or extension. The original MP3s are mono
+  at 44.1 kHz, LAME VBR quality 7 (about 60 kbps).
 - **Levelled in the game, not in the file** (`GAIN` in the skill's sounds module): each clip's loudest half second
   within 1 dB of the game's own sound of its kind, read by `npm run lab -- sound <module>.<sound>` with the clips and
   with `--clips=false` (their stand-ins).
@@ -31,17 +31,21 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   | `sfx-moonleap-mark.mp3` | 07-mark, 1.0 s | 0.70 to 1.00, fade 0.06 | 0.30 s | the mark on a new head |
   | `sfx-moonleap-headshot.mp3` | 08-headshot, 3.0 s | 2.039 to 2.64, fade 0.2 | 0.60 s | on the headshot's frame |
 
+  For the float's WebM, rebuild the half-second pads from the existing loop with `loopClip` at 48 kHz,
+  0.5 to 4.1 s and zero extra crossfade. Transcoding the MP3's pads as-is failed the seam check at
+  −16.9 dB. Repeating the decoded body at the ends kept the join below −26 dB at all three delays.
+
   The headshot is cut at its impact (the original's 2.03 s of hiss and silence before it gone), so its first loud
   sample is 2 ms in and it sounds on the frame the hit is dealt (`lab moonleap`, within a frame; its canary plays it
-  120 ms late). The float's recording holds a faint whistle at 4.4 kHz, 22 dB over its noise: `lab sound moonleap`
-  calls it a note in a spell. The landing is 98% under 150 Hz, which a phone's or a laptop's speaker hardly plays.
+  120 ms late). The launch's 4.4 kHz whistle carried into the float through the hall, 20.8 dB over the noise
+  in `lab sound moonleap`. Filtering the float left the peak unchanged. Put the narrow notch on the launch
+  before its hall send. The landing is 98% under 150 Hz, which a phone's or a laptop's speaker hardly plays.
 
 - Dove pavilion (`core/sounds/dove.ts`), two ElevenLabs Sound Effects v3 takes for the Homestead.
   `npm run music -- sfx` cuts coo (2.4 s) from 0.10 to 2.25, fade 0.14, and flutter (1.24 s)
   from 0.08 to 1.23, fade 0.15. Check the close mix with `lab sound pavilion`. The room fades it with distance.
 - Emotes (`core/sounds/emotes.ts`), ElevenLabs Sound Effects v3. The first three solo cheers
-  play in order. The sender supplies the take so a late joiner hears the same one. Each vocal cut below
-  plays its WebM first with the listed MP3 as fallback. The two handclaps are effects.
+  play in order. The sender supplies the take so a late joiner hears the same one.
   Alternate two handclaps on palm contact. Think cycles through four hums as the hand reaches the chin.
   Nod alternates takes 2 and 4. Shake cycles all four takes. Check with `lab sound answers`.
   Wave alternates Hello takes 2 and 3. Keep the greeting and cheer vowel times in `emoteSpeech.ts` aligned to the cuts below.

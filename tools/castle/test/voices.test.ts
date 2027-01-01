@@ -1,7 +1,7 @@
 // Highwarden offers two encodings per line. Count requests, including when the player changes the question.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decode } from '../../../src/audio/voiceDecode.ts';
+import { decode } from '../../../src/audio/recording.ts';
 import { lineName } from '../../../src/audio/castle/line.ts';
 
 test('the same words by another speaker and an edited reply have separate recordings', () => {
@@ -21,10 +21,11 @@ test('only a decoder failure switches dialogue to MP3', async t => {
   const signal = controller.signal;
   const decoded = {} as AudioBuffer;
   const ok = { decodeAudioData: async () => decoded };
-  await decode(ok, { url: 'clap.mp3' }, signal);
+  const clap = { url: 'clap.webm', fallback: 'clap.mp3' };
+  await decode(ok, clap, signal);
   await decode(ok, clip, signal);
   await assert.rejects(decode(ok, { ...clip, url: 'missing' }, signal));
-  assert.deepEqual(requests.splice(0), ['clap.mp3', 'reply.webm', 'missing']);
+  assert.deepEqual(requests.splice(0), ['clap.webm', 'reply.webm', 'missing']);
 
   const cancelled = new AbortController();
   await assert.rejects(decode({ decodeAudioData: async () => {
@@ -38,6 +39,6 @@ test('only a decoder failure switches dialogue to MP3', async t => {
     return decoded;
   } };
   assert.equal(await decode(legacy, clip, signal), decoded);
-  await decode(legacy, { url: 'next.webm', fallback: 'next.mp3' }, signal);
-  assert.deepEqual(requests, ['reply.webm', 'fallback.mp3', 'next.mp3']);
+  await decode(legacy, clap, signal);
+  assert.deepEqual(requests, ['reply.webm', 'fallback.mp3', 'clap.mp3']);
 });

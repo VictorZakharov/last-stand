@@ -218,6 +218,8 @@ export function playInto(c: BaseAudioContext): () => void {
  *  file's own: it starts there), its fade in (s), its share sent to the hall, and how long after now it starts (s). */
 export interface ClipPlay {
   gain?: number; rate?: number; loop?: [number, number]; fadeIn?: number; wet?: number; delay?: number;
+  /** Reject a narrow whistle in a recording before the dry and hall paths split. */
+  notch?: { hz: number; q: number };
   /** Follow the game world's pause fade, as synthesized voices do. */
   combat?: boolean;
 }
@@ -237,8 +239,14 @@ export function playClip(buffer: AudioBuffer, o: ClipPlay = {}): ClipPlaying | n
   out.connect(send).connect(space());
   const src = c.createBufferSource(); src.buffer = buffer; src.playbackRate.value = rate;
   if (o.loop) { src.loop = true; src.loopStart = o.loop[0]; src.loopEnd = o.loop[1]; }
-  src.connect(out);
-  src.onended = () => { out.disconnect(); send.disconnect(); };
+  if (o.notch) {
+    const notch = c.createBiquadFilter();
+    notch.type = 'notch';
+    notch.frequency.value = o.notch.hz;
+    notch.Q.value = o.notch.q;
+    src.connect(notch).connect(out);
+  } else src.connect(out);
+  src.onended = () => { src.disconnect(); out.disconnect(); send.disconnect(); };
   src.start(t, o.loop ? o.loop[0] : 0);
   const playing = c === live ? budget.add(1, o.loop ? Infinity : t + buffer.duration / rate) : undefined;
   return {
