@@ -1,5 +1,6 @@
 // Keep the movement key down past arrival. Releasing it would test the ordinary run stop.
 import { cameraYaw, settleCamera, turnBy } from '../../../src/core/renderer';
+import { HALL, TERRACE } from '../../../src/data/village';
 import { breaches, drawnHand, measureBody, type Breach } from '../../../src/entities/models/anatomy';
 import { G } from '../../../src/state';
 import { CleaveInputs } from './cleaveInputs';
@@ -75,6 +76,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
       lines.push(`S at ${fmt(speed)} m/s: peak bank ${fmt(most)} deg at ${fmt(at)} m/s, `
         + `path turning ${fmt(rate * degrees)} deg/s`);
       if (left < 0.5 || right > -0.5 || at < speed * 0.4) problems.push('missed an S bend');
+      if (most > (speed === pace ? 11 : 5)) problems.push(course + ': excessive bank');
     }
   } finally { runner.stats.moveSpeed = pace; }
 
@@ -85,12 +87,16 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   if (!Number.isFinite(fountain) || hero.gear.weapon !== 'Greataxe') throw Error('missed fountain or Greataxe');
   const full = hero.stats.moveSpeed;
   try {
-    for (const walking of [true, false]) {
-      const name = walking ? 'walk' : 'run';
+    for (const name of ['walk', 'run', 'wall']) {
+      const walking = name === 'walk', wall = name === 'wall';
+      const wallZ = (HALL.columnZ[0] + HALL.columnZ[1]) / 2;
+      const clearance = () => wall ? TERRACE.x + HALL.inHalf - hero.radius - hero.pos.x
+        : Math.hypot(hero.pos.x, hero.pos.z) - fountain;
       course = name;
       hero.stats.moveSpeed = walking ? 2 : full;
-      hero.place(new Vec3(0, 0, fountain + (walking ? 3.4 : 8)), Math.PI);
-      turnBy(Math.PI / 2 - cameraYaw());
+      if (wall) hero.place(new Vec3(TERRACE.x - 3, TERRACE.high, wallZ), Math.PI / 2);
+      else hero.place(new Vec3(0, 0, fountain + (walking ? 3.4 : 8)), Math.PI);
+      turnBy((wall ? 0 : Math.PI / 2) - cameraYaw());
       settleCamera(hero.pos);
       await lab.step(60);
       let last = 0, loss = 0, peak = 0, end = 0, least = 90, palm = 1, samples = 0;
@@ -100,7 +106,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
       const speeds: string[] = [];
       for (let t = 0; t < 294; t++) {
         const before = hero.pos.clone();
-        await step(t, t < 24 ? [] : t < 216 ? ['d'] : t < 250 ? ['w'] : []);
+        await step(t, t < 24 ? [] : t < 216 ? ['d'] : t < 250 ? wall ? ['w', 'd'] : ['w'] : []);
         const speed = hero.pos.distanceTo(before) * 60;
         if (t < 216) {
           const { forward, left } = waysOf(hero.facing);
@@ -116,12 +122,12 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
             travel[i].copy(d);
             return change;
           });
-          if (peak > hero.stats.moveSpeed * 0.85 && speed < 1.8) {
+          if (peak > hero.stats.moveSpeed * 0.85 && speed < 1.2 && clearance() < 0.4) {
             snap = Math.max(snap, Math.abs(tilt - pitch));
             neckJump = Math.max(neckJump, changes[0]);
             footJump = Math.max(footJump, changes[1], changes[2]);
             if (take.trace && (last > 0.01 || Math.max(...changes) > 0.35 || t % 12 === 0)) {
-              lines.push([name, t, speed.toFixed(3), (hero.pos.z - fountain).toFixed(3), fmt(tilt),
+              lines.push([name, t, speed.toFixed(3), clearance().toFixed(3), fmt(tilt),
                 ...changes.map(c => c.toFixed(2)), ...prev.map(p => fmt(100 * p.y))].join(' '));
             }
           }
@@ -138,11 +144,11 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
           loss = Math.max(loss, last - speed);
           last = speed;
           if (t % 12 === 0) speeds.push(fmt(speed));
-          end = Math.hypot(hero.pos.x, hero.pos.z) - fountain;
-        } else if (t === 249) exit = Math.abs(hero.pos.x);
+          end = clearance();
+        } else if (t === 249) exit = wall ? wallZ - hero.pos.z : Math.abs(hero.pos.x);
       }
       lines.push(`${name} final pitch step ${snap.toFixed(2)} deg, neck ${neckJump.toFixed(2)}, foot ${footJump.toFixed(2)} cm/frame²`);
-      lines.push(`${name} to fountain: peak ${fmt(peak)}, ended ${fmt(last)} m/s, `
+      lines.push(`${wall ? 'hall wall' : name + ' to fountain'}: peak ${fmt(peak)}, ended ${fmt(last)} m/s, `
         + `biggest speed drop ${loss.toFixed(2)} m/s/frame, clearance ${fmt(end * 100)} cm, `
         + `lean at least ${fmt(least)} deg, free palm inward idle ${still.toFixed(2)} moving ${palm.toFixed(2)}, `
         + `side exit ${fmt(exit)} m; speed every 0.2 s ${speeds.join(' ')}`);
@@ -150,6 +156,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
         problems.push(name + ': missed stop');
       }
       if (loss > 0.4 || least < 0) problems.push(name + ': abrupt or backward stop');
+      if (snap > 1 || neckJump > 1.5 || footJump > 4) problems.push(name + ': jolt at the last step');
       if (still < 0.8 || palm < 0.55 || samples < 6) problems.push(name + ': free palm');
       if (exit < 0.45) problems.push(name + ': stuck on turning away');
     }

@@ -410,7 +410,7 @@ export class WarriorStop {
     const obstacle = !!j.root.userData.brakingForObstacle;
     if (!obstacle) this.approach = undefined;
     else this.approach ??= balance(j, weapon, off, grip, gripL, shield, cased, two);
-    const gathering = obstacle && goal.lengthSq() < 1.5 ** 2;
+    const gathering = obstacle && goal.lengthSq() < 1.1 ** 2;
     const released = gathering || goal.lengthSq() < 0.001;
     j.root.getWorldPosition(this.here);
     this.facing.set(0, 0, 1).transformDirection(j.root.matrixWorld);
