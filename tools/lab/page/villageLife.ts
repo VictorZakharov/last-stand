@@ -445,7 +445,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         const at = new Vec3(x, 1, z);
         if (options.film) {
           const width = 832, height = 468;
-          const png = frameOf(lab, { eye, at }, { width, height });
+          const png = frameOf(lab, { eye, at }, { width, height, quality: 0.9 });
           const name = label.replaceAll('-', '') + '-' + moments.length;
           moments.push({ label: name, tiles: [{ view: 'screen', png, width, height }], notes: [] });
           return;

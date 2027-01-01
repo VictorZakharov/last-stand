@@ -234,7 +234,8 @@ function checkQueue() {
     for (const a of near) {
       if (a.waitingBehind) {
         const b = near.find(n => n.id === a.waitingBehind);
-        if (!b || !a.empty || a.speed || a.z < TAP.z + 2 || Math.abs(a.x - WELL.x) > 0.01) throw new Error('bad line at ' + t);
+        if (!b || !a.empty || a.speed || a.z < TAP.z + 2 || Math.abs(a.x - WELL.x) > 0.01)
+          throw new Error('bad line at ' + t);
         queued.add(a.id);
       }
       for (const b of near) if (a !== b && a.task === 'carry' && (b.task === 'carry' || b.task === 'fill'
