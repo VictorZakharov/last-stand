@@ -1,6 +1,7 @@
 // Compare daylight on one frozen frame per village view.
 import { asText, picturePairs, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
+import { filmWritten } from '../sceneFilm.mjs';
 
 /** The game's daylight against the old noon, with optional alternative palettes. */
 export default {
@@ -12,6 +13,8 @@ export default {
   options: {
     palettes: { kind: 'switch', help: 'picture the alternative daylight palettes as well' },
     showers: { kind: 'switch', help: 'compare the same spot before, during and after a passing shower' },
+    film: { kind: 'switch', help: 'record the weather slider at 30 fps, timed to lab sound rain' },
+    webgl2: { kind: 'switch', help: 'check daylight on the fallback renderer' },
     twilight: { kind: 'switch', help: 'record matching sun and moon sequences at 16 frames per village hour' },
     canary: { kind: 'switch', help: 'check that a dim noon and a jump at the horizon are detected' },
     ...COMMON_OPTIONS,
@@ -19,10 +22,12 @@ export default {
   each(side, options) {
     return side.command('daylight', {
       palettes: Boolean(options.palettes), canary: Boolean(options.canary), twilight: Boolean(options.twilight),
-      showers: Boolean(options.showers),
+      showers: Boolean(options.showers || options.film),
+      film: Boolean(options.film),
     });
   },
   finish(results, options, session) {
+    if (options.film) return filmWritten(results, session.outFor('daylight'), 30);
     return textWithPictureFiles(results, session.outFor('daylight'));
   },
   textOf: asText,

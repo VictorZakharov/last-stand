@@ -46,8 +46,13 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let xz = in.world.xz;
   let wash = pave_noise(xz * 0.23);
+  // Water gathers in patches between the crowns. Reuse the field that breaks up the scan.
+  let wet = m.c[1].y;
+  let patches = ground_noise_g(xz * 0.57);
+  let film = wet * smoothstep(0.35, 0.7, wash * 0.62 + patches * 0.38);
+  let damp = 1.0 - 0.27 * wet - 0.22 * film;
   let pool = lantern_wash(xz, m.c[1].x);
-  let pick = wash * 7.0 + ground_noise_g(xz * 0.57) * 1.35;
+  let pick = wash * 7.0 + patches * 1.35;
   let k = floor(pick);
   let fpick = fract(pick);
   let between = smoothstep(0.42, 0.58, fpick);
@@ -72,7 +77,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   // (the barest level, the level's fraction in shelter_lit.z: its stones unrepeated still, their broad shade
   // by the noise that picks them and no stains)
   if (fract(g.shelter_lit.z) > 0.1) {
-    (*s).base = vec4f(stone.rgb * m.base.rgb * in.color.rgb * mix(2.5, 3.9, wash) * pool, (*s).base.a);
+    (*s).base = vec4f(stone.rgb * m.base.rgb * in.color.rgb * mix(2.5, 3.9, wash) * pool * damp, (*s).base.a);
     return true;
   }
   // Static 3-octave broad shade + stain tint baked into t_extra1 (1 sample instead of 4 textureGather calls).
@@ -81,7 +86,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let edge = wear.a * (1.0 - 0.65 * smoothstep(0.006, 0.026, stone.g));
   let stain = mix(vec3f(0.56, 0.36, 0.21), vec3f(0.39, 0.58, 0.19), smoothstep(0.35, 0.66, wash));
   let dry = 3.65 * stone.rgb * m.base.rgb * in.color.rgb * tint * pool;
-  (*s).base = vec4f(dry * mix(vec3f(1.0), stain, edge), (*s).base.a);
+  (*s).base = vec4f(dry * mix(vec3f(1.0), stain, edge) * damp, (*s).base.a);
   // (the plain levels read no surface map, as the engine's own reads: Low and Very low)
   if (g.shelter_lit.z > 1.5) { return true; }
   if (m.flags.w % 2.0 > 0.5) {
@@ -94,7 +99,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     // Recessed joints hold dark earth, polished crowns catch the sun.
     let crown = smoothstep(0.25, 0.68, rough.r);
     (*s).base = vec4f((*s).base.rgb * mix(0.56, 1.12, crown), (*s).base.a);
-    (*s).roughness = mix(m.params.x * rough.g, 0.93, edge);
+    (*s).roughness = mix(mix(m.params.x * rough.g, 0.93, edge), 0.22, wet * 0.34 + film * 0.6);
   }
   if (m.flags.z > 0.5) {
     var bent: vec4f;
@@ -112,6 +117,13 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     (*s).base = vec4f((*s).base.rgb * clamp(0.85 + grit.g * 13.0, 0.78, 1.25), (*s).base.a);
     let grain = vec3f(bent.xy + (chip.xy - 0.5) * 0.24, bent.z);
     (*s).normal = mapped_normal(normalize(in.normal), in.world, in.uv, grain);
+    if (film > 0.0) {
+      (*s).normal = normalize(mix((*s).normal, in.normal, 0.57 * film));
+      // The thin water film catches the sky at a grazing angle, broken up by each stone's normal.
+      let eye = normalize(g.cam_pos.xyz - in.world);
+      let glancing = 1.0 - clamp(dot((*s).normal, eye), 0.0, 1.0);
+      (*s).mirror += 12.0 * film * glancing * glancing * glancing;
+    }
   }
   return true;
 }
@@ -120,9 +132,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 /** The paving's look: its maps read unrepeated, its vertices where its mesh has them. */
 export const pavingLook = (edges: readonly Spot[][], span: number, pools: LanternPools): RustLook => movedByNumbers({
-  shader: PAVING, maps: [noiseTable(), pavingTintMap(edges), pools.map], casts: true, numbersUsed: 5,
+  shader: PAVING, maps: [noiseTable(), pavingTintMap(edges), pools.map], casts: true, numbersUsed: 6,
   numbers(out) {
     reliefNumbers(out, 0, { depth: 0.047, perMetre: 1 / span, fade: 34 });
     out[4] = pools.night;
+    out[5] = pools.wet;
   },
 });

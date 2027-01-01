@@ -617,6 +617,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
         village.daylight(hour, villageLook);
         setColours(villageLook);
       }
+      village.listenToRain(shown === 'village' && !hallShown && !room ? G.player?.pos : undefined);
       // (the still shadows of its warmest lights, drawn again when what stands in it changed: shown, broken, rolled)
       // (a house's scene by its own room: walked from one of its rooms into the other, nothing it stands changed)
       const now = (room && sceneOf(room)) ?? (hallShown ? 'hall' : shown);

@@ -1,5 +1,10 @@
 // The same village frame with different daylight. Like photo mode, refresh the light without advancing the clock.
 import { DAY, START_SPOTS } from '../../../src/data/village';
+import { heldVoices } from '../../../src/core/audio';
+import { RUST } from '../../../src/engine';
+import { frameDrawn } from './clipFrame';
+import { RAIN_PREVIEW } from './rainPreview';
+import { seenNow } from './seen';
 import { heldHour, holdHour } from '../../../src/game/clock';
 import { G } from '../../../src/state';
 import { NOON, villageDaylight } from '../../../src/world/village';
@@ -14,6 +19,7 @@ import { checkTwilight, twilightFrames } from './villageTwilight';
 export interface DaylightOptions {
   palettes: boolean;
   showers?: boolean;
+  film?: boolean;
   twilight: boolean;
   canary: boolean;
 }
@@ -71,7 +77,11 @@ const brighter = (mean: number, before: number) => mean > before * 1.02;
 export async function compareDaylight(lab: Lab, options: DaylightOptions): Promise<Report> {
   if (options.twilight) return twilightFrames(lab);
   if (options.showers) {
-    const saved = heldHour(), spot = START_SPOTS[0], moments: Pictured[] = [], problems: string[] = [];
+    const saved = heldHour();
+    const spot = START_SPOTS[0];
+    const moments: Pictured[] = [];
+    const problems: string[] = [];
+    const lines: string[] = [];
     await lab.setup({ view: 'third' });
     const slider = document.querySelector<HTMLInputElement>('#opt-weather');
     if (!slider) throw new Error('Missing village weather slider');
@@ -83,8 +93,22 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
     try {
       choose(0);
       await standAt(lab, ...spot.at, spot.facing, 17);
-      for (const [label, minute, wet] of [['before', -22, false], ['rain', 0, true],
-        ['after', 22, false]] as const) {
+      // Let the village title fade before comparing the sky or recording a take.
+      await lab.settle(180);
+      if (options.film) {
+        for (const [i, stop] of RAIN_PREVIEW.entries()) {
+          choose(stop.index);
+          const until = RAIN_PREVIEW[i + 1]?.at ?? 10.5;
+          for (let frame = stop.at * 30; frame < until * 30; frame++) {
+            await lab.step(2);
+            moments.push(frameDrawn(lab, 'rain-' + frame, 720));
+          }
+        }
+        return { text: 'Rain at 30 fps', moments, problems };
+      }
+      const baseline = heldVoices();
+      for (const [label, minute, wet] of [['before', -22, false], ['shower', 0, true],
+        ['drying', 11, false], ['after', 22, false]] as const) {
         const hour = 17 + (17 + minute) / 60;
         holdHour(hour);
         G.arena.setHour(hour);
@@ -95,15 +119,37 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
       }
       // A dry hour held still. The slider alone must change the rain, and Auto must clear it again.
       const labels = ['Auto', 'Clear', 'Overcast', 'Drizzle', 'Rain', 'Downpour'];
-      for (const index of [5, 1, 2, 3, 4, 0]) {
+      for (const index of [1, 2, 3, 4, 5, 0]) {
         choose(index);
         await lab.step(3);
         const label = labels[index];
         const rain = G.arena.shownGroup().getObjectByName('passing shower');
         if (!rain || rain.visible !== (index >= 3)) problems.push(label + ' did not set precipitation');
+        if (heldVoices() - baseline !== Number(index >= 3)) problems.push(label + ' rain voice count');
         if (document.querySelector('#opt-weather-value')?.textContent !== label) problems.push(label + ' not shown');
+        if (index !== 0) moments.push({ label: 'slider-' + label, tiles: [tileOf(label, drawFrame(lab))], notes: [] });
+        if (index >= 3 && RUST.backend === 'webgpu') {
+          const frame = await seenNow(lab);
+          const pixels = frame.shown(mesh => mesh === rain).pixels;
+          lines.push(label + ' pixels ' + pixels);
+          if (!pixels) problems.push(label + ' drew no drops');
+          if (options.canary && index === 5 && rain) {
+            rain.visible = false;
+            const hidden = await seenNow(lab);
+            if (hidden.shown(mesh => mesh === rain).pixels) problems.push('Counted rain behind a hidden mesh');
+            rain.visible = true;
+          }
+        }
+        if (index === 5) {
+          await viewBy(lab, 'top');
+          moments.push({ label: 'Above', tiles: [tileOf('top', drawFrame(lab))], notes: [] });
+          await standAt(lab, ...spot.at, spot.facing, 0);
+          moments.push({ label: 'Night', tiles: [tileOf('night', drawFrame(lab))], notes: [] });
+          await standAt(lab, ...spot.at, spot.facing, 17 + 39 / 60);
+        }
       }
-      return { text: 'Square at 16:55, 17:17 and 17:39. Weather slider through all six stops.', problems, moments };
+      lines.push('Square at 16:55, 17:17 and 17:39. All six weather settings on ' + RUST.backend);
+      return { text: lines.join('\n'), problems, moments };
     } finally {
       choose(previous);
       holdHour(saved);

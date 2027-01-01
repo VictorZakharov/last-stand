@@ -39,6 +39,7 @@ import { sunHeight } from './skyClock';
 import { VILLAGE_ENV, lookAt } from './villageLook';
 import { buildHourSky, dayness } from './villageSky';
 import { passingRain } from './showers';
+import { weatherNow } from './villageWeather';
 import { forgeToWorld, FRAME } from '../data/forge';
 export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -218,6 +219,7 @@ export interface Village extends Biome {
   relief: Relief;
   /** its light at `hour` (0-24 of the clock), into `look`: called every frame while it's shown */
   daylight(hour: number, look: BiomeLook): void;
+  listenToRain(at?: { x: number; z: number }): void;
   /** the stash's chest open or shut as its panel shows (its lid swings) */
   setChest(open: boolean): void;
   /** the hero by the chest or not: it stands open for him */
@@ -619,8 +621,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   const lights: PointLight[] = [];
 
   const sky = buildHourSky();
-  const shower = passingRain();
-  scene.add(sky.mesh, shower.mesh);
+  scene.add(sky.mesh);
   // (where the trees stand first: the meadow's mask leaves their feet bare; prebuilt off-thread when booted in browser)
   const prebuiltGround = takePrebuiltVillageGround();
   const trees = prebuiltGround ? prebuiltGround.trees : villageTreeSpots(rng);
@@ -760,7 +761,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   updaters.push(contactShadows(scene, obstacles));
   // (Hollis's lost pages, issue #929: one glowing page at each outdoor spot, hidden until the hunt shows it)
   buildVillageParchments(scene);
-  updaters.push(sky.update, shower.update);
+  updaters.push(sky.update);
   updaters.push(chimneySmoke());
   updaters.push(portalMotes());
 
@@ -791,8 +792,13 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     (candle.children[1] as PointLight).intensity = CANDLE.intensity * candleLit;
   });
 
+  yield;
+  const shower = passingRain(levels.relief);
+  scene.add(shower.mesh);
+  yield;
   return {
     look: { ...lookAt(18), env: VILLAGE_ENV },
+    listenToRain: shower.listen,
     obstacles,
     wall,
     props: [],
@@ -825,9 +831,11 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     setCandleNear(near) { candleNear = near; },
     setChestFull(full) { homeRig.full = full; hallRig.full = full; },
     daylight(hour, look) {
-      Object.assign(look, lookAt(hour));
-      sky.set(hour, look);
-      shower.set(hour, dayness(hour));
+      const { cloud, rain, wet } = weatherNow(hour);
+      Object.assign(look, lookAt(hour, cloud));
+      sky.set(hour, look, cloud);
+      shower.set(rain, dayness(hour));
+      pools.wet = Math.sqrt(wet);
       // On the western side the near crowns still catch direct sun as the square falls into shadow.
       leaves.color.copy(eveningLeaves).lerp(dayLeaves, dayness(hour));
       pools.night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);

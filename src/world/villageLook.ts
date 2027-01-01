@@ -3,7 +3,6 @@
 // (world/chairsRoom.ts) takes it without the village's page modules: the room builders load in a worker
 // (world/roomBuild.worker.ts, `npm run check:worker-imports`).
 import { Color, Maths, Vec3 } from '../engine/api/index.ts';
-import { weatherNow } from './villageWeather';
 import { tunable } from '../core/tuning';
 import { SKY_LIGHT_FAR, skyLightDir, sunHeight } from './skyClock';
 import type { BiomeLook, EnvColours, RGB } from './props';
@@ -38,14 +37,13 @@ const mixHex = (a: number, b: number, k: number): number => _a.set(a).lerp(_b.se
 export const villageDaylight = (hour: number): number => Maths.smoothstep(sunHeight(hour), 0.02, 0.5);
 
 /** The village's look at `hour`: night to twilight as the sun nears the horizon, twilight to day as it climbs. */
-export function lookAt(hour: number): Omit<BiomeLook, 'env'> {
+export function lookAt(hour: number, cloud = 0): Omit<BiomeLook, 'env'> {
   const s = sunHeight(hour);
   const toTwilight = Maths.smoothstep(s, -0.35, -0.02);
   const toDay = villageDaylight(hour);
   const low = s < 0.02;
   const [from, to, k] = low ? [NIGHT, TWILIGHT, toTwilight] as const : [TWILIGHT, NOON, toDay] as const;
-  const { cloud } = weatherNow(hour);
-  const fog = mixHex(mixHex(from.fog, to.fog, k), mixHex(0x293142, 0x86929b, toDay), cloud * 0.7);
+  const fog = mixHex(mixHex(from.fog, to.fog, k), mixHex(0x293142, 0x83939e, toDay), cloud * 0.9);
   const dir = skyLightDir(hour, new Vec3());
   // At grazing angles the sky still lights the village as direct light dies away behind the treeline.
   const direct = Maths.smoothstep(dir.y, 0, 0.28);
@@ -54,9 +52,10 @@ export function lookAt(hour: number): Omit<BiomeLook, 'env'> {
   dir.multiplyScalar(SKY_LIGHT_FAR);
   return {
     background: fog,
-    fog: { color: fog, near: 26 + 10 * toDay - cloud * 10, far: 135 - cloud * 56 },
-    hemi: { sky: mixHex(from.hemi, to.hemi, k), ground: mixHex(from.ground, to.ground, k), intensity: fill },
-    moon: { color: mixHex(from.light, to.light, k), intensity: light * direct * (1 - 0.63 * cloud),
+    fog: { color: fog, near: 26 + 10 * toDay - cloud * 24, far: 135 - cloud * 83 },
+    hemi: { sky: mixHex(from.hemi, to.hemi, k), ground: mixHex(from.ground, to.ground, k),
+      intensity: fill * (1 - 0.22 * cloud * toDay) },
+    moon: { color: mixHex(from.light, to.light, k), intensity: light * direct * (1 - 0.83 * cloud),
       pos: [dir.x, dir.y, dir.z] },
     envIntensity: Maths.lerp(from.env, to.env, k),
     adapt: Maths.lerp(from.adapt, to.adapt, k),

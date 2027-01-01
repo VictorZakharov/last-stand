@@ -5,10 +5,13 @@ const smooth = (n: number) => {
   return k * k * (3 - 2 * k);
 };
 
-export function showers(hour: number): { cloud: number; rain: number } {
+export function showers(hour: number): { cloud: number; rain: number; wet: number } {
   const part = Math.floor(hour / 2);
   const centre = [42, 75, 35, 53, 86, 28, 69, 48, 77, 92, 47, 62][part % 12];
-  const away = Math.abs((hour % 2) * 60 - centre);
+  const minutes = (hour % 2) * 60 - centre, away = Math.abs(minutes);
   const strength = [0.53, 0.82, 0, 0.93, 0.58, 0, 0.76, 0.47, 1, 0, 0.84, 0.59][part % 12];
-  return { cloud: smooth((18 - away) / 12) * Math.sqrt(strength), rain: smooth((10 - away) / 6) * strength };
+  const rain = smooth((10 - away) / 6) * strength;
+  // The sun can break through while the stones are still wet. Guests see the same drying street on arrival.
+  const wet = minutes < 0 ? rain : strength * smooth((21 - minutes) / 15);
+  return { cloud: smooth((18 - away) / 12) * Math.sqrt(strength), rain, wet };
 }
