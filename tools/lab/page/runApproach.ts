@@ -222,7 +222,9 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
       }
       if (loss > 0.4 || least < 0) problems.push(name + ': abrupt or backward stop');
       if (snap > 1 || neckJump > 1.5 || footJump > 4) problems.push(name + ': jolt at the last step');
-      if (gear.weapon === 'Greataxe' && (still < 0.8 || palm < 0.55 || samples < 6)) problems.push(name + ': free palm');
+      if (gear.weapon === 'Greataxe' && (still < 0.8 || palm < 0.55 || samples < 6)) {
+        problems.push(name + ': free palm');
+      }
       if (exit < 0.45) problems.push(name + ': stuck on turning away');
     }
   } finally { hero.stats.moveSpeed = full; }
