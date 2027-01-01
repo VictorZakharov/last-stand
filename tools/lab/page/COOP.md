@@ -29,6 +29,11 @@ place, never at the end.
   own does either, by where he comes from (`footTrails.ts`). Both logs stay in `out/coop/chess-chair.json`. The pose workers are waited for before each
   frame (`stepPosed`): stepped a turn at a time, his copy was posed once in 8 frames. Its canary takes the share he
   sends away from the host's copy, and pushes the chair out once he's gone.
+- `coopCrowd.ts` counts living foes without the friendly-fire stand-in. Keep the crowd dazed, with twelve
+  guest hits attempted every third frame. Six starts per hero measure the first 4 cm drawn. The guest times
+  world receipt and playback, including snapshot application. The last 60 frames are for Chrome's sampled
+  allocations under `onWorld` and `playWorld`, separate from the 324 timed frames. Low counts and missing
+  movement must fail. A single 0 ms reading is possible at the clock's resolution.
 - `coopHelpers.ts`: the party's pages aren't in its slots' order (a party of four's third page joined in slot 3):
   `coopHelperSlot` says each page's, and the node side reads the raise log by slot. `coopHelperShowsDown` holds a
   fall to every game, the host's word reaching the others a link's delay after his own.

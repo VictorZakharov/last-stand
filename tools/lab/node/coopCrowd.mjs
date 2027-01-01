@@ -57,7 +57,7 @@ export function crowdCost(name, host, guest, frameMs) {
   }
   if (replies.length !== 12) failures.push(`${replies.length} of 12 responses`);
   if (!pending || hits < 100) failures.push(`${hits} hits, peak ${pending} pending`);
-  console.error(`${name}: ${hits} hits, ${pending} pending, ${replies.length} starts, ${failures.join(', ')}`);
+  console.error([`${name}: ${hits} hits, ${pending} pending, ${replies.length} starts`, ...failures].join(', '));
   return { problems: failures, line: `${size} foes, ${updates.length} guest update frames (median / p95 / max, ms), ` +
     `apply ${times(updates.map(r => r.applied))}, world ${times(updates.map(r => r.work))}, ` +
     `guest frame ${times(rows.map(r => r.elapsed))}, host frame ${times(h.map(s => s.crowd.elapsed))}, ` +
