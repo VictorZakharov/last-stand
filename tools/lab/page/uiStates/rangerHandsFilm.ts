@@ -107,7 +107,7 @@ async function orbit(lab: Lab, root: Node, side: 'L' | 'R') {
 }
 
 const STATE: Steps = {
-  order: 683,
+  order: 71,
   whenNamed: true,
   screen: '960x540@1',
   async open(lab) {
