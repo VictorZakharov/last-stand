@@ -33,10 +33,11 @@ export async function openLink(pages, call) {
         turn.sent = received;
       }));
     },
-    async delivery(inboxes) {
+    async delivery(inboxes, hz) {
       const runs = await Promise.all(pages.map((page, i) =>
-        call(page, 'coopDelivery', { arriving: inboxes[i].splice(0) })));
-      return deliveryLines(runs);
+        call(page, 'coopDelivery', { arriving: inboxes[i].splice(0), hz })));
+      const timings = deliveryLines(runs.map(r => r.samples));
+      return [...timings, ...poseLines(runs.map(r => r.poses))].map(line => `${hz} Hz target, ${line}`);
     },
     summary() {
       if (wire.length < 100) throw new Error('too few relay packets');
@@ -49,6 +50,29 @@ export async function openLink(pages, call) {
 function stats(a) {
   a.sort((x, y) => x - y);
   return [0.5, 0.95].map(q => a[Math.ceil(q * a.length) - 1].toFixed(2)).join(' / ');
+}
+
+/** Count every drawn frame, including paced skips and frames blocked by a pose still in flight. */
+export function poseLines(runs) {
+  return [false, true].map(busy => {
+    const frames = runs.flatMap(run => {
+      const rows = run.filter(row => row.busy === busy);
+      if (rows.filter(f => f.applied).length < 6) throw new Error('too few applied partner poses');
+      return rows;
+    });
+    const applied = frames.flatMap(f => f.applied ? [f.applied] : []);
+    for (const { total, ready, work } of applied) {
+      if (!Number.isFinite(total + ready + work) || total < ready || ready < 0 || work < 0) {
+        throw new Error('invalid pose worker timing');
+      }
+    }
+    const span = field => stats(applied.map(p => p[field]));
+    const sent = frames.filter(f => f.sent).length, blocked = frames.filter(f => f.blocked).length;
+    return `pose ${busy ? '8 ms load' : 'no load'}, ${sent} sent, ` +
+      `${applied.length} applied / ${frames.length} draws, ${frames.length - applied.length} reused, ` +
+      `${blocked} blocked, interval ${stats(frames.map(f => f.interval))} ms, worker ${span('work')} ms, ` +
+      `ready to draw ${span('ready')} ms, send to draw ${span('total')} ms (wall median / p95)`;
+  });
 }
 
 /** Check both directions and both loads before pooling first draws. All three spans are wall times. */

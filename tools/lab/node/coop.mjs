@@ -1388,7 +1388,7 @@ export async function runCoop(side, options) {
       // (the games' own hitches read on a link of no jitter: node/coopHitches.mjs)
       pair.steady(name === 'hitches');
       if (extra.includes(name) || (name === 'walk' && (socket || scenarios?.includes('response')))) {
-        const film = options.film && name === (socket && scenarios.includes('walk') ? 'walk' : 'reactions');
+        const film = options.film && (name === 'reactions' || (socket && name === 'walk'));
         const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing',
           { on, film, relay: !!socket, frame: on ? step : frameMs, hz })));
         await draw(true);
@@ -1402,7 +1402,8 @@ export async function runCoop(side, options) {
             moments.push({ label, tiles });
           }
           const filePrefix = side.name === 'this tree' ? '' : 'main-';
-          lines.push(filmWritten([[{ filePrefix }, { moments }]], PICTURES, 30));
+          const both = socket && scenarios.includes('walk') && name === 'reactions';
+          lines.push(filmWritten([[{ filePrefix }, { moments }]], both ? join(PICTURES, name) : PICTURES, 30));
         }
       } else if (pictures && at.length) {
         const files = await pair.runPicturing(settle + frames, name, at.map((frame) => settle + frame));
@@ -1449,8 +1450,7 @@ export async function runCoop(side, options) {
         await draw(true);
         try {
           console.error('relay: timing the receiving worker through the first drawn frame');
-          const delivery = await socket.delivery(pair.inboxes);
-          lines.push(...delivery);
+          for (const rate of [60, 144]) lines.push(...await socket.delivery(pair.inboxes, rate));
           await pair.resync();
           console.error('relay: live walk complete, checking the return to the lobby');
         } finally {

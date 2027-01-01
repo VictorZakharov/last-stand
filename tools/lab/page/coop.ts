@@ -9,6 +9,7 @@ import { Mesh, Node, Vec3 } from './sceneApi.ts';
 import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
 import { POSE_APART_CHECK } from '../../../src/entities/poseApart';
+import { PoseFrames } from './coopPose';
 import { RUST } from '../../../src/engine';
 import { COOP } from '../../../src/data/balance';
 import { Timeline } from '../../../src/net/timeline';
@@ -2107,6 +2108,7 @@ export function coopDrawing(lab: Lab, { on, film, relay, frame, hz }: {
   on: boolean; film?: boolean; relay?: boolean; frame?: number; hz?: number;
 }): void {
   checkPose = on && !!relay;
+  POSE_APART_CHECK.watch = checkPose ? observePose : undefined;
   motionHz = checkPose ? hz ?? 60 : 60;
   if (frame) window.__labClock.frame = frame;
   lab.drawing = on;
@@ -2115,12 +2117,14 @@ export function coopDrawing(lab: Lab, { on, film, relay, frame, hz }: {
 
 /** After the seeded walk, run the two games independently on wall time. No node round trips,
  *  simulated delay or waiting on poses between the receiving worker and a drawn partner. */
-export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[] }) {
+export async function coopDelivery(lab: Lab, { arriving, hz }: { arriving: Arriving[]; hz: number }) {
   const peer = [...session.peers.values()][0];
   if (!peer?.player || !relaying || !lab.drawing) throw new Error('live walk needs a visible relay partner');
   const { realNow } = window.__labClock;
   const stamps = new Map<number, { workerAt: number; pageMs: number }>();
-  const samples = [];
+  const samples = [], poses = [];
+  const log = new PoseFrames();
+  POSE_APART_CHECK.watch = log.watch;
   wire.inbox.push(...arriving);
   // Drain the end of the synthetic link before timing the direct socket.
   for (const message of wire.inbox) message.due = wireTime();
@@ -2131,9 +2135,10 @@ export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[
   const start = realNow();
   let last = start;
   for (let i = 0; i < 160; i++) {
-    await new Promise(resolve => setTimeout(resolve, Math.max(1, last + 1000 / 60 - realNow())));
+    await new Promise(resolve => setTimeout(resolve, Math.max(1, last + 1000 / hz - realNow())));
     const began = realNow();
-    window.__labClock.frame = Math.min(50, began - last);
+    const interval = began - last;
+    window.__labClock.frame = Math.min(50, interval);
     last = began;
     const busy = i % 80 >= 40;
     const until = began + (busy ? 8 : 0);
@@ -2147,13 +2152,17 @@ export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[
       wire.inbox.push({ name, data, due: packet.workerAt - origin });
     }
     const before = RUST.frames;
+    log.begin();
     noteInput();
     await lab.step(1, () => ({ keys: roundAt(Math.floor((began - start) * 0.06), 12) }));
-    const end = performance.timeOrigin + realNow();
+    const drawn = realNow();
+    const end = performance.timeOrigin + drawn;
     play.frame++;
     wire.outbox.length = 0;
     const player = peer.player, display = player.displayMotion;
-    if (RUST.frames === before || !player.obj.visible || !display) continue;
+    if (RUST.frames === before || !player.obj.visible) continue;
+    if (i % 40 >= 6) poses.push(log.draw(drawn, interval, busy));
+    if (!display) continue;
     if (player.obj.position.x !== display.point.x || player.obj.position.z !== display.point.z) continue;
     const report = peer.track.dataAt(peer.shownAt + visualLead(peer.clock.behind));
     const stamp = report && stamps.get(report.t);
@@ -2163,7 +2172,7 @@ export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[
     if (i % 40 < 6 || stamp.workerAt < performance.timeOrigin + start) continue;
     samples.push({ busy, page: stamp.pageMs, draw: end - stamp.workerAt, task: end - performance.timeOrigin - began });
   }
-  return samples;
+  return { samples, poses };
 }
 
 /** What this game recorded of the scenario. */
@@ -2359,12 +2368,24 @@ function playoutNow(): Sample['playout'] {
 /** What a hero's hooks saw of the frame: the action it was posed in, and the skills it landed. */
 interface Watched {
   applied?: Act['applied'];
-  pending?: Act['applied'];
+  pending?: { frame: number; pose: Act['applied'] };
   shown: ActionState | null;
   landed: string[];
 }
 
 const watched = new WeakMap<Player, Watched>();
+
+const observePose: NonNullable<typeof POSE_APART_CHECK.watch> = (hero, event, frame, state) => {
+  const partner = G.players.find(p => p.model === hero.model);
+  const seen = partner && watched.get(partner);
+  if (!seen) return;
+  if (state) {
+    seen.pending = { frame, pose: { action: state.anim.action?.name ?? null, move: state.anim.move } };
+  } else if (event === 'laid' && seen.pending?.frame === frame) {
+    seen.applied = seen.pending.pose;
+    seen.pending = undefined;
+  }
+};
 
 /** A hero's action this frame as this game shows it (its pose and its landings watched from its first sample). */
 function actOf(hero: Player): Act {
@@ -2405,13 +2426,7 @@ function watch(hero: Player, seen: Watched): void {
   const pose = hero.pose.bind(hero);
   hero.pose = (dt, t, move, dir, lean, action, draw) => {
     seen.shown = action;
-    const { sent, laid } = POSE_APART_CHECK;
     pose(dt, t, move, dir, lean, action, draw);
-    // A worker lays the last completed input on this model before submitting its next one.
-    if (checkPose && !hero.local) {
-      if (POSE_APART_CHECK.laid > laid) seen.applied = seen.pending;
-      if (POSE_APART_CHECK.sent > sent) seen.pending = { action: action?.name ?? null, move };
-    }
   };
   const fire = hero.fire.bind(hero);
   hero.fire = (skill, target, power) => {

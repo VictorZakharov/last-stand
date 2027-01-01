@@ -18,18 +18,23 @@ The game clock uses the seeded delays alone. The lab waits for pose work between
 includes the frames until the pose is applied but excludes any backlog from a busy processor.
 
 With `walk`, a second, live test runs the same browser pair directly over the local relay. A fresh clock
-drops the previous simulated jitter history. Both pages step independently at a target of 60 Hz on the
-wall clock, alternating 40 frames each without added work
+drops the previous simulated jitter history. Both pages step independently on the wall clock, first targeting
+60 Hz and then 144 Hz. Read the measured frame interval alongside each target. Alternate 40 frames without added work
 and with an extra 8 ms of synchronous work per frame. Allow six frames per switch for the buffer to turn over.
 Match a player report by its sender timestamp to the first drawn frame that used it as the base of a visible
 prediction. A superseded report contributes no latency sample. Read the sample count alongside the times.
 Worker to page ends at the receiving page's message handler. Worker to first draw includes that handoff,
 playout and game work through CPU submission of the scene. Neither time includes transit to the receiving
 worker, waiting for a future pose, GPU completion or panel scanout. Wall measurements depend on machine load.
+The pose lines follow each partner request by number through worker receipt, application to the model and
+scene submission. Read the worker's own solve time, receipt to draw and request to draw separately. Reused
+counts draws without a fresh pose. Blocked counts draws starting with a request still out,
+including those where the partner would have skipped the solve anyway. Sample windows may cut through a request.
 The seeded walk above remains the repeatable comparison of movement and latency.
 
 Use `--hz 144` to run the same inputs at 144 Hz. At 60 Hz, add `--film` to record the first four seconds of
-both walks at 30 fps in `out/coop/film`. With `reactions` alone this records the attacks and evasions.
+both walks at 30 fps in `out/coop/film`. With both scenarios, the attack and evasion clips go in
+`out/coop/reactions/film`. With `reactions` alone they go in `out/coop/film`.
 The relay run checks the applied attack as well as the requested pose. The stride timer measures from a
 press to the first applied pose above a tenth of running speed. Presses already above that threshold are
 counted separately and excluded from its percentiles. The root crossing still requires all 40 starts.

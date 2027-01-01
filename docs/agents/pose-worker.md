@@ -19,9 +19,16 @@ thread. Read this before changing how a hero is posed, built or dressed: what th
   traverse order) and every buffer written since the last (cloth, bow string: by its `version`), transferred. The page
   lays the last pose back on his model (`layPose`: only the numbers that differ written, the buffers whole) and makes
   his world matrices (`updateMatrixWorld`, as `animate` ends by doing: laid alone he was drawn in his bind pose by the
-  merged body, `heroAsOne.ts`). The pose is a frame late; his legs' pace and set-off come back with it.
-- **One pose out at a time** (`PoseApart.busy`): a frame with one still out skips his pose, its time owed to the next,
-  as `posePace.ts` skips frames.
+  merged body, `heroAsOne.ts`). His legs' pace and set-off come back with it.
+- **One pose out at a time** (`PoseApart.busy`). The first draw after receipt applies the pose even when
+  `posePace.ts` skips the next solve. Keep the current display facing when laying the packed root.
+  Changing gear, placement or pose ownership drops pending results through that request number.
+- **Starts, stops and changes of action** (`poseDelivery.ts`) can spend the next solve early. A held state
+  waits for its turn. The worker gets all elapsed time once. Even alternating transitions can get only
+  one request ahead of the schedule. The moving mirror projects velocity, stride and the feet's reference
+  point by the measured request-to-draw delay in game time (33.3 ms or 12 cm at
+  most). The actual position, combat clock, actions and local hero stay on their own timeline. Measure with
+  `lab coop --relay --scenarios walk,response,reactions --ping 80 --jitter 10 --class mage --boot low@518400`.
 - **Posed on the page instead** when the worker can't: till his mirror's first pose comes back (its build, a second or
   so: `ready`, `warm`; he stood in his bind pose meanwhile), and for a frame that isn't plain: an emote's or the map's
   hook (`AnimState.over`; not a chess chair's, whose hands go over as numbers, `over.chair`: `chairSent` in `entities/chair.ts`), a sit by a motion (`AnimState.puts`: its hooks sent over threw in every co-op room; not his arms' ease with no motion, sent as how long it has lasted, `puts.eases`, where the pose he eases out of is the worker's own, `PoseApart.shows`), a cutscene, floating, landing, the eyes, and an action of a model that reads the props' tops

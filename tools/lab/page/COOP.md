@@ -55,6 +55,9 @@ place, never at the end.
   engine draws, and `friends --canary`'s textOverlap, columns and layoutShift and the room's narrowed column went
   unseen. A tree that draws the dialog on the page (an A/B's older side) plants the page's styles still. `friends`
   reads the tabs and the code's line after three frames (`laidOut`): read at once, they "moved" as they were laid out.
+- `coopPose.ts` follows one partner per page in the live relay walk. Use the mirror's frame id to match
+  sent, received and applied poses. A completed pose may be shown on a draw that sends nothing. Keep draws
+  without new poses in the counts and allow for a request already in flight at the start of the walk.
 - `coopServer.ts`: with the fight on the server the guest's hero falls (`coopServerFall`, `Player.die`, as a
   blow past his life fells him) and the host's raises him (`coopServerRaise`: kept whole, stood 1.2 m off the downed
   partner and holding E at him every frame), each game reading its own hero and its partner as up, down or dead

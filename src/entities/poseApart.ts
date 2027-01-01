@@ -8,6 +8,7 @@
 //
 // The lab holds it exact (`lab posecheck`): with `POSE_APART.check` a twin of the hero's model is posed on the page
 // from the very inputs sent, and each pose the worker sends back is compared with the twin's to the bit.
+import { PoseDelivery } from './poseDelivery';
 import { tunable } from '../core/tuning';
 import { reducedMotion } from '../core/reducedMotion';
 import { reliefNow, reliefStamp } from '../world/ground';
@@ -34,6 +35,9 @@ export const POSE_APART = tunable('poseApart', {
 export const POSE_APART_CHECK = {
   compared: 0, worst: 0, where: '', firstApart: -1, errors: [] as string[], unfit: 0,
   workerMs: 0, pageMs: 0, laid: 0, sent: 0,
+  /** Optional lab observer. Match the worker's frame, even across skipped draws. */
+  watch: undefined as undefined | ((hero: ApartHero, event: 'sent' | 'ready' | 'laid', frame: number,
+    state?: ApartState, work?: number) => void),
   /** the poses compared that had his grown body stood with them */
   bodies: 0,
   /** how far what hangs of its clothes was apart in each, at the most (mm) */
@@ -107,6 +111,8 @@ export class PoseApart {
   private frame = 0;
   private inFlight = 0;
   private latest: ApartReply | null = null;
+  private obsolete = -1;
+  readonly delivery = new PoseDelivery();
   /** whether his pose shown is one the worker sent */
   private lays = false;
   /** whether the page has posed him since his mirror last did */
@@ -143,6 +149,7 @@ export class PoseApart {
 
   /** His gear on his model, his mirror and his twin. */
   private wear(gear: Gear): void {
+    this.invalidate();
     this.ownSetGear!.call(this.hero.model, gear);
     this.parts = poseParts(this.hero.model.root);
     this.twin?.setGear(gear);
@@ -212,29 +219,46 @@ export class PoseApart {
     this.slot.worker.postMessage(full);
   }
 
-  /** His pose for `state`: the last one back laid on his model, this one sent for the next frame. */
-  pose(state: ApartState): void {
+  /** A ready pose belongs on the next draw, even if the next solve is several draws away. */
+  applyReady(t: number, facing?: number): void {
     if (this.latest) {
       const began = performance.now();
       if (poseFits(this.parts, this.latest.pose)) {
         layPose(this.parts, this.latest.pose);
+        // The packed rig includes the root. Turning follows the current display sample.
+        if (facing !== undefined) this.hero.model.root.rotation.y = facing;
         this.lays = true;
         const { body } = this.latest;
         if (body?.at === this.bodies) this.body?.standBy(body.stood);
         // (his joints' world matrices made as `animate` ends by making them: his merged body's skin and what reads
         // where a hand or a joint is this frame read them, and laid alone he was drawn standing in his bind pose)
         this.hero.model.root.updateMatrixWorld(true);
+        this.delivery.applied(t);
         POSE_APART_CHECK.laid++;
+        POSE_APART_CHECK.watch?.(this.hero, 'laid', this.latest.frame);
       } else {
         POSE_APART_CHECK.unfit++;
       }
       POSE_APART_CHECK.pageMs += performance.now() - began;
       this.latest = null;
     }
+  }
+
+  /** Submit one solve. Its eventual application is independent of submission cadence. */
+  pose(state: ApartState): void {
+    this.delivery.asked(state.anim.t);
     this.frame++;
     this.inFlight++;
     POSE_APART_CHECK.sent++;
+    POSE_APART_CHECK.watch?.(this.hero, 'sent', this.frame, state);
     this.send({ state: this.resumed(state), ...this.bodyNow() });
+  }
+
+  /** A result in flight can belong to old equipment or the pose before a teleport. */
+  invalidate(): void {
+    this.latest = null;
+    this.obsolete = this.frame;
+    this.delivery.resetDelay();
   }
 
   /** A frame of his posed on the page (an emote's arms), and whether it's the first since the worker's: the page's legs
@@ -245,7 +269,7 @@ export class PoseApart {
     if (first) this.body?.standBy(null);
     this.lays = false;
     this.missed = true;
-    this.latest = null;
+    this.invalidate();
     return first;
   }
 
@@ -274,10 +298,12 @@ export class PoseApart {
       const worker = slots.indexOf(this.slot);
       POSE_APART_CHECK.builds.push({ ...reply.built, asked: this.askedAt, worker });
     }
+    if (!this.twin && reply.frame <= this.obsolete) return;
     this.legs = reply.legs;
     if (!this.twin) {
       if (reply.names) this.namesHeld(reply.names);
       this.latest = reply;
+      POSE_APART_CHECK.watch?.(this.hero, 'ready', reply.frame, undefined, reply.took);
       return;
     }
     const mine = this.twinPoses.get(reply.frame);
