@@ -52,12 +52,13 @@ export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
       if (viewSettled() && t >= 0) views.add(viewMode());
       // First person draws the weapon relative to the eyes. Compare the
       // world-space body on approach and from the first visible frame back.
-      if (!running && viewMode() !== 'first' && !hero.eyes) {
+      if (!running && !hero.eyes) {
         boots.forEach((b, i) => { slide = Math.max(slide, b.getWorldPosition(new Vec3()).distanceTo(planted[i])); });
         shift = Math.max(shift, j.neck.getWorldPosition(new Vec3()).distanceTo(neck));
         gripShift = Math.max(gripShift, j.handR.getWorldPosition(new Vec3()).distanceTo(grip));
         if (take.trace && (t < 0 || t % 5 === 0 || t === 44)) {
-          lines.push(`${name} ${t} boot ${fmt(slide * 100)}, grip ${fmt(gripShift * 100)}, neck ${fmt(shift * 100)}`);
+          const gaps = boots.map((b, i) => fmt(100 * b.getWorldPosition(new Vec3()).distanceTo(planted[i])));
+          lines.push(`${name} ${t} boots ${gaps}, grip ${fmt(gripShift * 100)}, neck ${fmt(shift * 100)}`);
         }
       }
       if (!take.measure && t % 2 === 0) {

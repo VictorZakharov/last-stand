@@ -3956,13 +3956,24 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     idle(j, t, 1 - move * 0.6);
     // a fighter's stance: side-on with the left side forward (the feet, below), the knees soft, the weight
     // settling from foot to foot and the body swaying over them, the chest and head turned back to the front
-    if (!fp) {
+    if (!fp || (!st.action && !st.sit && !st.over && st.dead < 0)) {
       const amt = 1 - Math.min(1, move * 2), sway = Math.sin(t * 0.5) + 0.35 * Math.sin(t * 1.13 + 1), br = Math.sin(t * 1.8);
-      j.hips.rotation.y += -0.3 * amt; j.spine.rotation.y += 0.1 * amt; j.chest.rotation.y += 0.12 * amt; j.neck.rotation.y += 0.08 * amt;
-      j.body.position.x += 0.02 * sway * amt; j.hips.rotation.z += 0.045 * sway * amt; j.spine.rotation.z += -0.03 * sway * amt; j.neck.rotation.z += -0.02 * sway * amt;
-      j.body.position.y += -0.035 * amt; j.spine.rotation.x += 0.05 * amt;
-      // (the shoulders rise with each breath)
-      j.shoulderL.position.y = j.shoulderR.position.y = shY + 0.006 * br * amt;
+      // The boots are still supporting him in first person. Straightening
+      // the hips for that grip moved the planted foot at the fountain.
+      // Cancel the pelvis turn above the belt for the view arms alone.
+      if (fp) _hq.copy(j.hips.quaternion);
+      j.hips.rotation.y -= 0.3 * amt;
+      j.hips.rotation.z += 0.045 * sway * amt;
+      j.body.position.x += 0.02 * sway * amt;
+      j.body.position.y -= 0.035 * amt;
+      if (fp) j.spine.quaternion.premultiply(_hq.premultiply(_fq.copy(j.hips.quaternion).invert()));
+      else {
+        j.spine.rotation.y += 0.1 * amt; j.chest.rotation.y += 0.12 * amt; j.neck.rotation.y += 0.08 * amt;
+        j.spine.rotation.z -= 0.03 * sway * amt; j.neck.rotation.z -= 0.02 * sway * amt;
+        j.spine.rotation.x += 0.05 * amt;
+        // (the shoulders rise with each breath)
+        j.shoulderL.position.y = j.shoulderR.position.y = shY + 0.006 * br * amt;
+      }
     }
     // (through the eyes the arms barely swing with the stride: a swinging arm sweeps a weapon across the view)
     const cy0 = j.chest.rotation.y, hy0 = j.hips.rotation.y, eL0 = j.elbowL.rotation.x, eR0 = j.elbowR.rotation.x;
