@@ -396,6 +396,7 @@ export class Player {
   /** a remote player: its latest reported state */
   /** the time since he was last posed, and the frames counted to his next (a partner's at Very low: `poseEvery`) */
   private poseOwed = 0;
+  private strideRate = 0;
   private poseTurn = 0;
   /** his pose taken off the page while it is (`poseApart.ts`: a partner's in a worker, or the lab's twin check) */
   private apart: PoseApart | null = null;
@@ -1118,6 +1119,7 @@ export class Player {
     this.flight = undefined;
     this.pos.set(pos.x, 0, pos.z);
     this.remote.display = undefined;
+    if (!ROOM_HERO) this.apart?.invalidate();
     if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
     // (standing: a hero placed while walking glided on from the spot, a third of a metre)
     this.vel.set(0, 0, 0);
@@ -1181,6 +1183,7 @@ export class Player {
     this.sitting.clear();
     this.remote.x = this.spawn.x; this.remote.z = this.spawn.z;
     this.remote.display = undefined;
+    if (!ROOM_HERO) this.apart?.invalidate();
     if (!import.meta.env?.FIGHT_SERVER) this.remote.windup = undefined;
     this.vel.set(0, 0, 0);
     this.model.kit.u.uDissolve.value = 0;
@@ -2641,6 +2644,7 @@ export class Player {
       const stairRate = this.onStairs ? Math.PI * Math.min(steps, Math.max(goalSpeed, gs) / 0.24) : 0;
       const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change), stairRate);
       this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
+      this.strideRate = motion ? this.phaseDir * cadence * pace : 0;
     }
     let action: ActionState | null = showcase;
     const d = this.dash, dashed: ActionState | null = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
@@ -2807,7 +2811,11 @@ export class Player {
       && !(anim.action && this.model.readsTops && topsNear(this.pos.x, this.pos.z, this.model.readsTops));
     if (apart && plain && this.apartTaking()) {
       if (apart.ready) {
-        apart.pose(this.apartState(anim, dead, idle, owed));
+        const state = this.apartState(anim, dead, idle, owed);
+        const motion = this.displayMotion;
+        apart.applyReady(anim.t, motion?.facing);
+        if (motion) apart.delivery.anticipate(state, motion, this.strideRate, this.stats.moveSpeed);
+        apart.pose(state);
         this.model.glows?.(anim);
         return;
       }
@@ -2964,9 +2972,16 @@ export class Player {
     this.poseOwed += dt;
     // (his mirror asked for as he's first stepped, not at his first turn to be posed: in the frames 63 partners coming
     // in made long, the last of them asked 6.9 s on)
-    if (draw && this.apartTaking()) this.apartNow();
+    const mirror = draw && this.apartTaking() ? this.apartNow() : null;
     const place = every > 1 ? G.players.indexOf(this) : -1;
-    if (draw && !(place >= 0 && (++this.poseTurn + place) % every) && !(this.apartTaking() && this.apart?.busy)) {
+    const regular = draw && (place < 0 || (++this.poseTurn + place) % every === 0);
+    const solve = mirror?.ready
+      ? mirror.delivery.due(regular, mirror.busy, display ? display.goalSpeed > 0 : move > 0, action?.name)
+      : regular;
+    if (!solve && mirror && !scenePose && !this.inScene && !this.gearComing) {
+      mirror.applyReady(t, display ? display.facing : undefined);
+    }
+    if (solve) {
       const owed = this.poseOwed;
       this.poseOwed = 0;
       this.putAway.bringBack();
