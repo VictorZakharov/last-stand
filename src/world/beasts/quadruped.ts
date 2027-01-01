@@ -18,7 +18,11 @@ export interface Hold {
 }
 
 /** A skin as it's seen near by, and from across the green. */
-export interface Skin { near: Geometry; far: Geometry }
+export interface Skin {
+  near: Geometry; far: Geometry;
+  /** how fine its two bodies further off are (m; `distant` in bodies.ts has its own for the rest) */
+  cells?: readonly [off: number, speck: number];
+}
 
 /** What sets one kind apart: its joints, its size over the frame it's sculpted in and its head's over the head's there,
  *  how much taller it is than a cat (`unit`), a stride's length, how many it takes a second at its own walk, the share of

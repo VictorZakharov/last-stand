@@ -68,6 +68,27 @@ function* skinned(geometry: Geometry, parts: Part[], bones: number, soft: number
   geometry.setAttribute('skinWeight', new Attribute(weights, 4));
 }
 
+/** `geometry`'s mouth parted along its lips, from `front` back to their `corner` ([y, z]): what's over them stays with the
+ *  skull and what's under goes with the jaw, softly from `edge` (m) about them and wider up the cheek. By the nearest
+ *  alone, a cow chewing threw her whole nose from side to side. */
+export function lipped(geometry: Geometry, rig: Rig, front: readonly [number, number], corner: readonly [number, number], edge: number): Geometry {
+  const { position, skinIndex, skinWeight } = geometry.attributes, skull = rig.bone.get('head')!, jaw = rig.bone.get('jaw')!;
+  for (let i = 0; i < position.count; i++) {
+    const bones = [0, 1, 2, 3].map((k) => skinIndex.getComponent(i, k)), shares = bones.map((_, k) => skinWeight.getComponent(i, k));
+    const at = bones.indexOf(jaw), y = position.getY(i), z = position.getZ(i);
+    if (at < 0 || shares[at] < 0.002) continue;
+    const back = Math.max(0, corner[1] - z), wide = edge + back * 0.7;
+    const line = corner[0] + (front[0] - corner[0]) * clamp01((z - corner[1]) / (front[1] - corner[1])) + back * 0.5;
+    const under = ramp(wide, -wide, y - line), k = bones.indexOf(skull), least = shares.indexOf(Math.min(...shares)), to = k < 0 ? least : k;
+    const both = shares[at] + (k < 0 || k === at ? 0 : shares[k]), hangs = Math.min(both, shares[at] + (both - shares[at]) * 0.7 * (back > 0 ? 0 : 1)) * under;
+    if (to === at) continue;
+    const left = shares[to] * (k < 0 ? 1 : 0);
+    skinIndex.setComponent(i, to, skull); skinWeight.setComponent(i, to, both - hangs + left);
+    skinWeight.setComponent(i, at, hangs);
+  }
+  return geometry;
+}
+
 /** `parts` meshed on a grid of `cell`, coloured and skinned; with its `rig`, its hair combed over it (coat.ts). */
 export function* pelt(parts: Part[], box: Box3, cell: number, tones: Tones, bones: number, soft = cell * 2.1, rig?: Rig): Generator<void, Geometry, undefined> {
   const net = yield* surfaceNetsSteps(fieldOf(parts), box, cell), n = net.positions.length / 3;

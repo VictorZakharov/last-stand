@@ -9,7 +9,7 @@ import { distanceOf, type Part } from '../../entities/models/sdf';
 import { fbm } from '../decorCarve';
 import { tinted } from '../houseKit';
 import { bump, drifts, halfway, since, soft, type Lively } from './lively';
-import { eyeOf, fur, leaf, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
+import { eyeOf, fur, leaf, lipped, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
 import type { Hold, Kind, Skin } from './quadruped';
 import type { Pose } from '../animals';
 import { fleeceOn, locks } from './wool';
@@ -27,7 +27,7 @@ const JOINTS: Joint[] = [
   ]),
   ...Array.from({ length: TAIL }, (_, k): Joint => [`tail${k}`, k ? `tail${k - 1}` : 'pelvis', [0, TAIL_ROOT[1], TAIL_ROOT[2] - k * TAIL_SEG]]),
 ];
-const RIG = rigOf(JOINTS), AT = RIG.at, { egg, limb } = partsOn(RIG), { lump, roll } = fleeceOn(RIG);
+const RIG = rigOf(JOINTS), AT = RIG.at, { egg, limb } = partsOn(RIG);
 // (its pupil a slot laid level, as a goat's)
 const EYE = { x: 0.0385, y: 0.737, z: 0.43, r: 0.0125, out: 1.15, pupil: [0.68, 0.26], open: 0.75 } as const;
 
@@ -39,7 +39,8 @@ const COATS: readonly Coat[] = [
 ];
 
 /** Its fleece: a barrel as broad as it's deep, its breast and its rump round with it, down to its knees and its hocks. */
-function woolParts(c: Coat): Part[] {
+function woolParts(c: Coat, stands = 1): Part[] {
+  const { lump, roll } = fleeceOn(RIG, stands);
   const parts: Part[] = [
     lump('ribs', [0, 0.475, 0.115], [0.152, 0.176, 0.19], 0.07), lump('loin', [0, 0.462, -0.075], [0.175, 0.176, 0.215], 0.08),
     lump('pelvis', [0, 0.485, -0.25], [0.145, 0.155, 0.14], 0.08), lump('ribs', [0, 0.465, 0.265], [0.098, 0.125, 0.07], 0.06),
@@ -88,8 +89,9 @@ function bareParts(): { legs: Part[]; head: Part[] } {
 
 const least = (parts: readonly Part[], x: number, y: number, z: number): number => parts.reduce((d, part) => Math.min(d, distanceOf(part, x, y, z)), 1);
 
-/** Its colours, and whether a place on it is wool (over 0) or bare. */
-function coatOf(c: Coat, wool: readonly Part[], bare: readonly Part[]): { tones: Tones; woolly: (x: number, y: number, z: number) => number } {
+/** Its colours (`afar`: as they run together from across a meadow, where a parting caught by one corner of a big
+ *  triangle was a dark patch on it), and whether a place on it is wool (over 0) or bare. */
+function coatOf(c: Coat, wool: readonly Part[], bare: readonly Part[], afar = false): { tones: Tones; woolly: (x: number, y: number, z: number) => number } {
   const light = new Color(c.wool), deep = new Color(c.deep), soil = new Color(c.soil), skin = new Color(c.skin), muzzle = new Color(c.muzzle), pink = new Color(0x9c6a5c), t = new Color();
   const woolly = (x: number, y: number, z: number): number => least(bare, x, y, z) - least(wool, x, y, z);
   return {
@@ -104,7 +106,7 @@ function coatOf(c: Coat, wool: readonly Part[], bare: readonly Part[]): { tones:
       } else if (c.horns) into.lerp(t.set(0xa98f6c), ramp(0.24, 0.1, y + wander * 0.05) * 0.6);
       else into.multiplyScalar(1 + ramp(0.1, 0.2, y) * 0.25);
       if (hair > 0) {
-        const high = locks(x, y, z);
+        const high = afar ? 0.33 + 0.3 * locks(x, y, z) : locks(x, y, z);
         t.copy(deep).lerp(light, ramp(0.06, 0.62, high)).multiplyScalar(0.86 + 0.2 * high + 0.34 * wander);
         // (the meadow in it: under its belly, behind its thighs and at its knees)
         t.lerp(soil, Math.min(0.62, 0.5 * ramp(0.42, 0.3, y + wander * 0.1) + 0.45 * ramp(-0.31, -0.4, z) * ramp(0.58, 0.44, y) + 0.3 * ramp(0.1, 0.34, wander)) * (1 - 0.35 * high));
@@ -125,8 +127,8 @@ function features(c: Coat): Piece[] {
     for (const g of leaf(ear, (t) => 0.0195 * Math.sqrt(1 - t ** 2.6) * (0.62 + 0.6 * Math.sin(Math.min(1, t * 1.5 + 0.2) * 1.57) ** 2) + 0.0012, v(0, -0.35, 1), 0.95,
       (_x, _y, _z, into) => into.copy(skin), (x, _y, _z, into) => into.set(c.horns ? 0xcf9a8b : 0x6d4a42).lerp(skin, ramp(0.085, 0.13, Math.abs(x)) * 0.8))) add(s > 0 ? 'earL' : 'earR', g);
     pieces.push(...eyeOf(s, EYE, c.iris, c.skin));
-    add('head', tinted(shapes.sphere(1, 9, 7).scale(0.0036, 0.0062, 0.0034).rotateZ(s * 0.75).translate(s * 0.0105, 0.6625, 0.5455), 0x0c0808));
-    add('head', tinted(taperTube([v(0, 0.6475, 0.546), v(s * 0.0125, 0.6445, 0.538), v(s * 0.0205, 0.649, 0.513), v(s * 0.0245, 0.6585, 0.486)], (t) => 0.0018 * (1 - t * 0.5), 8, 5), c.horns ? 0x54382f : 0x080606));
+    add('head', tinted(shapes.sphere(1, 9, 7).scale(0.0036, 0.0062, 0.0034).rotateZ(s * 0.75).translate(s * 0.0105, 0.6625, 0.5448), 0x0c0808));
+    add('head', tinted(taperTube([v(0, 0.6475, 0.543), v(s * 0.0125, 0.6445, 0.536), v(s * 0.0205, 0.649, 0.513), v(s * 0.0245, 0.6585, 0.486)], (t) => 0.0018 * (1 - t * 0.5), 8, 5), c.horns ? 0x54382f : 0x080606));
     for (const [bone, x, z] of [[s > 0 ? 'pawL' : 'pawR', s * 0.074, 0.182], [s > 0 ? 'footL' : 'footR', s * 0.077, -0.296]] as const) for (const k of [-1, 1]) {
       const toe = shapes.cylinder(0.0108, 0.0136, 0.037, 11, 3).scale(1, 1, 1.75).translate(x + k * 0.0122, 0.0185, z + 0.004), at = toe.attributes.position;
       for (let i = 0; i < at.count; i++) {
@@ -165,20 +167,23 @@ export function* sheepSkin(k: number): Generator<void, Skin, undefined> {
   };
   const body = curl(yield* pelt([...wool, ...legs, head[6]], box, 0.0105, tones, n, 0.026, RIG));
   yield;
-  const skull = curl(yield* pelt([...head, ...wool.filter(({ bones: [[bone]] }) => bone === RIG.bone.get('head') || bone === RIG.bone.get('nape'))], face, 0.006, tones, n, undefined, RIG));
+  const mouth = (g: Geometry): Geometry => lipped(g, RIG, [0.6405, 0.5395], [0.6525, 0.486], 0.005);
+  const skull = mouth(curl(yield* pelt([...head, ...wool.filter(({ bones: [[bone]] }) => bone === RIG.bone.get('head') || bone === RIG.bone.get('nape'))], face, 0.006, tones, n, undefined, RIG)));
   yield;
   // (curls stood out of the fleece all round, so that its edge is wool and no line)
   const lies: Lies = (at, up, flow) => {
     if (woolly(at.x, at.y, at.z) < 0.004) return null;
     flow.set(flow.x * 3 + Math.sin(at.y * 90), -0.55, Math.sin(at.x * 110 + at.z * 70));
-    return { long: at.z > 0.37 && at.y > 0.7 ? 0.0075 : 0.0125, stands: 0.5, wide: 0.44, edge: 1.1, varies: 0.34, flat: true };
+    return { long: at.z > 0.37 && at.y > 0.7 ? 0.0075 : 0.0125, stands: 0.3, wide: 0.44, edge: 1.06, varies: 0.2, flat: true };
   };
   const near = whole([{ geometry: body }, { geometry: skull }, { geometry: fur(body, 4800, 71 + k, lies) }, { geometry: fur(skull, 260, 72 + k, lies) }, ...bits], RIG);
   yield;
   const apart = bits.filter(({ bone, geometry }) => bone?.startsWith('ear') || geometry.attributes.position.count > 800);
-  const far = whole([{ geometry: yield* pelt([...wool, ...legs, ...head], new Box3(box.min, v(0.21, 0.83, 0.57)), 0.022, tones, n, 0.03, RIG) }, ...apart], RIG);
+  // (its locks no deeper than triangles this big can round)
+  const shallow = woolParts(c, 0.5);
+  const far = whole([{ geometry: mouth(yield* pelt([...shallow, ...legs, ...head], new Box3(box.min, v(0.21, 0.83, 0.57)), 0.022, coatOf(c, shallow, [...legs, ...head], true).tones, n, 0.03, RIG)) }, ...apart], RIG);
   for (const g of [near, far]) g.boundingSphere = new Sphere(v(0, 0.45, -0.02), 0.85);
-  return { near, far };
+  return { near, far, cells: [0.04, 0.062] };
 }
 
 const even = (n: number): number[] => Array.from({ length: TAIL }, () => n);
@@ -202,7 +207,7 @@ function lives(now: Pose, t: number, { lie, feed, walk }: { lie: number; feed: n
   const shakes = Math.sin(t * 41) * shake;
   return {
     neck: -0.075 * tug - 0.17 * mouthful + 0.03 * crops * Math.sin(t * 0.8) - 0.1 * hark, head: -0.1 * tug + 0.045 * opens - 0.1 * mouthful + 0.012 * grinds * Math.sin(round) - 0.05 * hark,
-    yaw: sweep, roll: crops * 0.07 * drifts(t, 1.9, 0.5, 12), jaw: 0.2 * opens + grinds * 0.085 * (1 + Math.cos(round)), grind: grinds * 0.13 * Math.sin(round) + 0.03 * tug,
+    yaw: sweep, roll: crops * 0.07 * drifts(t, 1.9, 0.5, 12), jaw: 0.2 * opens + grinds * 0.05 * (1 + Math.cos(round)), grind: grinds * 0.1 * Math.sin(round) + 0.03 * tug,
     shiver: shakes * 0.3,
     earL: [-0.12 * walk + left * 0.55 + 0.22 * hark - 0.12 * lie + 0.5 * shakes, 0.5 * hark + turns + left * 0.3, left * 0.35],
     earR: [-0.12 * walk + right * 0.55 + 0.22 * hark - 0.12 * lie - 0.5 * shakes, 0.5 * hark - turns * 0.7 + right * 0.3, right * 0.35],

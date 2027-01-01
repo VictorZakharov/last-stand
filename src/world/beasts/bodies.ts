@@ -23,8 +23,8 @@ export function distant(skin: Skin): [Geometry, Geometry] {
   if (!made) {
     skin.far.computeBoundingBox();
     const { min, max } = skin.far.boundingBox!;
-    const off = coarsened(skin.far, cellFor(max.y - min.y)) ?? skin.far;
-    made = [off, coarsened(skin.far, SPECK) ?? off];
+    const [one, two] = skin.cells ?? [cellFor(max.y - min.y), SPECK], off = coarsened(skin.far, one) ?? skin.far;
+    made = [off, coarsened(skin.far, two) ?? off];
     distantAs(skin, made);
   }
   return made;

@@ -24,11 +24,12 @@ export function locks(x: number, y: number, z: number): number {
   return (last.high = Math.sqrt(part) * (1 - 0.35 * one));
 }
 
-/** Lumps of fleece that move with a joint of `rig` (`deep`: how much of the locks' bulge shows on it). */
-export const fleeceOn = (rig: Rig) => {
+/** Lumps of fleece that move with a joint of `rig` (`deep`: how much of the locks' bulge shows on it; `stands`: how much of
+ *  that on all of it). */
+export const fleeceOn = (rig: Rig, stands = 1) => {
   const on = (bone: string, shape: Part['shape'], blend: number, deep: number): Part => {
     const { distance, centre, radius } = shape;
-    return { shape: { distance: (x, y, z) => distance(x, y, z) - BULGE * deep * (locks(x, y, z) - 0.4), centre, radius: radius + BULGE }, frame: IDENTITY, blend, bones: [[rig.bone.get(bone)!, 1]] };
+    return { shape: { distance: (x, y, z) => distance(x, y, z) - BULGE * deep * stands * (locks(x, y, z) - 0.4), centre, radius: radius + BULGE }, frame: IDENTITY, blend, bones: [[rig.bone.get(bone)!, 1]] };
   };
   return {
     lump: (bone: string, at: P3, r: P3, blend: number, deep = 1): Part => on(bone, ellipsoid(...at, ...r), blend, deep),

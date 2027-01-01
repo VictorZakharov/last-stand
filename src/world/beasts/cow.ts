@@ -10,7 +10,7 @@ import { mulberry } from '../../util';
 import { fbm } from '../decorCarve';
 import { tinted } from '../houseKit';
 import { bump, drifts, halfway, since, soft, type Lively } from './lively';
-import { eyeOf, fur, leaf, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
+import { eyeOf, fur, leaf, lipped, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
 import type { Hold, Kind, Skin } from './quadruped';
 import type { Pose } from '../animals';
 
@@ -141,8 +141,8 @@ function features(c: Coat, seed: number): Piece[] {
       add(bone, tinted(taperTube([from, from.clone().lerp(to, 0.5).add(v(0, 0, 0.006)), to], (q) => 0.0034 * (1 - q) + 0.0004, 3, 3), (_x, _y, _z, into) => into.copy(out)));
     }
     pieces.push(...eyeOf(s, EYE, 0x3a2416, c.face ? 0xcdbba4 : c.laid ? c.hide : 0x5a4028));
-    add('head', tinted(shapes.sphere(1, 10, 8).scale(0.0115, 0.0165, 0.009).rotateZ(s * 0.85).translate(s * 0.0405, 1.097, 1.331), 0x0d0909));
-    add('head', tinted(taperTube([v(0, 1.055, 1.326), v(s * 0.035, 1.05, 1.316), v(s * 0.058, 1.062, 1.272), v(s * 0.062, 1.085, 1.215)], (t) => 0.0045 * (1 - t * 0.5), 10, 5), c.face ? 0x5a3a30 : 0x080606));
+    add('head', tinted(shapes.sphere(1, 10, 8).scale(0.0115, 0.0165, 0.009).rotateZ(s * 0.85).translate(s * 0.0405, 1.097, 1.3315), 0x0d0909));
+    add('head', tinted(taperTube([v(0, 1.055, 1.322), v(s * 0.035, 1.05, 1.312), v(s * 0.058, 1.062, 1.272), v(s * 0.062, 1.085, 1.215)], (t) => 0.0045 * (1 - t * 0.5), 10, 5), c.face ? 0x5a3a30 : 0x080606));
     for (const [bone, x, z] of [[s > 0 ? 'pawL' : 'pawR', s * 0.155, 0.4], [s > 0 ? 'footL' : 'footR', s * 0.16, -0.655]] as const) for (const k of [-1, 1]) {
       const toe = shapes.cylinder(0.0265, 0.0345, 0.088, 13, 3).scale(1, 1, 1.72).translate(x + k * 0.0305, 0.044, z + 0.01), at = toe.attributes.position;
       for (let i = 0; i < at.count; i++) {
@@ -175,14 +175,14 @@ export function* cowSkin(k: number): Generator<void, Skin, undefined> {
   const box = new Box3(v(-0.38, 0.05, -1.78), v(0.38, 1.4, 1.1)), face = new Box3(v(-0.17, 0.98, 0.84), v(0.17, 1.42, 1.37));
   const body = yield* pelt(parts, box, 0.024, tones, n, undefined, RIG);
   yield;
-  const skull = yield* pelt(head, face, 0.0125, tones, n, undefined, RIG);
+  const mouth = (g: Geometry): Geometry => lipped(g, RIG, [1.041, 1.315], [1.074, 1.215], 0.01), skull = mouth(yield* pelt(head, face, 0.0125, tones, n, undefined, RIG));
   yield;
   const near = whole([{ geometry: body }, { geometry: skull }, { geometry: fur(body, 6200, 81 + k, lies) }, ...bits], RIG);
   yield;
   const apart = bits.filter(({ bone, geometry }, i) => bone?.startsWith('ear') ? geometry.attributes.position.count > 60 : geometry.attributes.position.count > 400 || (bone?.startsWith('tail') && i % 3 === 0));
-  const far = whole([{ geometry: yield* pelt([...parts, ...head], new Box3(box.min, v(0.38, 1.42, 1.37)), 0.043, tones, n, undefined, RIG) }, ...apart], RIG);
+  const far = whole([{ geometry: mouth(yield* pelt([...parts, ...head], new Box3(box.min, v(0.38, 1.42, 1.37)), 0.043, tones, n, undefined, RIG)) }, ...apart], RIG);
   for (const g of [near, far]) g.boundingSphere = new Sphere(v(0, 0.85, -0.05), 1.75);
-  return { near, far };
+  return { near, far, cells: [0.07, 0.115] };
 }
 
 const even = (n: number): number[] => Array.from({ length: TAIL }, () => n);
@@ -212,7 +212,7 @@ function lives(now: Pose, t: number, { lie, feed, walk }: { lie: number; feed: n
   const shakes = Math.sin(t * 27) * shake;
   return {
     neck: -0.05 * tears - 0.2 * mouthful - 0.07 * hark - 0.06 * swallow * chew + 0.02 * crops * Math.sin(t * 0.5), head: 0.07 * reach - 0.12 * tears - 0.12 * mouthful - 0.06 * hark - 0.09 * swallow * chew + 0.014 * grinds * Math.sin(round),
-    yaw: crops * (0.22 * drifts(t, 5.5, 1.8, 3) + side * (0.13 * tears - 0.1 * reach)), roll: crops * side * (0.12 * tears - 0.06 * reach), jaw: 0.17 * reach + grinds * 0.07 * (1 + Math.cos(round)), grind: grinds * 0.17 * Math.sin(round) + side * 0.06 * tears,
+    yaw: crops * (0.22 * drifts(t, 5.5, 1.8, 3) + side * (0.13 * tears - 0.1 * reach)), roll: crops * side * (0.12 * tears - 0.06 * reach), jaw: 0.12 * reach + grinds * 0.032 * (1 + Math.cos(round)), grind: grinds * 0.085 * Math.sin(round) + side * 0.06 * tears,
     shiver: shakes * 0.2,
     earL: [-0.14 - 0.1 * walk + left * 0.8 + 0.26 * hark + 0.4 * shakes, 0.5 * hark + turns + left * 0.25, left * 0.3],
     earR: [-0.14 - 0.1 * walk + right * 0.8 + 0.26 * hark - 0.4 * shakes, 0.5 * hark - turns * 0.7 + right * 0.25, right * 0.3],
