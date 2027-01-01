@@ -170,13 +170,13 @@ export function* sheepSkin(k: number): Generator<void, Skin, undefined> {
   const mouth = (g: Geometry): Geometry => lipped(g, RIG, [0.6405, 0.5395], [0.6525, 0.486], 0.005);
   const skull = mouth(curl(yield* pelt([...head, ...wool.filter(({ bones: [[bone]] }) => bone === RIG.bone.get('head') || bone === RIG.bone.get('nape'))], face, 0.006, tones, n, undefined, RIG)));
   yield;
-  // (curls stood out of the fleece all round, so that its edge is wool and no line)
+  // (wisps stood out of the fleece all round, so that its edge is wool and no line: fine ones, for broad ones are torn paper)
   const lies: Lies = (at, up, flow) => {
     if (woolly(at.x, at.y, at.z) < 0.004) return null;
     flow.set(flow.x * 3 + Math.sin(at.y * 90), -0.55, Math.sin(at.x * 110 + at.z * 70));
-    return { long: at.z > 0.37 && at.y > 0.7 ? 0.0075 : 0.0125, stands: 0.3, wide: 0.44, edge: 1.06, varies: 0.2, flat: true };
+    return { long: at.z > 0.37 && at.y > 0.7 ? 0.007 : 0.0095, stands: 0.2, wide: 0.13, varies: 0.08, flat: true };
   };
-  const near = whole([{ geometry: body }, { geometry: skull }, { geometry: fur(body, 4800, 71 + k, lies) }, { geometry: fur(skull, 260, 72 + k, lies) }, ...bits], RIG);
+  const near = whole([{ geometry: body }, { geometry: skull }, { geometry: fur(body, 11000, 71 + k, lies) }, { geometry: fur(skull, 700, 72 + k, lies) }, ...bits], RIG);
   yield;
   const apart = bits.filter(({ bone, geometry }) => bone?.startsWith('ear') || geometry.attributes.position.count > 2000);
   // (its locks no deeper than triangles this big can round)
