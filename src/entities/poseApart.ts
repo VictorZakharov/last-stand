@@ -258,7 +258,7 @@ export class PoseApart {
   invalidate(): void {
     this.latest = null;
     this.obsolete = this.frame;
-    this.delivery.reset();
+    this.delivery.resetDelay();
   }
 
   /** A frame of his posed on the page (an emote's arms), and whether it's the first since the worker's: the page's legs

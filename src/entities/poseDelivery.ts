@@ -39,12 +39,10 @@ export class PoseDelivery {
     this.delay = this.delay ? this.delay + (sample - this.delay) * 0.25 : sample;
   }
 
-  /** A page pose, replacement rig or gap starts a new sequence. */
-  reset(): void {
+  /** Drop old timing but keep the schedule. A held page-only action must not borrow again every frame. */
+  resetDelay(): void {
     this.delay = 0;
     this.sent = NaN;
-    this.moving = this.borrowed = false;
-    this.action = undefined;
   }
 
   /** Prepare a walking pose for its expected display time. Keep the simulation, model root, action
