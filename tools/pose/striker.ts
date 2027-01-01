@@ -16,7 +16,7 @@ import type { ActionState, Gear, Model } from '../../src/types.ts';
 import { COVERS, FLASHES, PASSES, sleeveShare } from '../lab/page/sleeveShare.ts';
 import { roundFaults, type Tip } from '../lab/page/powerRound.ts';
 import { Chainer, checkedInBody } from './chainer.ts';
-import { AxeGrip, driveFrom, recoveryOf, stepInto } from './strikeBody';
+import { recoveryOf, stepInto } from './strikeBody';
 import type { Motion } from './motion.ts';
 import { arcFault, arcOf } from './arc.ts';
 import { driveFault, powerFaults, powerLine, powerOf, rollOf, type CutStep } from './power.ts';
@@ -82,7 +82,6 @@ export class Striker {
   private readonly trunk = new TrunkTurn();
   private readonly flow = new TrunkFlow();
   private readonly headFlow = new HeadFlow();
-  private readonly axeGrip?: AxeGrip;
   /** how far on the strike let go is (1 its blow), 0 before */
   private beat = 0;
   overhead = false;
@@ -106,7 +105,6 @@ export class Striker {
     this.model = buildModel('warrior');
     this.model.root.scale.setScalar(1);
     this.model.setGear?.(gearOf(motion));
-    if (!eyes && motion.strikeBody?.fromChest) driveFrom(this.model.joints!);
     this.camera = new PerspectiveCamera(LENS, aspect, 0.02, 60);
     this.style = styleOf(motion);
     if (motion.taps) {
@@ -115,7 +113,6 @@ export class Striker {
     }
     for (let t = 0; t < SETTLES; t += STEP) this.animate(null);
     this.grips = { right: this.model.tip?.parent, left: this.model.offTip?.parent };
-    if (!eyes && this.grips.right) this.axeGrip = AxeGrip.forGrip(this.grips.right, motion.weapon);
   }
 
   /** The strikes from the start to `until` (s), `each` called after every `every`th step. */
@@ -126,7 +123,7 @@ export class Striker {
       if (k % every === 0) await each(k * STEP);
     }
     this.blowRead(until);
-    const roll = this.axeGrip?.roll;
+    const roll = !this.eyes && this.motion.strikeBody?.roll;
     if (roll && this.blows.length) {
       const drawn = rollOf(this.blows.flatMap(({ steps }) => steps));
       const keyed = roll.reduce((sum, [, degrees], i) => i ? sum + Math.abs(degrees - roll[i - 1][1]) : 0, 0);
@@ -176,7 +173,7 @@ export class Striker {
   }
 
   private step(t: number): void {
-    if (this.motion.strikeBody?.travel) this.model.root.position.set(0, 0, 0);
+    stepInto(this.model.root, t);
     const due = this.motion.strikes?.find(([at]) => Math.abs(at - t) < STEP / 2);
     if (due) this.cast = { strike: this.madeOf(due[1]), hold: due[2], pulled: due[3] ?? PULLED, t: 0 };
     const held = this.cast && this.actionOf(this.cast);
@@ -191,8 +188,6 @@ export class Striker {
     this.pitch += Math.max(-LOOK_SPEED * STEP, Math.min(LOOK_SPEED * STEP, up - this.pitch));
     this.animate(action);
     this.overhead = action?.cleave?.move.cut === 'overhead';
-    stepInto(this.model.joints!, t, this.motion.strikeBody);
-    this.axeGrip?.pose(tapped ? 2 * tapped.cut + tapped.beat : undefined);
     this.beat = fangs ? fangs.beat
       : tapped ? tapped.beat : this.cast?.let === undefined ? 0 : action?.cleave?.stroke?.beat ?? 2;
     if (this.eyes) this.read(t);
@@ -278,7 +273,8 @@ export class Striker {
     const toe = (ankle: Node) => ankle.localToWorld(new Vec3(0, -0.081, 0.16)).toArray();
     const walking = this.motion.strikeBody?.boots;
     const butt = this.grips.right!.localToWorld(new Vec3()).sub(middle);
-    const drawn = this.axeGrip?.axe;
+    const drawn = this.motion.strikeBody?.roll
+      && this.grips.right?.children.find(part => part.name === this.motion.weapon);
     const edge = drawn && new Vec3(1, 0, 0).transformDirection(drawn.matrixWorld);
     this.blow.push({
       at: t, beat: this.beat, head: [head.x, head.y, head.z], world: [world.x, world.y, world.z],
@@ -326,7 +322,7 @@ export class Striker {
   /** How far up its haft the weapon's striking part is (m). */
   private get reach(): number {
     const { tip } = this.model;
-    return tip ? tip.position.length() + (this.axeGrip?.axe.position.y ?? 0) : ALONG;
+    return tip ? tip.position.length() : ALONG;
   }
 
   /** The weapon through his own shield, and the shield over what he looks at. */

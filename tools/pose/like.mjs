@@ -6,6 +6,10 @@ import { dirname, join } from 'node:path';
 /** The motion `file` says, with what it's `like` under it. */
 export function readMotion(file) {
   const own = JSON.parse(readFileSync(file, 'utf8'));
+  // A take promoted to the game and its studio replay use the very same keys.
+  if (typeof own.strikeBody === 'string') {
+    own.strikeBody = JSON.parse(readFileSync(join(dirname(file), own.strikeBody), 'utf8'));
+  }
   if (!own.like) return own;
   return over(readMotion(join(dirname(file), `${own.like}.json`)), own);
 }

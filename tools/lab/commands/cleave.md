@@ -4,7 +4,10 @@ Records his basic attack as a player gives it (mouse and key inputs, drawn over 
 
 - `--shots gear:weapon:scene[:eyes],...` films several in one boot, each to a film named for it. Gear: `oneHanded`,
   `shield`, `dual` (Sword, Axe, Mace), `twoHanded` (Greatsword, Greataxe, Maul). `:eyes` is through his own eyes.
-- Scenes: `yard` (a chain tapped on a dummy), `fight` (three husks), `near` (from above, close), `ready` (each held
+- The third-person Greataxe `yard` and `combo` scenes check for single-frame limb or weapon jumps and joints outside
+  their ranges. Use both to cover the transition into a repeat and the return to guard.
+- Scenes: `yard` (a chain tapped on a dummy), `combo` (stop tapping at the overhead and watch the full recovery),
+  `fight` (three husks), `near` (from above, close), `ready` (each held
   strike let go), `sides` (a tap stepping right, left and standing: each opens from its own side), `push`, `lift` (a held strike on a foe free to be moved: how far it goes), `backstab`, `seize` (Turnabout, then a held strike in the back), `feint`, `steer`, `gather`, `drag`, `block`, `village`.
 - `--plain` leaves out sound, particles and shake; `--trace` writes each frame's readings.
 

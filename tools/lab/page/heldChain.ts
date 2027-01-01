@@ -162,8 +162,8 @@ export class HeldChain {
   }
 
   /** What is wrong with it: a cut out of turn, or one that hit nothing (the last may still be on its way). */
-  problems(): string[] {
-    const all = this.swings.slice(0, -1);
+  problems(completed = false): string[] {
+    const all = completed ? this.swings : this.swings.slice(0, -1);
     // (one that struck a foe beside the first and not it was meant for that one)
     const whole = all.filter(({ landed, beside }) => landed || !beside);
     const faults = whole.filter(({ landed }) => landed !== 1).map(({ t, landed }) =>

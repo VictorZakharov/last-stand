@@ -22,12 +22,11 @@ export async function openStudio() {
     cacheDir: join(OUT, 'vite'),
     server: { port: PORT, hmr: false, forwardConsole: false },
     plugins: [watchingNothing(), {
-      // Let a studio file pose the axe before the Warrior solves his grip and both arms.
-      // Only this page imports the adapter. Other uses of greatOwn keep the live keys.
+      // Only the studio can substitute a rough take for the game's keys.
       name: 'pose-weapon',
       enforce: 'pre',
       resolveId(source, importer) {
-        if (source === './greatOwn' && importer?.endsWith('/entities/models/warrior.ts'))
+        if (source === './greataxe' && importer?.endsWith('/entities/models/warrior.ts'))
           return join(HERE, 'strikeWeapon.ts').replaceAll('\\', '/');
       },
     }],

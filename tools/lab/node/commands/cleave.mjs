@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SCENES = ['fists', 'wrath', 'pounce', 'pounceBig', 'crescent', 'rush', 'bellow',
-  'study', 'near', 'angles', 'chain', 'yard', 'fight', 'push', 'lift', 'ready', 'sides',
+  'study', 'near', 'angles', 'chain', 'yard', 'combo', 'fight', 'push', 'lift', 'ready', 'sides',
   'village', 'steer', 'backstab', 'feint', 'gather', 'drag', 'block', 'power', 'thrust', 'thrustTop', 'across', 'crush',
   'marked', 'seize', 'all'];
 

@@ -3,6 +3,7 @@
 // limbs are: one that jumps between two poses and back is seen first by its blade.
 import type { Player } from '../../../src/entities/player';
 import { Vec3, type Node } from '../../../src/engine/api';
+import { breaches, drawnHand, measureBody, type Breach } from '../../../src/entities/models/anatomy';
 
 /** each limb by the joints at its ends */
 const LIMBS = {
@@ -24,6 +25,7 @@ interface Pop { limb: Limb; at: number; turned: number; around: number }
 export class LimbPops {
   private readonly ways = new Map<Limb, Vec3[]>();
   private readonly times: number[] = [];
+  private readonly worst = new Map<string, Breach & { at: number }>();
 
   /** what holds each weapon in its fist, the right hand's then the left's */
   private readonly grips: (Node | null | undefined)[];
@@ -35,10 +37,16 @@ export class LimbPops {
   }
 
   /** Read the limbs as the frame at `t` drew them. */
-  read(t: number): void {
+  read(t: number, ranges = false): void {
     const { joints: posed, root } = this.hero.model;
     const joints = posed!;
     root.updateMatrixWorld(true);
+    if (ranges) {
+      const hands = { L: drawnHand(joints.handL), R: drawnHand(joints.handR) };
+      for (const breach of breaches(measureBody(joints, hands), 5)) {
+        if (breach.by > (this.worst.get(breach.name)?.by ?? 0)) this.worst.set(breach.name, { ...breach, at: t });
+      }
+    }
     this.times.push(t);
     for (const [limb, [from, to]] of Object.entries(LIMBS) as [keyof typeof LIMBS, readonly [string, string]][]) {
       const named = joints as unknown as Record<string, { getWorldPosition(out: Vec3): Vec3 }>;
@@ -68,6 +76,12 @@ export class LimbPops {
       }
     }
     return found.sort((a, b) => b.turned - b.around - a.turned + a.around);
+  }
+
+  problems(): string[] {
+    const limits = [...this.worst.values()].map(({ name, at, value, min, max }) =>
+      `${name} at ${at} turned ${value.toFixed(0)} degrees, outside ${min}..${max}`);
+    return limits.concat(this.pops().slice(0, NAMED).map(({ limb, at }) => `${limb} popped at ${at}`));
   }
 
   report(): string {

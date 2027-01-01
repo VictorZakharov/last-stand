@@ -117,7 +117,8 @@ was waiting for commands. What went wrong, so it isn't done again:
   `roll` gives the cumulative turn about the haft in degrees. Both tracks use the chain's continuous beat.
   Let the other bit lead the return. Following the head's velocity spun the blade one way and back each time the
   swing reversed. `--steps` includes the drawn edge, and `rollOf` counts both turns after removing the swing.
-- `strikeWeapon.ts` poses the leading fist and haft in the studio before the Warrior solves both arms. Try
+- `strikeWeapon.ts` substitutes studio keys for the game's before the Warrior solves both arms. A path in
+  `strikeBody` is relative to the motion file. The shipped Greataxe and the studio share those keys. Try
   `node tools/pose/pose.mjs tools/pose/motions/greataxe-thunder.json --views back,right,front,left --fx --film --fps 60`.
   `pace` maps seconds since the first tap to one continuous beat for the chain. Odd beats meet the target, even
   beats join cuts. Keep `action.t` continuous for the whole paced take. Restarting it per cut made the Warrior
