@@ -235,16 +235,15 @@ export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: B
       glance: 0.052 * Math.sin(t * 0.7) - 0.96 * checkBack + 0.58 * admire });
     // When the next foot lands downhill the eased leg can still be
     // settling as his other heel rises. Let his weight follow it down.
-    if (speed > 0) {
-      let floor = Infinity;
-      for (const ankle of boots) {
-        for (const end of ends) {
-          ankle.localToWorld(sole.set(0, -CASTLE_BOOT.sole, end));
-          floor = Math.min(floor, sole.y - groundHeight(sole.x, sole.z));
-        }
+    // The last heel still settles after the cart stops at the gate.
+    let floor = Infinity;
+    for (const ankle of boots) {
+      for (const end of ends) {
+        ankle.localToWorld(sole.set(0, -CASTLE_BOOT.sole, end));
+        floor = Math.min(floor, sole.y - groundHeight(sole.x, sole.z));
       }
-      body.j.body.position.y -= (Math.max(0, floor - 0.007) + Math.min(0, floor)) / driver.scale.y;
     }
+    body.j.body.position.y -= (Math.max(0, floor - 0.007) + Math.min(0, floor)) / driver.scale.y;
     lead(t, stop, paper);
     check(phase);
     if (point || reply) {

@@ -156,7 +156,9 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     // Carry the trunk parallel to the ramp. On level ground the village
     // walk already leaves enough knee bend. On a tight turn its outside
     // pair has further to reach as the cart swings past the inside foot.
-    const way = yaw + 0.4 * bend;
+    // The cart's iron tips must slide through the tugs. Let the neck and
+    // shoulders take the rest of the bend instead of twisting the saddle.
+    const way = yaw + 0.25 * bend;
     const dx = Math.sin(way) * 0.4, dz = Math.cos(way) * 0.4;
     const rise = groundHeight(x + dx, z + dz) - groundHeight(x - dx, z - dz);
     const hock = 0.032 * smooth(clamp(Math.abs(bend), 0, 1));
@@ -167,7 +169,7 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     const drink = smooth(clamp(Math.min(sip, 9 - sip) / 1.7, 0, 1));
     const speed = rate * p.speed * Math.hypot(1, curve * CART.axle);
     donkey.pose(fresh && drink ? 3 : dt,
-      { speed, bend: bend * 0.46, led: Math.min(1, Math.abs(speed) * 2), graze: 0.635 * drink, look: null });
+      { speed, bend: bend * 0.55, led: Math.min(1, Math.abs(speed) * 2), graze: 0.635 * drink, look: null });
     // The hitched donkey has less room to swat flies. Keep the small
     // flicks and the lag at the tip but ease out of a big swish before
     // the tuft reaches a shaft, especially on the inside of a bend.
