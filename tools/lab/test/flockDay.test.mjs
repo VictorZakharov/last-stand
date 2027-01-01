@@ -10,7 +10,7 @@ test('the sheep and the cows keep to their day, their ground and out of each oth
     optimizeDeps: { noDiscovery: true }, logLevel: 'error',
   });
   t.after(() => server.close());
-  const { comesRound, flockDay, grazing } = await server.ssrLoadModule('/src/game/flockDay.ts');
+  const { comesRound, flockDay, grazing, touching } = await server.ssrLoadModule('/src/game/flockDay.ts');
   // (a paddock with a hut in the middle of it)
   const open = (x, z) => Math.hypot(x, z) < 11 && Math.hypot(x - 2, z) > 2;
   for (const [kind, apart, fastest] of [['sheep', 0.7, 0.8], ['cow', 1.3, 0.95]]) {
@@ -18,6 +18,10 @@ test('the sheep and the cows keep to their day, their ground and out of each oth
     const day = flockDay(kind, flock, open, 42);
     assert.deepEqual(flockDay(kind, flock, open, 42), day, `${kind}: two games make two days of one seed`);
     assert.ok(comesRound(day), `${kind}: not all are back by the end of the day`);
+    const touch = touching(day);
+    let told = touch.next();
+    while (!told.done) told = touch.next();
+    assert.equal(told.value, 0, `${kind}: seconds two of them are in each other`);
     const seen = new Set(), step = 0.1;
     let before = null;
     // (on past its end, into the next: it's the same day again)

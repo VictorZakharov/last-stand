@@ -25,12 +25,16 @@ const grazers: Grazing[] = [];
 /** Their kinds' own time in the same movements: no two of them in step. */
 const own = (k: number): number => 11.3 + k * 37.7;
 
+/** which of each flock's days comes round with none of them touching, found ahead: trying up to it here took six times as
+ *  long. Ground that's changed since has them tried for again (flockDay.ts). */
+const TRIED = [14, 1, 5, 3, 2, 24, 1, 0, 2, 0, 0];
+
 /** The flocks set down where they graze, one of them a step. */
 export function* setOut(skins: Map<string, Skin>, scene: Node | null): Generator<void, void, undefined> {
   grazers.length = 0;
   let all = 0;
   for (const [n, { kind, each, open, lies }] of pastures().entries()) {
-    const flock: Flock = { day: yield* flockDaySteps(kind, each, open, 7100 + n * 613), lies };
+    const flock: Flock = { day: yield* flockDaySteps(kind, each, open, 7100 + n * 613 + (TRIED[n] ?? 0) * 101), lies };
     yield;
     for (const [k, { coat }] of each.entries()) {
       // (a black one in some flocks, one with horns in most; the cows as they come)

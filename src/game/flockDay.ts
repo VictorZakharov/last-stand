@@ -26,6 +26,8 @@ const WAYS = {
   sheep: { walk: 0.72, creep: 0.2, eases: 2.0, apart: 1.3, turns: 0.95, lies: 3, head: 0.85, step: [0.35, 1.0], graze: [5, 15] },
   cow: { walk: 0.84, creep: 0.17, eases: 3.0, apart: 2.45, turns: 0.48, lies: 5.4, head: 1.5, step: [0.5, 1.3], graze: [9, 22] },
 } as const;
+/** How far each kind's body goes ahead of where it stands and behind, and how broad it is (m). */
+const BODY = { sheep: [0.45, 0.49, 0.37], cow: [0.95, 0.75, 0.6] } as const;
 export const LASTS = 600;
 const TAU = Math.PI * 2, wrapped = (a: number): number => a - TAU * Math.round(a / TAU);
 
@@ -78,12 +80,15 @@ const spellAt = (spells: readonly Spell[], t: number): number => {
 };
 
 export interface Grazer { x: number; z: number; facing: number }
-/** The day of a flock of `kind` that stands so, on the ground `open` says is its own: the first of a few that brings each
- *  of them back to where it began. */
+/** The day of a flock of `kind` that stands so, on the ground `open` says is its own: of a few, the first that brings each
+ *  of them back to where it began with none walking into another, or the one they touch least in. */
 export function* flockDaySteps(kind: 'cow' | 'sheep', flock: readonly Grazer[], open: (x: number, z: number) => boolean, seed: number): Generator<void, FlockDay, undefined> {
-  let day = yield* dayOf(kind, flock, open, seed);
-  for (let k = 1; k < 9 && !comesRound(day); k++) day = yield* dayOf(kind, flock, open, seed + k * 101);
-  return day;
+  let best: FlockDay | null = null, least = Infinity;
+  for (let k = 0; k < 9 && least > 0; k++) {
+    const day = yield* dayOf(kind, flock, open, seed + k * 101), touch = (comesRound(day) ? 0 : LASTS) + (yield* touching(day));
+    if (touch < least) { best = day; least = touch; }
+  }
+  return best!;
 }
 /** The same at once (a test's). */
 export function flockDay(...of: Parameters<typeof flockDaySteps>): FlockDay {
@@ -97,6 +102,27 @@ export const comesRound = ({ each }: FlockDay): boolean => each.every((spells) =
   const [x, z, facing] = stands(spells[spells.length - 1], LASTS), a = spells[0];
   return Math.hypot(x - a.x, z - a.z) < 0.05 && Math.abs(wrapped(facing - a.facing)) < 0.05;
 });
+
+/** How many seconds of a day any two of them are in each other, each as long and as broad as its body. */
+export function* touching(day: FlockDay): Generator<void, number, undefined> {
+  const [ahead, behind, broad] = BODY[day.kind], all = ahead + behind;
+  let seconds = 0;
+  for (let t = 0; t < LASTS; t++) {
+    const at = day.each.map((spells) => stands(spells[spellAt(spells, t)], t));
+    for (let i = 1; i < at.length; i++) for (let j = 0; j < i; j++) {
+      const [ax, az, af] = at[i], [bx, bz, bf] = at[j];
+      if (Math.hypot(ax - bx, az - bz) > all + broad) continue;
+      let near = Infinity;
+      for (let u = 0; u < 7; u++) for (let w = 0; w < 7; w++) {
+        const p = u / 6 * all - behind, q = w / 6 * all - behind;
+        near = Math.min(near, Math.hypot(ax + Math.sin(af) * p - bx - Math.sin(bf) * q, az + Math.cos(af) * p - bz - Math.cos(bf) * q));
+      }
+      if (near < broad) seconds++;
+    }
+    if (t % 100 === 99) yield;
+  }
+  return seconds;
+}
 
 function* dayOf(kind: 'cow' | 'sheep', flock: readonly Grazer[], open: (x: number, z: number) => boolean, seed: number): Generator<void, FlockDay, undefined> {
   const ways = WAYS[kind];
