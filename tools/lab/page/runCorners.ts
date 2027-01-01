@@ -111,7 +111,8 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         most = Math.max(most, air);
       }
       lines.push(`${label} gap ${cm(ankle)} knees ${cm(knee)} inward ${cm(-hip)} crossed ${crossed} `
-        + `slip ${cm(slide)} ${sliding} air ${most} lean ${bank.toFixed(1)} sideways ${pitch.toFixed(1)} forward, worst ${at}`);
+        + `slip ${cm(slide)} ${sliding} air ${most} lean ${bank.toFixed(1)} sideways `
+        + `${pitch.toFixed(1)} forward, worst ${at}`);
       if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(`${label} missed turn ${turn} ${start} ${end}`);
       if (ankle < 0.02 || knee < 0) problems.push(label + ' crossed');
       if (bank > 12) problems.push(label + ' excessive bank');

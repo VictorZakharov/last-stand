@@ -209,7 +209,8 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
           end = clearance();
         } else if (t === 249) exit = wall ? wallZ - hero.pos.z : Math.abs(hero.pos.x);
       }
-      lines.push(`${name} final pitch step ${snap.toFixed(2)} deg, neck ${neckJump.toFixed(2)}, foot ${footJump.toFixed(2)} cm/frame²`);
+      lines.push(`${name} final pitch step ${snap.toFixed(2)} deg, neck ${neckJump.toFixed(2)}, `
+        + `foot ${footJump.toFixed(2)} cm/frame²`);
       lines.push(`${wall ? 'hall wall' : name + ' to fountain'}: peak ${fmt(peak)}, ended ${fmt(last)} m/s, `
         + `biggest speed drop ${loss.toFixed(2)} m/s/frame, clearance ${fmt(end * 100)} cm, `
         + `lean at least ${fmt(least)} deg, free palm inward idle ${still.toFixed(2)} moving ${palm.toFixed(2)}, `
