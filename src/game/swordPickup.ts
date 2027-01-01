@@ -7,8 +7,10 @@
 // hero does to it, whoever's he is, befalls it on every game at the same step (`rules`, `hears`).
 import { LitMaterial, type Node, Vec3 } from '../engine/api/index.ts';
 import { BUSY_LINES, errand, overhears } from '../audio/odo';
+import type { ForgeVoice } from '../audio/forgeDialogue';
+import { forgeLevel, throughForgeDoor } from '../audio/forgeHearing';
 import { forgeDialogue } from '../audio/forgeRecordings';
-import { speaking, speaksFrom, speechPose } from '../audio/speech';
+import { speaking, speaksFrom, speechPose, voiceOffset } from '../audio/speech';
 import { offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
 import { LIES } from '../data/forgeSolids';
@@ -23,7 +25,6 @@ import { on } from '../events';
 import { G } from '../state';
 import type { Model, Obstacle } from '../types';
 import { SaidOverhead } from '../ui/saidOverhead';
-import { clamp } from '../util';
 import { onTheMove } from '../world/behindWalls';
 import { buildCart, buildCrate, CART, type Cart, CRATE, type Crate } from '../world/donkeyCart';
 import { DonkeyHay } from '../world/donkeyHay';
@@ -43,8 +44,8 @@ import { buildLater, wantedSoon } from './behind';
 import { type About, forgeRound, InTheWay, nearestTo, odoFree, odoSaid, onOdoSays } from './forgeRound';
 import { leaveRoom, lockRoom, placeHero, roomHere } from './rooms';
 
-/** heard this near (m: all of it, and nothing) */
-const HEARD = { all: 4, none: 24 };
+/** heard this near (m) */
+const HEARD = 24;
 /** how near a hero stands to be waited for (m): before the donkey, or by a shared load */
 const WAY = { donkey: 0.95, crate: 0.9 };
 /** the hero seen out of the shop: how long after he's told (s), and where he's stood before its door (its own frame) */
@@ -79,7 +80,10 @@ function* crewSteps(at: Forge): Generator<void | Promise<void>, Crew, undefined>
 }
 
 /** The fetching at work now, once it's built (a harness's). */
-export const pickupNow: { pickup: SwordPickup | null; odo: OdoErrand | null; rack: ShopRack | null } = { pickup: null, odo: null, rack: null };
+export const pickupNow: {
+  pickup: SwordPickup | null; odo: OdoErrand | null; rack: ShopRack | null;
+  heard?: (who: 'odo' | 'smith') => ForgeVoice | null;
+} = { pickup: null, odo: null, rack: null };
 
 /** What of it goes by the round (game/forgeRound.ts), and its frame. */
 export interface PickupRun {
@@ -140,18 +144,30 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     placeHero({ x: out.x, z: out.z, facing: Math.atan2(byShop(0, 0.6).x - out.x, byShop(0, 0.6).z - out.z) });
   };
   // (heard as near as the hero is to it, and only where he'd see it too)
-  const near = (p: { x: number; z: number }): number => (forgeRound.unseen || !G.player || (G.arena.room && !pickup.stage.room) || !pickup.stage.sees(p.x, p.z) ? 0
-    : clamp((HEARD.none - Math.hypot(hero.x - p.x, hero.z - p.z)) / (HEARD.none - HEARD.all), 0, 1) ** 2);
+  const audible = (p: { x: number; z: number }): boolean => !forgeRound.unseen && !!G.player && !G.arena.hallShown &&
+    (!G.arena.room || !!pickup.stage.room) && pickup.stage.sees(p.x, p.z);
+  const near = (p: { x: number; z: number }): number =>
+    audible(p) ? forgeLevel(p.x - hero.x, p.z - hero.z, HEARD) : 0;
+  const withinEarshot = (p: { x: number; z: number }): boolean =>
+    audible(p) && Math.hypot(p.x - hero.x, p.z - hero.z) < HEARD;
   let talking: 'odo' | 'smith' | undefined;
   let warmed = false;
-  const heard = (who: 'odo' | 'smith') => near(who === 'odo' ? odo.at : life.stands);
+  const heard = (who: 'odo' | 'smith'): ForgeVoice | null => {
+    if (speaking() || !audible(who === 'odo' ? odo.at : life.stands)) return null;
+    // VoiceRoom handles distance. Only fade the last four metres to the village cutoff here.
+    const offset = voiceOffset((who === 'odo' ? figure : smith).joints.head);
+    const muffle = throughForgeDoor(offset);
+    const apart = Math.hypot(offset[0], offset[1], offset[2]);
+    if (apart >= HEARD) return null;
+    return { room: pickup.stage.room ? 'merchant' : null, offset, muffle, volume: Math.min(1, (HEARD - apart) / 4) };
+  };
   const pickup = new SwordPickup(team, rope, crates, scene, {
     say(who, line, secs) {
       if (forgeRound.unseen) return;
       words[who].say(line, secs);
       if (who === 'odo') figure.speak(secs * .8);
       talking = who;
-      void forgeDialogue.say(who, line, secs, speaking() ? 0 : heard(who));
+      void forgeDialogue.say(who, line, secs, heard(who));
     },
     knock: (p, hard) => cartSounds.knock(near(p), hard),
     clink: (p) => cartSounds.clink(near(p)),
@@ -163,7 +179,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     hang: (k, to) => rack.hang(k, to),
     get hung() { return rack.hung; },
   });
-  Object.assign(pickupNow, { pickup, odo, rack });
+  Object.assign(pickupNow, { pickup, odo, rack, heard });
   const hay = pickup.hay = pile;
   stage.node.add(hay.node);
   // (what he has in his arms is his own ground's, as his tools are)
@@ -312,12 +328,12 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
       stands();
       for (const w of Object.values(words)) if (unseen) w.hush(); else w.step(dt);
       if (!odo.out) warmed = false;
-      else if (!warmed && !unseen && (heard('odo') || heard('smith'))) {
+      else if (!warmed && !unseen && (withinEarshot(odo.at) || withinEarshot(life.stands))) {
         warmed = true;
         void forgeDialogue.warm();
       }
       if (talking) {
-        forgeDialogue.step(!unseen && G.mode === 'menu' && !speaking() ? heard(talking) : 0);
+        forgeDialogue.step(!unseen && G.mode === 'menu' ? heard(talking) : null);
         if (!forgeDialogue.active) talking = undefined;
       }
     },

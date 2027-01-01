@@ -335,7 +335,8 @@ export function drive(k: number): WaveShaperNode {
 
 /** A small graph for a layered sound: an output (faded in over `fadeIn` s, at once for 0), sent dry and to the
  *  hall, and its oscillators and loops, all started and stopped together. */
-export function voice(fadeIn: number, wet: number, dry?: OfflineAudioContext) {
+export function voice(fadeIn: number, wet: number, dry?: OfflineAudioContext,
+  group?: { active: Set<GainNode>; lowpass: number }) {
   const c = dry ?? ctx!;
   const t = c.currentTime;
   const out = c.createGain();
@@ -345,8 +346,16 @@ export function voice(fadeIn: number, wet: number, dry?: OfflineAudioContext) {
   const send = c.createGain(); send.gain.value = wet;
   if (dry) out.connect(dry.destination);
   else {
-    out.connect(combatOutput());
-    out.connect(send).connect(space());
+    // A wall must soften both the effect and its send to the shared reverb.
+    let heard: AudioNode = out;
+    if (group?.lowpass) {
+      const filter = c.createBiquadFilter();
+      filter.frequency.value = group.lowpass;
+      filter.Q.value = -3;
+      heard = out.connect(filter);
+    }
+    heard.connect(combatOutput());
+    heard.connect(send).connect(space());
   }
   const oscs: OscillatorNode[] = [], srcs: AudioBufferSourceNode[] = [];
   const delays: DelayNode[] = [];
@@ -400,10 +409,12 @@ export function voice(fadeIn: number, wet: number, dry?: OfflineAudioContext) {
   };
   const start = (): void => {
     const first = srcs[0] ?? oscs[0];
-    if (c === live && first) {
-      playing = budget.add(srcs.length + oscs.length, Infinity);
+    if (first && (c === live || group)) {
+      if (c === live) playing = budget.add(srcs.length + oscs.length, Infinity);
+      group?.active.add(out);
       // All sources end together. Disconnect local feedback while the shared hall rings out.
       first.onended = () => {
+        group?.active.delete(out);
         for (const delay of delays) delay.disconnect();
         out.disconnect();
         send.disconnect();
