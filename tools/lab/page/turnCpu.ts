@@ -10,6 +10,7 @@ let frame: string | undefined;
 /** Start lab section marks for this frame, or stop at the synchronous end of the step. */
 export function frameForCpu(label?: string): void { frame = label; }
 
+/** Add a nested section during a frame measured by Chrome's thread clock. */
 export function mark(part: string, edge: string): void {
   const name = `lab-cpu/${frame}/${part}/${edge}`;
   performance.mark(name);
@@ -17,7 +18,7 @@ export function mark(part: string, edge: string): void {
 }
 
 /** Watch the real methods, including any interposed by the lab. Restore inherited methods by removing the override. */
-export function watchTurnCpu(): () => void {
+export function watchTurnCpu(preparation = false): () => void {
   const restore: (() => void)[] = [];
   function watch<T extends object, K extends keyof T>(target: T, key: K, part: string,
       enter?: (self: T) => void): void {
@@ -56,6 +57,7 @@ export function watchTurnCpu(): () => void {
   watch(G.arena, 'update', 'arena');
   watch(overFrame, 'panels', 'panels');
   if (RUST.bridge) {
+    if (preparation) watch(RUST.bridge.ahead, 'walk', 'prepare');
     watch(RUST.bridge, 'draw', 'bridge');
     watch(RUST.bridge.handle, 'render', 'engine');
   }

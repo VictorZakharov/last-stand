@@ -65,8 +65,7 @@ against the combat track within the same run.
 
 `pressure` times 240 frames with 72 foes, input and local update end to send, excluding network time.
 
-`crowd72,crowd500,crowd1000` measure snapshot and frame costs, allocations and response under repeated hits
-(see [the lab notes](../page/COOP.md)).
+`crowd72,crowd500,crowd1000` time frames, snapshots, input and allocations. [Host CPU](../page/COOP.md) with `--threads`.
 
 `reactions` pairs a Mage with a Ranger. It times three presses per hero through the partner's first pose
 request, actual replay and skill fire, then a sidestep and Veilstep (including the time its key is held).

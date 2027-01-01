@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crowdCost, worldBytes } from '../node/coopCrowd.mjs';
+import { crowdCost, hostCost, worldBytes } from '../node/coopCrowd.mjs';
 
 function steps() {
   return Array.from({ length: 384 }, (_, i) => {
@@ -38,4 +38,25 @@ test('allocation estimates include transitive work once and skip unrelated frame
   const sites = new Map();
   assert.equal(worldBytes(tree, sites), 19);
   assert.deepEqual(Object.fromEntries(sites), { onWorld: 4, record: 2, playWorld: 7, applySnapshot: 6 });
+});
+
+test('a stalled host frame reports its elapsed peak separately from the busiest frame and snapshot work', () => {
+  const at = (name, ts, tts) => ({ pid: 1, tid: 2, name, ts, tts });
+  const marks = [
+    at('lab-frame/0/start', 0, 0), at('lab-frame/0/end', 11000, 4000),
+    at('lab-frame/1/start', 12000, 5000), at('lab-frame/1/end', 19000, 11000),
+  ];
+  const sections = [
+    at('lab-cpu/0/snapshot/start', 1000, 500), at('lab-cpu/0/snapshot/end', 1200, 600),
+    at('lab-cpu/0/send/start', 1300, 700), at('lab-cpu/0/send/end', 1600, 900),
+  ];
+  const trace = { marks, sections, events: [] };
+  const text = hostCost(trace, 2);
+  assert.match(text, /host #0 elapsed 11.00, thread 4.00/);
+  assert.match(text, /host #1 elapsed 7.00, thread 6.00/);
+  assert.match(text, /snapshot CPU 0.10.*send CPU 0.20/);
+  assert.throws(() => hostCost(trace, 3));
+  assert.throws(() => hostCost({ ...trace, sections: [] }, 2));
+  marks[1].tts = undefined;
+  assert.throws(() => hostCost(trace, 2));
 });

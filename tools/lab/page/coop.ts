@@ -1954,7 +1954,9 @@ export function coopResponsesFilm(): string[] {
 }
 
 /** Sets scenario `name` up on this page: its hero on its spot, the foes spawned on the host, nothing recorded yet. */
-export async function coopScenario(lab: Lab, { name, canary, threads }: { name: string; canary?: boolean; threads?: boolean }): Promise<void> {
+export async function coopScenario(lab: Lab, { name, canary, threads }: {
+  name: string; canary?: boolean; threads?: boolean;
+}): Promise<void> {
   const scenario = SCENARIOS[name];
   if (!scenario) throw new Error(`lab: coop: no scenario ${name}`);
   // (the wall's module loaded only for its scenario: a tree without the wall still plays the others)

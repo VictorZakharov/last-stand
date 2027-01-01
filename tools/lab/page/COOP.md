@@ -34,6 +34,11 @@ place, never at the end.
   world receipt and playback, including snapshot application. The last 60 frames are for Chrome's sampled
   allocations under `onWorld` and `playWorld`, separate from the 324 timed frames. Low counts and missing
   movement must fail. A single 0 ms reading is possible at the clock's resolution.
+  With `--threads`, repeat the last crowd three times after any smaller ones. Compare the marked host frames
+  only against a build with identical marks. A peak in elapsed time may have little thread time. Keep Chrome's
+  V8 events inside the section they interrupted. Adding them again would double-count the pause.
+  Give both pages the real work clock and restore it on exit. With the simulated clock, the 2 ms scene
+  preparation budget never expired. A complete walk ran after the draw every 601 frames.
 - `coopHelpers.ts`: the party's pages aren't in its slots' order (a party of four's third page joined in slot 3):
   `coopHelperSlot` says each page's, and the node side reads the raise log by slot. `coopHelperShowsDown` holds a
   fall to every game, the host's word reaching the others a link's delay after his own.

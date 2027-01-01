@@ -30,7 +30,9 @@ export function hostCost({ marks, sections, events }, expected) {
   }
   const time = (row, name) => parts.get(row.label).times.get(name);
   const sent = frames.filter(row => time(row, 'snapshot') !== undefined);
-  if (sent.length < expected / 5) throw new Error('missing host snapshots');
+  if (sent.length < expected / 5 || sent.some(row => time(row, 'send') === undefined)) {
+    throw new Error('missing host snapshots or handoffs');
+  }
   const stats = values => {
     values.sort((a, b) => a - b);
     return [0.5, 0.95, 0.99, 1].map(q => (values[Math.ceil(values.length * q) - 1] / 1000).toFixed(2)).join('/');
@@ -42,6 +44,9 @@ export function hostCost({ marks, sections, events }, expected) {
     desc('snapshot CPU', sent, r => time(r, 'snapshot')),
     desc('send CPU', sent, r => time(r, 'send')),
   ];
+  const prep = frames.filter(r => time(r, 'prepare') >= 250);
+  lines.push('scene preparation CPU >= 0.25 ms ' + (prep.map(r =>
+    '#' + r.label + ' ' + (time(r, 'prepare') / 1000).toFixed(2)).join(', ') || 'none'));
   const peaks = key => [...frames].sort((a, b) => b[key] - a[key]).slice(0, 3);
   const text = [...new Set([...peaks('elapsed'), ...peaks('cpu')])].map(frame =>
     '  host #' + frame.label + ' elapsed ' + (frame.elapsed / 1000).toFixed(2) + ', thread ' +
