@@ -10,6 +10,13 @@ place, never at the end.
   walk round each house was sent to a spot inside cottage 0's wing and "stopped 4.9 m short", and the sight's back
   wall was read inside it, "off the frame". A wing is no house to walk round (`isWing`), and the route says how many
   walks it made, so none read is seen. A check that lays a spot by a cottage's plan asks the plan for what's built on.
+- `rainWalk.ts` takes `lab daylight --rainwalk` down the Hall stairs and across the square in a downpour.
+  It reads the local hero's actual foot plants and shelter, then renders those cues through the game's mixer.
+  The Hall, open portico and street are measured while still. Walk back over the square on Clear, then play
+  each surface alone after the clip. Dry contacts must add no sound. Damp soles stay quieter than splashes.
+  `--film` pairs the frames in `daylight/film/rainwalk` at 30 fps with `daylight/rainwalk.wav`. Fetch both before
+  another daylight picture run empties the folder. Each splash must have a fresh wave near the foot in the
+  shader inputs. Its age on the game clock drives both the wave on the road and the spray above it.
 - `villageBloomLow.ts`: the bloom's pixels are the engine's own sizes at the share it was told (`Levels.now`'s
   `bloomSent`, Bulwark's post.rs), the bloom taken out by `rust.bloom`: it read three's bloom passes, 0 pixels both
   ways. Low's level switched in play makes its plain set aside (`plainSet.ts`), 72 pipelines, waited for with frames

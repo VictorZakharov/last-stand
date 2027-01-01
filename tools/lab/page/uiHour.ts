@@ -90,6 +90,15 @@ export function hourShown(canary: boolean): HourFound {
   if (!row.shown) problems.push('pauseLobby: the time of day is not shown in the village');
   if (row.shown && !row.onOpenTab) problems.push(`pauseLobby: ${HOUR_TAB_CANARY.name} (${hourTab()})`);
   if (row.onOpenTab && !row.within) problems.push('pauseLobby: the time of day reaches out of the window');
+  if (row.onOpenTab) {
+    const page = boxOf(hourRow().closest<HTMLElement>('.pb-pages')!);
+    for (const output of hourRow().querySelectorAll('output')) {
+      const value = boxOf(output);
+      if (!value.width || value.left < page.left - 0.5 || value.right > page.right + 0.5) {
+        problems.push('pauseLobby: ' + output.id + ' outside the visible page');
+      }
+    }
+  }
   slideTo(TRIED);
   const held = heldHour();
   const heldSays = shownValue();

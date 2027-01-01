@@ -374,8 +374,8 @@ export function voice(fadeIn: number, wet: number, dry?: OfflineAudioContext,
   const lfo = (rate: number, depth: number, param: AudioParam): void => {
     const g = c.createGain(); g.gain.value = depth; g.connect(param); osc('sine', rate, g);
   };
-  const loop = (to: AudioNode): AudioBufferSourceNode => {
-    const s = c.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.connect(to); srcs.push(s); return s;
+  const loop = (to: AudioNode, buffer = noiseBuf): AudioBufferSourceNode => {
+    const s = c.createBufferSource(); s.buffer = buffer; s.loop = true; s.connect(to); srcs.push(s); return s;
   };
   /** the crackle looped into `to`, its clicks `rate` times as dense (and as bright) */
   const crackle = (to: AudioNode, rate = 1): AudioBufferSourceNode => {

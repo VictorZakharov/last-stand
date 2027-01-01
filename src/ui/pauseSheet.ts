@@ -303,6 +303,10 @@ const SHEET: Sheet = [
   // the settings in two columns (one where it's narrow), the colours across both
   { at: '.pb-opts', box: () => ({ direction: stacked() ? 'column' : 'row', wrap: true, gap: [36, 0],
     alignItems: 'start' }) },
+  // A wrapping column sizes itself to the full recording note on portrait tablets,
+  // pushing the hour and weather values past the visible edge of the page.
+  { at: '[data-pause-page="performance"]', when: stacked, box: { wrap: false } },
+  { at: '[data-pause-page="performance"] .pb-opt-col', when: stacked, box: { width: '100%' } },
   { at: '.pb-opts', when: roomy, marks: (element) => element.getAttribute('data-pause-page') === 'settings'
     ? [{ ...spine, inset: [64, 'auto', 4, '50%'] }] : [spine] },
   { at: '.pb-opts #hero-colour-settings', box: { basis: '100%', margin: [0, 0, 8, 0] } },

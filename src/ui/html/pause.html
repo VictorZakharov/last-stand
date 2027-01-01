@@ -164,7 +164,12 @@
           <button class="btn hidden" id="btn-profile-send">Send the report</button>
         </div>
         <!-- the village's hour held for a look at it at any time (in the village alone: game/clock.ts), Auto its clock -->
-        <div class="opt-row hour-row"><label class="opt-level" title="The hour the village is lit for: Auto follows your clock"><span>Time of day</span><input type="range" id="opt-hour" min="-0.5" max="23.5" step="0.5"><output id="opt-hour-value"></output></label></div>
+        <div class="opt-row hour-row">
+          <div class="opt-levels">
+            <label class="opt-level" title="The hour the village is lit for: Auto follows your clock"><span>Time of day</span><input type="range" id="opt-hour" min="-0.5" max="23.5" step="0.5"><output id="opt-hour-value"></output></label>
+            <label class="opt-level" title="Preview local weather. Auto follows the village clock."><span>Weather</span><input type="range" id="opt-weather" min="0" step="1" value="0"><output id="opt-weather-value"></output></label>
+          </div>
+        </div>
         </div>
       </section>
       <!-- the guide's doors (ui/guide/): a section each, opened over the menu -->

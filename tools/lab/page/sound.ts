@@ -13,6 +13,7 @@ import { HEARTH } from '../../../src/game/hearthHandoff';
 import { KEY_AT, KEY_SCENE } from '../../../src/game/keyScene';
 import { DOVE_CUES } from '../../../src/core/sounds/dove';
 import { songTimes } from '../../../src/core/sounds/birds';
+import { rainPreview } from './rainPreview';
 import { Clip } from '../../../src/core/clips';
 import {
   centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
@@ -664,6 +665,14 @@ type Play = (...args: unknown[]) => unknown;
 
 /** A scene by its name: one of `SCENES`, or a sound of the game's played once. */
 function sceneFor(name: string): Scene {
+  if (name === 'rain') return {
+    what: 'Wardenhollow from drizzle to downpour, clearing, then leaving shelter in heavy rain',
+    cues: [],
+    duration: 18,
+    most: -28,
+    held: [6.5, 9.5],
+    score: rainPreview,
+  };
   if (name === 'hearthfinch')
     return {
       what: 'Pip calling one metre left, one metre right, four metres away and beyond earshot, then hopping',
@@ -885,6 +894,22 @@ async function measureScene(name: string, canary: boolean) {
       const window = mixed.subarray(Math.round(t * RATE), Math.round((t + .5) * RATE));
       if (loudestOf(window, RATE, .1) < -64) problems.push('Lantern silent at ' + t + ' s');
     }
+  }
+  if (name === 'rain') {
+    const level = (from: number) => loudestOf(mixed.subarray(from * RATE, (from + 1) * RATE), RATE, 0.5);
+    const [drizzle, rain, downpour, roof] = [1.5, 4, 7, 12].map(level);
+    lines.push('  drizzle, rain, downpour, sheltered (dB) ' + [drizzle, rain, downpour, roof].map(tenth).join(', '));
+    if (!(drizzle > -55 && rain > drizzle + 2 && downpour > rain + 1)) problems.push('Rain levels lost');
+    if (!(roof < downpour - 6 && roof > -60)) problems.push('Rain under a roof was loud or silent');
+    const leaving = loudestOf(mixed.subarray(13 * RATE, Math.floor(13.1 * RATE)), RATE, 0.05);
+    const outside = level(15);
+    const insideHz = centroidOf(spectrumOf(mixed, RATE, 12 * RATE, 13 * RATE));
+    const outsideHz = centroidOf(spectrumOf(mixed, RATE, 15 * RATE, 16 * RATE));
+    lines.push('  rain brightness in the house and outside (Hz) ' + [insideHz, outsideHz].map(Math.round).join(', '));
+    if (!(insideHz > 260 && insideHz < outsideHz * 0.74)) problems.push('Rain lost its indoor tone');
+    lines.push('  first 100 ms out of shelter, then outside (dB) ' + [leaving, outside].map(tenth).join(', '));
+    if (!(leaving < outside - 3 && Math.abs(outside - downpour) < 3)) problems.push('Rain jumped or stayed muffled');
+    if (level(10) > -60) problems.push('Rain continued under clear skies');
   }
   if (name === 'pavilion') {
     for (const [call, at] of Object.entries(DOVE_CUES)) {

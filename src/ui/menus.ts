@@ -74,6 +74,7 @@ import { bestStart, type Bests } from '../game/biome';
 import { cachedId, classNameKept, idOpen, showId, idHas, setIdClass, readWhenWritten } from './domCache';
 import { morphInto } from './morph';
 import { heldHour, holdHour, hourNow } from '../game/clock';
+import { heldWeather, holdWeather, WEATHER } from '../world/villageWeather';
 import { isCoop, isGuest, isHost, runsOthersFight } from '../net/role';
 import { sideOf, versusOn, versusRoom } from '../net/versus';
 import { FOES_SHOWN } from './versusRoles';
@@ -343,6 +344,12 @@ export function initMenus(h: MenuHooks): void {
     const h = Number((e.target as HTMLInputElement).value);
     holdHour(h < 0 ? null : h);
     renderHourOption();
+  };
+  const weather = $<HTMLInputElement>('#opt-weather');
+  weather.max = String(WEATHER.length - 1);
+  weather.oninput = () => {
+    holdWeather(weather.valueAsNumber);
+    renderWeatherOption();
   };
   document.querySelectorAll<HTMLElement>('#opt-quality button').forEach((b) => {
     b.onclick = () => {
@@ -2172,6 +2179,7 @@ function syncPauseTab(tab: PauseTab, player = G.player): void {
     const net = $<HTMLInputElement>('#opt-net'), netOn = netHudEnabled();
     if (net.checked !== netOn) net.checked = netOn;
     renderHourOption();
+    renderWeatherOption();
     renderPerfOptions();
     renderQualityOptions();
     renderTraceOptions();
@@ -2205,6 +2213,15 @@ function selectPausePage(tab: PauseTab): void {
 export const LEAVE_LABEL = { alone: 'To Village', coop: 'Leave the run' };
 /** how long it's held before it acts (ms) */
 export const ABANDON_HOLD_MS = 1500;
+
+function renderWeatherOption(): void {
+  const input = $<HTMLInputElement>('#opt-weather');
+  const held = heldWeather(), label = WEATHER[held].label;
+  if (input.valueAsNumber !== held) input.valueAsNumber = held;
+  if (input.getAttribute('aria-valuetext') !== label) input.setAttribute('aria-valuetext', label);
+  paintRange(input);
+  sayIfNew($('#opt-weather-value'), label);
+}
 
 /** The time of day's slider and its value: the hour held, or Auto with the clock's hour. */
 function renderHourOption(): void {

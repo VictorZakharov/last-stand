@@ -38,4 +38,4 @@ jobs:
         run: |
           draft=""
           if [ "$DRAFT" = "true" ]; then draft="--draft"; fi
-          node scripts/pr-body.mjs --base ${{ github.event.pull_request.base.sha }} --labels "$LABELS" $draft
+          node scripts/pr-body.mjs --base HEAD^1 --labels "$LABELS" $draft

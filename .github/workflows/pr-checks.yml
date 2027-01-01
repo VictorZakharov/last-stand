@@ -80,7 +80,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      # The PR merge and its parents suffice for every comparison to the event's base.
+      # HEAD^1 is the main revision used to build this PR merge. The event can name
+      # an older base outside the shallow checkout on a long-lived PR.
       - name: Check out the merge and its parents
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,13 +91,13 @@ jobs:
       - *install
 
       - name: Say which shared files the PR touches
-        run: node scripts/hubs.mjs ${{ github.event.pull_request.base.sha }}
+        run: node scripts/hubs.mjs HEAD^1
 
       - name: Say what the room builders and the workers load of the page (#1506)
         run: npm run check:worker-imports
 
       - name: Check the engine's build names its Bulwark commit
-        run: node scripts/engine-pkg.mjs ${{ github.event.pull_request.base.sha }}
+        run: node scripts/engine-pkg.mjs HEAD^1
 
       - name: Check no file of the game or the lab imports three.js
         run: npm run check:three
@@ -114,7 +115,7 @@ jobs:
         env:
           PR: ${{ github.event.pull_request.number }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-        run: node scripts/standards.mjs --base ${{ github.event.pull_request.base.sha }} --pr "$PR" --labels "$LABELS"
+        run: node scripts/standards.mjs --base HEAD^1 --pr "$PR" --labels "$LABELS"
 
       - name: Check every music track is packaged as the music tool packages it
         run: npm run check:music
@@ -123,7 +124,7 @@ jobs:
         run: npm run checks:test
 
       - name: Check no piece of the furniture floats or flickers (where the PR changes it)
-        run: npm run lab -- furniturefaults --since ${{ github.event.pull_request.base.sha }}
+        run: npm run lab -- furniturefaults --since HEAD^1
 
   tests:
     name: Lab, game and tool tests

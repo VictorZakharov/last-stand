@@ -32,7 +32,26 @@ export const SHADERS: Record<LookGroup, RustShader> = {
 const looksCome = LOOKS.then((looks) => {
   for (const [group, shader] of Object.entries(SHADERS)) shader.hooks = looks[Number(group) as LookGroup] ?? '';
   SHADERS[2].hooks = glowing(SHADERS[2].hooks);
+  SHADERS[4].hooks = wetHair(SHADERS[4].hooks);
 });
+
+// Keep rain entirely separate from the face's vertex inputs. Even the small hairs
+// around the eyes move with them. Each hero has his own material on the shared mesh.
+const WATER = 32;
+function wetHair(hooks: string) {
+  return hooks.replace('fn surface_hook(', 'fn strand_surface(') + /* wgsl */ `
+fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
+  let keep = strand_surface(s, in);
+  let wet = m.c[${WATER / 4}].x;
+  if (wet > 0.0) {
+    (*s).base = vec4f((*s).base.rgb * (1.0 - 0.58 * wet), (*s).base.a);
+    (*s).roughness = mix((*s).roughness, 0.36, wet);
+    (*s).specular *= 1.0 - 0.32 * wet;
+  }
+  return keep;
+}
+`;
+}
 export const KIND = { skin: 1, clothes: 2, shoes: 3, hair: 4, mouth: 6, eye: 7, frame: 8, hands: 9, lens: 10 };
 const WHAT: Record<LookGroup, string> = { 1: 'skin', 2: 'clothes', 4: 'hair', 7: 'eye', 9: 'hands', 10: 'lens' };
 /** the kinds drawn by another's shader */
@@ -158,10 +177,19 @@ export function materialOf(part: GrownPart, head: Marked, face: Expression, eye:
     side: hair || lens ? DoubleSide : FrontSide, depthWrite: !lens, transparent: lens,
   }), { vertexColors: true, roughness: 0.73, litBothSides: hair });
   const moves = kind === KIND.skin || kind === KIND.eye || kind === KIND.mouth || hair;
+  let last = -1;
+  const water = () => Math.round((face.wetHair ?? 0) * 255);
   return rustLook(material, {
-    shader: SHADERS[groupOf(part.kind)], casts: false, static: true, maps: mapsOf(kind, head),
+    shader: SHADERS[groupOf(part.kind)], casts: false, static: !hair, maps: mapsOf(kind, head),
     temporal: hair,
-    numbers: (out) => out.set(numbers),
+    moved: hair ? () => water() !== last : undefined,
+    numbers(out) {
+      out.set(numbers);
+      if (hair) {
+        last = water();
+        out[WATER] = last / 255;
+      }
+    },
     own(out, to) {
       out.fill(0, to, to + 8);
       if (!moves) return;

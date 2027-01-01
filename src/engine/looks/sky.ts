@@ -91,7 +91,7 @@ fn sky_day(direction: vec3f, horizon: vec3f, zenith: vec3f, sun: vec3f, time: f3
 const VILLAGE: RustShader = rustShader({
   name: 'sky-village',
   hooks: DOME_VERTEX + STAR_HASH + CLOUDS + /* wgsl */ `
-fn sky_village(direction: vec3f, horizon: vec3f, zenith: vec3f, sun: vec3f, day: f32, daylight: f32, visible: f32, time: f32) -> vec3f {
+fn sky_village(direction: vec3f, horizon: vec3f, zenith: vec3f, sun: vec3f, day: f32, daylight: f32, visible: f32, cover: f32, time: f32) -> vec3f {
   let d = normalize(direction);
   let y = max(d.y, 0.0);
   var c = mix(horizon, zenith, smoothstep(0.0, 0.55, y));
@@ -123,9 +123,15 @@ fn sky_village(direction: vec3f, horizon: vec3f, zenith: vec3f, sun: vec3f, day:
     cloud *= (1.0 + detail * 0.22 * daylight) * (vec3f(1.0) + vec3f(0.28, -0.08, -0.34) * low);
   }
   c = mix(c, cloud + vec3f(0.1, 0.06, 0.03) * facing, cl * 0.6);
+  // The low cloud deck closes over the stars and bright cloud tops as well as the sun.
+  if (cover > 0.0) {
+    let billows = sky_value(p * 1.45 - vec2f(time * 0.028, 0.0)) * 0.68 + sky_value(p * 4.3) * 0.32;
+    let grey = horizon * mix(1.0, 0.38 + 0.65 * billows, smoothstep(0.0, 0.38, y));
+    c = mix(c, grey, cover);
+  }
   return c;
 }
-` + domeSurface('sky_village(in.c0.xyz, m.c[0].xyz, m.c[1].xyz, m.c[2].xyz, m.c[3].x, m.c[3].y, m.c[3].z, g.cam_pos.w)'),
+` + domeSurface('sky_village(in.c0.xyz, m.c[0].xyz, m.c[1].xyz, m.c[2].xyz, m.c[3].x, m.c[3].y, m.c[3].z, m.c[3].w, g.cam_pos.w)'),
 });
 
 /** A uniform's three numbers (a colour's or a vector's) written at `at`. */
@@ -165,7 +171,7 @@ export function daySkyLook(uniforms: Uniforms): RustLook {
 export function villageSkyLook(uniforms: Uniforms): RustLook {
   return movedByNumbers({
     shader: VILLAGE,
-    numbersUsed: 15,
+    numbersUsed: 16,
     numbers(out) {
       three(out, 0, uniforms.uHorizon);
       three(out, 4, uniforms.uZenith);
@@ -173,6 +179,7 @@ export function villageSkyLook(uniforms: Uniforms): RustLook {
       out[12] = uniforms.uDay.value as number;
       out[13] = uniforms.uDaylight.value as number;
       out[14] = uniforms.uVisible.value as number;
+      out[15] = uniforms.uCloud.value as number;
     },
   });
 }
