@@ -32,7 +32,10 @@ async function listen(frames: Frame[], porch: number, lines: string[], problems:
     };
     play(frames[0]);
     const at = (time: number, fn: () => void) => {
-      void clock.suspend(time).then(() => { fn(); return clock.resume(); });
+      void clock.suspend(time).then(() => {
+        fn();
+        return clock.resume();
+      });
     };
     frames.forEach((frame, i) => at(start + i / FPS, () => play(frame)));
     at(end, () => hear(0));
@@ -66,6 +69,7 @@ async function listen(frames: Frame[], porch: number, lines: string[], problems:
   }
 }
 
+/** Follow the local hero from the Hall into the square, with the clip's stereo track and checks. */
 export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audio: string }> {
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [], frames: Frame[] = [];
   const hero = G.player;
