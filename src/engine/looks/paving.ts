@@ -147,6 +147,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   // The plain presets use just the broad hollows. Dark stains aren't low spots.
   var bed = top.y;
   var film = pooled(bed, m.c[1].z);
+  var openness = 1.0;
   let still = stone.rgb * damp;
   // (the barest level, the level's fraction in shelter_lit.z: its stones unrepeated still, their broad shade
   // by the noise that picks them and no stains)
@@ -181,6 +182,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     film = pooled(bed, m.c[1].z);
     let crown = smoothstep(0.25, 0.68, rough.r);
     let cavity = clamp((1.0 - rough.b) * 1.85, 0.0, 1.0);
+    openness = (1.0 - cavity) * (0.26 + 0.74 * crown);
     let diffuse = mix(0.62, 1.14, crown) * (1.0 - 0.49 * cavity);
     (*s).base = vec4f((*s).base.rgb * diffuse, (*s).base.a);
     let damp_rough = mix(mix(m.params.x * rough.g, 0.93, edge), 0.44, wet * 0.33);
@@ -196,6 +198,18 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     }
     // The normal, cavity and waterline all belong to the same displaced stone.
     (*s).normal = mapped_normal(normalize(in.normal), in.world, in.uv, bent.xyz);
+    // In overcast weather even a soaked stone can have no direct light at all.
+    // Its rounded shoulders reflect the bright part of the sky above the roofline.
+    // Facets facing the street and crevices in shadow stay dark.
+    if (wet > 0.0 && film < 1.0) {
+      let eye = normalize(g.cam_pos.xyz - in.world);
+      let n = (*s).normal;
+      let ray = reflect(-eye, n);
+      let fresnel = 0.023 + 0.977 * pow(1.0 - clamp(dot(eye, n), 0.0, 1.0), 5.0);
+      let sky = smoothstep(0.025, 0.33, ray.y) * (1.0 - 0.72 * smoothstep(0.42, 0.95, ray.y));
+      let light = mix(vec3f(0.19, 0.222, 0.253), vec3f(0.038, 0.044, 0.063), m.c[1].x);
+      (*s).emissive += light * min(0.32, fresnel) * sky * openness * wet * (1.0 - film);
+    }
   }
   if (film > 0.0) { puddle(s, in.world, film, bed); }
   return true;

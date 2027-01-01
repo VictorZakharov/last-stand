@@ -81,7 +81,7 @@ export function wetStones(lab: Lab, moments: Pictured[], lines: string[], proble
       if (Math.abs(pixels[i] - reference.pixels[i]) > 0.035) count++;
     }
     lines.push(name + ' changed ' + count + ' pixels on the wet ground');
-    if (count < pixels.length / 4000) problems.push(name + ' had no effect on wet paving');
+    if (count < pixels.length / 400) problems.push(name + ' had too little effect on wet paving');
   };
   try {
     paving.normalScale.x = 0;
