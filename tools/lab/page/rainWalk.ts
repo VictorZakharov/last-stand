@@ -40,14 +40,13 @@ async function listen(frames: Frame[], lines: string[], problems: string[]) {
     const level = loudestOf(mixed, RATE, 0.25);
     lines.push('Walk peak ' + peak.toFixed(1) + ' dB, loudest quarter second ' + level.toFixed(1) + ' dB');
     if (broken || !(peak < -5 && level > -48)) problems.push('Walk silent or too loud');
-    const send = window as unknown as { __rainAudio(wav: string): Promise<void> };
-    await send.__rainAudio(base64Of(wavBytes(channels, RATE)));
+    return base64Of(wavBytes(channels, RATE));
   } finally {
     restore();
   }
 }
 
-export async function rainWalk(lab: Lab, film: boolean): Promise<Report> {
+export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audio: string }> {
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [], frames: Frame[] = [];
   const hero = G.player;
   await standAt(lab, TERRACE.x, HALL.inFront - 5, 0, 18.5);
@@ -93,7 +92,11 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report> {
   };
   const walk = async (x: number, z: number) => {
     hero.walkTo = new Vec3(x, 0, z);
-    for (let i = 0; hero.walkTo && i < 180; i++) await frame();
+    for (let i = 0; hero.walkTo && i < 150; i++) {
+      await frame();
+      if (Math.hypot(hero.pos.x - x, hero.pos.z - z) < 0.08) break;
+    }
+    hero.walkTo = null;
     if (Math.hypot(hero.pos.x - x, hero.pos.z - z) > 0.52) throw new Error('Did not reach ' + x + ', ' + z);
   };
   const share = hero.walkShare;
@@ -113,8 +116,8 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report> {
     lines.push('Dry ' + dry + ', damp ' + wet + ', splashes ' + splashes + ', biggest change ' + maxJump.toFixed(3));
     if (!dry || !wet || !splashes) problems.push('Expected dry, damp and splashing footfalls');
     if (maxJump > 0.2) problems.push('Abrupt change of shelter');
-    await listen(frames, lines, problems);
-    return { moments, problems, text: lines.join('\n') };
+    const audio = await listen(frames, lines, problems);
+    return { moments, problems, audio, text: lines.join('\n') };
   } finally {
     hero.walkTo = null;
     hero.walkShare = share;

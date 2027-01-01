@@ -55,7 +55,7 @@ export class RainWalk {
 
   advance(dt: number) {
     const waves = this.field.waves;
-    for (const i of [0, 4]) if (waves[i + 3] > 0) {
+    for (let i = 0; i < waves.length; i += 4) if (waves[i + 3] > 0) {
       waves[i + 2] += dt;
       if (waves[i + 2] >= WAVE) waves[i + 3] = 0;
     }

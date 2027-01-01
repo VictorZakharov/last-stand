@@ -1,5 +1,5 @@
 // Compare daylight on one frozen frame per village view.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { asText, picturePairs, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
@@ -22,14 +22,7 @@ export default {
     canary: { kind: 'switch', help: 'check that a dim noon and a jump at the horizon are detected' },
     ...COMMON_OPTIONS,
   },
-  async each(side, options, session) {
-    if (options.rainwalk) {
-      const dir = session.outFor('daylight');
-      mkdirSync(dir, { recursive: true });
-      await side.page.exposeFunction('__rainAudio', wav => {
-        writeFileSync(join(dir, side.filePrefix + 'rainwalk.wav'), Buffer.from(wav, 'base64'));
-      });
-    }
+  each(side, options) {
     return side.command('daylight', {
       palettes: Boolean(options.palettes), canary: Boolean(options.canary), twilight: Boolean(options.twilight),
       showers: Boolean(options.showers || options.film || options.rainwalk),
@@ -38,8 +31,12 @@ export default {
     });
   },
   finish(results, options, session) {
-    if (options.film) return filmWritten(results, session.outFor('daylight'), 30);
-    return textWithPictureFiles(results, session.outFor('daylight'));
+    const dir = session.outFor('daylight');
+    const report = options.film ? filmWritten(results, dir, 30) : textWithPictureFiles(results, dir);
+    for (const [side, result] of results) {
+      if (result?.audio) writeFileSync(join(dir, side.filePrefix + 'rainwalk.wav'), Buffer.from(result.audio, 'base64'));
+    }
+    return report;
   },
   textOf: asText,
   problemsOf: problemsIn,

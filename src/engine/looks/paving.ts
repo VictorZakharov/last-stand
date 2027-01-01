@@ -68,7 +68,7 @@ fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
   let slope = ripple + crest;
   let water = normalize(vec3f(slope.x, 1.0, slope.y));
   // Preserve the stone's relief under the water, especially at the edges.
-  (*s).normal = normalize(mix((*s).normal, water, film * 0.68));
+  (*s).normal = normalize(mix((*s).normal, water, film * 0.82));
   let eye = normalize(g.cam_pos.xyz - world);
   let ray = reflect(-eye, water);
   let facing = clamp(dot(eye, water), 0.0, 1.0);
@@ -89,10 +89,21 @@ fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
   // Keep the colour of the lit street. A constant sky term here painted the whole
   // pool grey even in the shadow of a house at midnight.
   let reflection = fresnel * (0.075 + 0.925 * sky);
-  (*s).base = vec4f((*s).base.rgb * (1.0 - film * (0.085 + 0.38 * fresnel)), (*s).base.a);
-  (*s).mirror = film * reflection * mix(1.72, 1.09, m.c[1].x);
+  let edge = dot(crest, eye.xz);
+  let transmission = 1.0 - film * (0.21 + 0.47 * fresnel + 1.65 * edge);
+  (*s).base = vec4f((*s).base.rgb * transmission, (*s).base.a);
+  (*s).mirror = film * reflection * mix(1.72, 1.35, m.c[1].x);
+  // A narrow glancing reflection of the horizon, broken up by roofs and waves.
+  // Below it the sky gets dark quickly. Keep the moonlight out of the shaded side of a crest.
+  let horizon = smoothstep(0.0, 0.12, ray.y) * (1.0 - smoothstep(0.12, 0.56, ray.y));
+  let sheen = reflection * horizon + max(0.0, -edge) * 2.8;
+  (*s).emissive += vec3f(0.011, 0.018, 0.031) * (sheen * film * m.c[1].x);
   if (m.c[1].x > 0.0 && distance_to_light < 23.0) {
-    let glass = reflected_lamp(p + ray.xz * distance_to_light);
+    // Across the reflection the lantern stays narrow. Along it, alternate facets of
+    // rippled water see the lamp a little nearer or farther away.
+    let projected = ray.xz * distance_to_light;
+    let glass = reflected_lamp(p + projected) * 0.8
+      + (reflected_lamp(p + projected * 0.83) + reflected_lamp(p + projected * 1.17)) * 0.1;
     let glint = glass * lamp * m.c[1].x * (1.0 - smoothstep(14.0, 23.0, distance_to_light));
     (*s).emissive += vec3f(0.48, 0.23, 0.074) * glint * film * min(1.0, 0.34 + 4.8 * fresnel);
   }
