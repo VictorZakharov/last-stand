@@ -76,7 +76,12 @@ export async function showHands(lab: Lab, budget: boolean) {
       if (shown !== hand && id === 'warrior') {
         hero.due = G.time;
         // A cold hall defers the showcase while skill pipelines compile.
-        for (let tick = 0; tick < 180 && !hero.cast; tick++) await lab.step(1);
+        for (let tick = 0; tick < 180 && !hero.cast; tick++) {
+          await lab.step(1);
+          // Stepping the simulation alone does not deliver the GPU completion callbacks.
+          if (!hero.cast) await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        if (!hero.cast) throw new Error('Warrior showcase never started');
         await lab.step(37);
       }
       if (shown !== hand && !shown.holds) problems.push(id + ' did not take the grip');
