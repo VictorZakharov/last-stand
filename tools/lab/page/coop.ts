@@ -451,7 +451,7 @@ export interface Sample {
   /** Sample rendered roots independently of the positions used by combat. */
   roots?: { self: XZ; partner: XZ | null };
   /** In response only, input applied this frame and the partner's root after the frame was drawn. */
-  response?: { pressed: boolean; root: XZ | null };
+  response?: { pressed: boolean; root: XZ | null; relay: boolean };
   /** its game's clock (`G.time`, s) */
   time: number;
   /** its own hero */
@@ -2063,7 +2063,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
         responsesFilm.push(filmFrame(lab, { at, from: new Vec3(1, 0.4, -1), distance: 4.6, fov: 36 }));
       }
     }
-    if (play.scenario === 'response') sample.response = { pressed, root: sample.roots?.partner ?? null };
+    if (play.scenario === 'response') sample.response = { pressed, relay: checkPose, root: sample.roots?.partner ?? null };
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;
