@@ -104,7 +104,7 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
       if (options.rainwalk) {
         choose(5);
         const { rainWalk } = await import('./rainWalk');
-        return await rainWalk(lab, !!options.film);
+        return await rainWalk(lab, !!options.film, () => choose(1));
       }
       if (options.film) {
         for (const [i, stop] of RAIN_PREVIEW.entries()) {

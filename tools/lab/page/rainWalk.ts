@@ -18,10 +18,9 @@ const FPS = 30, RATE = 48000;
 interface Frame { cover: number; inside: number; step?: BootSound }
 
 async function listen(frames: Frame[], porch: number, lines: string[], problems: string[]) {
-  // Let the indoor sound settle before the clip. After it, repeat each surface alone
-  // so the rain can't hide a silent footstep or a missing tail of falling droplets.
+  // Wait for the rain and its hall return to die away before checking for a dry stomp.
   const start = 3, end = start + frames.length / FPS;
-  const test = Math.ceil(end) + 2;
+  const test = Math.ceil(end) + 4;
   const clock = new OfflineAudioContext(2, (test + 6) * RATE, RATE);
   const restore = playInto(clock);
   try {
@@ -55,9 +54,9 @@ async function listen(frames: Frame[], porch: number, lines: string[], problems:
     const isolated = mono(full.map(c => c.subarray(test * RATE)));
     const boots = [0, 2, 4].map(t => decibels(rms(isolated, t * RATE, (t + 2) * RATE)));
     lines.push('Dry, damp and splashing boots alone (dB) ' + boots.map(x => x.toFixed(1)).join(', '));
-    if (!(boots[0] > -58 && boots[1] > boots[0] + 1 && boots[2] > boots[1] + 1)) {
-      problems.push('Missing boot or water layer');
-    }
+    if (boots[0] > -110) problems.push('Rain added a footstep on dry ground');
+    if (!(boots[1] > -68 && boots[1] < -51)) problems.push('Damp scuff is silent or too loud');
+    if (!(boots[2] > boots[1] + 3 && boots[2] < -40)) problems.push('Splash is missing or too loud');
     const { peak: amplitude, broken } = peakOf(channels);
     const peak = decibels(amplitude);
     const level = loudestOf(mixed, RATE, 0.25);
@@ -70,7 +69,7 @@ async function listen(frames: Frame[], porch: number, lines: string[], problems:
 }
 
 /** Follow the local hero from the Hall into the square, with the clip's stereo track and checks. */
-export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audio: string }> {
+export async function rainWalk(lab: Lab, film: boolean, clear: () => void): Promise<Report & { audio: string }> {
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [], frames: Frame[] = [];
   const hero = G.player;
   await standAt(lab, TERRACE.x, HALL.inFront - 5, 0, 18.5);
@@ -149,6 +148,23 @@ export async function rainWalk(lab: Lab, film: boolean): Promise<Report & { audi
     lines.push('Dry ' + dry + ', damp ' + wet + ', splashes ' + splashes + ', biggest change ' + maxJump.toFixed(3));
     if (!dry || !wet || !splashes) problems.push('Expected dry, damp and splashing footfalls');
     if (maxJump > 0.2) problems.push('Abrupt change of shelter');
+    // Walk back over the same puddles after switching to Clear. Keep this check out of the clip.
+    clear();
+    await lab.settle(40);
+    let drySteps = 0;
+    last = mix.lastStep;
+    hero.walkTo = new Vec3(TERRACE.x, 0, -5.7);
+    for (let i = 0; i < 90 && drySteps < 5; i++) {
+      await lab.step(2);
+      const step = mix.lastStep;
+      if (!step || step === last) continue;
+      last = step;
+      if (step.wet || step.pool || mesh.visible) problems.push('Still stepping in water on clear, dry paving');
+      drySteps++;
+    }
+    hero.walkTo = null;
+    lines.push('Clear weather foot contacts ' + drySteps);
+    if (drySteps < 5) problems.push('Did not walk back over dry paving');
     const audio = await listen(frames, porch, lines, problems);
     return { moments, problems, audio, text: lines.join('\n') };
   } finally {

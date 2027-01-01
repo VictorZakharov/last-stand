@@ -12,7 +12,8 @@ place, never at the end.
   walks it made, so none read is seen. A check that lays a spot by a cottage's plan asks the plan for what's built on.
 - `rainWalk.ts` takes `lab daylight --rainwalk` down the Hall stairs and across the square in a downpour.
   It reads the local hero's actual foot plants and shelter, then renders those cues through the game's mixer.
-  The Hall, open portico and street are measured while still. Each boot sound also plays alone after the clip.
+  The Hall, open portico and street are measured while still. Walk back over the square on Clear, then play
+  each surface alone after the clip. Dry contacts must add no sound. Damp soles stay quieter than splashes.
   `--film` pairs the frames in `daylight/film/rainwalk` at 30 fps with `daylight/rainwalk.wav`. Fetch both before
   another daylight picture run empties the folder. Each splash must have a fresh wave near the foot in the
   shader inputs. Its age on the game clock drives both the wave on the road and the spray above it.
