@@ -1,15 +1,11 @@
 // Felt, paper and the two guild seals. All cues share the game's effects gain and voice budget.
 // Only a public reveal earns a seal sound. Dealing and hovering cannot give away the key.
-import flip from '../../audio/sfx/sfx-wordwatch-flip.mp3?url&no-inline';
-import hover from '../../audio/sfx/sfx-wordwatch-hover.mp3?url&no-inline';
-import note from '../../audio/sfx/sfx-wordwatch-note.mp3?url&no-inline';
-import pick from '../../audio/sfx/sfx-wordwatch-pick.mp3?url&no-inline';
-import wrong from '../../audio/sfx/sfx-wordwatch-wrong.mp3?url&no-inline';
 import { glide, grit, guard, noise, playClip, swellAt, throttle, voice } from '../audio';
 import { Clip } from '../clips';
 
-const cards = {
-  flip: new Clip(flip), hover: new Clip(hover), note: new Clip(note), pick: new Clip(pick), wrong: new Clip(wrong),
+export const cards = {
+  flip: new Clip('wordwatch-flip'), hover: new Clip('wordwatch-hover'), note: new Clip('wordwatch-note'),
+  pick: new Clip('wordwatch-pick'), wrong: new Clip('wordwatch-wrong'),
 };
 
 /** All five together on entering a deal, independent of role and of the key. */

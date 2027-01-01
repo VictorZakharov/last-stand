@@ -19,8 +19,8 @@ npm run music -- levels src/audio/music/*.mp3                     # how loud eac
 npm run check:music                                               # every track packaged as make packages it
 npm run music -- onsets src/audio/music/x.mp3 --near 34 --canary # its strongest onsets round 34 s
 npm run music -- sfx clip.mp3                                     # a sound effect's onset, end and level
-npm run music -- sfx clip.mp3 --from 0.24 --to 1.1 --fade 0.35 --out src/audio/sfx/sfx-x.mp3   # cut, mono
-npm run music -- sfxloop clip.mp3 --crossfade 0.4 --out src/audio/sfx/sfx-x.mp3   # a loop, its seam checked
+npm run music -- sfx clip.wav --from 0.24 --to 1.1 --fade 0.35 --out src/audio/sfx/sfx-x.webm   # mono pair
+npm run music -- sfxloop clip.wav --crossfade 0.4 --out src/audio/sfx/sfx-x.webm   # check both loop seams
 ```
 
 ## Sound effects
@@ -29,10 +29,11 @@ A skill's recorded sounds (`src/audio/sfx/`, which lists each one's cut) come as
 `sfx` reads a clip's level in 5 ms windows: its loudest, its onset (the first window within 12 dB of the loudest,
 walked back over the rise to it) and where its sound ended (its last window over 45 dB under the loudest, or -70
 dBFS). With `--out` it cuts it from `--from` (the onset by default) to `--to` (the end), a 2 ms fade in and
-`--fade` out (equal power), mono, as an MP3 of LAME's VBR quality 7, and reads the cut again as decoded. `sfxloop`
-makes one into a loop: its last `--crossfade` s faded into its first, the file the loop with half a second of its
-own end before it and of its start after, so a decoder's delay never reaches the seam, which it checks as `seam`
-does; it prints where to loop it.
+`--fade` out (equal power). Both commands write a mono Opus WebM at 28 kb/s and its MP3 fallback from
+the same samples. Either output extension selects the pair. Choose a stem that differs from the source.
+The MP3 uses LAME VBR quality 7 for a single play and 5 for a loop. Both files are measured after decoding.
+`sfxloop` fades the last `--crossfade` seconds into the first, pads both sides with half a second from
+the opposite end, prints the loop points and checks both seams.
 
 ## Film music
 

@@ -1,13 +1,13 @@
 // Rustle the waybill at the transfer of its weight. Use the existing
 // recorded paper and acknowledgement clips on the game's effects bus.
-import flip from '../../audio/sfx/sfx-wordwatch-flip.mp3?url&no-inline';
 import { audioContext, guard, playClip, volumeSettings } from '../../core/audio';
-import { Clip } from '../../core/clips';
+import type { Clip } from '../../core/clips';
 import { NODS, SHAKES } from '../../core/sounds/emotes';
+import { cards } from '../../core/sounds/wordwatch';
 import { G } from '../../state';
 import { receiptCue } from './inspection';
 
-const sheet = new Clip(flip);
+const sheet = cards.flip;
 const clips = { paper: sheet, nod: NODS[0], shake: SHAKES[0] };
 const play = guard((clip: Clip, gain: number) => {
   if (clip.buffer) playClip(clip.buffer, { gain, wet: 0.035, combat: true });

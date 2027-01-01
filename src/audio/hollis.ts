@@ -4,7 +4,7 @@ export { hush, speechPose } from './speech';
 import type { TalkContext } from '../data/talk';
 import { takes } from './hollis/poses';
 import { said, type Take } from './lips';
-import { voiceFiles } from './voiceDecode';
+import { audioFiles } from './recording';
 
 export type HollisLine = keyof typeof takes;
 const urls = import.meta.glob<string>('./hollis/*.{mp3,webm}', { eager: true, query: '?url&no-inline', import: 'default' });
@@ -31,7 +31,7 @@ export function reply(node: string, c: TalkContext): HollisLine | null {
 
 export const mouthOpen = (): number => speechPose().open;
 export const recording = (line: HollisLine): Recording => ({
-  ...voiceFiles(urls, `./hollis/${line}`),
+  ...audioFiles(urls, `./hollis/${line}`),
   mood: (takes[line] as Take)[2],
   said: said('hollis', line, takes[line]),
 });

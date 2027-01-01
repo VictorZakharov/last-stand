@@ -1,10 +1,8 @@
 // Two quiet one-shots. No repeat timer outside the bird's own pose clock.
-import coo from '../../audio/sfx/sfx-dove-coo.mp3?url&no-inline';
-import flutter from '../../audio/sfx/sfx-dove-flutter.mp3?url&no-inline';
 import { Clip } from '../clips';
 import { playClip } from '../audio';
 
-export const DOVE_CLIPS = { coo: new Clip(coo), flutter: new Clip(flutter) };
+export const DOVE_CLIPS = { coo: new Clip('dove-coo'), flutter: new Clip('dove-flutter') };
 export const doveCalls = {
   coo(near = 1) {
     const buffer = DOVE_CLIPS.coo.buffer;

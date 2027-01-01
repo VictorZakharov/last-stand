@@ -5,9 +5,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Audio } from '../audio.ts';
 import { clean, seams } from '../seam.ts';
-import { cutClip, loopClip, readClip, WINDOW } from '../sfx.ts';
+import { clipPaths, cutClip, loopClip, readClip, WINDOW } from '../sfx.ts';
 
 const RATE = 44100;
+
+test('both effect commands write a pair without overwriting the source', () => {
+  const pair = ['out/clip.webm', 'out/clip.mp3'];
+  for (const out of pair) assert.deepEqual(clipPaths('source.wav', out), pair);
+  assert.throws(() => clipPaths('source.wav', 'out/clip.wav'), /output path/);
+  assert.throws(() => clipPaths('./out/clip.mp3', pair[0]), /original recording/);
+});
 
 /** Seeded noise in -1..1. */
 function noise(seed: number): () => number {

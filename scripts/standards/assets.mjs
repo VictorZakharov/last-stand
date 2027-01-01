@@ -2,6 +2,7 @@
 // size: a binary file is one with a zero byte in its first 8000, as git judges it. A new kind of asset is the owner's
 // choice: it goes in `ALLOWED` with the line of the AGENTS.md that allows it.
 
+import { chunkName } from '../../tools/music/chunks.ts';
 import { readMp3Header, readWebmHeader } from '../../tools/music/containers.ts';
 
 const KB = 1024;
@@ -48,26 +49,18 @@ export function isBinary(head) {
   return head.includes(0);
 }
 
-// Only these untouched effects and the key scene's strings predate Opus. No voice is exempt.
-const legacy = [
-  /^sfx\/sfx-(dove-(coo|flutter)|emote-clap(-soft)?)$/,
-  /^sfx\/sfx-moonleap-(float|headshot|landing|launch|loose|mark)$/,
-  /^sfx\/sfx-wordwatch-(flip|hover|note|pick|wrong)$/,
-  /^sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star|hollis-strings)$/,
-];
-
-/** Check the whole tree, including when only one half of a pair was deleted. Music has its own chunk check. */
-export function audioProblems(files, changed, read) {
+/** Check every recording, including unchanged ones. check:music also verifies the full layout of each stream. */
+export function audioProblems(files, read) {
   const problems = [];
   for (const file of files) {
-    const match = /^src\/audio\/(?!music\/)(.+)\.(mp3|webm)$/.exec(file);
-    if (!match) continue;
-    const [, name, format] = match;
-    const stem = 'src/audio/' + name;
-    const mp3 = stem + '.mp3';
-    const webm = stem + '.webm';
-    if (format === 'mp3') {
-      if (!files.has(webm) && (changed.has(mp3) || changed.has(webm) || !legacy.some(re => re.test(name)))) {
+    if (file.endsWith('.mp3')) {
+      const stem = file.slice(0, -4);
+      const track = /^src\/audio\/music\/([^/]+)$/.exec(stem);
+      if (track) {
+        if (!files.has(stem + '/chunks.json') || !files.has(stem + '/' + chunkName(track[1], 0))) {
+          problems.push({ file, message: 'Package the Opus WebM chunks and manifest for this track.' });
+        }
+      } else if (!files.has(stem + '.webm')) {
         problems.push({ file, message: 'Encode the matching Opus WebM alongside this MP3 fallback.' });
       }
       try {
@@ -77,8 +70,12 @@ export function audioProblems(files, changed, read) {
       }
       continue;
     }
-    if (!files.has(mp3) && !legacy.some(re => re.test(name))) {
-      problems.push({ file, message: 'Keep a matching MP3 fallback for this voice.' });
+    if (!file.endsWith('.webm')) continue;
+    const chunk = /^(src\/audio\/music\/[^/]+)\/[^/]+\.webm$/.exec(file);
+    const mp3 = (chunk ? chunk[1] : file.slice(0, -5)) + '.mp3';
+    if (!file.startsWith('src/audio/') && !files.has(mp3)) continue; // e.g. a video in docs
+    if (!files.has(mp3)) {
+      problems.push({ file, message: 'Keep a matching MP3 fallback for this recording.' });
     }
     try {
       const { docType, tracks } = readWebmHeader(read(file));

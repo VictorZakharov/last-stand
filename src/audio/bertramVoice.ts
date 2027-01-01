@@ -1,7 +1,7 @@
 // One local voice track for the first conversation. Use the playback clock even at very low frame rates.
 import url from './bertram-welcome.webm?url';
 import fallback from './bertram-welcome.mp3?url';
-import { decode } from './voiceDecode';
+import { decode } from './recording';
 import { audioContext, effectsOutput } from '../core/audio';
 
 /** The lab steps the recorded performance frame by frame, then checks actual playback on a second opening. */

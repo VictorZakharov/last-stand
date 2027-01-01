@@ -3,12 +3,6 @@
 // fetched the first time a hero has the skill (`core/clips.ts`), and until they're in, made of core/audio.ts's voices:
 // air, earth and the bow, nothing with a pitch. Every game plays them for its own hero and its partners' as it plays
 // the leap's cast; the mark is her own screen's alone, as the mark is.
-import launchUrl from '../../audio/sfx/sfx-moonleap-launch.mp3?url&no-inline';
-import floatUrl from '../../audio/sfx/sfx-moonleap-float.mp3?url&no-inline';
-import landingUrl from '../../audio/sfx/sfx-moonleap-landing.mp3?url&no-inline';
-import looseUrl from '../../audio/sfx/sfx-moonleap-loose.mp3?url&no-inline';
-import markUrl from '../../audio/sfx/sfx-moonleap-mark.mp3?url&no-inline';
-import headshotUrl from '../../audio/sfx/sfx-moonleap-headshot.mp3?url&no-inline';
 import { glide, grit, guard, playClip, rumble, sfx, swellAt, throttle, thump, voice, whump, type ClipPlaying } from '../audio';
 import { Clip } from '../clips';
 import { on } from '../../events';
@@ -16,8 +10,8 @@ import { G } from '../../state';
 
 /** the owner's clips, each fetched once a hero has the skill */
 export const MOON_CLIPS = {
-  launch: new Clip(launchUrl), float: new Clip(floatUrl), landing: new Clip(landingUrl),
-  loose: new Clip(looseUrl), mark: new Clip(markUrl), headshot: new Clip(headshotUrl),
+  launch: new Clip('moonleap-launch'), float: new Clip('moonleap-float'), landing: new Clip('moonleap-landing'),
+  loose: new Clip('moonleap-loose'), mark: new Clip('moonleap-mark'), headshot: new Clip('moonleap-headshot'),
 };
 /** where the float's file loops (s: as `npm run music -- sfxloop` printed it; the file's pad either side) */
 const FLOAT_LOOP: [number, number] = [0.5, 4.1];
@@ -98,7 +92,8 @@ let lastLoose: ClipPlaying | null = null;
 /** The spring and the float over `secs` s: returns the float's stop, called as she lands or the leap is cut short. */
 function rise(secs: number): () => void {
   const { launch, float } = MOON_CLIPS;
-  if (launch.buffer) playClip(launch.buffer, { gain: GAIN.launch });
+  // The launch's narrow whistle carries into the float through the hall (lab sound moonleap).
+  if (launch.buffer) playClip(launch.buffer, { gain: GAIN.launch, notch: { hz: 4436, q: 20 } });
   else spring();
   let stop: () => void;
   if (float.buffer) {

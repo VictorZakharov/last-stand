@@ -127,10 +127,9 @@ function noteFindings(files, base) {
   return findings;
 }
 
-function assetFindings(files, base) {
-  const changed = base ? git('diff', '-z', '--no-renames', '--name-only', forkPoint(base), '--', 'src/audio') : '';
+function assetFindings(files) {
   // An MP3's ID3 tag can extend beyond the first 8000 bytes (cave-touch).
-  const findings = audioProblems(new Set(files), new Set(changed.split('\0')), readFileSync)
+  const findings = audioProblems(new Set(files), readFileSync)
     .map(problem => ({ rule: 'assets', ...problem }));
   for (const file of files) {
     if (!isBinary(headOf(file))) continue;
@@ -151,7 +150,7 @@ const files = git('ls-files', '-z').split('\0').filter(Boolean).filter((file) =>
 });
 const findings = [
   ...whatsNewFindings(files, options), ...shaderFindings(files), ...noteFindings(files, options.base),
-  ...assetFindings(files, options.base), ...engineCallFindings(files), ...toolsFindings(options.base),
+  ...assetFindings(files), ...engineCallFindings(files), ...toolsFindings(options.base),
 ];
 for (const found of findings) console.log(`${found.file}: [${found.rule}] ${found.message}`);
 const took = `${((performance.now() - started) / 1000).toFixed(1)} s`;

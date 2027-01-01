@@ -4,20 +4,20 @@ The recorded audio here covers music and Hollis’s medallion performance (`musi
 
 ## Audio formats
 
-Use Opus in WebM first for every new or replaced recording, including dialogue, music, ambience,
-cutscenes and sound effects. Where playback needs an MP3 fallback, encode both versions from the same
+Use Opus in WebM first for every recording, including dialogue, music, ambience, cutscenes
+and sound effects. Encode both the WebM and the required MP3 fallback from the same
 master with the same edits, gain and timing. Keep them out of the install download. Fetch one format
 at a time. The MP3 settings for existing files below describe those recordings and their fallbacks.
 
-Every voice needs a pair, including welcomes, scene dialogue and voiced emotes. For dialogue use mono
-Opus at 24 kb/s and −18 LUFS. Use `voiceFiles` for URL maps. Give `voiceDecode.ts` the WebM as `url`
+For dialogue use mono Opus at 24 kb/s and −18 LUFS. Use `audioFiles` for URL maps.
+Give `recording.ts` the WebM as `url`
 and the matching MP3 as `fallback`. A decode failure switches the session to MP3. A cancellation
 or network error leaves the codec choice alone. Check both paths with `npm run castle:test`. For music,
 keep the [Opus chunks and whole-track fallback](music/AGENTS.md). Keep procedural sounds procedural.
 
-The older village lines, forge, welcome, key and voiced emotes had only their released MP3s available.
-Their WebMs use those cuts with no timing or gain changes. Use the lossless master for both encodings
-when replacing one. Check the files with `npm run check:standards` and the URL pairs with `npm run talk:test`.
+The older village, forge, welcome, key, emote and effect WebMs used their released MP3s as sources.
+Use the lossless master for both encodings when replacing one. Check the files with `npm run check:standards`,
+village URL pairs with `npm run talk:test` and effects and scene stems with `tools/lab/test/recordings.test.mjs`.
 
 ## Notes by module
 

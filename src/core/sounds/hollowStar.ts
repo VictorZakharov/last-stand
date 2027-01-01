@@ -1,11 +1,10 @@
 // The mage's Hollow Star. The supplied sound spans the pull and collapse. Keep a synthesized
 // fallback for casts made before decoding completes or when the audio file is unavailable.
-import starUrl from '../../audio/sounds/hollow-star.mp3?url';
-import { cutSample, playSample, readySample } from '../samples';
+import { cutSample, playSample, readySample, sample } from '../samples';
 import { crack, drive, glide, guard, rumble, swellAt, throttle, voice, whump } from '../audio';
 
 /** Four seconds, peak -5.9 dBFS before gain. Through the effects bus, like the cave sounds. */
-export const STAR_SOUND = { id: 'hollow-star', url: starUrl, gain: 0.78, mark: 0 };
+export const STAR_SOUND = sample('hollow-star', 0.78);
 
 /** The star thrown: a short rush of air rising after it as it flies, `flight` s. */
 function hurl(flight: number): void {

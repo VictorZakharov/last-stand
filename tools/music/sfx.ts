@@ -3,6 +3,7 @@
 // short fades, mono and levelled; a clip that plays while something lasts is made into a loop, its end crossfaded
 // into its start, played from a stretch inside the file so a decoder's delay never reaches the seam (as `track.ts`
 // does for the music).
+import { resolve } from 'node:path';
 import { Audio } from './audio.ts';
 import { levelDb } from './seam.ts';
 
@@ -20,6 +21,17 @@ const RISE_DB = 6;
 const FADE_IN = 0.002;
 /** how far a loop's file runs either side of its loop (s): the seam's check reads 0.4 s, a decoder delays up to 0.05 */
 export const LOOP_PAD = 0.5;
+
+/** Both filenames for one cut. An older --out ending in .mp3 still produces the Opus file first. */
+export function clipPaths(source: string, out: string): [string, string] {
+  if (!/\.(webm|mp3)$/.test(out)) throw new Error('Expected a .webm or .mp3 output path');
+  const stem = out.slice(0, out.lastIndexOf('.'));
+  const paths: [string, string] = [stem + '.webm', stem + '.mp3'];
+  if (paths.some(path => resolve(path).toLowerCase() === resolve(source).toLowerCase())) {
+    throw new Error('Choose a different output stem to keep the original recording');
+  }
+  return paths;
+}
 
 /** What a clip's level says of it. */
 export interface Reading {

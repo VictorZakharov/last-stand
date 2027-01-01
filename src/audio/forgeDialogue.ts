@@ -1,7 +1,7 @@
 // The dialogue follows the game effects bus. A late decode cannot restart a conversation
 // after the listener walks away or carry an old line into the other man's answer.
 import type { voiceOffset } from './speech';
-import { decode, voiceFiles, type VoiceFiles } from './voiceDecode.ts';
+import { decode, audioFiles, type AudioFiles } from './recording.ts';
 import type { VoiceRoom } from './voiceRoom';
 
 type Who = 'odo' | 'smith';
@@ -21,7 +21,7 @@ type Playback = {
 const SMITH_DB = [8.2, 12.7, 14, 17.1, 18.5];
 
 export class ForgeDialogue {
-  private readonly files = new Map<string, VoiceFiles & { trim: number }>();
+  private readonly files = new Map<string, AudioFiles & { trim: number }>();
   private readonly clips = new Map<string, Promise<AudioBuffer>>();
   private readonly output: () => GainNode | null;
   private readonly open: (room: ForgeVoice['room'], out: GainNode) => Acoustics;
@@ -35,7 +35,7 @@ export class ForgeDialogue {
     const index = { odo: 0, smith: 0 };
     for (const { who, line } of turns) {
       const take = ++index[who];
-      const pair = voiceFiles(files, './forge/' + who + take);
+      const pair = audioFiles(files, './forge/' + who + take);
       const db = who === 'smith' ? SMITH_DB[take - 1] ?? 0 : 0;
       if (pair.url) this.files.set(who + ':' + line, { ...pair, trim: 10 ** (db / 20) });
     }
@@ -43,7 +43,7 @@ export class ForgeDialogue {
 
   get active(): boolean { return !!this.current; }
 
-  private clip(c: BaseAudioContext, file: VoiceFiles): Promise<AudioBuffer> {
+  private clip(c: BaseAudioContext, file: AudioFiles): Promise<AudioBuffer> {
     const { url } = file;
     const ready = this.clips.get(url);
     if (ready) return ready;
