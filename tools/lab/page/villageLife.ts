@@ -441,10 +441,18 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       const { forgeDelivery, watchLead } = await import('./villageForge');
       const { pickupNow } = await import('../../../src/game/swordPickup');
       const { stepForge } = await import('../../../src/game/smith');
+      const runs = ['forge-departure', 'forge-homecoming'] as const;
       const picture = (label: string, x: number, z: number, dx: number, dz: number) => {
         if (options.things.length && !options.things.includes(label)) return;
         const eye = new Vec3(x + dx, label === 'two-man-carry' ? 2.25 : 3.45, z + dz);
         const at = new Vec3(x, 1, z);
+        if (label === runs[0] || label === runs[1]) {
+          const arch = Math.max(0, Math.min(1, (z + 4) / 4));
+          // Hold the lens on the village side of the arch as the cart rounds the corner.
+          // Rise above the contributors' awning on the outbound bend, while keeping the full cart in view.
+          const lift = label === runs[0] ? Math.exp(-(((z + 7.2) / 3.3) ** 2)) : 0;
+          eye.set(x - 3.55 - arch + lift, 2.85 + 1.25 * arch + lift * 2.65, z + 2.55 - 3 * arch);
+        }
         if (label === 'lead-grip' || label === 'armoury-return' || label === 'armoury-out') {
           const man = driver()!, close = label === 'lead-grip';
           at.copy(man.position).add(new Vec3(-0.42, 1.07, close ? 0.25 : -0.65).applyQuaternion(man.quaternion));
@@ -478,15 +486,46 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         await lab.step(5);
         await new Promise(resolve => setTimeout(resolve, 40));
       }
-      if (!driver()) throw new Error('Armoury carrier failed to arrive');
+      const carrier = driver();
+      if (!carrier) throw new Error('Armoury carrier failed to arrive');
       const lead = watchLead(), line = G.scene.getObjectByName('village halter line')!;
+      const shipment = team.cart.body.getObjectByName('armoury swords');
+      for (const piece of ['Ironbridge Swords', 'provision chest', 'provision sack', 'provision barrel',
+        'provision basket', 'wax seal']) {
+        if (!shipment?.getObjectByName(piece)?.visible) problems.push('Missing on the forge cart: ' + piece);
+      }
+      // The closed tailboard projects half its thickness past its hinge. The latch
+      // reaches 225 mm from the centre of the chest, beyond the skids.
+      const { CART } = await import('../../../src/world/donkeyCart');
+      const chest = shipment?.getObjectByName('provision chest');
+      if (chest && chest.position.z - 0.225 <= team.cart.gate.position.z + CART.thick / 2) {
+        problems.push('Sword chest latch inside the tailboard');
+      }
+      if (options.film && runs.some(name => options.things.includes(name))) {
+        // Match the castle studio's threefold playback without skipping a step of the gait.
+        for (const [from, until, name] of [[-90, -54, runs[0]], [425, 464, runs[1]]] as const) {
+          const outbound = name === runs[0];
+          for (let step = outbound ? -60 : 0; step < (until - from) * 60; step++) {
+            const t = from + step / 60;
+            frame(t);
+            if (step < 0) continue;
+            const teamShown = carrier.visible && team.cart.node.visible && team.donkey.root.visible;
+            if (!teamShown || shipment?.visible !== outbound) {
+              throw Error('Missing team or wrong load on ' + name + ' at ' + t);
+            }
+            if (t >= -76 && t < 460) lead.read(carrier, line);
+            if (step % 6 === 0) picture(name, team.x, team.z, 0, 0);
+          }
+        }
+        lead.report(lines, problems);
+        return { text: lines.join('\n'), problems, moments };
+      }
       for (const [t, label] of [[-83, 'check-swords'], [-72, 'armoury-out'], [10, 'gate'],
         [439, 'armoury-return'], [486, 'unhitched']] as const) {
         for (let i = 60; i >= 0; i--) frame(t - i / 60);
         const inWard = t === 10, atHome = t === 486;
-        const cargo = team.cart.body.getObjectByName('armoury swords');
         if (team.donkey.root.visible === inWard || team.cart.node.visible === inWard
-          || driver()!.visible === (inWard || atHome) || cargo?.visible !== (t < 0)) {
+          || driver()!.visible === (inWard || atHome) || shipment?.visible !== (t < 0)) {
           problems.push('Wrong team or load at ' + t);
         }
         if (inWard || (atHome && options.film)) continue;

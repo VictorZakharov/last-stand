@@ -17,13 +17,13 @@ const FIRST_VIEWS = {
 /** The command line: the views named and its switches (README.md). */
 function readArguments(words) {
   const asked = {
-    views: [], hour: 10, at: 2, film: 0, empty: false,
+    views: [], hour: 10, at: 2, film: 0, stride: 1, empty: false,
     motion: false, culls: false, fewer: false, check: false, pieces: false, count: false, instances: false,
     hero: undefined, talk: undefined, task: undefined, size: [1280, 720], tag: '', place: 'ward',
   };
   const numbers = (text) => text.split(',').map(Number);
   for (let k = 0; k < words.length; k++) {
-    if (['--hour', '--at', '--film'].includes(words[k])) asked[words[k].slice(2)] = Number(words[++k]);
+    if (['--hour', '--at', '--film', '--stride'].includes(words[k])) asked[words[k].slice(2)] = Number(words[++k]);
     else if (words[k] === '--clock') asked.clock = true;
     else if (PLACES.includes(words[k].slice(2))) asked.place = words[k].slice(2);
     else if (words[k] === '--empty') asked.empty = true;
@@ -50,6 +50,9 @@ function readArguments(words) {
     else if (['--talk', '--tag', '--task'].includes(words[k])) asked[words[k].slice(2)] = words[++k];
     else if (words[k].startsWith('--')) throw new Error(`castle: no option "${words[k]}" (README.md)`);
     else asked.views.push(words[k]);
+  }
+  if (!Number.isSafeInteger(asked.stride) || asked.stride < 1 || asked.stride > 30) {
+    throw new Error('Give --stride a whole number of simulation steps from 1 to 30');
   }
   // (those who stand on the other floors stand as the keep's guards do, and nobody works there)
   if (asked.motion && !['ward', 'keep'].includes(asked.place)) {

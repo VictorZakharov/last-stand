@@ -4,36 +4,48 @@ import { Node, Vec3 } from '../../engine/api/index.ts';
 import { poseHand } from '../../entities/models/hands';
 import { readySticks } from '../../entities/models/stickGrip';
 import { onTheMove } from '../behindWalls';
-import { ON } from '../crateBox';
-import { buildCrate } from '../donkeyCart';
+import { CART } from '../donkeyCart';
 import { groundHeight } from '../ground';
-import type { Forge } from '../places/forge';
-import { swordMesh } from '../smithTools';
-import { LOAD, type SwordPickup } from '../swordPickup';
+import type { SwordPickup } from '../swordPickup';
+import { armourySample } from './armouryFreight';
+import { GOODS } from './dayBook';
 import { folkSteps } from './folk';
 import { droverLead, LEAD_RADIUS } from './freightDriver';
 import { merchantLooks } from './freightMerchant';
 import { merchantFor } from './freightOrigins';
+import { freightMats } from './mats';
 import { SUPPLY_POST } from './outfit';
+import { freight } from './porterCargo';
 import type { swordRun } from './swordRun';
+import { atTail } from './unload';
 
 type Visit = ReturnType<typeof swordRun>;
 
-export function* carrierSteps(scene: Node, forge: Forge, pickup: SwordPickup, index: number) {
+export function* carrierSteps(scene: Node, pickup: SwordPickup, index: number) {
   const { team, rope } = pickup;
   const body = yield* folkSteps('stablehand', undefined, SUPPLY_POST);
   yield* readySticks(body.hands.R, [LEAD_RADIUS / body.root.scale.x]);
   const merchant = merchantFor(index);
   const dress = yield* merchantLooks(body, team.donkey, merchant);
   dress(merchant);
-  const cargo = buildCrate(forge.mats, swordMesh, LOAD);
-  cargo.swords.forEach((sword, k) => {
-    cargo.lie(k, sword.position, sword.quaternion);
-    sword.visible = true;
-  });
-  cargo.node.position.set(0, ON.bed, ON.z);
-  cargo.node.name = 'armoury swords';
-  team.cart.body.add(cargo.node);
+  // The porters receive this very load. Only Odo's shop order travels in an open crate.
+  const cargo = new Node(), materials = freightMats();
+  cargo.name = 'armoury swords';
+  for (const item of GOODS) {
+    const parcel = freight(cargo, materials, item);
+    const { x, z } = atTail(item, 0);
+    // The village cart has a flat bed, without Highwarden's inclined unloading rollers.
+    parcel.root.position.set(-x, CART.floor, -z);
+    if (item === 'chest') {
+      parcel.root.rotation.y = Math.PI;
+      // Unlike the roller bed, the village cart has a closed tailboard behind the latch.
+      parcel.root.position.z = CART.tail + CART.thick + 0.23;
+      armourySample(parcel.root, materials, 'Swords');
+    }
+    parcel.seal?.(false);
+    yield;
+  }
+  team.cart.body.add(cargo);
   const { root } = body;
   const lead = new Node();
   lead.name = 'village halter line';
@@ -43,7 +55,7 @@ export function* carrierSteps(scene: Node, forge: Forge, pickup: SwordPickup, in
   onTheMove(lead);
   if (import.meta.env.DEV) root.userData.leadHand = body.hands.R;
   root.name = 'castle carrier ' + merchant.name;
-  root.visible = cargo.node.visible = false;
+  root.visible = cargo.visible = false;
   scene.add(root);
   onTheMove(root);
   const right = new Vec3(), target = new Vec3();
@@ -51,7 +63,7 @@ export function* carrierSteps(scene: Node, forge: Forge, pickup: SwordPickup, in
   let last = -Infinity;
   return (run: Visit, dt: number, shown: boolean) => {
     const active = run?.phase === 'street' && shown;
-    cargo.node.visible = !!run && (run.phase === 'prepare' || run.phase === 'street' && run.loaded);
+    cargo.visible = !!run && (run.phase === 'prepare' || run.phase === 'street' && run.loaded);
     root.visible = active;
     lead.visible = active && !run.handler;
     if (lead.visible) rope.mesh.visible = false;
@@ -69,7 +81,7 @@ export function* carrierSteps(scene: Node, forge: Forge, pickup: SwordPickup, in
       * (fresh ? 1 : 1 - Math.exp(-8 * dt));
     if (fresh) body.gait.place();
     const speed = Math.min(1.7, Math.hypot(goal.x, goal.z));
-    const look = check ? team.spot(0, ON.z, target).setY(1) : null;
+    const look = check ? team.spot(0, team.cart.bed.z, target).setY(1) : null;
     // He walks on the donkey's left. Let the near elbow hang beside the ribs and
     // keep the fist just forward of the swinging knee, clear of the coat.
     body.pose(dt, t, { speed, goal: speed ? goal : null, look, left: null,

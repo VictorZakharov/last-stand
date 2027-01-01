@@ -51,6 +51,7 @@ import { freightCheck } from './freight';
 import { deliveryCheck } from './delivery';
 import { cellarDeliveryCheck } from './cellarDelivery';
 import { caravanRound } from '../../src/world/castle/bayQueue';
+import { armouryLoad } from '../../src/world/castle/dayBook';
 import { freightAt } from '../../src/world/castle/freightRoute';
 import { easeIn, loadAt } from '../../src/world/castle/unload';
 
@@ -473,6 +474,33 @@ function viewOf(name: string): View {
     const y = groundAt(x, z);
     return { from: [x, y + 1.69, z + 2.6], to: [x, y + 1.39, z], fov: 32 };
   }
+  if (!INSIDE && name === 'swordround') {
+    const { time, index } = caravanRound(hourNow());
+    if (armouryLoad(index) !== 'Swords') throw Error('Use the village forge round at 07:30 or 13:30');
+    if (time >= -22 && time < -10) {
+      return { from: [11.15, 2.28, 34.45], to: [7.77, 1.24, 32.13], fov: 47 };
+    }
+    if ((time >= 51 && time < 58) || (time >= 304 && time < 316)) {
+      return { from: [-23.57, 3.1, -29.58], to: [-21.74, 2.54, -27.57], fov: 48 };
+    }
+    if (time >= 58 && time < 94) {
+      const blades = room.group.getObjectByName('Ironbridge Swords');
+      if (!blades?.visible) throw Error('No sword sample on the shipment');
+      return viewOf('loadrun');
+    }
+    if ((time >= 94 && time < 105) || (time >= 281 && time < 291)) {
+      return { from: [-21.54, 3.30, -32.265], to: [-21.45, 2.195, -32.265], fov: 25 };
+    }
+    if (time >= 105 && time < 280) {
+      if ((time >= 155 && time < 164) || (time >= 215 && time < 224)) return viewOf('weighing');
+      return viewOf('loadrun');
+    }
+    if (time >= 316 && time < 324) return viewOf('harnessover');
+    const camera = viewOf('cartwalk');
+    // Narrow the view on the exposed ridge, away from the edge of the terrain.
+    camera.fov -= 10 * (easeIn(time, -39, -50) + easeIn(time, 407, 419));
+    return camera;
+  }
   if (!INSIDE && name === 'cartwalk') {
     // centre of the team, without spinning with the cart on the hairpin.
     const { time } = caravanRound(hourNow());
@@ -626,7 +654,7 @@ function viewOf(name: string): View {
 /** One frame of a clip from view `name`: the day stepped on by `step` seconds, then drawn. */
 async function frame(name: string, step: number): Promise<string> {
   if (step) {
-    advance(step);
+    run(step);
     ran += step;
   }
   return drawn(viewOf(name), 'image/jpeg');

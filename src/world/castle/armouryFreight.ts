@@ -5,19 +5,19 @@ import { keepApart, mergeRoom } from '../rooms';
 import { armouryLoad, KITS } from './dayBook';
 import { board, framed } from './joinery';
 import { drum, pole } from './kit';
-import type { CastleMats } from './mats';
+import type { FreightMats } from './mats';
 import { bent } from './wares';
 
 const v = (x: number, y: number, z: number) => new Vec3(x, y, z);
 
-function blades(root: Node, m: CastleMats) {
+function blades(root: Node, m: FreightMats) {
   for (const s of [-1, 1]) {
     const p = framed(root, 0, 0, s * 0.085, s < 0 ? Math.PI : 0);
     // Scabbard with a steel throat and chape. Crossguard rests flat.
     board(p, 0.377, 0.031, 0.052, 0.073, 0, 0, m.madder, { ease: 0.009 });
     for (const x of [-0.112, 0.258]) board(p, 0.027, 0.034, 0.055, x, 0, 0, m.steel, { ease: 0.005 });
     board(p, 0.018, 0.036, 0.145, -0.135, 0, 0, m.gold, { ease: 0.006 });
-    const hilt = (x: number, w: number, r: number, paint: CastleMats['gold']) =>
+    const hilt = (x: number, w: number, r: number, paint: FreightMats['gold']) =>
       pole(p, v(x - w / 2, 0.019, 0), v(x + w / 2, 0.019, 0), r, paint, 10);
     hilt(-0.2, 0.113, 0.015, m.darkWood);
     for (let i = 0; i < 7; i++) hilt(-0.154 - 0.015 * i, 0.004, 0.016, m.copper);
@@ -29,7 +29,7 @@ function blades(root: Node, m: CastleMats) {
   }
 }
 
-function shield(root: Node, m: CastleMats) {
+function shield(root: Node, m: FreightMats) {
   drum(root, 0.165, 0.165, 0.022, 0, 0, 0, m.steel, 32);
   drum(root, 0.15, 0.155, 0.009, 0, 0.022, 0, m.blue, 32);
   drum(root, 0.064, 0.069, 0.006, 0, 0.031, 0, m.gold, 20);
@@ -45,7 +45,7 @@ function shield(root: Node, m: CastleMats) {
   }
 }
 
-function bracers(root: Node, m: CastleMats) {
+function bracers(root: Node, m: FreightMats) {
   for (const s of [-1, 1]) {
     const p = framed(root, s * 0.125, 0, 0);
     for (let i = -2; i <= 2; i++) {
@@ -64,15 +64,20 @@ function bracers(root: Node, m: CastleMats) {
   }
 }
 
-export function armouryFreight(chest: Node, mats: CastleMats) {
+export function armourySample(chest: Node, mats: FreightMats, kit: typeof KITS[number]) {
   const builders = { Swords: blades, Shield: shield, Bracers: bracers };
+  const pad = framed(chest, 0, 0.348, 0);
+  pad.name = 'Ironbridge ' + kit;
+  board(pad, 0.58, 0.009, 0.366, 0, 0, 0, mats.leather, { ease: 0.003 });
+  builders[kit](framed(pad, 0, 0.009, 0), mats);
+  mergeRoom(pad);
+  keepApart(pad);
+  return pad;
+}
+
+export function armouryFreight(chest: Node, mats: FreightMats) {
   const loads = KITS.map(kit => {
-    const pad = framed(chest, 0, 0.348, 0);
-    pad.name = 'Ironbridge ' + kit;
-    board(pad, 0.58, 0.009, 0.366, 0, 0, 0, mats.leather, { ease: 0.003 });
-    builders[kit](framed(pad, 0, 0.009, 0), mats);
-    mergeRoom(pad);
-    keepApart(pad);
+    const pad = armourySample(chest, mats, kit);
     pad.visible = false;
     return pad;
   });

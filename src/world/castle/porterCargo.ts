@@ -6,7 +6,7 @@ import { clamp, TAU } from '../../util';
 import { keepApart, mergeRoom } from '../rooms';
 import { board, fine, framed, stud } from './joinery';
 import { add, drum, pole } from './kit';
-import type { CastleMats } from './mats';
+import type { FreightMats } from './mats';
 import { boardedHead, coopered } from './stores';
 import { bent, vessel } from './wares';
 
@@ -29,7 +29,7 @@ export interface Freight {
 
 /** A shallow crook in the wood lets the two forearms converge without bending
  * either wrist sideways. Both halves meet under a leather ferrule. */
-function handle(root: Node, parts: Node, mats: CastleMats, span: number, sweep: number): Grips {
+function handle(root: Node, parts: Node, mats: FreightMats, span: number, sweep: number): Grips {
   function end(s: number): Node {
     const grip = fine(pole(root, V(0, 0, -sweep / 2), V(s * span, 0, sweep / 2),
       HANDLE_RADIUS, mats.beams, 12));
@@ -44,7 +44,7 @@ function handle(root: Node, parts: Node, mats: CastleMats, span: number, sweep: 
   return { L: end(1), R: end(-1) };
 }
 
-function chest(root: Node, parts: Node, mats: CastleMats): Grips[] {
+function chest(root: Node, parts: Node, mats: FreightMats): Grips[] {
   // Battened ends with the bars above the cart wheels. Their straps run to the
   // skids under the chest, carrying the weight of the boards and their contents.
   board(parts, 0.615, 0.303, 0.374, 0, 0.018, 0, mats.darkWood);
@@ -78,7 +78,7 @@ function chest(root: Node, parts: Node, mats: CastleMats): Grips[] {
   });
 }
 
-function basket(root: Node, parts: Node, mats: CastleMats, batch: typeof mergeRoom) {
+function basket(root: Node, parts: Node, mats: FreightMats, batch: typeof mergeRoom) {
   // Willow stakes under a woven rim and four stoppered bottles bedded in straw.
   const side: [number, number][] = [[0, 0], [0.125, 0]];
   for (let i = 0; i < 9; i++) side.push([0.128 + i * 0.003 + (i % 2) * 0.004, 0.008 + i * 0.015]);
@@ -135,7 +135,7 @@ function basket(root: Node, parts: Node, mats: CastleMats, batch: typeof mergeRo
   };
 }
 
-function sack(root: Node, parts: Node, mats: CastleMats): Node {
+function sack(root: Node, parts: Node, mats: FreightMats): Node {
   // The two ropes bear on the boards under the load. Allow their thickness
   // beneath the cloth so their underside stays out of the cart deck.
   const cloth = vessel(parts, [[0, 0.01], [0.092, 0.01], [0.12, 0.021], [0.132, 0.042],
@@ -180,7 +180,7 @@ function sack(root: Node, parts: Node, mats: CastleMats): Node {
   return seam;
 }
 
-function cask(root: Node, parts: Node, mats: CastleMats, batch: typeof mergeRoom): Node {
+function cask(root: Node, parts: Node, mats: FreightMats, batch: typeof mergeRoom): Node {
   // The head pins turn in a bail, so the barrel rolls without spinning the grip.
   const axle = framed(root, 0, CASK_RADIUS, 0);
   axle.name = 'rolling cask';
@@ -217,7 +217,7 @@ function cask(root: Node, parts: Node, mats: CastleMats, batch: typeof mergeRoom
   return axle;
 }
 
-function tally(parts: Node, mats: CastleMats, load: Load): void {
+function tally(parts: Node, mats: FreightMats, load: Load): void {
   // Peg the cask tally to the stationary bail above the bearing. A nail
   // through a grain sack would tear it, so sew the soft loads' tags on.
   const [x, y, z] = { chest: [-0.125, 0.17, 0.211], sack: [-0.073, 0.112, 0.125],
@@ -239,7 +239,7 @@ function tally(parts: Node, mats: CastleMats, load: Load): void {
 
 /** The bottom centre stays at the origin across handover, set-down and storage.
  * The studio can defer batching to inspect the individual fittings. */
-export function freight(parent: Node, mats: CastleMats, load: Load, batch = mergeRoom): Freight {
+export function freight(parent: Node, mats: FreightMats, load: Load, batch = mergeRoom): Freight {
   const root = framed(parent, 0, 0, 0);
   root.name = 'provision ' + load;
   const parts = framed(root, 0, 0, 0);
@@ -269,7 +269,7 @@ export class GrainSpill {
   private readonly q = new Quat();
   private readonly m = new Mat4();
 
-  constructor(sack: Node, mats: CastleMats) {
+  constructor(sack: Node, mats: FreightMats) {
     const grains = this.grains = new InstancedMesh(shapes.sphere(1, 5, 3), mats.page, 63);
     grains.name = 'spilling grain';
     grains.frustumCulled = false;

@@ -48,17 +48,19 @@ function encode(frames, index, count, file) {
 
 /** All angles of a take share one clock. Fresh frame names keep an interrupted
  * longer clip from leaving its tail on the next take in a persistent server. */
-async function film(page, views, seconds, nameOf, say) {
-  const count = Math.ceil(seconds * RATE);
+async function film(page, views, seconds, stride, nameOf, say) {
+  const steps = Math.ceil(seconds * RATE);
+  const count = Math.ceil(steps / stride);
   if (!Number.isSafeInteger(count) || count < 1) throw Error('Give a positive film duration');
   const frames = mkdtempSync(join(OUT, 'frames-'));
   try {
     for (let k = 0; k < count; k++) {
+      if (k && k % 300 === 0) say(`Filmed ${k} of ${count} frames`);
       const urls = await page.evaluate(async ([names, step]) => {
         const shots = [];
         for (const name of names) shots.push(await window.castleStudio.frame(name, shots.length ? 0 : step));
         return shots;
-      }, [views, 1 / RATE]);
+      }, [views, Math.min(stride, steps - k * stride) / RATE]);
       for (const [i, url] of urls.entries())
         writeFileSync(join(frames, `${i}-${String(k).padStart(5, '0')}.jpg`), bytesOf(url));
     }
@@ -231,7 +233,7 @@ async function pictures(run) {
     writeFileSync(file, bytesOf(url));
     say(`${relative(ROOT, file)}: ${await page.evaluate((name) => window.castleStudio.drawnWith(name), view)}`);
   }
-  if (asked.film) await film(page, views, asked.film, nameOf, say);
+  if (asked.film) await film(page, views, asked.film, asked.stride, nameOf, say);
   const unknown = await page.evaluate(() => window.castleStudio.unknown);
   for (const line of unknown) say(`FAULT ${line}`);
   if (asked.instances) for (const line of await page.evaluate(() => window.castleStudio.instances())) say(line);

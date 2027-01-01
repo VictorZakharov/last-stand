@@ -207,7 +207,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
       requested = true;
       const { index } = run;
       void import('../world/castle/swordCarrier').then(({ carrierSteps }) => {
-        const job = carrierSteps(scene, at, pickup, index);
+        const job = carrierSteps(scene, pickup, index);
         function* build() {
           for (;;) {
             const step = job.next();

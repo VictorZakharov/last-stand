@@ -26,7 +26,8 @@ export default {
     },
     things: { kind: 'list', usage: 'a,b', help: 'with --only sheet, only what has one of these in its name; '
       + 'with --film, only these scenes, as --only (climb, cat, dog, goat, hen, rabbit, rooster, scuffle). '
-      + 'With --only wildlife, select burrow or flock.' },
+      + 'With --only wildlife, select burrow or flock. With --only orders --film, use '
+      + '--things forge-departure,forge-homecoming for the whole village route at triple speed.' },
     views: { kind: 'list', usage: 'a,b', help: 'the views the ladder is watched in (third, first, top)' },
     hour: { kind: 'number', usage: 'h', help: 'the hour it is there (11 by default)' },
     canary: { kind: 'switch', help: 'the hero dropped off the ladder half way up, or an animal\'s '
@@ -56,7 +57,7 @@ export default {
     const out = session.outFor('villagelife');
     if (!options.film) return textWithPictureFiles(results, out);
     const films = filmWritten(results, out, 30);
-    if (!options.only?.includes('pets')) return films;
+    if (!options.only?.some(name => name === 'pets' || name === 'orders')) return films;
     return [...results.map(([side, result]) => side.name + '\n' + asText(result)), films].join('\n');
   },
   textOf: asText,

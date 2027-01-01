@@ -49,7 +49,7 @@ function outAt(outline: Outline, y: number): number {
 export interface Coopered { staves?: number; hoops: readonly number[]; broad?: number; wood: Paint; iron: Paint; thick?: number }
 
 /** An open vessel of staves on an outline: hooped, its rim as thick as they are, dark within to `floor`. */
-export function coopered(node: Node, mats: CastleMats, outline: Outline, x: number, y0: number, z: number,
+export function coopered(node: Node, mats: Pick<CastleMats, 'dark'>, outline: Outline, x: number, y0: number, z: number,
   { staves: count = 14, hoops, broad = 0.036, wood, iron, thick = 0.018 }: Coopered): Mesh {
   const made = add(node, staves(outline, count), wood, x, y0, z);
   // (what shows between the staves)
@@ -67,7 +67,7 @@ export function coopered(node: Node, mats: CastleMats, outline: Outline, x: numb
 }
 
 /** A cask's head let in under its chime: `count` boards side by side, their ends cut to the round, `r` across half of it. */
-export function boardedHead(head: Node, mats: CastleMats, r: number, count = 5): void {
+export function boardedHead(head: Node, mats: Pick<CastleMats, 'planks'>, r: number, count = 5): void {
   for (let k = 0; k < count; k++) {
     const at = ((k - (count - 1) / 2) * r * 2) / count;
     const outline = newOutline();
