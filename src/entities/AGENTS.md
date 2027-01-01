@@ -87,8 +87,8 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   importing `rootCage.ts` would have pulled her code into the page's first chunk. `Player.vines` counts the vines
   holding him (each `root` a hold of its own, all let go by `letGo` or a dash), for the row's ×N.
 - `impact.ts`: `docs/agents/cleave.md`.
-- `movement.ts` pairs `stoppingRoom` with `paceToStop` for a held key or stick at a wall, the rim or a solid circle.
-  Keep speed along its face. `runfilm --approach` holds the key at the village fountain, then steers away.
+- `movement.ts` pairs `roomForSolid` and `paceAtSolid` at walls, rims and circles. Keep tangent speed.
+  `runfilm --approach` checks the last step at the fountain and hall wall. Even at rest a boot fell 12 cm in one frame.
 - `movement.ts` checks successive rises or drops under a Warrior away from the three village flights.
   A kerb or a single drop leaves his pace alone.
 - `partnerChair.ts`: a chess chair a co-op partner draws out and in, shown on the other games: `docs/agents/sitting.md`,

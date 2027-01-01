@@ -108,7 +108,7 @@ class Carriage {
     if (Math.min(...this.speeds) > 1 || Math.max(...this.turns) < 90 || this.speeds.at(-1)! < 4) {
       problems.push('missed the running reversal');
     }
-    if (this.back < 0 || this.slowBank > 12 || this.slowAhead > 30) {
+    if (this.back < 0 || this.slowBank > 9 || this.slowAhead > 24 || this.ahead > 27) {
       problems.push('excessive lean in the pivot');
     }
   }

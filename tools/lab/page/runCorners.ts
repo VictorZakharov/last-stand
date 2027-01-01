@@ -114,6 +114,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         + `slip ${cm(slide)} ${sliding} air ${most} lean ${bank.toFixed(1)} sideways ${pitch.toFixed(1)} forward, worst ${at}`);
       if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(`${label} missed turn ${turn} ${start} ${end}`);
       if (ankle < 0.02 || knee < 0) problems.push(label + ' crossed');
+      if (bank > 12) problems.push(label + ' excessive bank');
       const snap = snapsIn(turns, 18)[0];
       if (snap) {
         problems.push(`${label} ${snap.joint} ${snap.by.toFixed(1)} deg at ${snap.frame}`);

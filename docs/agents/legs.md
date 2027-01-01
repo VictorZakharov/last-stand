@@ -23,9 +23,9 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), 
   `carriage.ts`: thrown furthest forward at his first step (by the push alone he leant 10 degrees setting off and 17 at full speed),
   low through a turn round. Each push has one lean: his trunk's for starts and stops (`WARRIOR_LEGS`' `pushLean` is 0), the legs'
   into a turn (by both, a foot slid 29 cm as he turned back and he swayed 23 degrees swerving). Setting off he sinks onto the foot he pushes from, then his hips go out ahead of it, tipped with his back
-  (`leads`, `tips`, `DRIVES`: kept over his feet, only his chest leant and the leg he drove from never straightened; seen from the side
-  alone, `runfilm --side`), and braking they sit back (`sits`) and sink into the knee after the foot is down (`sunk`), his back leaning against the run first and
-  bowing over the foot only once he's under 2.6 m/s (`folds`, `BOWS_TILL`). Braking hard, his
+  (`leads`, `tips`, `DRIVES`, `runfilm --side`). `warriorStop.ts` gathers the last stride into a solid from the boots as shown.
+  On a reversal the hips stay over the braking leg as the shoulders lead. Keep `swordRun.ts`'s extra roll small. It adds
+  to the bank from `WARRIOR_LEGS` in a corner. Braking hard, his
   left hand takes his scabbard, and stays on it while he runs over `PINS_FROM` (`CLASPS`: thrown wide, it folded in
   through the hilt), the right folds down before him, and sent another way his head and shoulders go round first
   (`LEADS_ROUND`, from `userData.headed`, the way he's steered). Sent back against his run his feet land wide (`BRACED_OUT`, in the script and

@@ -202,7 +202,9 @@ export class Carriage {
     this.released = damp(this.released, stopping ? 1 : 0, stopping ? 28 : 12, dt);
     const comesOver = this.bracedLately > 0.2 ? CARRIAGE.comes : offAtRun ? CARRIAGE.starts : QUICK;
     for (let i = 0; i < steps; i++) {
-      const pitch = within(Math.atan(ahead / GRAVITY) * AHEAD, -back, MOST_AHEAD);
+      // Out of a pivot he's already loaded. Cap the target before the
+      // spring so the end of the turn can't tip him forward in one frame.
+      const pitch = within(Math.atan(ahead / GRAVITY) * AHEAD, -back, stop?.pivot ? 0.21 : MOST_AHEAD);
       this.pitch.to(pitch, dt / steps, pitch > this.pitch.at ? comesOver : QUICK);
       this.braced.to(within(against / DIPS_AT, 0, 1), dt / steps);
       this.bracedRight.to(within(against / DIPS_AT, 0, 1), dt / steps);
@@ -230,7 +232,7 @@ export class Carriage {
 
   private lean(j: Joints, weight: number, cased: boolean, stop?: StopLoad): void {
     const pivot = stop?.pivot ? this.bracedLately : 0;
-    const pitch = this.pitch.at * weight * CARRIAGE.on * (this.pitch.at > 0 ? 1 - 0.32 * pivot : 1);
+    const pitch = this.pitch.at * weight * CARRIAGE.on;
     const braked = Math.min(1, Math.max(0, -pitch) / MOST_BACK);
     const setsOff = Math.max(0, this.driven.at) * weight * CARRIAGE.on * (1 - CARRIAGE.round * this.bracedLately);
     j.body.position.z += CARRIAGE.leads * setsOff + (stop?.lead ?? -CARRIAGE.sits) * braked;
