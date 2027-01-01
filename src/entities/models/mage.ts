@@ -48,7 +48,7 @@ import { SCHOOLS } from '../../data/schools';
 import type { ActionState, AnimState, Gear, Model } from '../../types';
 import { built, type ModelSteps } from './steps';
 import { tunable } from '../../core/tuning';
-import { MAGE_LEGS, RUN_FIST, RUN_FORM, STAFF_RUN } from './runForm';
+import { RUN_FIST, RUN_FORM, RUN_LEGS, STAFF_RUN } from './runForm';
 import { LightStride } from './lightStride';
 import { newCanvas } from '../../core/canvasMaker';
 import { groundHeight } from '../../world/ground';
@@ -822,7 +822,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
   tunicSkirt.position.y = 0.03; tunicSkirt.castShadow = tunicSkirt.receiveShadow = true;
   j.hips.add(tunicSkirt);
   const legs = new LegIK(j);
-  legs.runner = MAGE_LEGS;
+  legs.runner = RUN_LEGS;
   const stride = new LightStride(j, legs);
   let facing = 0, wheel = 0;
   /** how far his head wanders as he stands or sits idle (0 to 1): none as he watches a chess piece in his hand */

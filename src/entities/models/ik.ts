@@ -915,6 +915,8 @@ export class LegIK {
   private readonly ranFrom = new Vec3();
   /** the body's lean into its motion (forward, sideways), damped */
   private leanX = 0;
+  /** Free locomotion can absorb a stop in the legs and stay over the toes. */
+  forwardBalance = false;
   private leanZ = 0;
   /** how far a runner leans into the curve he runs (rad, + to his right), how fast that changes, and what of it shows */
   private curveLean = 0;
@@ -1588,11 +1590,11 @@ export class LegIK {
     // Tipped back into it, he looked about to fall over his heels)
     const pushAhead = this.runner && !stopping && ahead < 0 ? Math.max(0, push) : push;
     const k = LEAN * lean * this.w;
-    const forward = ahead * k + pushAhead * lean * this.w;
+    const forward = ahead * k + (this.forwardBalance ? Math.max(0, pushAhead) : pushAhead) * lean * this.w;
     // (and stood still, upright again quickly, as a body that has stopped stands: eased back at a moving body's rate,
     // it still leant back 2 degrees half a second after the stop, and a shot drawn then wheeling round to shoot behind
     // brought the bow arm through the string)
-    this.leanX = damp(this.leanX, Math.max(-0.12, Math.min(0.3, forward)), this.moving ? 6 : 12, g.dt);
+    this.leanX = damp(this.leanX, Math.max(this.forwardBalance ? 0 : -0.12, Math.min(0.3, forward)), this.moving ? 6 : 12, g.dt);
     // (a runner going sideways on his aim leans for what turns him, `leanIntoCurve`, and little for his speed: nothing
     // pushes a body that goes on as it was, and leant 5 degrees all the way it was still leaning so as he had to brake)
     const sideways = -aside * k * (this.runner?.asideLeans ?? 1);

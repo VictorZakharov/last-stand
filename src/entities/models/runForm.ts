@@ -128,8 +128,8 @@ export interface RunLegs {
 
 export const RUN_LEGS: RunLegs = tunable('runLegs', {
   behind: 0.87, push: 1.25, loaded: 0.75, leaves: 0.38, point: 0.44, pointJogs: 0.25, pointed: 0.12, pointedJogs: 0.2,
-  square: 0.6, joins: 0.28, clears: 0.015, sink: 0.035, sinkJogs: 0.061, walkTop: 2, runFrom: 2.6, setsOff: 0.125, setsOffOn: 0.11, setsOffAhead: 0.05, pushLean: 0.25,
-  curveMost: 0.3, curveSpeed: 6, curveRate: 12, curveAt: 0, curveTrack: 0,
+  square: 0.6, joins: 0.28, clears: 0.015, sink: 0.035, sinkJogs: 0.061, walkTop: 2, runFrom: 2.6, setsOff: 0.125, setsOffOn: 0.11, setsOffAhead: 0.05, pushLean: 0.08,
+  curveMost: 0.14, curveSpeed: 6, curveRate: 12, curveAt: 4.8, curveTrack: 0.085,
   swerves: 0.3, swervesFrom: 0.35, swervesOver: 0.45, plants: 0.1,
   quickens: 0.5, trunkStays: 0.35, asideLeans: 0.35,
   backPace: 1.2, backLands: 0.4, backApart: 0, aimsLow: 0,
@@ -139,11 +139,6 @@ export const RUN_LEGS: RunLegs = tunable('runLegs', {
  *  his boot was kicked up to his knee as he was about to turn). */
 export const RANGER_LEGS: RunLegs = tunable('rangerLegs', {
   ...RUN_LEGS, aimsLow: 1, curveMost: 0.159, curveAt: 5.2, curveTrack: 0.09, pushLean: 0.1,
-});
-
-/** The coat shortens the Mage's steps. Keep the staff closer to vertical as he turns. */
-export const MAGE_LEGS: RunLegs = tunable('mageLegs', {
-  ...RUN_LEGS, curveMost: 0.14, curveAt: 4.8, curveTrack: 0.085, pushLean: 0.08,
 });
 
 /** The Warrior's: his trunk is thrown into each push and sat back against each stop by his weight (`carriage.ts`), so his
