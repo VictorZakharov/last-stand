@@ -230,7 +230,7 @@ function meetSecondPlace(cells: SolidCells, mesh: Mesh, placed: Mat4): void {
 
 /** `mesh`'s triangles placed by `matrix`, met by `cells`. Computes world Y first so tall trunks/walls skip 66% of
  *  the matrix multiplies for triangles completely above `SOLID_RANGE` or below ground. */
-function meetMesh(cells: SolidCells, geometry: Geometry, matrix: Mat4): void {
+export function meetMesh(cells: Pick<SolidCells, 'triangle'>, geometry: Geometry, matrix: Mat4, ceiling = SOLID_RANGE): void {
   const position = geometry.attributes.position;
   const pArr = position.array;
   const index = geometry.index;
@@ -251,7 +251,7 @@ function meetMesh(cells: SolidCells, geometry: Geometry, matrix: Mat4): void {
     const by = m1 * x1 + m5 * y1 + m9 * z1 + m13;
     const x2 = pArr[i2], y2 = pArr[i2 + 1], z2 = pArr[i2 + 2];
     const cy = m1 * x2 + m5 * y2 + m9 * z2 + m13;
-    if ((ay >= SOLID_RANGE && by >= SOLID_RANGE && cy >= SOLID_RANGE) || (ay < 0 && by < 0 && cy < 0)) continue;
+    if ((ay >= ceiling && by >= ceiling && cy >= ceiling) || (ay < 0 && by < 0 && cy < 0)) continue;
     cells.triangle(
       m0 * x0 + m4 * y0 + m8 * z0 + m12, ay, m2 * x0 + m6 * y0 + m10 * z0 + m14,
       m0 * x1 + m4 * y1 + m8 * z1 + m12, by, m2 * x1 + m6 * y1 + m10 * z1 + m14,

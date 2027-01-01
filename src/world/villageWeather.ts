@@ -16,4 +16,7 @@ export function holdWeather(index: number): void {
   preview = WEATHER[index] ? index : 0;
 }
 
-export const weatherNow = (hour: number) => WEATHER[preview].sky ?? showers(hour);
+export const weatherNow = (hour: number) => {
+  const manual = WEATHER[preview].sky;
+  return manual ? { ...manual, fill: null } : showers(hour);
+};

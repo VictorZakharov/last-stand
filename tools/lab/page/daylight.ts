@@ -3,14 +3,14 @@ import { DAY, START_SPOTS } from '../../../src/data/village';
 import { heldVoices } from '../../../src/core/audio';
 import { RUST } from '../../../src/engine';
 import { frameDrawn } from './clipFrame';
-import { RAIN_PREVIEW } from './rainPreview';
+import { RAIN_PREVIEW, rainCamera, rainContacts } from './rainPreview';
 import { seenNow } from './seen';
 import { heldHour, holdHour } from '../../../src/game/clock';
 import { G } from '../../../src/state';
 import { NOON, villageDaylight } from '../../../src/world/village';
 import { tileOf } from './hallGlow';
 import type { Lab, Pictured, Report } from './lab';
-import { drawFrame, lightLine, lightOf } from './light';
+import { drawFrame, drawNow, lightLine, lightOf } from './light';
 import { viewBy } from './villageHallCull';
 import { standAt } from './villageShots';
 import { checkTwilight, twilightFrames } from './villageTwilight';
@@ -25,6 +25,9 @@ export interface DaylightOptions {
 }
 
 type Daylight = typeof NOON;
+
+const banner = Object.values(import.meta.glob<{ BANNER_HOLD: { share: number | null } }>(
+  '../../../src/ui/bannerPanel.ts', { eager: true }))[0]?.BANNER_HOLD;
 
 // The village before the daylight lift. Keep the reference independent of the game's tuning.
 const BEFORE: Daylight = {
@@ -90,23 +93,39 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
       slider.valueAsNumber = index;
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     };
+    const held = banner?.share;
     try {
+      if (banner) banner.share = 1;
       choose(0);
       await standAt(lab, ...spot.at, spot.facing, 17);
-      // Let the village title fade before comparing the sky or recording a take.
-      await lab.settle(180);
+      await lab.settle(42);
       if (options.film) {
         for (const [i, stop] of RAIN_PREVIEW.entries()) {
           choose(stop.index);
           const until = RAIN_PREVIEW[i + 1]?.at ?? 10.5;
           for (let frame = stop.at * 30; frame < until * 30; frame++) {
             await lab.step(2);
+            if (frame >= 90 && frame < 180) rainCamera('barrel');
+            if (frame >= 180 && frame < 258) rainCamera('bench');
             moments.push(frameDrawn(lab, 'rain-' + frame, 720));
           }
         }
         return { text: 'Rain at 30 fps', moments, problems };
       }
       const baseline = heldVoices();
+      rainContacts(lines, problems);
+      const levels: number[] = [];
+      const close = (view: 'barrel' | 'bench', label: string) => {
+        rainCamera(view);
+        drawNow(lab);
+        const canvas = drawFrame(lab);
+        if (view === 'bench') {
+          const light = lightOf(canvas);
+          lines.push(label + ' paving ' + lightLine(light));
+          if (light.nearWhite > 0.005) problems.push(label + ' glare around the bench');
+        }
+        moments.push({ label: view + '-' + label, tiles: [tileOf(view, canvas)], notes: [] });
+      };
       for (const [label, minute, wet] of [['before', -22, false], ['shower', 0, true],
         ['drying', 11, false], ['after', 22, false]] as const) {
         const hour = 17 + (17 + minute) / 60;
@@ -116,6 +135,14 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
         const rain = G.arena.shownGroup().getObjectByName('passing shower');
         if (!rain || rain.visible !== wet) problems.push(label + ' precipitation disagrees with the clock');
         moments.push({ label, tiles: [tileOf(label, drawFrame(lab))], notes: [] });
+        const water = G.arena.shownGroup().getObjectByName('rain barrel water');
+        if (!water) throw new Error('Missing water in the yard barrel');
+        levels.push(water.position.y);
+        if (label !== 'after') close('barrel', label);
+      }
+      lines.push('Barrel water in cm ' + levels.map(y => (100 * y).toFixed(1)).join(', '));
+      if (!(levels[0] < levels[1] && levels[1] < levels[2] && levels[2] < 0.84 && levels[3] < levels[2])) {
+        problems.push('The barrel must fill below the rim and drain after the shower');
       }
       // A dry hour held still. The slider alone must change the rain, and Auto must clear it again.
       const labels = ['Auto', 'Clear', 'Overcast', 'Drizzle', 'Rain', 'Downpour'];
@@ -140,17 +167,22 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
             rain.visible = true;
           }
         }
+        if (index === 1) close('bench', 'dry');
         if (index === 5) {
+          await lab.settle(265);
+          close('bench', 'wet');
           await viewBy(lab, 'top');
           moments.push({ label: 'Above', tiles: [tileOf('top', drawFrame(lab))], notes: [] });
           await standAt(lab, ...spot.at, spot.facing, 0);
           moments.push({ label: 'Night', tiles: [tileOf('night', drawFrame(lab))], notes: [] });
+          close('bench', 'night');
           await standAt(lab, ...spot.at, spot.facing, 17 + 39 / 60);
         }
       }
       lines.push('Square at 16:55, 17:17 and 17:39. All six weather settings on ' + RUST.backend);
       return { text: lines.join('\n'), problems, moments };
     } finally {
+      if (banner) banner.share = held ?? null;
       choose(previous);
       holdHour(saved);
     }

@@ -181,7 +181,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   it), a book hidden on its shelf while it's out, and who is at the shelves (`shelfClaims`): Brother Hollis's rounds and
   a hero's studies take their books by it alike and keep out of each other's way by its claims
   ([`docs/agents/insights.md`](../../docs/agents/insights.md)).
-- `showers.ts` packs four rain heights per RGBA texel. Check `lab daylight --showers`.
+- `showers.ts`, `rainSurfaces.ts`: see engine/AGENTS.md. `lab daylight --showers`.
 - `solids.ts`: room furniture stood round as drawn (`standing`, #1634): circles from its vertices at a body's
   height seen from above (instances where they stand), one round a small near-square piece or a round table
   (`one`), else strips 0.45 m wide at most, each a row of circles; or `walkedPast` (stools, the ladder's foot).

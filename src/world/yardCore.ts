@@ -16,6 +16,9 @@ import { BOARDS, inCell } from './yardPicture';
 /** The dressing's group's name: `lab yardlook` counts it and takes it out by it. */
 export const DRESSING = 'yard dressing';
 
+/** The open water barrel. Its surface is added after the still pieces have been merged. */
+export const BARREL = { radius: 0.33, rim: 0.84, water: 0.722, lid: 0.3, dx: -0.2, dz: 0.04 };
+
 /** how wide the cells its still parts are merged in (m), each drawn only where it's in the view, and the fewest
  *  triangles worth a cell's draw: every cell drawn apart, the yard was 31 draws for 5 */
 const DRESSING_CELL = { size: 9, least: 1500 };
@@ -449,14 +452,13 @@ function mending(y: Yard): void {
   y.solid(g, [1.7, 0.8, 0.66], [0, 0.4, 0], false);
 
   // the water barrel, its lid pushed half off it
-  const [wx, wz] = PLAN.water, r = 0.33, h = 0.84;
+  const [wx, wz] = PLAN.water, { radius: r, rim: h } = BARREL;
   const barrel = openBarrel(y, [wx, 0, wz], r, h);
-  part(y.root, plain(shapes.circle(0.27, 20).rotateX(-Math.PI / 2)), y.look.painted, 0x33474c, [wx, h * 0.86, wz]);
   const lid = new Node();
-  lid.position.set(wx - 0.2, h + 0.014, wz + 0.04);
+  lid.position.set(wx + BARREL.dx, h + 0.014, wz + BARREL.dz);
   lid.rotation.y = 0.35;
   y.root.add(lid);
-  part(lid, inCell(shapes.cylinder(0.3, 0.3, 0.028, 28), 'boards', 0, 2), y.look.painted, 0xf0e8dc, [0, 0, 0], [0, 0, 0], true);
+  part(lid, inCell(shapes.cylinder(BARREL.lid, BARREL.lid, 0.028, 28), 'boards', 0, 2), y.look.painted, 0xf0e8dc, [0, 0, 0], [0, 0, 0], true);
   board(y, lid, [0.46, 0.026, 0.06], [0, 0.026, 0], [0, 0, 0], 0xc8b09a);
   y.post(wx, wz, r + 0.01, h, barrel);
 }

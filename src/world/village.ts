@@ -16,6 +16,7 @@ import { RUST } from '../engine';
 import { rustLook } from '../engine/custom';
 import { drawAsClusters } from '../engine/clustered';
 import { pavingLook } from '../engine/looks/paving';
+import { RainField, rainFinish } from '../engine/looks/rain';
 import { LanternPools } from '../engine/looks/lanternPools';
 import { hallStone } from '../engine/looks/hallStone';
 import { dressHallFront } from './hallFront';
@@ -39,6 +40,7 @@ import { sunHeight } from './skyClock';
 import { VILLAGE_ENV, lookAt } from './villageLook';
 import { buildHourSky, dayness } from './villageSky';
 import { passingRain } from './showers';
+import { catchRain } from './rainSurfaces';
 import { weatherNow } from './villageWeather';
 import { forgeToWorld, FRAME } from '../data/forge';
 export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
@@ -405,11 +407,12 @@ const WINDOW_GLOW = 1.55;
 
 /** Shift all the cobble maps together in irregular patches. The stains along the curbs
  *  stay fixed in world space, including where a road joins the square. */
-function unrepeated<M extends LitMaterial>(m: M, pools: LanternPools): M {
-  return rustLook(m, pavingLook(curbLines().map(({ line }) => line), COBBLE_SPAN, pools));
+function unrepeated<M extends LitMaterial>(m: M, pools: LanternPools, field: RainField): M {
+  m.userData.litMost = 0.48;
+  return rustLook(m, pavingLook(curbLines().map(({ line }) => line), COBBLE_SPAN, pools, field));
 }
 
-function* makeMatsSteps(pools: LanternPools): Generator<void, Mats, undefined> {
+function* makeMatsSteps(pools: LanternPools, field: RainField): Generator<void, Mats, undefined> {
   // (the biomes' own recipes, at the same arguments: their maps and their programs are theirs, nothing made afresh)
   const stoneMaps = ashlar(21, 6, 3), flagMaps = flagstone(47, 5);
   const pre = takePrebuiltVillageMaps() ?? buildVillageMaterialMaps();
@@ -422,7 +425,7 @@ function* makeMatsSteps(pools: LanternPools): Generator<void, Mats, undefined> {
   const copingStone = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2), color: 0x9c968c });
   const mats: Mats = {
     yardFloor: new LitMaterial({ ...pbrMaterialMaps(soil(), 8, 0.8), color: 0xc8b090 }),
-    cobbles: unrepeated(new LitMaterial({ ...pbrMaterialMaps(cobblestone(), 1, 1.38), color: 0xfff6ec }), pools),
+    cobbles: unrepeated(new LitMaterial({ ...pbrMaterialMaps(cobblestone(), 1, 1.38), color: 0xfff6ec }), pools, field),
     flags: new LitMaterial({ ...pbrMaterialMaps(flagMaps, 1, 1.2), color: 0xd0c8bc }),
     ashlar: ashlarStone,
     coping: copingStone,
@@ -616,7 +619,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   levels.paint(...stairHole(), (_x, z) =>
     -STAIR.rise * Math.min(STAIR.steps, Math.max(0, (CRACK.z - z) / STAIR.tread + 0.5)), true);
   const pools = new LanternPools();
-  const M = yield* makeMatsSteps(pools);
+  const field = new RainField();
+  const M = yield* makeMatsSteps(pools, field);
   yield;
   const lights: PointLight[] = [];
 
@@ -756,6 +760,11 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   // closer to props, like real life. Just not going through them")
   const solids = yield* solidsOverSteps(scene, new Set(ground), mask);
   yield;
+  const surface = yield* catchRain(scene, field, levels.relief, M.cobbles);
+  rainFinish(field, 0.42, M.freeTimber, M.freePlanks, M.rackTimber, M.rackPlanks, M.palisadeLogs, M.palisadeTips);
+  rainFinish(field, 0.31, M.freeAshlar, M.freeCoping, M.footAshlar, M.roof, M.boardRoof, M.fireStones, M.ruinStone);
+  rainFinish(field, 0.07, M.steel, M.freeBrass, M.iron);
+  yield;
   const meadow = buildMeadow(mask, maskTexture, updaters, solids);
   scene.add(meadow);
   updaters.push(contactShadows(scene, obstacles));
@@ -793,7 +802,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   });
 
   yield;
-  const shower = passingRain(levels.relief);
+  const shower = passingRain(field, surface);
+  updaters.push(shower.advance);
   scene.add(shower.mesh);
   yield;
   return {
@@ -831,11 +841,10 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     setCandleNear(near) { candleNear = near; },
     setChestFull(full) { homeRig.full = full; hallRig.full = full; },
     daylight(hour, look) {
-      const { cloud, rain, wet } = weatherNow(hour);
+      const { cloud, rain, wet, fill } = weatherNow(hour);
       Object.assign(look, lookAt(hour, cloud));
       sky.set(hour, look, cloud);
-      shower.set(rain, dayness(hour));
-      pools.wet = Math.sqrt(wet);
+      shower.set(rain, dayness(hour), wet, fill);
       // On the western side the near crowns still catch direct sun as the square falls into shadow.
       leaves.color.copy(eveningLeaves).lerp(dayLeaves, dayness(hour));
       pools.night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);

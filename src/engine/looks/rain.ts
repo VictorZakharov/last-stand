@@ -1,0 +1,59 @@
+// The highest surface under open sky, in centimetres (rg), hollows in the cobbles (b)
+// and open water (a). The paving and the drops must agree on where a puddle ends.
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, type Material } from '../api/index.ts';
+import { lookOf, movedByNumbers, rustLook, rustShader } from '../custom';
+
+export const RAIN_SPAN = 96, RAIN_SCALE = 8, RAIN_SIDE = RAIN_SPAN * RAIN_SCALE;
+export class RainField {
+  readonly bytes = new Uint8Array(RAIN_SIDE * RAIN_SIDE * 4);
+  readonly map = new DataTexture(this.bytes, RAIN_SIDE, RAIN_SIDE, RGBAFormat);
+  wet = 0;
+  pooled = 0;
+  constructor() {
+    this.map.wrapS = this.map.wrapT = ClampToEdgeWrapping;
+    this.map.magFilter = this.map.minFilter = LinearFilter;
+    this.map.generateMipmaps = false;
+  }
+}
+
+export const rainContact = (map: string) => /* wgsl */ `
+fn rain_at(p: vec2f) -> vec3f {
+  let uv = clamp(p / ${RAIN_SPAN}.0 + 0.5, vec2f(0.0), vec2f(0.99999));
+  let centre = (floor(uv * ${RAIN_SIDE}.0) + 0.5) / ${RAIN_SIDE}.0;
+  let cell = textureSampleLevel(${map}, samp, centre, 0.0);
+  return vec3f(dot(cell.rg, vec2f(2.55, 652.8)), textureSampleLevel(${map}, samp, uv, 0.0).b, cell.a);
+}
+fn pooled(depth: f32, amount: f32) -> f32 {
+  return smoothstep(0.814, 0.86, depth + amount * 0.265) * smoothstep(0.0, 0.18, amount);
+}
+`;
+
+const damp = rustShader({
+  name: 'rain-on-props',
+  hooks: rainContact('t_extra0') + /* wgsl */ `
+fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
+fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
+  if (m.c[0].x > 0.0) {
+    let above = rain_at(in.world.xz).x - in.world.y;
+    // A little run-off down the sides. The underside of a seat or a table stays dry.
+    let up = clamp(0.27 + 0.83 * in.normal.y, 0.0, 1.0);
+    let wet = m.c[0].x * up * (1.0 - smoothstep(0.07, 0.34, above));
+    (*s).base = vec4f((*s).base.rgb * (1.0 - m.c[0].y * wet), (*s).base.a);
+    (*s).roughness = mix((*s).roughness, 0.43, 0.72 * wet);
+    (*s).specular *= 1.0 - 0.4 * wet;
+  }
+  return true;
+}
+`,
+});
+
+/** Opt in the outdoor finishes alone. Keep cutouts, glass, light sources and bespoke looks intact. */
+export function rainFinish(field: RainField, absorb: number, ...materials: Material[]): void {
+  for (const m of materials) {
+    if (lookOf(m) || !m.depthWrite || m.alphaTest > 0) continue;
+    rustLook(m, movedByNumbers({
+      shader: damp, maps: [field.map], casts: true, numbersUsed: 2,
+      numbers(out) { out[0] = field.wet; out[1] = absorb; },
+    }));
+  }
+}

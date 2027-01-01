@@ -8,7 +8,6 @@ export class LanternPools {
   private readonly bytes = new Uint8Array(SIDE * SIDE * 4);
   readonly map = new DataTexture(this.bytes, SIDE, SIDE, RGBAFormat);
   night = 0;
-  wet = 0;
 
   /** Once at village build, after the street posts have found clear ground. */
   place(lanterns: readonly Vec3[]): void {
