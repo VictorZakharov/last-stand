@@ -85,7 +85,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   Compare both walls and the walk and prop queries before and after breaking every third prop.
   The leaf cards themselves have no collision. Check the eight draws per card, the core and the
   expanded canopy together. Moving even one draw changes the trees that follow.
-- `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
+- `entry.ts` rebuilds `enemyIndex` after thaw, before any new spawns. Keep this derived table out of checkpoints.
+  What the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
   live peer prepares the arena's navigation grid and runs the first solve during loading. Forget that route

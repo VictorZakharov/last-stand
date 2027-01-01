@@ -62,6 +62,8 @@ type WorldEvent =
   | { k: 'over' }
   | { k: 'trial'; t: number; w: 0 | 1; wave: number; kills: number };
 
+type FoeRow = [id: number, x: number, z: number, facing: number, life: number, action: string, t: number, dur: number, flags: number];
+
 /** run: [wave, phase, timer, waveTime, score, multiplier, kills, remaining, held, a timed mode's clock]; votes: slots that chose
  *  Continue; players: [slot, bleed, revive]; enemies: [id, x, z, facing, life, action, t, dur, flags];
  *  acks: [slot, the number of its last hit dealt here] */
@@ -342,7 +344,7 @@ export function sendWorld(send: (m: WorldMessage) => void, snapshot: boolean): v
 function snap(): Snapshot {
   const r = G.run!;
   // The outgoing rows belong to their packet. Do not recycle them while a transport can still hold it.
-  const rows: Snapshot['e'] = [];
+  const rows: FoeRow[] = [];
   for (const e of G.enemies) {
     if (!(e.deadT < 0) || e.standIn) continue;
     rows.push([
@@ -457,9 +459,8 @@ export function onWorld(m: WorldMessage): void {
   if (m.x) for (const ev of m.x) {
     if (ev.k === 'spawn') trackOf(ev.id).position(m.t, ev.x, ev.z, ev.f, undefined);
   }
-  if (m.s) for (const row of m.s.e) {
-    const [id, x, z, f] = row as number[];
-    trackOf(id).position(m.t, x, z, f, undefined);
+  if (m.s) for (const row of m.s.e as FoeRow[]) {
+    trackOf(row[0]).position(m.t, row[1], row[2], row[3], undefined);
   }
   world.push(m.t, m);
   if (timer) timer.work += timer.now() - start;
@@ -651,7 +652,9 @@ function applySnapshot(s: Snapshot, at: number): void {
   snapshotNumber++;
   const now = performance.now();
   let unknown: number[] | undefined;
-  for (const [id, , , , life, act, t, dur, flags] of s.e as [number, number, number, number, number, string, number, number, number][]) {
+  for (const row of s.e as FoeRow[]) {
+    // Read the packet in place. Destructuring a row can create an iterator for every foe.
+    const id = row[0], life = row[4], act = row[5], t = row[6], dur = row[7], flags = row[8];
     // After a server restart even a surviving copy needs a fresh spawn confirmation.
     if (!lastSnapshot.has(id) || asked.size && asked.has(id)) {
       if (now - (asked.get(id) ?? -Infinity) > ASK_AGAIN_MS) {

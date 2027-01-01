@@ -6,11 +6,15 @@ export const crowds = ['crowd72', 'crowd500', 'crowd1000'];
 const TAIL = 60;
 
 /** Count V8's estimated allocation bytes once for each stack inside guest world ingestion or playback. */
-export function worldBytes(node, world = false) {
+export function worldBytes(node, sites = new Map(), world = false) {
   const { url, functionName } = node.callFrame;
   const inside = world || (url.includes('/net/sync.ts') && ['playWorld', 'onWorld'].includes(functionName));
   let bytes = inside ? node.selfSize : 0;
-  for (const child of node.children) bytes += worldBytes(child, inside);
+  if (bytes) {
+    const name = functionName || '(anonymous)';
+    sites.set(name, (sites.get(name) ?? 0) + bytes);
+  }
+  for (const child of node.children) bytes += worldBytes(child, sites, inside);
   return bytes;
 }
 
@@ -25,7 +29,11 @@ export async function runCrowd(pair, guest, name, total) {
     });
     await pair.run(TAIL, name);
     const { profile } = await session.send('HeapProfiler.stopSampling');
-    return `${name} guest world allocations over ${TAIL} frames (sampled): ${worldBytes(profile.head)} bytes`;
+    const sites = new Map();
+    const bytes = worldBytes(profile.head, sites);
+    const top = [...sites].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
+      top.map(([fn, size]) => `, ${fn} ${size}`).join('');
   } finally {
     await session.detach();
   }

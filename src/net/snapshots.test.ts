@@ -27,6 +27,13 @@ test('indexed ids survive burst spawns, delayed disposal and replacement without
   list[list.length - 1] = { id: 1100, removed: false };
   assert.equal(index.get(1100, list), list.at(-1));
   assert.equal(index.get(12, list), undefined);
+  const loaded = [{ id: 14, removed: false }];
+  index.rebuild(loaded);
+  const added = { id: 18, removed: false };
+  loaded.push(added);
+  index.enter(added);
+  assert.equal(index.get(14, loaded), loaded[0]);
+  assert.equal(index.get(1100, loaded), undefined);
 });
 
 test('incremental balances agree with replaying unacknowledged hits through bursts and handoffs', () => {

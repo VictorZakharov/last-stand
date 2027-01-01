@@ -35,5 +35,7 @@ test('allocation estimates include transitive work once and skip unrelated frame
     frame('playWorld', 7, [frame('applySnapshot', 6)]),
     frame('render', 100),
   ]);
-  assert.equal(worldBytes(tree), 19);
+  const sites = new Map();
+  assert.equal(worldBytes(tree, sites), 19);
+  assert.deepEqual(Object.fromEntries(sites), { onWorld: 4, record: 2, playWorld: 7, applySnapshot: 6 });
 });

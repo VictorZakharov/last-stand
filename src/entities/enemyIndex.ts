@@ -12,14 +12,19 @@ export class EnemyIndex<T extends { id: number; removed: boolean }> {
     if (this.entries.get(foe.id) === foe) this.entries.delete(foe.id);
   }
 
-  /** A stand-in or restored room can enter the list directly, even at the same clock and count. */
+  /** A checkpoint already holds the foes. Rebuild the derived index once, before the next spawn. */
+  rebuild(list: readonly T[]): void {
+    this.entries.clear();
+    for (const foe of list) if (!foe.removed) this.enter(foe);
+  }
+
+  /** A stand-in or replay can enter the list directly, even at the same clock and count. */
   get(id: number, list: readonly T[]): T | undefined {
     const hit = this.entries.get(id);
     if (hit && !hit.removed && hit.id === id) return hit;
     const last = list[list.length - 1];
     if (hit || (last && this.entries.get(last.id) !== last)) {
-      this.entries.clear();
-      for (const foe of list) if (!foe.removed) this.enter(foe);
+      this.rebuild(list);
       return this.entries.get(id);
     }
     return undefined;
