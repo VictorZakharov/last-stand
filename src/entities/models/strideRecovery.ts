@@ -343,7 +343,11 @@ export class StrideRecovery {
       pole.lerp(boot.knee, 1 - ease(this.age, 0, 0.17)).applyQuaternion(inverse);
       pole.lerp(new Vec3(0, -1, 0).applyQuaternion(thigh.quaternion), out);
       if (pressed && this.quiet > 0.255 && (boot.handoff || boot.duration || this.quiet > 0.43)) {
-        boot.handoff = Math.min(1, boot.handoff + dt / 0.165);
+        // At a fast restart the next running contact can finish before
+        // the short step has joined it, leaving both boots in the air.
+        // Complete the transfer over the faster runner's shorter swing.
+        const transfer = lerp(0.165, 0.13, ease(this.velocity.length(), 4.6, 5.6));
+        boot.handoff = Math.min(1, boot.handoff + dt / transfer);
       }
       const weight = this.still ? ease(out, 0.9, 1) : smooth(boot.handoff);
       const target = at.clone().lerp(boot.native, weight);
