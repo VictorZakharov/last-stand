@@ -16,9 +16,6 @@ import { role } from '../../../src/net/role';
 import { DirectionalLight, Mesh, UnlitMaterial, shapes, Vec3 } from './sceneApi.ts';
 import { readOpaque } from './pixels';
 import { drawNow } from './light';
-import { tileOf } from './hallGlow';
-import { countedFrame } from './villageHallCull';
-import { tourRidge } from '../../../src/data/villageGrown';
 import { holdHour } from '../../../src/game/clock';
 import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
@@ -1143,26 +1140,6 @@ async function yardReplay(lab: Lab, moments: Pictured[], quick: boolean): Promis
   }
 }
 
-/** The same orientation as the owner's plan. Draw the real village before the flight moves the camera. */
-function ridgeView(lab: Lab): Pictured {
-  const c = G.camera, pos = c.position.clone(), turn = c.quaternion.clone(), fov = c.fov;
-  try {
-    c.position.set(0, 90, 6);
-    c.lookAt(new Vec3(0, 0, -2));
-    c.fov = 65;
-    c.updateProjectionMatrix();
-    c.updateMatrixWorld(true);
-    countedFrame(lab);
-    return { label: 'ridge', tiles: [tileOf('Northern ridge', countedFrame(lab).canvas)], notes: [] };
-  } finally {
-    c.position.copy(pos);
-    c.quaternion.copy(turn);
-    c.fov = fov;
-    c.updateProjectionMatrix();
-    c.updateMatrixWorld(true);
-  }
-}
-
 /** Replay from the near side of the live fire, where the hero used to block the party shot. */
 async function campfireReplay(lab: Lab, moments: Pictured[], quick: boolean): Promise<Found> {
   const { hero } = snapshot();
@@ -1449,13 +1426,6 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   return { text: lines.join('\n'), problems, moments };
 
   async function checkReplays(): Promise<void> {
-    if (tourRidge) {
-      const crypt = portalPlace('crypt');
-      if (COTTAGES[4].z !== -42 || COTTAGES[9]?.z !== 29.8 || COTTAGES[7].x !== 37.5
-        || COTTAGES[3].x > -16 || crypt.z < 35) problems.push('The preview is missing Northern ridge landmarks');
-      lines.push('Northern ridge: library north, Pippin east, Madder south, Odo southwest, Crypt south');
-      if (!options.quick) moments.push(ridgeView(lab));
-    }
     take(await heldQuality(lab));
     take(await yardReplay(lab, moments, !!options.quick));
     take(await campfireReplay(lab, moments, !!options.quick));

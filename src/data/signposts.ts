@@ -3,8 +3,7 @@
 // just house labels". Each stands in the grass beside the road, off its paving and its curb (`lab houses` checks it),
 // and an arm points at a place: a road's way on, or a house's door.
 import { houseDoor, type RoomId } from './houses';
-import { ENTRANCES, YARD, yardToWorld, type Spot } from './village';
-import { tourRidge } from './tourRidge';
+import { YARD, yardToWorld, type Spot } from './village';
 import { grown } from './villageGrown';
 
 /** An arm of a signpost: the name it bears and the place it points at (x, z). */
@@ -19,8 +18,8 @@ const toHouse = (id: RoomId, name: string): SignArm => {
 };
 
 /** the ways out and the places a road leads to, as an arm names them */
-const CRYPT: SignArm = { name: 'Crypt', to: tourRidge ? ENTRANCES.crypt.gap : grown([24.7, -14.1]) };
-const THORNWOOD: SignArm = { name: 'Thornwood', to: tourRidge ? ENTRANCES.forest.gap : grown([-24.4, 13.3]) };
+const CRYPT: SignArm = { name: 'Crypt', to: grown([24.7, -14.1]) };
+const THORNWOOD: SignArm = { name: 'Thornwood', to: grown([-24.4, 13.3]) };
 const YARD_GATE: SignArm = { name: 'Yard', to: yardToWorld(YARD.gateAt, -YARD.halfZ) };
 
 // Two posts, one each side of the square where its roads leave it, each arm a word (#752, from play: "Mainly length,
