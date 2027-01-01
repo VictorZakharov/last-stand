@@ -38,7 +38,7 @@ export function bearingPoints(boot: readonly Vec3[]): Vec3[] {
 
 /** Every vertex of the boot on `ankle` (`root` the hero's): of the meshes under it, and of a skinned piece the ankle
  *  alone moves; in the ankle's frame. */
-function vertexesOf(ankle: Node, root: Node): Vec3[] {
+function vertexesOf(ankle: Node, root: Node, hidden = false): Vec3[] {
   const vertexes: Vec3[] = [];
   const toAnkle = new Mat4().copy(ankle.matrixWorld).invert();
   const take = (geometry: Geometry, at: number, matrix: Mat4): void => {
@@ -47,13 +47,13 @@ function vertexesOf(ankle: Node, root: Node): Vec3[] {
   root.updateMatrixWorld(true);
   ankle.traverse((node) => {
     const mesh = node as Mesh;
-    if (!mesh.isMesh || !mesh.visible || (node as SkinnedMesh).isSkinnedMesh) return;
+    if (!mesh.isMesh || (!mesh.visible && !hidden) || (node as SkinnedMesh).isSkinnedMesh) return;
     const matrix = toAnkle.clone().multiply(mesh.matrixWorld);
     for (let i = 0; i < mesh.geometry.attributes.position.count; i++) take(mesh.geometry, i, matrix);
   });
   root.traverse((node) => {
     const mesh = node as SkinnedMesh;
-    if (!mesh.isSkinnedMesh || !mesh.visible) return;
+    if (!mesh.isSkinnedMesh || (!mesh.visible && !hidden)) return;
     const bone = mesh.skeleton.bones.indexOf(ankle as Bone);
     const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
     if (bone < 0 || !skinIndex || !skinWeight) return;
@@ -69,7 +69,10 @@ function vertexesOf(ankle: Node, root: Node): Vec3[] {
 
 /** The points of the boot on `ankle` that may bear on the ground, in its frame. */
 export function bootOf(ankle: Node, root: Node): Vec3[] {
-  const vertexes = vertexesOf(ankle, root);
+  // The Ranger dresses a second skeleton over the rig. Its soles follow
+  // the original boots, hidden when the grown body takes their place.
+  let vertexes = vertexesOf(ankle, root);
+  if (!vertexes.length) vertexes = vertexesOf(ankle, root, true);
   if (!vertexes.length) throw new Error('lab: a foot with nothing on its ankle to stand on');
   return bearingPoints(vertexes);
 }

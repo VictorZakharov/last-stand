@@ -11,6 +11,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import type { RunTake } from './runShowcase';
 import { Vec3 } from './sceneApi';
+import { runGear, runKit } from './runGear';
 import { jerksIn, snapsIn, type Turn, type Worst } from './strideJudge';
 
 interface Pattern {
@@ -57,13 +58,14 @@ class Peak {
 /** Drive real input through a complete burst, including the last held run and return to idle. */
 export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
   await lab.showOn({ width: 960, height: 540, ratio: 1 });
-  await lab.setup({ view: 'third', tune: take.tune, gear: 'twoHanded', weapon: 'Greataxe', wear: [] });
+  const kit = runKit(lab);
+  await lab.setup({ view: 'third', tune: take.tune, ...kit, wear: [] });
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const hero = lab.player;
   const lane = clearLane([-14, 14], 0, { long: 19, wide: 6 });
   const { forward } = waysOf(lane.facing);
-  for (const [gear, weapon] of equipment) {
-    if (take.trace && !take.sample && gear !== 'twoHanded') break;
+  for (const [gear, weapon] of hero.cls.id === 'warrior' ? equipment : runGear(lab)) {
+    if (take.trace && !take.sample && weapon !== kit.weapon) break;
     lab.wield({ gear, weapon, wear: [] });
     if (hero.gear.weapon !== (weapon ?? null) || hero.gear.shield !== (gear === 'shield')) throw Error('wrong gear');
     const j = hero.model.joints!;
@@ -141,7 +143,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
           const knee = side ? j.kneeR : j.kneeL;
           trace.push(`${footfall.state[0]}${Math.round(footfall.t * 10)} `
             + `${Math.round(knee.rotation.x * 180 / Math.PI)}° ${fmt(sole * 100)}`);
-          if (take.trace && gear === 'twoHanded' && i >= 0 && !side) {
+          if (take.trace && weapon === kit.weapon && i >= 0 && !side) {
             const support = ik.contacts[side];
             const point = ankle.getWorldPosition(new Vec3());
             const distance = foot.was.length ? leastMoved(at, foot.was, height) : 0;
@@ -162,7 +164,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
         course.push(`${i} ${key || '-'} ${fmt(speed)} ${stride} to ${fmt(data.headed?.length() ?? 0)} `
           + `hip ${fmt(hips.y * 100)} ${trace.join(' / ')}`);
         up.read(air, i);
-        if (!take.measure && gear === 'twoHanded' && i % 2 === 0) {
+        if (!take.measure && weapon === kit.weapon && i % 2 === 0) {
           controls.read(i + 2, input, lab, false);
           moments.push(capture(lab, moments.length, controls, true, 0.87));
         }

@@ -10,6 +10,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import type { RunTake } from './runShowcase';
 import { Vec3 } from './sceneApi';
+import { runKit } from './runGear';
 
 const fmt = (n: number) => n.toFixed(1);
 const degrees = 180 / Math.PI;
@@ -19,7 +20,7 @@ const degrees = 180 / Math.PI;
 export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   await lab.showOn({ width: 960, height: 540, ratio: 1 });
-  const gear = { gear: 'twoHanded', weapon: 'Greataxe', wear: [] } as const;
+  const gear = runKit(lab);
   await lab.setup({ ...gear, wear: [], view: 'third', tune: take.tune });
   const lane = clearLane([-14, 14], 0, { long: 22, wide: 3 });
   for (const name of ['idle', 'run', 'fountain']) {
@@ -81,10 +82,10 @@ export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
 export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   await lab.showOn({ width: 960, height: 540, ratio: 1 });
-  const gear = { gear: 'twoHanded', weapon: 'Greataxe', wear: [] } as const;
+  const gear = runKit(lab);
   await lab.setup({ ...gear, wear: [], view: 'third', tune: take.tune });
   const lane = clearLane([-14, 14], 0, { long: 19, wide: 6 });
-  const controls = new CleaveInputs('Greataxe', false, true);
+  const controls = new CleaveInputs(gear.weapon, false, true);
   let course = '';
   const outside = new Map<string, { joint: Breach; at: string }>();
   const step = async (tick: number, keys: string[], film = true) => {
@@ -147,7 +148,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   lab.wield({ ...gear, wear: [] });
   const hero = lab.player, j = hero.model.joints!, hand = hero.model.hands!.L.vis;
   const fountain = Math.max(...G.arena.obstacles.filter(o => Math.hypot(o.x, o.z) < 0.1).map(o => o.r)) + hero.radius;
-  if (!Number.isFinite(fountain) || hero.gear.weapon !== 'Greataxe') throw Error('missed fountain or Greataxe');
+  if (!Number.isFinite(fountain) || hero.gear.weapon !== gear.weapon) throw Error('missed fountain or weapon');
   const full = hero.stats.moveSpeed;
   try {
     for (const name of take.sample ? ['run', 'wall'] : ['walk', 'run', 'wall']) {
@@ -221,7 +222,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
       }
       if (loss > 0.4 || least < 0) problems.push(name + ': abrupt or backward stop');
       if (snap > 1 || neckJump > 1.5 || footJump > 4) problems.push(name + ': jolt at the last step');
-      if (still < 0.8 || palm < 0.55 || samples < 6) problems.push(name + ': free palm');
+      if (gear.weapon === 'Greataxe' && (still < 0.8 || palm < 0.55 || samples < 6)) problems.push(name + ': free palm');
       if (exit < 0.45) problems.push(name + ': stuck on turning away');
     }
   } finally { hero.stats.moveSpeed = full; }

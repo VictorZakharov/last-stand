@@ -7,6 +7,7 @@ import { capture } from './cleaveShowcase';
 import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import { Vec3 } from './sceneApi';
+import { runKit } from './runGear';
 
 /** One part of the run: the keys held and for how many frames (60 a second). */
 interface Part {
@@ -174,14 +175,16 @@ export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
   if (take.stops) return releases(lab, take);
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
   const worn = { wear: ['chest', 'hands'], rarity: 'legendary', view: 'third' } as const;
-  await lab.setup({ gear: 'oneHanded', weapon: 'Sword', ...worn, wear: [...worn.wear], tune: take.tune });
+  const warrior = lab.player.cls.id === 'warrior';
+  const kit = warrior ? { gear: 'oneHanded', weapon: 'Sword' } as const : runKit(lab);
+  await lab.setup({ ...kit, ...worn, wear: [...worn.wear], tune: take.tune });
   const lane = clearLane([-14, 14], 0, { long: 15, wide: 6 });
   const { forward } = waysOf(lane.facing);
   const hero = lab.player;
   hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
   turnBy(lane.facing - Math.PI - cameraYaw() + (take.side ? Math.PI / 2 : 0));
   settleCamera(hero.pos);
-  const controls = new CleaveInputs(`Running  /  ${take.weapon}`, false, true);
+  const controls = new CleaveInputs(`Running  /  ${warrior ? take.weapon : kit.weapon}`, false, true);
   const moments: Pictured[] = [];
   const lines: string[] = [];
   const problems: string[] = [];
