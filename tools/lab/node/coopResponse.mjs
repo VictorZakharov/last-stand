@@ -32,14 +32,21 @@ export function responses(source, remote, frameMs, read = s => s.response.root) 
 export function describeResponse(host, guest, frameMs) {
   const gait = [];
   let rolling = 0;
-  if (host.some(s => s.acts?.partner?.applied)) {
+  if (host[0]?.response?.relay) {
+    const moving = s => s.acts.partner?.applied?.move > 0.10;
     for (const [own, other] of [[host, guest], [guest, host]]) {
       for (let i = 1; i < own.length; i++) {
         if (!own[i].response.pressed || own[i - 1].response.pressed) continue;
-        const moving = s => s.acts.partner?.applied?.move > 0.10;
+        if (!other[i - 1]?.acts.partner?.applied) continue;
         if (moving(other[i - 1])) { rolling++; continue; }
-        const start = other.slice(i, i + Math.ceil(500 / frameMs)).findIndex(moving);
-        if (start >= 0) gait.push((start + 1) * frameMs);
+        const end = Math.min(own.length, i + Math.ceil(500 / frameMs));
+        for (let j = i; j < end; j++) {
+          if (j > i && own[j].response.pressed && !own[j - 1].response.pressed) break;
+          if (!other[j]?.acts.partner?.applied) break;
+          if (!moving(other[j])) continue;
+          gait.push((j - i + 1) * frameMs);
+          break;
+        }
       }
     }
     gait.sort((x, y) => x - y);
@@ -102,10 +109,10 @@ export function reactions(role, own, other, frameMs) {
     const skill = local.find(a => a.landed.length)?.landed[0];
     const pose = local.find(a => a.shown)?.shown;
     const first = remote.findIndex(a => a?.shown && a.shown === pose);
-    if (remote.some(a => a?.applied)) {
+    if (remote.some(a => a?.applied !== undefined)) {
       const applied = remote.findIndex(a => a?.applied?.action === pose);
       if (applied < first || applied < 0) problems.push(`${role} missing applied ${pose}`);
-      actual.push((applied + 1) * frameMs);
+      else actual.push((applied + 1) * frameMs);
     }
     const replay = remote.findIndex(a => a?.casting === skill);
     const fired = remote.findIndex(a => a?.landed.includes(skill));
@@ -134,7 +141,7 @@ export function reactions(role, own, other, frameMs) {
   if (dodge < 0) problems.push(`${role} never moved to dodge`);
   return {
     line: `${role}: input to partner pose / replay / fire ${medians.join(' / ')} ms (median of three), ` +
-      (actual.length ? `model applied ${Math.round(actual.sort((a, b) => a - b)[1])} ms, ` : '') +
+      (actual.length === 3 ? `model applied ${Math.round(actual.sort((a, b) => a - b)[1])} ms, ` : '') +
       blinkPose + `${blink ? 'blink' : 'sidestep'} to remote movement ${Math.round((dodge + 1) * frameMs)} ms`,
     problems,
   };

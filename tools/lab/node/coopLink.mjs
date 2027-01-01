@@ -7,8 +7,8 @@ export async function openLink(pages, call) {
   const port = server.address().port;
   const wire = [], tasks = [];
   async function close() {
-    server.close();
     await Promise.allSettled(pages.map(page => call(page, 'disconnect')));
+    await new Promise(resolve => server.close(resolve));
   }
   try {
     for (const [i, page] of pages.entries()) await call(page, 'connectRelay', { port, host: !i });

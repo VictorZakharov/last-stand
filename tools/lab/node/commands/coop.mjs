@@ -174,7 +174,7 @@ export default {
     film: {
       kind: 'switch',
       help: 'chess alone: record both sides of a game through checkmate at 15 fps; chess-chair alone: both ' +
-        'screens at 30, reactions films each partner at 30',
+        'screens at 30, reactions or relay walk films each partner at 30',
     },
     party: {
       kind: 'number',

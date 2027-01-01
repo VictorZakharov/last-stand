@@ -408,7 +408,8 @@ export type HeroState = 'up' | 'down' | 'dead';
  *  a charge runs under it, whether it dashes, the skill it is casting (its `impl`) and whether that has yet to land,
  *  and the skills it landed this frame. */
 export interface Act {
-  applied?: { action: string | null; move: number };
+  /** Null until the first completed pose. Omitted outside the relay check. */
+  applied?: { action: string | null; move: number } | null;
   shown: string | null;
   under: boolean;
   dashing: boolean;
@@ -2281,7 +2282,7 @@ function actOf(hero: Player): Act {
   const cast = hero.casting;
   const act: Act = {
     shown: seen.shown?.name ?? null,
-    applied: checkPose ? seen.applied : undefined,
+    applied: checkPose && !hero.local ? seen.applied ?? null : undefined,
     // (an older tree poses no charge under another action)
     under: Boolean((seen.shown as { under?: unknown } | null)?.under),
     dashing: hero.dash !== null,
