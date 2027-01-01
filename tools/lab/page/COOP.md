@@ -37,6 +37,9 @@ place, never at the end.
   With `--threads`, repeat the last crowd three times after any smaller ones. Compare the marked host frames
   only against a build with identical marks. A peak in elapsed time may have little thread time. Keep Chrome's
   V8 events inside the section they interrupted. Adding them again would double-count the pause.
+  Partner CPU adds the disjoint pose sections back together. `pose local` is a main-thread solve. `pose apply`
+  includes polls without a reply. `pose matrices` counts actual applications and times their world transforms.
+  `pose send` measures submissions. Compare counts too, so skipped poses cannot masquerade as faster work.
   Give both pages the real work clock and restore it on exit. With the simulated clock, the 2 ms scene
   preparation budget never expired. A complete walk ran after the draw every 601 frames.
 - `coopHelpers.ts`: the party's pages aren't in its slots' order (a party of four's third page joined in slot 3):
