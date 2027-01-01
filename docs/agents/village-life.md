@@ -172,6 +172,9 @@ and says where a plot fits).
   east, the library alone in the south-west, the campfire by itself in the west, the plain cottages at the farm end and
   by the ways out. The village is `GROWN` by 1.42 (`data/villageGrown.ts`), but the palisade behind the hall stands where it
   did, as the ruins fill the ground up to it. `ODDMENTS` and `ANIMALS` are where they stand, not grown: move them by hand.
+- **A way out moves with the palisade**: `PALISADE_LINE` passes through each of `ENTRANCES`' gaps and straight across its way,
+  as the logs are left out round the gap alone. Bent out round Russet House, the line left the crypt's gap 3 m behind, and its
+  logs stood in the crypt's gate. The yard's shields likewise hang clear of both its gates (`villageWalkways.test.mjs`).
 - **A street lamp keeps 4.6 m inside the palisade** (`STREET.fence`): one just inside the Crypt's gate left the hero no moon
   shadow by it (`lab village --only heroShadowByLamp`). The engine lights 24 lamps at the most, and a closer
   `STREET.every` made 27: `placeLamps` says so on the console, which the lab counts as an error in the page.

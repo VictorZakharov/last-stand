@@ -169,8 +169,9 @@ export const PALISADE_LINE: readonly Spot[] = ([
   [-24.77, -29.27], [-16.74, -27.08], [-10.4, -25.3], [-9.5, -33.1], [-1.4, -34.8],
   // (round the hall's back it stands where it did as the village grew: the ruins fill the ground up to it)
   [6.8, -33.1], [8.6, -25.8], [16.5, -23.5],
-  // Give Russet House and the path beside the forge room inside the north wall.
-  [22, -24], [26, -21], [27, -10],
+  // Give Russet House and the path beside the forge room inside the north wall, and come straight across the crypt's
+  // gap (`ENTRANCES`): bent out round the house alone, it left the gap behind and its logs stood in the crypt's gate.
+  [22, -24], [25.7, -22.2], [25.51, -18.95], [27.3, -15.76], [29.27, -12.68], [29.4, -8.2],
 ] as const).map(grown);
 export const GAP_HALF = 4.2;
 
@@ -180,7 +181,7 @@ export interface Entrance { gap: Spot; out: Spot; portalOut: number }
 const unit = (x: number, z: number): Spot => [x / Math.hypot(x, z), z / Math.hypot(x, z)];
 export const ENTRANCES: Record<BiomeId, Entrance> = {
   // down into the crypt: a walled court, the portal at its far end before the crypt's sunken door
-  crypt: { gap: grown([24.5, -14]), out: unit(0.85, -0.53), portalOut: 5.2 },
+  crypt: { gap: grown([27.3, -15.76]), out: unit(0.85, -0.53), portalOut: 5.2 },
   // into the Thornwood: a path into a grove, the portal between two of its roots
   forest: { gap: grown([-24.3, 13.2]), out: unit(-0.85, 0.53), portalOut: 6.5 },
 };
@@ -209,7 +210,7 @@ export function portalPlace(id: BiomeId): { x: number; z: number; facing: number
 /** The roads, cobbled, each a winding line from the square (its points) and its width (m): to each way out, to the
  *  hall's stair, to the yard's gate. */
 export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
-  { points: ([[5.2, -0.8], [10.5, -2.4], [16, -5.6], [21, -10.6], [24.7, -14.1], [27.5, -15.8]] as const).map(grown), width: 3.2 },
+  { points: ([[5.2, -0.8], [10.5, -2.4], [16, -5.6], [21, -10.6], [27.3, -15.76], [30.1, -17.5]] as const).map(grown), width: 3.2 },
   { points: ([[-5.2, 0.9], [-10.5, 2.4], [-15.5, 5.1], [-20.5, 9.6], [-24.4, 13.3], [-27.5, 15.2]] as const).map(grown), width: 3.0 },
   // (straight out of the square up the stair's middle and on under it, as wide as the stair and a hair more, each curb
   // ending square against its cheek: narrower, the curbs ran on in front of the steps' ends, "curb would never

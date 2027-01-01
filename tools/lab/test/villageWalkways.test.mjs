@@ -65,3 +65,42 @@ test('the farm households have distinct doors and a clear lane by the windmill',
   assert.ok(clearance >= WALKWAY, 'mill lane only ' + clearance + ' m wide');
   t.diagnostic('Mill lane ' + clearance.toFixed(2) + ' m wide');
 });
+
+// Houses added by the north wall bent the palisade off the crypt's gap, and its logs stood in the crypt's gate. A back
+// gate cut in the yard's fence left a shield hanging in the air.
+test('the palisade opens where the ways out stand, and the yard\'s shields hang on its fence', async (t) => {
+  const server = await createServer({
+    configFile: false, server: { middlewareMode: true, watch: null, hmr: false },
+    optimizeDeps: { noDiscovery: true }, logLevel: 'error',
+  });
+  t.after(() => server.close());
+  const { ENTRANCES, GAP_HALF, YARD } = await server.ssrLoadModule('/src/data/village.ts');
+  const { YARD_DRESSING } = await server.ssrLoadModule('/src/data/yardDressing.ts');
+  const { COTTAGE, inBox, palisadePolygon } = await server.ssrLoadModule('/src/world/villagePlan.ts');
+  const { COTTAGES } = await server.ssrLoadModule('/src/data/village.ts');
+  const logs = palisadePolygon(720);
+  for (const [id, { gap, out, portalOut }] of Object.entries(ENTRANCES)) {
+    const inFrame = ([x, z]) => [(z - gap[1]) * out[0] - (x - gap[0]) * out[1], (x - gap[0]) * out[0] + (z - gap[1]) * out[1]];
+    const near = logs.map(inFrame).filter(([across, along]) => Math.hypot(across, along) < portalOut + GAP_HALF);
+    const middle = Math.min(...near.map(([across, along]) => Math.hypot(across, along)));
+    assert.ok(middle < 0.3, id + ': the palisade passes ' + middle.toFixed(2) + ' m from its gap');
+    // (no log left standing on the walk from the gap to the portal, as wide as the gate)
+    const standing = near.filter(([across, along]) => Math.hypot(across, along) >= GAP_HALF && along > -1 && Math.abs(across) < 3.6);
+    assert.deepEqual(standing, [], id + ': logs stand before its portal');
+    for (let along = -0.8; along < portalOut; along += 0.5) {
+      for (const across of [-GAP_HALF, GAP_HALF]) {
+        const x = gap[0] + out[0] * along - out[1] * across, z = gap[1] + out[1] * along + out[0] * across;
+        const met = COTTAGES.findIndex(c => inBox(x, z, c.x, c.z, COTTAGE.w / 2 * c.size, COTTAGE.d / 2 * c.size, c.facing, 0.5));
+        assert.equal(met, -1, id + ': cottage ' + met + ' stands in its walk');
+      }
+    }
+  }
+  const { halfX, gate, backGate } = YARD;
+  for (const { id, x } of YARD_DRESSING.shields) {
+    const [from, to] = x < backGate ? [-halfX, backGate - gate] : [backGate + gate, halfX];
+    assert.ok(x > from && x < to, id + '\'s shield hangs in the back gate');
+    // (the posts as the builder spaces them, world/village.ts: the shield midway between two)
+    const bays = Math.max(2, Math.round((to - from) / 1.6)), along = (x - from) / (to - from) * bays % 1;
+    assert.ok(Math.abs(along - 0.5) < 0.1, id + '\'s shield hangs over a post');
+  }
+});
