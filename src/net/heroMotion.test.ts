@@ -160,6 +160,22 @@ test('corrections are eased, bounded and discarded on stale, incompatible or dis
   assert.equal(hero.sample(one([0, 0], 0, -0.2), 100, combat, 40)!.x, -0.2);
 });
 
+test('the next step after a wall uses the reported slide and sheds more position error', () => {
+  function nextStep(blocked: boolean) {
+    const track = one([600, 0], 2), motion = new HeroMotion();
+    const at = 100 - visualLead(40);
+    const combat = Object.freeze({ x: 0, z: 0 });
+    motion.sample(track, at, combat, 40);
+    const row = { ...track.dataAt(100)!, t: 120, x: 0.01, f: 0 };
+    track.add(row.t, row, row);
+    return motion.sample(track, row.t - visualLead(40), combat, 40, blocked)!;
+  }
+  const free = nextStep(false), wall = nextStep(true);
+  assert.ok(free.vx > wall.vx);
+  assert.ok(Math.abs(wall.vx - 2) < 1e-8);
+  assert.ok(wall.x >= 0.01 && wall.x < free.x);
+});
+
 test('a cast after a stop never revives the previous stride or heading', () => {
   const hero = new HeroMotion(), combat = { x: 0, z: 0, f: 1 };
   hero.sample(one([600, 0], 6), 100, combat, 40);

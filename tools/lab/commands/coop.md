@@ -23,6 +23,17 @@ The relay run checks the applied attack as well as the requested pose. The strid
 press to the first applied pose above a tenth of running speed. Presses already above that threshold are
 counted separately and excluded from its percentiles. The root crossing still requires all 40 starts.
 
+Relay runs pair a Mage with a Ranger when started with `--class mage`.
+Relay walks save the received movement reports, combat positions, clocks, predictions and rendered roots in
+`tools/lab/out/coop/walk-144.json` (or `walk-60.json`). To compare the same packet arrivals twice, set
+`COOP_WALK` to that file and `COOP_COMPARE` to a trusted comparison checkout with the same motion API.
+Run `node --test tools/lab/test/heroMotion.test.mjs` from the build that recorded it. The test checks
+its replay matches both predictions within 1 cm after one second of settling. The isolated predictor
+does not resolve collisions against the world. Compare the whole walk and the subset of frames where
+the world left the recorded prediction alone. Both versions receive the same previous-frame wall contacts.
+Use the browser run to compare actual rendered roots. With `COOP_COMPARE` alone the test prints the
+comparison checkout’s results for each of the synthetic links as well.
+
 Pair `response` with `walk` to draw the zigzags and circles and measure their visible roots as well. Compare
 the per-direction RMS velocity error (m/s, smaller is smoother) after aligning the two paths by whole frames,
 alongside path error, largest move and input delay. `response` also times the partner's combat position and
