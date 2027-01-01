@@ -1,5 +1,5 @@
 // Keep the movement key down past arrival. Releasing it would test the ordinary run stop.
-import { cameraYaw, settleCamera, turnBy } from '../../../src/core/renderer';
+import { cameraYaw, settleCamera, turnBy, viewMode, viewSettled } from '../../../src/core/renderer';
 import { HALL, TERRACE } from '../../../src/data/village';
 import { breaches, drawnHand, measureBody, type Breach } from '../../../src/entities/models/anatomy';
 import { G } from '../../../src/state';
@@ -13,6 +13,60 @@ import { Vec3 } from './sceneApi';
 
 const fmt = (n: number) => n.toFixed(1);
 const degrees = 180 / Math.PI;
+
+/** The camera starts side-on. With a camera already behind him even a
+ * quarter-turn on V would go undetected. Drive the real view key. */
+export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+  await lab.showOn({ width: 960, height: 540, ratio: 1 });
+  const gear = { gear: 'twoHanded', weapon: 'Greataxe', wear: [] } as const;
+  await lab.setup({ ...gear, wear: [], view: 'third', tune: take.tune });
+  const lane = clearLane([-14, 14], 0, { long: 22, wide: 3 });
+  for (const name of ['idle', 'run', 'fountain']) {
+    const blocked = name === 'fountain', running = name === 'run';
+    if (blocked) {
+      await standAt(lab, { biome: G.arena.biome, view: 'third', village: true, hour: 12, at: [0, 10] });
+      lab.wield({ ...gear, wear: [] });
+    }
+    const hero = lab.player, j = hero.model.joints!, yaw = blocked ? Math.PI : lane.facing;
+    const controls = new CleaveInputs('Change view / ' + name, false, true);
+    hero.place(blocked ? new Vec3(0, 0, 8) : new Vec3(lane.at[0], 0, lane.at[1]), yaw);
+    turnBy(yaw - Math.PI / 2 - cameraYaw());
+    settleCamera(hero.pos);
+    const keys = name === 'idle' ? [] : ['d'];
+    await lab.step(blocked ? 210 : running ? 60 : 75, () => ({ keys }));
+    const start = hero.pos.clone(), { forward, left } = waysOf(yaw);
+    const boots = [j.ankleL, j.ankleR], planted = boots.map(b => b.getWorldPosition(new Vec3()));
+    const neck = j.neck.getWorldPosition(new Vec3());
+    let turn = 0, slide = 0, shift = 0, across = 0;
+    const views = new Set<string>();
+    if (blocked && (!j.root.userData.brakingForObstacle || hero.vel.length() > 0.05)) problems.push('missed fountain');
+    for (let t = -12; t < 132; t++) {
+      const input = { keys: t >= 0 && t % 44 === 0 ? [...keys, 'v'] : keys };
+      await lab.step(1, () => input);
+      const delta = hero.facing - yaw;
+      turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) * degrees);
+      across = Math.max(across, Math.abs(hero.pos.clone().sub(start).dot(left)));
+      if (viewSettled() && t >= 0) views.add(viewMode());
+      // First person draws the weapon relative to the eyes. Compare the
+      // world-space body on approach and from the first visible frame back.
+      if (!running && viewMode() !== 'first' && !hero.eyes) {
+        boots.forEach((b, i) => { slide = Math.max(slide, b.getWorldPosition(new Vec3()).distanceTo(planted[i])); });
+        shift = Math.max(shift, j.neck.getWorldPosition(new Vec3()).distanceTo(neck));
+      }
+      if (!take.measure && t % 2 === 0) {
+        controls.read(t + 12, input, lab, false);
+        moments.push(capture(lab, moments.length, controls, true, 0.87));
+      }
+    }
+    const along = hero.pos.clone().sub(start).dot(forward);
+    lines.push(`${name}: ${[...views]} turn ${fmt(turn)} deg, travel ${fmt(along)} m, lateral ${fmt(across * 100)} cm, `
+      + `standing boot ${fmt(slide * 100)} cm and neck ${fmt(shift * 100)} cm`);
+    if (views.size !== 3 || viewMode() !== 'third' || turn > 1 || across > 0.02 ||
+      (running ? along < 12 : Math.abs(along) > 0.02 || slide > 0.015 || shift > 0.05)) problems.push(name + ': changed with view');
+  }
+  return { text: lines.join('\n'), moments, problems };
+}
 
 /** Film two S bends and approach the fountain on foot at a walk and at a run. */
 export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {

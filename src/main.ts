@@ -1699,6 +1699,7 @@ function choiceKeys(): void {
  *  the pointer be taken). */
 function nextView() {
   view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+  if (G.player.active && !possessedHere()) G.player.changeView(view === 'first');
   if (G.mode === 'menu' && view !== 'top') openPanels(null);
 }
 

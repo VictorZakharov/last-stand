@@ -68,7 +68,7 @@ import { resolveProps, resolveWorld, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
 import { PAGE_KEYS, type HeroKeys } from './heroKeys';
-import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
+import { flashHurt, addShake, cameraYaw, lookFacing, turnBy, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { dialogOpen } from '../ui/dialogs';
 import { FLOAT_COLOR, floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
@@ -442,6 +442,34 @@ export class Player {
   private struckLit = 0;
   /** The direction the player is steering, before an attack asks for a stride. */
   moveHeading?: number;
+  private heldCourse?: { stick: number; heading: number; yaw: number };
+
+  /** V changes where we watch from. Enter the eyes looking along the body
+   * and keep a held direction across both that turn and the glide back to
+   * the saved overhead view. A new direction uses the new camera as usual. */
+  changeView(eyes: boolean): void {
+    if (eyes && !this.casting && !this.channel && !this.seized && !this.sitting.placed) {
+      const delta = this.facing - Math.PI - cameraYaw();
+      turnBy(Math.atan2(Math.sin(delta), Math.cos(delta)));
+      this.turnedIn = 0;
+    }
+    const { x, y } = this.keys.stick;
+    this.heldCourse = this.moveHeading !== undefined && (x || y)
+      ? { stick: Math.atan2(x, y), heading: this.moveHeading, yaw: cameraYaw() } : undefined;
+  }
+
+  private steeringYaw(x: number, z: number): number {
+    const held = this.heldCourse;
+    if (held && (x || z)) {
+      const delta = Math.atan2(x, z) - held.stick;
+      if (Math.cos(delta) > 0.999) {
+        const look = viewMode() === 'top' ? 0 : cameraYaw() - held.yaw;
+        return held.heading - held.stick + look;
+      }
+    }
+    this.heldCourse = undefined;
+    return cameraYaw();
+  }
   private steered = false;
   readonly aim = new Vec3();
   /** the foe whose body the aim is on (the local hero's: the eye's ray met it, `input.foe`) */
@@ -1089,6 +1117,7 @@ export class Player {
     // (standing: a hero placed while walking glided on from the spot, a third of a metre)
     this.vel.set(0, 0, 0);
     this.facing = facing;
+    this.heldCourse = undefined;
     this.sitting.clear();
     this.obj.position.set(pos.x, groundHeight(pos.x, pos.z), pos.z);
     this.model.root.rotation.y = facing;
@@ -1393,7 +1422,7 @@ export class Player {
     if (this.chilledUntil > G.time) speed *= PVP.chill;
     if (bareWarrior(this)) speed *= 1 + BOLT_SWAT.pace;
     // (an AI hero's stick is the world's way: no camera turns it)
-    const yaw = ROOM_HERO || this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const yaw = ROOM_HERO || this.keys.world ? 0 : this.steeringYaw(mx, mz), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
     // (walking of himself to a spot: along its way round what's in it, slowing as his feet can brake)

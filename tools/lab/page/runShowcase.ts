@@ -29,6 +29,7 @@ const FROM_THE_SIDE: Record<string, string> = { w: 'd', d: 's', a: 'w' };
 
 /** A take of him running. */
 export interface RunTake {
+  views?: boolean;
   approach?: boolean;
   corners?: boolean;
   stairs?: boolean;
@@ -162,6 +163,7 @@ class ArmJumps {
 
 /** `lab runfilm`: the run filmed at 60 frames a second, a line for each part. */
 export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
+  if (take.views) return (await import('./runApproach')).runViews(lab, take);
   if (take.approach) return (await import('./runApproach')).runApproach(lab, take);
   if (take.corners) return (await import('./runCorners')).runCorners(lab, take);
   if (take.stairs) return (await import('./stairs')).walkStairs(lab, {
@@ -197,7 +199,7 @@ export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
       carriage.read();
       arms.read(tick);
       controls.read(tick, input, lab, false);
-      moments.push(capture(lab, moments.length, controls, true, 0.9));
+      if (!take.measure) moments.push(capture(lab, moments.length, controls, true, 0.9));
     }
     lines.push(carriage.line(part.name), carriage.course());
     if (take.weapon !== 'Sword' && part.name === 'back the other way') carriage.checkPivot(problems);
