@@ -11,7 +11,7 @@ import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { UPPER } from '../../../src/data/castleKeep';
 import { YARD, yardToWorld } from '../../../src/data/village';
-import { groundHeight } from '../../../src/world/ground';
+import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
 import { faceCamera } from '../../../src/core/renderer';
 import { particles } from '../../../src/fx/particles';
 import * as fire_ from '../../../src/world/fire';
@@ -43,7 +43,14 @@ const BEFORE_GATE = 2;
 const SETTLE = 60;
 
 /** A spawn's fields read here. */
-interface Spawned { x: number; z: number; size?: number; vy?: number; gravity?: number; color: { r: number; b: number } }
+interface Spawned {
+  x: number;
+  z: number;
+  size?: number;
+  vy?: number;
+  gravity?: number;
+  color: { r: number; b: number };
+}
 
 /** A shader's uniforms, by name. */
 type Uniforms = Record<string, Uniform | undefined>;
@@ -170,15 +177,18 @@ export async function firesWhereTheyStand(lab: Lab, canary: boolean): Promise<Li
   if (G.arena.roomIsBuilt?.('castleKeep')) {
     await goInto(lab, 'castleKeep');
     try {
-      const bed = at.find(p => p.y > UPPER.top && p.x < -12 && p.z < -11);
+      const bed = at.find(p => Math.abs(p.y - UPPER.top) < 0.4 && p.x < -12 && p.z < -11);
       if (!bed) throw new Error('lab: the riders’ upstairs hearth is missing');
+      setAloft(aloftAt(UPPER.top));
       G.player.place(new Vec3(bed.x + 1.1, UPPER.top, bed.z + 1.8), Math.PI);
       await lab.step(SETTLE);
+      if (G.player.obj.position.y < UPPER.top - 0.1) throw new Error('lab: still below the riders’ hearth');
       G.camera.position.copy(bed).add(new Vec3(0.3, 0.56, 1.55));
       G.camera.lookAt(bed.clone().add(new Vec3(0, 0.19, 0)));
       G.camera.updateMatrixWorld(true);
       moments.push(await lab.screenNow('upstairs hearth'));
     } finally {
+      setAloft(false);
       outOfRooms();
     }
   }

@@ -16,7 +16,9 @@ import { Maths, Mesh, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import type { Pictured } from './lab';
 import { G } from '../../../src/state';
-import { cameraClearsHead, cameraTargetBoom, faceCamera, lookBy, updateCamera, zoomBy } from '../../../src/core/renderer';
+import {
+  cameraClearsHead, cameraTargetBoom, faceCamera, lookBy, updateCamera, zoomBy,
+} from '../../../src/core/renderer';
 import { hideBodyNearCamera } from '../../../src/entities/viewModel';
 import { HIDDEN_LAYER } from '../../../src/core/layers';
 import { CAMERA } from '../../../src/data/balance';

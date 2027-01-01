@@ -184,6 +184,8 @@
 // Keep the same tolerances and the comparison with culling off.
 // 2027-01-01, ranger on bc22c021c5. Recount the dressed hero and library gallery on main,
 // including four counters within one percent of the limit that crossed it on a second tree.
+// Use the full readings facing the hall at High. A boot with six fewer meshes gave 230,838
+// fewer triangles. The second sweep and --census 4,5 agree on the higher counts at noon.
 
 /** draws, triangles, materials switched, programs switched */
 export type Budget = [number, number, number, number];
@@ -269,10 +271,10 @@ export const BUDGETS: Readonly<Record<string, Budget>> = {
   'high third square facing 0 12:00': [127, 762357, 0, 0],
   'high third square facing 135 0:00': [372, 1061266, 0, 0],
   'high third square facing 135 12:00': [372, 1061266, 0, 0],
-  'high third square facing 180 0:00': [449, 1239785, 0, 0],
-  'high third square facing 180 12:00': [449, 1239785, 0, 0],
-  'high third square facing 225 0:00': [338, 972616, 0, 0],
-  'high third square facing 225 12:00': [340, 972616, 0, 0],
+  'high third square facing 180 0:00': [449, 1470623, 0, 0],
+  'high third square facing 180 12:00': [449, 1470623, 0, 0],
+  'high third square facing 225 0:00': [338, 1203454, 0, 0],
+  'high third square facing 225 12:00': [340, 1203454, 0, 0],
   'high third square facing 270 0:00': [144, 788943, 0, 0],
   'high third square facing 270 12:00': [144, 788943, 0, 0],
   'high third square facing 315 0:00': [145, 755063, 0, 0],
