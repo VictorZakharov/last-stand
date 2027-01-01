@@ -3,6 +3,7 @@
 // like. He's scenery: no shop, no quest. All the party has him at the same work at the same moment (forgeRound.ts). He's
 // drawn only while a hero's near enough to make him out.
 import { Node, Vec3 } from '../engine/api/index.ts';
+import { forgeLevel } from '../audio/forgeHearing';
 import { FORGE, GRINDSTONE, HEARTH, SWORD_RACK } from '../data/forge';
 import { inTheFog } from '../core/sight';
 import { forgeSounds } from '../core/sounds/forge';
@@ -20,18 +21,18 @@ import { type Forge, forge } from '../world/places/forge';
 import { MARKS, type SmithEvents, SmithLife } from '../world/smithLife';
 import { buildBlade, buildHammer, buildHilt, buildShovel, heatColour } from '../world/smithTools';
 import { buildLater, wantedSoon } from './behind';
-import { beginForge, forgeReady, forgeRound, forgeWorks, type ForgeStands, heroesAbout, InTheWay, nearestTo, stepForgeRound } from './forgeRound';
+import { type About, beginForge, forgeReady, forgeRound, forgeWorks, type ForgeStands, heroesAbout, InTheWay, nearestTo, stepForgeRound } from './forgeRound';
 import { queuePickup, type PickupRun } from './swordPickup';
 
-/** he's moved only where he can be made out (m from the hero), and heard this near (all of it, and nothing) */
-const SEEN = 46, HEARD = { all: 4, none: 21 };
+/** he's moved only where he can be made out (m from the hero), and heard this near */
+const SEEN = 46, HEARD = 21;
 
 /** What his work throws off and sounds like, at places of the forge's frame. */
-function smithEvents({ root, fire }: Forge, near: () => number): SmithEvents {
+function smithEvents({ root, fire }: Forge, near: () => number, nearby: () => boolean): SmithEvents {
   const world = new Vec3(), way = new Vec3(), out = col(0xffffff, 1);
   let steaming = 0, grinding = 0;
   const to = (at: Vec3): Vec3 => root.localToWorld(world.copy(at));
-  const seen = (at: Vec3): boolean => !forgeRound.unseen && (near() > 0 || !inTheFog(at.x, at.z));
+  const seen = (at: Vec3): boolean => !forgeRound.unseen && (nearby() || !inTheFog(at.x, at.z));
   return {
     blow(at, heat) {
       const p = to(at);
@@ -124,8 +125,14 @@ function employ(at: Forge, smith: Smith): void {
   ground.add(smith.root);
   // (drawn as a hero is: his pieces joined, fewer triangles the further off he is)
   new HeroAsOne(smith.root, { root: smith.root } as Model);
-  let near = 0;
-  const life = smithNow.life = new SmithLife(smith, ground, things, smithEvents(at, () => (forgeRound.unseen ? 0 : near)));
+  let nearby = false, own: About | undefined;
+  // A door can soften the hammer without changing which sparks the player sees.
+  const near = (): number => {
+    if (!own || forgeRound.unseen || G.arena.hallShown || (G.arena.room && !pickup?.within)) return 0;
+    const { x, z } = life.stands;
+    return pickup && !pickup.sees(x, z) ? 0 : forgeLevel(x - own.x, z - own.z, HEARD);
+  };
+  const life = smithNow.life = new SmithLife(smith, ground, things, smithEvents(at, near, () => nearby));
   const guest = new Vec3();
   const body: Obstacle = { x: life.stands.x, z: life.stands.z, r: 0.34, h: 1.8, moves: true };
   obstacles.push(body);
@@ -169,6 +176,7 @@ function employ(at: Forge, smith: Smith): void {
     if (G.mode !== 'menu') { begun = false; return; }
     if (!begun) { if (started) afresh(life.hung % SWORD_RACK.slots); begun = started = true; }
     const shown = !G.arena.room && !G.arena.hallShown, dt = Math.min(time, 0.05), heroes = heroesAbout();
+    own = heroes.find((he) => he.here);
     // Only the leader decides when a hero has actually stepped aside.
     const met = life.inWay(heroes);
     if (forgeRound.leads) {
@@ -179,14 +187,14 @@ function employ(at: Forge, smith: Smith): void {
     const { gone, unseen } = stepForgeRound(dt);
     pickup?.draw(dt, gone, unseen);
     // (the hero as the village lies about them both, in Odo's shop too)
-    const { x, z } = life.stands, seen = (shown || !!pickup?.within) && (pickup?.sees(x, z) ?? true), own = heroes.find((he) => he.here);
+    const { x, z } = life.stands, seen = (shown || !!pickup?.within) && (pickup?.sees(x, z) ?? true);
     const apart = own ? Math.hypot(own.x - x, own.z - z) : Infinity;
     smith.root.visible = seen;
     // (his time goes by all the same: Odo's on his way to him)
-    near = apart > SEEN || !seen ? 0 : clamp((HEARD.none - apart) / (HEARD.none - HEARD.all), 0, 1) ** 2;
+    nearby = seen && apart < HEARD;
     const by = nearestTo(heroes, x, z, 4.5);
     life.guest = by && inForge(by.x, by.z, guest).setY(1.55 + life.floor());
-    life.draw(dt, gone, !unseen && (near > 0 || (seen && apart <= SEEN)));
+    life.draw(dt, gone, !unseen && seen && apart <= SEEN);
     body.x = x;
     body.z = shown && seen ? z : 99;
   };

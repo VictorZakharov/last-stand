@@ -1,10 +1,21 @@
 // The dialogue follows the game effects bus. A late decode cannot restart a conversation
 // after the listener walks away or carry an old line into the other man's answer.
+import type { voiceOffset } from './speech';
 import { decode, voiceFiles, type VoiceFiles } from './voiceDecode.ts';
+import type { VoiceRoom } from './voiceRoom';
 
 type Who = 'odo' | 'smith';
 interface Turn { who: Who; line: string }
-type Playback = { at: number; out: GainNode; trim: number; source?: AudioBufferSourceNode; gain?: GainNode };
+export interface ForgeVoice {
+  room: 'merchant' | null;
+  offset: ReturnType<typeof voiceOffset>;
+  volume: number;
+  muffle: number;
+}
+type Acoustics = Pick<VoiceRoom, 'input' | 'room' | 'place' | 'disconnect'>;
+type Playback = {
+  at: number; out: GainNode; trim: number; voice: ForgeVoice; source?: AudioBufferSourceNode; gain?: GainNode;
+};
 
 // Match smith1–5 to Odo's -18.6 LUFS before the listener's distance and the effects bus.
 const SMITH_DB = [8.2, 12.7, 14, 17.1, 18.5];
@@ -13,10 +24,14 @@ export class ForgeDialogue {
   private readonly files = new Map<string, VoiceFiles & { trim: number }>();
   private readonly clips = new Map<string, Promise<AudioBuffer>>();
   private readonly output: () => GainNode | null;
+  private readonly open: (room: ForgeVoice['room'], out: GainNode) => Acoustics;
+  private space?: Acoustics;
   private current?: Playback;
 
-  constructor(turns: readonly Turn[], files: Record<string, string>, output: () => GainNode | null) {
+  constructor(turns: readonly Turn[], files: Record<string, string>, output: () => GainNode | null,
+    open: (room: ForgeVoice['room'], out: GainNode) => Acoustics) {
     this.output = output;
+    this.open = open;
     const index = { odo: 0, smith: 0 };
     for (const { who, line } of turns) {
       const take = ++index[who];
@@ -46,6 +61,12 @@ export class ForgeDialogue {
   }
 
   stop(): void {
+    this.fade();
+    this.space?.disconnect();
+    this.space = undefined;
+  }
+
+  private fade(): void {
     const old = this.current;
     this.current = undefined;
     if (!old?.source || !old.gain) return;
@@ -54,31 +75,39 @@ export class ForgeDialogue {
     old.source.stop(now + .035);
   }
 
-  step(volume: number): void {
+  step(voice: ForgeVoice | null): void {
     if (!this.current) return;
-    if (!(volume > 0)) return this.stop();
-    const { gain, out, trim } = this.current;
-    gain?.gain.setTargetAtTime(volume * trim, out.context.currentTime, .04);
+    if (!voice || voice.room !== this.current.voice.room) return this.stop();
+    const { gain, out, trim, voice: previous } = this.current;
+    this.current.voice = voice;
+    if (!gain) return;
+    this.space?.place(...voice.offset, false, voice.muffle);
+    if (voice.volume !== previous.volume) gain.gain.setTargetAtTime(voice.volume * trim, out.context.currentTime, .04);
   }
 
-  async say(who: Who, words: string, seconds: number, volume: number): Promise<void> {
-    this.stop();
+  async say(who: Who, words: string, seconds: number, voice: ForgeVoice | null): Promise<void> {
+    this.fade();
     const file = this.files.get(who + ':' + words);
-    if (!file || !(volume > 0) || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!file || !voice || (typeof document !== 'undefined' && document.hidden)) return;
     const out = this.output();
     if (!out) return;
     const c = out.context;
-    const turn: Playback = { at: c.currentTime, out, trim: file.trim };
+    const turn: Playback = { at: c.currentTime, out, trim: file.trim, voice };
     this.current = turn;
     try {
       const clip = await this.clip(c, file);
       if (this.current !== turn) return;
       if (c.currentTime - turn.at + clip.duration > seconds + .1 || this.output() !== out) return this.stop();
+      if (!this.space || this.space.room !== voice.room || this.space.input.context !== c) {
+        this.space?.disconnect();
+        this.space = this.open(voice.room, out);
+      }
+      this.space.place(...turn.voice.offset, true, turn.voice.muffle);
       const source = turn.source = c.createBufferSource();
       const gain = turn.gain = c.createGain();
-      gain.gain.value = volume * turn.trim;
+      gain.gain.value = turn.voice.volume * turn.trim;
       source.buffer = clip;
-      source.connect(gain).connect(out);
+      source.connect(gain).connect(this.space.input);
       source.onended = () => {
         source.disconnect();
         gain.disconnect();

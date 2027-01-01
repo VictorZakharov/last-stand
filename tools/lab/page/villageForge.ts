@@ -174,9 +174,9 @@ export async function watchForge(lab: Lab, options: Watched): Promise<Report> {
     lab.drawing = drawing;
     if (send) stageCamera(null, true);
   }
-  const heard = spoken.filter(([who, line, secs, gain], i) => {
+  const heard = spoken.filter(([who, line, secs, voice], i) => {
     const cue = TALK[i];
-    return cue && cue.who === who && cue.line === line && cue.long === secs && gain > 0;
+    return cue && cue.who === who && cue.line === line && cue.long === secs && voice && voice.volume > 0;
   });
   if (heard.length !== TALK.length || spoken.length !== TALK.length) {
     problems.push('Wrong meeting voice, line, duration or volume: ' + JSON.stringify(spoken));

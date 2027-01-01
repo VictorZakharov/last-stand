@@ -104,12 +104,16 @@ function spaceFor(room: RoomId, who: Speaker, output: AudioNode): VoiceRoom {
   return new VoiceRoom(room, rings ?? null, output);
 }
 
-function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
-  const head = headOf(who);
-  if (!head || !G.player) return;
+/** The voice relative to the hero's ears, with left and right set by the view. */
+export function voiceOffset(head: Node): [dx: number, dy: number, dz: number, rightX: number, rightZ: number] {
   head.getWorldPosition(atSpeaker).sub(G.player.pos);
   right.set(1, 0, 0).applyQuaternion(G.camera.quaternion).setY(0).normalize();
-  space.place(atSpeaker.x, atSpeaker.y - (G.player.sitting.sat ? 1.15 : 1.55), atSpeaker.z, right.x, right.z, start);
+  return [atSpeaker.x, atSpeaker.y - (G.player.sitting.sat ? 1.15 : 1.55), atSpeaker.z, right.x, right.z];
+}
+
+function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
+  const head = headOf(who);
+  if (head && G.player) space.place(...voiceOffset(head), start);
 }
 
 /** A frame of whoever speaks here: where his voice comes from, and how he looks. */

@@ -36,9 +36,10 @@ export class VoiceRoom {
   private lastDistance = -1;
   private lastPan = 0;
   private lastRear = 0;
+  private lastMuffle = 0;
 
   /** `space`: what it rings in, none out of doors. */
-  constructor(readonly room: RoomId, readonly space: VoiceSpace | null, output: AudioNode) {
+  constructor(readonly room: RoomId | null, readonly space: VoiceSpace | null, output: AudioNode) {
     const ctx = output.context;
     this.input = ctx.createGain();
     this.input.channelCount = 1;
@@ -61,16 +62,17 @@ export class VoiceRoom {
 
   // Distance from the hero's ears, bearing in the camera's horizontal frame. Looking down or
   // zooming out mustn't move the listener. Soften sources behind the viewer and across the room.
-  place(dx: number, dy: number, dz: number, rightX: number, rightZ: number, start: boolean): void {
+  place(dx: number, dy: number, dz: number, rightX: number, rightZ: number, start: boolean, muffle = 0): void {
     const distance = Math.hypot(dx, dy, dz);
     const span = Math.max(0.75, distance);
     const pan = 0.8 * (dx * rightX + dz * rightZ) / span;
     const rear = Math.max(0, dz * rightX - dx * rightZ) / span;
-    if (!start && Math.abs(distance - this.lastDistance) < 0.02 &&
+    if (!start && Math.abs(muffle - this.lastMuffle) < 0.005 && Math.abs(distance - this.lastDistance) < 0.02 &&
         Math.abs(pan - this.lastPan) < 0.005 && Math.abs(rear - this.lastRear) < 0.01) return;
     this.lastDistance = distance;
     this.lastPan = pan;
     this.lastRear = rear;
+    this.lastMuffle = muffle;
     const now = this.input.context.currentTime;
     const set = (param: AudioParam, value: number) => {
       if (start) param.setValueAtTime(value, now);
@@ -79,8 +81,8 @@ export class VoiceRoom {
     const level = 1 / (1 + 0.5 * Math.max(0, distance - 1.5));
     set(this.stereo.pan, pan);
     // Equal-power panning puts 1/sqrt(2) in each ear at centre. Preserve the old close level.
-    set(this.direct.gain, Math.SQRT2 * level);
-    set(this.tone.frequency, (3000 + 12000 * level) / (1 + 1.6 * rear));
+    set(this.direct.gain, Math.SQRT2 * level * (1 - .4 * muffle));
+    set(this.tone.frequency, (3000 + 12000 * level) / (1 + 1.6 * rear + 2.5 * muffle));
     // The room's sound drops more slowly than the direct voice.
     set(this.wet.gain, (this.space?.wet ?? 0) * Math.sqrt(level));
   }
