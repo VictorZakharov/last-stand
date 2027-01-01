@@ -20,6 +20,7 @@ import { checkTwilight, twilightFrames } from './villageTwilight';
 export interface DaylightOptions {
   palettes: boolean;
   showers?: boolean;
+  rainwalk?: boolean;
   film?: boolean;
   twilight: boolean;
   canary: boolean;
@@ -98,6 +99,11 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
       showOverlays(false);
       showPanels(false);
       await lab.settle(42);
+      if (options.rainwalk) {
+        choose(5);
+        const { rainWalk } = await import('./rainWalk');
+        return await rainWalk(lab, !!options.film);
+      }
       if (options.film) {
         for (const [i, stop] of RAIN_PREVIEW.entries()) {
           choose(stop.index);
