@@ -1,5 +1,5 @@
 import { blowAt, glide, guard, voice } from '../core/audio';
-import { showers } from '../data/showers';
+import { weatherNow } from './villageWeather';
 import { COTTAGES, HALL, TERRACE } from '../data/village';
 import { Attribute, DoubleSide, Geometry, Mesh, UnlitMaterial } from '../engine/api/index.ts';
 import { rustLook, rustShader } from '../engine/custom';
@@ -83,7 +83,7 @@ export function passingRain() {
   return {
     mesh, update,
     set(hour: number, day: number) {
-      intensity = showers(hour).rain;
+      intensity = weatherNow(hour).rain;
       mesh.visible = intensity > 0.012;
       material.opacity = intensity * (0.11 + 0.26 * day);
     },

@@ -3,7 +3,7 @@
 // (world/chairsRoom.ts) takes it without the village's page modules: the room builders load in a worker
 // (world/roomBuild.worker.ts, `npm run check:worker-imports`).
 import { Color, Maths, Vec3 } from '../engine/api/index.ts';
-import { showers } from '../data/showers';
+import { weatherNow } from './villageWeather';
 import { tunable } from '../core/tuning';
 import { SKY_LIGHT_FAR, skyLightDir, sunHeight } from './skyClock';
 import type { BiomeLook, EnvColours, RGB } from './props';
@@ -44,7 +44,7 @@ export function lookAt(hour: number): Omit<BiomeLook, 'env'> {
   const toDay = villageDaylight(hour);
   const low = s < 0.02;
   const [from, to, k] = low ? [NIGHT, TWILIGHT, toTwilight] as const : [TWILIGHT, NOON, toDay] as const;
-  const { cloud } = showers(hour);
+  const { cloud } = weatherNow(hour);
   const fog = mixHex(mixHex(from.fog, to.fog, k), mixHex(0x293142, 0x86929b, toDay), cloud * 0.7);
   const dir = skyLightDir(hour, new Vec3());
   // At grazing angles the sky still lights the village as direct light dies away behind the treeline.

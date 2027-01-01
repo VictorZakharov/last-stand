@@ -1,6 +1,6 @@
 // The village's sky, which follows the hour (world/village.ts), and Highwarden's over its ward (world/castle/room.ts).
 import { Color, Maths, Mesh, Vec3 } from '../engine/api/index.ts';
-import { showers } from '../data/showers';
+import { weatherNow } from './villageWeather';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
 import { villageSkyMaterial } from './skyNodes';
@@ -28,7 +28,7 @@ export function buildHourSky(): { mesh: Mesh; update: Updater; set(hour: number,
       const k = Maths.smoothstep(sunHeight(hour), -0.3, 0.4);
       uniforms.uZenith.value.setRGB(...(k < 0.5 ? lerpRGB(NIGHT.sky, TWILIGHT.sky, k * 2) : lerpRGB(TWILIGHT.sky, NOON.sky, k * 2 - 1)));
       const dir = uniforms.uSun.value.set(...look.moon.pos).multiplyScalar(1 / SKY_LIGHT_FAR);
-      const { cloud } = showers(hour);
+      const { cloud } = weatherNow(hour);
       uniforms.uZenith.value.lerp(uniforms.uHorizon.value, cloud * 0.77);
       uniforms.uVisible.value = Maths.smoothstep(dir.y, 0, 0.14) * (1 - cloud);
       uniforms.uDay.value = dayness(hour);

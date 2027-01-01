@@ -73,7 +73,15 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
   if (options.showers) {
     const saved = heldHour(), spot = START_SPOTS[0], moments: Pictured[] = [], problems: string[] = [];
     await lab.setup({ view: 'third' });
+    const slider = document.querySelector<HTMLInputElement>('#opt-weather');
+    if (!slider) throw new Error('Missing village weather slider');
+    const previous = slider.valueAsNumber;
+    const choose = (index: number) => {
+      slider.valueAsNumber = index;
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    };
     try {
+      choose(0);
       await standAt(lab, ...spot.at, spot.facing, 17);
       for (const [label, minute, wet] of [['before', -22, false], ['rain', 0, true],
         ['after', 22, false]] as const) {
@@ -85,8 +93,19 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
         if (!rain || rain.visible !== wet) problems.push(label + ' precipitation disagrees with the clock');
         moments.push({ label, tiles: [tileOf(label, drawFrame(lab))], notes: [] });
       }
-      return { text: 'Square at 16:55, 17:17 and 17:39', problems, moments };
+      // A dry hour held still. The slider alone must change the rain, and Auto must clear it again.
+      const labels = ['Auto', 'Clear', 'Overcast', 'Drizzle', 'Rain', 'Downpour'];
+      for (const index of [5, 1, 2, 3, 4, 0]) {
+        choose(index);
+        await lab.step(3);
+        const label = labels[index];
+        const rain = G.arena.shownGroup().getObjectByName('passing shower');
+        if (!rain || rain.visible !== (index >= 3)) problems.push(label + ' did not set precipitation');
+        if (document.querySelector('#opt-weather-value')?.textContent !== label) problems.push(label + ' not shown');
+      }
+      return { text: 'Square at 16:55, 17:17 and 17:39. Weather slider through all six stops.', problems, moments };
     } finally {
+      choose(previous);
       holdHour(saved);
     }
   }
