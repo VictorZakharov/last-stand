@@ -2,10 +2,13 @@
 // after the listener walks away or carry an old line into the other man's answer.
 type Who = 'odo' | 'smith';
 interface Turn { who: Who; line: string }
-type Playback = { at: number; out: GainNode; source?: AudioBufferSourceNode; gain?: GainNode };
+type Playback = { at: number; out: GainNode; trim: number; source?: AudioBufferSourceNode; gain?: GainNode };
+
+// Match smith1–5 to Odo's -18.6 LUFS before the listener's distance and the effects bus.
+const SMITH_DB = [8.2, 12.7, 14, 17.1, 18.5];
 
 export class ForgeDialogue {
-  private readonly files = new Map<string, string>();
+  private readonly files = new Map<string, { url: string; trim: number }>();
   private readonly clips = new Map<string, Promise<AudioBuffer>>();
   private readonly output: () => GainNode | null;
   private current?: Playback;
@@ -14,8 +17,10 @@ export class ForgeDialogue {
     this.output = output;
     const index = { odo: 0, smith: 0 };
     for (const { who, line } of turns) {
-      const url = files['./forge/' + who + ++index[who] + '.mp3'];
-      if (url) this.files.set(who + ':' + line, url);
+      const take = ++index[who];
+      const url = files['./forge/' + who + take + '.mp3'];
+      const db = who === 'smith' ? SMITH_DB[take - 1] ?? 0 : 0;
+      if (url) this.files.set(who + ':' + line, { url, trim: 10 ** (db / 20) });
     }
   }
 
@@ -37,7 +42,7 @@ export class ForgeDialogue {
   /** Odo is on his way. Fetch only for listeners near the delivery. */
   async warm(): Promise<void> {
     const out = this.output();
-    if (out) await Promise.allSettled([...this.files.values()].map(url => this.clip(out.context, url)));
+    if (out) await Promise.allSettled([...this.files.values()].map(({ url }) => this.clip(out.context, url)));
   }
 
   stop(): void {
@@ -52,26 +57,26 @@ export class ForgeDialogue {
   step(volume: number): void {
     if (!this.current) return;
     if (!(volume > 0)) return this.stop();
-    const { gain, out } = this.current;
-    gain?.gain.setTargetAtTime(volume, out.context.currentTime, .04);
+    const { gain, out, trim } = this.current;
+    gain?.gain.setTargetAtTime(volume * trim, out.context.currentTime, .04);
   }
 
   async say(who: Who, words: string, seconds: number, volume: number): Promise<void> {
     this.stop();
-    const url = this.files.get(who + ':' + words);
-    if (!url || !(volume > 0) || (typeof document !== 'undefined' && document.hidden)) return;
+    const file = this.files.get(who + ':' + words);
+    if (!file || !(volume > 0) || (typeof document !== 'undefined' && document.hidden)) return;
     const out = this.output();
     if (!out) return;
     const c = out.context;
-    const turn: Playback = { at: c.currentTime, out };
+    const turn: Playback = { at: c.currentTime, out, trim: file.trim };
     this.current = turn;
     try {
-      const clip = await this.clip(c, url);
+      const clip = await this.clip(c, file.url);
       if (this.current !== turn) return;
       if (c.currentTime - turn.at + clip.duration > seconds + .1 || this.output() !== out) return this.stop();
       const source = turn.source = c.createBufferSource();
       const gain = turn.gain = c.createGain();
-      gain.gain.value = volume;
+      gain.gain.value = volume * turn.trim;
       source.buffer = clip;
       source.connect(gain).connect(out);
       source.onended = () => {
