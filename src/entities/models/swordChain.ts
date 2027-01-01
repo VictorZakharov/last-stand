@@ -19,7 +19,7 @@ export const read = (rows: Rows, beat: number): number[] =>
 
 /** Each cut's rows with the one before's last move and the one after's first at its ends: a curve comes to rest at its
  *  last key, and he stood still for a tenth of a second between one blow and the next. */
-function linked(cuts: Rows[]): Rows[] {
+export function linked(cuts: Rows[]): Rows[] {
   return cuts.map((rows, i) => {
     const before = i ? cuts[i - 1].at(-2)! : undefined, after = cuts[i + 1]?.[1];
     return [
@@ -281,8 +281,8 @@ export function chainHeld(link: number, beat: number): Held {
 }
 
 /** His body at `beat` of the cut `link`, his hips and the way it goes only `planted` of the way: running, his legs lead. */
-export function chainBody(j: Joints, link: number, beat: number, planted: number, round = false, coiled = 0): void {
-  const [turn, fold, bank, sink, left, ahead, arm, out, bend, hips] = read((isGreat(link) ? GREAT_BODIES : BODY)[kindOf(link)], asSeen(link, beat))
+export function chainBody(j: Joints, link: number, beat: number, planted: number, round = false, coiled = 0, body?: Rows): void {
+  const [turn, fold, bank, sink, left, ahead, arm, out, bend, hips] = read(body ?? (isGreat(link) ? GREAT_BODIES : BODY)[kindOf(link)], asSeen(link, beat))
     .map((value, i) => value + (GREAT_COILED[i] - value) * coiled);
   j.hips.rotation.set(fold * 0.2 * deg * planted, hips * deg * planted, 0);
   const above = turn - hips;

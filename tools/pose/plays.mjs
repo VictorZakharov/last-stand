@@ -45,7 +45,7 @@ async function playFileOnce({ page, errors }, file, asked, say) {
   const steps = asked.every ? Math.floor(motion.seconds / asked.every) + 1 : 0;
   const stepped = asked.every && Array.from({ length: steps }, (_, k) => k * asked.every);
   const moments = asked.moments ?? (stepped || even);
-  const command = { views: asked.views, moments, film: asked.film ? FILM_RATE : undefined, fx: asked.fx,
+  const command = { views: asked.views, moments, film: asked.film ? asked.fps ?? FILM_RATE : undefined, fx: asked.fx,
     where: asked.where };
   if (card) {
     if (asked.views.length !== 1) throw Error('Use --views card alone for the home page film');

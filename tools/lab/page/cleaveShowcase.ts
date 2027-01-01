@@ -40,7 +40,7 @@ import { PowerPack } from './powerPack';
 /** One take: who he fights, with what, seen from where. */
 export interface Take {
   encounter: FistScene | 'sides' | 'steer' | 'study' | 'near' | 'angles' | 'chain' | 'yard' | 'fight' | 'push' | Script
-    | 'all';
+    | 'combo' | 'all';
   quarter: boolean;
   plain: boolean;
   /** through his own eyes */
@@ -249,17 +249,19 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
   // Initial bearing in degrees, centre distance, one held press or two taps.
   const bare = isFistScene(options.encounter) ? options.encounter : undefined;
   const fight = options.encounter === 'fight', sides = options.encounter === 'sides';
+  const combo = options.encounter === 'combo';
+  const checkJoints = !options.eyes && (combo || options.encounter === 'yard' && options.weapon === 'Greataxe');
   const marks: [number, number, boolean][] = options.encounter === 'all'
     ? [[0, 2.06, false], [0, 1.29, true], [-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]
     : options.encounter === 'angles' ? [[-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]
     : options.encounter === 'chain' ? [[0, 2.06, false]]
-    : options.encounter === 'yard' || !!bare || fight || sides || options.encounter === 'push'
+    : options.encounter === 'yard' || combo || !!bare || fight || sides || options.encounter === 'push'
     || SCRIPTED.includes(options.encounter) ? [[0, 1.9, true]]
     : options.encounter === 'near' ? [[0, 1.29, false], [0, 1.29, true]] : [[0, 2.06, false], [0, 2.06, true]];
   const factor = options.quarter ? 4 : 1, chain = options.encounter === 'chain', push = options.encounter === 'push',
     script = SCRIPTED.includes(options.encounter) ? options.encounter as Script : undefined, ready = !!script,
     powered = POWERED.includes(options.encounter),
-    yard = push || ready || !!bare || fight || sides || options.encounter === 'yard',
+    yard = push || ready || !!bare || fight || sides || combo || options.encounter === 'yard',
       length = bare ? fistsLength(bare) : script ? heldLength(script) : chain ? 230 : yard ? 260 : 126;
   const frames = marks.length * length;
   // The server receives a single JSON string. At 0.96 the 1,260
@@ -298,6 +300,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
         view: options.eyes ? 'first'
           : yard && !options.above && script !== 'drag' && script !== 'thrustTop' ? 'third' : 'top' });
       const { biome = 'crypt' } = options;
+      await lab.prepareBiome(biome);
       if (G.arena.biome !== biome) G.arena.setBiome(biome);
       const lane = options.encounter === 'crescent' ? laneAmong({ long: 20, wide: 2 }, 5)
         : clearLane([12, 14], 0, { long: 15, wide: 5 });
@@ -335,7 +338,8 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
       await lab.until(() => !foe.spawning, 180, 'no Brute');
       if (script !== 'village') hero.place(base, start);
       const initial = base.clone().addScaledVector(new Vec3(Math.sin(start), 0, Math.cos(start)), 1.4);
-      const controls = new CleaveInputs(hold ? 'Sword  /  Hold' : 'Sword  /  Tap', options.quarter, true);
+      const label = combo ? hero.gear.weapon ?? 'Unarmed' : hold ? 'Sword  /  Hold' : 'Sword  /  Tap';
+      const controls = new CleaveInputs(label, options.quarter, true);
       time.scale = 1 / factor;
       const life = foe.life;
       const contact = new TouchToHit(hero, foe);
@@ -354,6 +358,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
         : undefined;
       if (bare === 'pounceBig') await readyBoss('crypt', 5);
       const fists = bare ? new FistShow(lab, hero, foe, bare, { forward, left }) : undefined;
+      let finishing = false;
       for (let tick = 0; tick < length * factor; tick++) {
         await step(at * length * factor + tick);
         const t = tick / factor;
@@ -363,12 +368,13 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
         const input = { aim: aimInView(hero.pos, to), keys: openers?.input(t).keys ?? [], m2: shieldUp(script, t),
           m0: openers ? openers.input(t).press
           : ready ? strikes.press(t)
-          : yard ? t >= 9 && t % TAP.every < TAP.held
+          : yard ? !finishing && t >= 9 && t % TAP.every < TAP.held
           : hold ? t >= 9 && t < 43 : (t >= 9 && t < 14) || (!tapOnly && t >= 60 && t < (chain ? 122 : 65)) };
         if (fists) Object.assign(input, { m0: false }, fists.input(t, input.aim));
         const before = foe.life;
         await lab.step(1, () => input);
-        limbs.read(t);
+        if (combo && hero.casting?.motion?.cut === 'overhead') finishing = true;
+        limbs.read(t, checkJoints);
         inView?.read(t);
         body?.read(t);
         openers?.read(t);
@@ -421,9 +427,11 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
           problems.push(...aside.problems());
         }
         lines.push(`Tapped on a ${foe.def.name}: ${cuts.report()}. ${limbs.report()}`);
-        problems.push(...openers?.problems() ?? cuts.problems());
+        if (combo && (!finishing || hero.casting)) problems.push('the combo never completed its overhead and recovery');
+        if (checkJoints) problems.push(...limbs.problems());
+        problems.push(...openers?.problems() ?? cuts.problems(combo));
       }
-      lines.push((tapOnly ? 'Draw only, '
+      lines.push((combo ? 'Tapped combo, ' : tapOnly ? 'Draw only, '
         : hold ? 'Hold, ' : chain ? 'Draw then three linked cuts, ' : 'Draw then attack, ') + angle + ' degrees, '
         + distance + 'm, life change ' + (life - foe.life).toFixed(2) + contact.report());
     }

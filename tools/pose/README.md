@@ -163,7 +163,8 @@ Metres and seconds. Sat, his hips are at the middle; he faces +z, his left is +x
 
 A strike says its power on a line: how far it is wound, how fast the head is at its most, as it lands, in the body and
 after it, how far it goes on, and how long his hips lead. A two-hander's `LOOK` lines say where a blow is weak. `--steps`
-writes every step's place and beat to `out/<name>.steps.json`.
+writes every step's place and beat to `out/<name>.steps.json`. For a motion file, `--film --fps 60` keeps every
+simulation step at normal speed, including the frames just before and after a hit.
 
 An arm is never typed as angles. The studio solves it: of the arms that take the piece there, the one furthest from the
 joints' stops, in front of the body, and clear of it. Each is said on a line, with its angles for the game's code and

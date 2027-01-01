@@ -1,7 +1,7 @@
 // The pose studio's page (tools/pose): the engine, one hero, the ground and what he sits on, nothing else of the game.
 // A pose tried in the game took a boot of the whole of it, a minute each time a file was saved; this page stays up and
 // plays a motion's file again as it changes.
-import { Box3, LitMaterial, Mesh, Vec3, World } from '../../src/engine/api/index.ts';
+import { Box3, LitMaterial, Mesh, PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import { frameRect, initRenderer } from '../../src/core/renderer';
 import { preloadHands } from '../../src/entities/models/hands';
@@ -25,6 +25,7 @@ import type { MerchantAsked, MerchantPlayed } from './merchant';
 import type { ScholarAsked, ScholarPlayed } from './scholar';
 import type { WalkerAsked, WalkerPlayed } from './walker';
 import { Striker, type Fault } from './striker';
+import { withStrikeBody } from './strikeBody';
 import { BENCH_DEEP, BOARD, SEAT_HALF, SEAT_TOP } from './touch';
 import { checkMotion, type Motion } from './motion';
 
@@ -43,6 +44,7 @@ const VIEWS: Record<string, [number, number, number]> = {
 const FRAMED = new Box3(new Vec3(-0.95, -0.05, -0.35), new Vec3(0.95, 1.95, 0.65));
 /** ...and a strike: his foes too */
 const FOUGHT = new Box3(new Vec3(-1.35, -0.05, -0.8), new Vec3(1.35, 2.35, 1.9));
+const SWUNG = new Box3(new Vec3(-1.51, -0.05, -1.03), new Vec3(1.51, 2.95, 1.84));
 const LENS = 26;
 /** and what a picture of a hand close up does, from its middle (m) */
 const CLOSE = 0.2;
@@ -122,7 +124,8 @@ function stool(top: number, radius: number, wood: LitMaterial): Mesh[] {
 
 /** The ground, and what he sits on, at the middle. */
 function setting(motion: Motion): Mesh[] {
-  const ground = new Mesh(shapes.cylinder(1.6, 1.6, 0.02, 48), new LitMaterial({ color: 0x6d6a5e }));
+  const radius = motion.strikeBody?.travel ? 6 : 1.6;
+  const ground = new Mesh(shapes.cylinder(radius, radius, 0.02, 48), new LitMaterial({ color: 0x6d6a5e }));
   ground.position.y = -0.01;
   const { seat } = motion;
   if (!seat || seat.kind === 'ground') return [ground];
@@ -180,12 +183,26 @@ async function strike(motion: Motion, { views, moments, film, fx }: Asked): Prom
     const foes = motion.foes ?? [[0, FOE_AT]];
     scene.add(striker.model.root, ...(fx ? [] : foes.map(foe)), ...setting(motion));
     const effects = fx ? new StrikeEffects(striker, scene, foes) : null;
-    const bounds = foes.length ? FOUGHT : FRAMED;
-    const cameras = seen.map((view) => (eyes ? striker.camera : cameraOn(bounds, VIEWS[view], [0, 1, 0], LENS, SHAPE)));
+    const bounds = foes.length ? FOUGHT : motion.strikeBody ? SWUNG : FRAMED;
+    const follows = !eyes && !!motion.strikeBody?.travel;
+    const shape = eyes || follows ? EYES_SHAPE : SHAPE;
+    const cameras = seen.map((view) => eyes ? striker.camera : follows ? new PerspectiveCamera(40, shape, 0.02, 60)
+      : cameraOn(bounds, VIEWS[view], [0, 1, 0], LENS, SHAPE));
     const left = [...(moments ?? [])].sort((a, b) => a - b);
     let step = 0;
     const every = film ? Math.round(STEPS / film) : 1;
     await striker.play(motion.seconds, 1, async (t) => {
+      if (follows) {
+        const focus = new Vec3(0, 1.23, 0.82 + 0.86 * striker.model.root.position.z);
+        for (const [k, view] of seen.entries()) {
+          const way = view === 'back' ? new Vec3(-0.54, 0.32, -1)
+            : view === 'front' ? new Vec3(0.68, 0.22, 1) : new Vec3(...VIEWS[view]);
+          const camera = cameras[k];
+          camera.position.copy(focus).addScaledVector(way.normalize(), view === 'back' ? 5.32 : 5.85);
+          camera.lookAt(focus);
+          camera.updateMatrixWorld(true);
+        }
+      }
       effects?.step(1 / STEPS, cameras[0]);
       if (step++ % every) return;
       if (!film && !(left.length && t >= left[0] - 1e-6)) return;
@@ -194,7 +211,6 @@ async function strike(motion: Motion, { views, moments, film, fx }: Asked): Prom
       for (const [k, view] of seen.entries()) {
         const arms = eyes ? striker.armsCamera() : null;
         arms?.layers.set(ARMS_LAYER);
-        const shape = eyes ? EYES_SHAPE : SHAPE;
         const image = await studioPicture({ drawing: false } as Lab, scene, cameras[k], shape, arms, fx);
         pictures[view].push(jpegOf(image));
       }
@@ -218,6 +234,10 @@ async function play(motion: Motion, { views, moments, film, fx, where: asksWhere
   if (motion.portrait) {
     const { portrait } = await import('./portrait');
     return portrait(motion, { views, moments, film, sky });
+  }
+  if (motion.strikeBody) {
+    if (!motion.taps || !motion.twoHanded) throw Error('strikeBody needs a tapped two-handed chain');
+    return withStrikeBody(motion.strikeBody, () => strike(motion, { views, moments, film, fx }));
   }
   if (motion.strikes || motion.taps || motion.punch || motion.fangs || motion.spin || motion.rampage || motion.block)
     return strike(motion, { views, moments, film, fx });

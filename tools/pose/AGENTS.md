@@ -95,11 +95,41 @@ was waiting for commands. What went wrong, so it isn't done again:
   puts each piece where the motion has it. How the game itself carries it over is the game's code.
 - This PC too busy (a page over 20 s to come up): film on a lent PC (`loaner run ... npm run -s pose -- x.json --film`),
   which keeps its frames in `out/x-frames` as it has no ffmpeg; `loaner get` them, then `--join` here.
+- `chainer.ts` waits for the first tap and passes each cut's form to the model, as Rending Cleave does. With no form
+  the torso struck and both boots stayed in the idle stance. A standing two-hander starts at its guard without the
+  lone Sword's extra preparation.
 - `power.ts` reads whether a blow is sure of itself: wound far enough, at its fastest as it lands, checked in the body,
   then driven on. The two-handers were "weak and unsure" to the owner while every check passed: each braked before its
   blow and was fastest in the empty air past it (a Greataxe landed at 16 m/s and left at 31). Read this before tuning keys.
+  For a grip keyed `fromChest`, check the last 150 ms too. The old opener's hips were fastest a third of a second
+  before impact and the hands finished the cut alone. `driveFault` compares how far the hips, chest and grip turn
+  into a side cut and checks that a toe stays down. `--steps` gives chest turn and fold and, for keyed boots,
+  the world positions of the pelvis and both toes. On the travelling backhand check the change of support too.
+  His hips turned through the old return while his grip slid 45 cm up the haft. Watch him step across from behind.
 - `shieldFaults.ts` reads a weapon passing through his own shield, and how much of his view a shield covers.
 - The forearms are read by the hand as drawn (`drawnHand`), never the hand's joint, which is turned otherwise.
+- `strikeBody.ts` tries torso keys for a two-handed chain in the studio. `recover` adds seconds to the final lift
+  after contact. To see the Greataxe study beside its starting pose, run
+  `node tools/pose/pose.mjs tools/pose/motions/greataxe-drive.json --views back,right,front,left --film`
+  with `--tries "strikeBody.share=0|strikeBody.share=1;greataxeLow.at=32,-27,25"`. The second setting puts the grip
+  further out on the first follow-through so the axe slows on the way into the return.
+  For the Greataxe, `slide` moves both hands up the haft in cm. Bring the head in low before lifting it by his side.
+  `roll` gives the cumulative turn about the haft in degrees. Both tracks use the chain's continuous beat.
+  Let the other bit lead the return. Following the head's velocity spun the blade one way and back each time the
+  swing reversed. `--steps` includes the drawn edge, and `rollOf` counts both turns after removing the swing.
+- `strikeWeapon.ts` substitutes studio keys for the game's before the Warrior solves both arms. A path in
+  `strikeBody` is relative to the motion file. The shipped Greataxe and the studio share those keys. Try
+  `node tools/pose/pose.mjs tools/pose/motions/greataxe-thunder.json --views back,right,front,left --fx --film --fps 60`.
+  `pace` maps seconds since the first tap to one continuous beat for the chain. Odd beats meet the target, even
+  beats join cuts. Keep `action.t` continuous for the whole paced take. Restarting it per cut made the Warrior
+  blend out of guard at each join, freezing his hips and lifting the axe 7 cm in a frame. Each stroke keeps its
+  own local beat. Include resistance and the final lift in the curve. Key the `weapon` and `arm` tracks across
+  those joins. Per-cut keys eased to a stop twice and the old palm roll kicked the head up at the Warrior's hip.
+  With `fromChest`, key the fist offset and haft direction in the chest's axes. The pose reads this frame's
+  trunk turn before solving both arms. Keep the palm in hero space and the elbow in chest space.
+  `HeadFlow` checks the drawn head across those joins at 60 Hz. `travel` and `boots` use seconds from the start of
+  the film, with boot spots in world space. The sparring partner steps back on contact and falls on the chop. This rough
+  shows the blade alone, since the trail drawn on a travelling strike came away from the axe.
 - `strikeFaults.ts` is what the strikes' `LOOK` lines are told from, each fault planted in its test.
 - `sleeve flashes across his eyes` is told for a single frame (`readSleeve`, `striker.ts`): a mean over the strike hid it.
 - `--fx` draws a strike's trail, marks and wounds on real foes at night (`effects.ts`); `arc.ts` reads whether a heavy head

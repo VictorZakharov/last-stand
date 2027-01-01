@@ -3,6 +3,7 @@
 // solved to them, never typed as angles. In metres, his hips sat are at the
 // middle, facing +z, his left +x.
 import type { Stance } from '../../src/entities/models/stance.ts';
+import type { StrikeBody } from './strikeBody.ts';
 import { checkTimes, type Key } from './tracks.ts';
 
 /** Three coordinates in scene order. */
@@ -98,6 +99,8 @@ export interface Motion {
   strikes?: [number, 'right' | 'left' | 'overhead' | 'low', number, number?][];
   /** the warrior's tapped chain: when its first tap comes, and how many follow in rhythm */
   taps?: [number, number];
+  /** Try body keys for a two-handed chain on the existing hit clock. */
+  strikeBody?: StrikeBody;
   /** A single punch, starting at this second and lasting this many seconds. */
   punch?: [number, number];
   /** Show the hero's face for checking sight lines in a strike. */

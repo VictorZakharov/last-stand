@@ -38,11 +38,13 @@ import { spinBody, spinHeld } from './spinPose';
 import { bothStrike, PAIR_HOME, PairLink, pairBody, pairFeet, pairHeld, pairHome, pairLink, pairStruck, pairWay, lunged, SQUARED_UP, squareUp } from './pairChain';
 import { chainBody, chainFeet, chainHeld, comesRound, READIED } from './swordChain';
 import { handsFor, heaved, ownBody, hungLow, ownWay } from './greatOwn';
+import { liftFrom, lifting, swingOf } from './greataxe';
+import { AxeGrip, carriedBy, lowerElbow, stepUnder, type GreatStep } from './greatStep';
 import { inItsPlane } from './greatPlane';
 import { sweptBody, sweptHeld } from './sweepPose';
 import { heldBetween, heldOver, READY, coiledIn, readyFeet, struckFeet, struckHeld } from './swordReadyPose';
 import { meetStroke } from './swordPose';
-import type { CleaveBeat } from '../../combat/cleaveMotion';
+import { cutKind, type CleaveBeat } from '../../combat/cleaveMotion';
 import { BRACE as BRACE_HOLD, gathered, settling, type Brace, type Strike } from '../../combat/heldStrikes';
 import { HEW_BACK, hewBack, type Held } from '../../combat/swordHew';
 import { SWORD_CARRY } from '../../data/sword';
@@ -1233,6 +1235,24 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   }
   // (and the seat between the thighs' tops: the mail hangs clear of it behind)
   legBodies.add([j.hips, new Vec3(0.06, -0.06, -0.03)], [j.hips, new Vec3(-0.06, -0.06, -0.03)], 0.108 + GAP);
+  // A turning knee can pass the hem sideways faster than its spring follows. Start the
+  // drape on the outside of that thigh, then let the fold fall back as the knee drops.
+  const hem = [0, 0, 0, 0, 0, 0] as [number, number, number, number, number, number];
+  function liftMail(cutting: boolean, dt: number): void {
+    const fall = dt > 0 ? Math.exp(-14 * dt) : 0;
+    for (let side = 0; side < 2; ++side) {
+      const knee = legBodies.list[side * 2].b;
+      const down = Math.max(0.17, -knee.y - 0.06);
+      const lift = (i: number, out: number) => {
+        const rise = cutting ? clamp(Math.atan2(out, down) - 0.16, 0, 1.15) : 0;
+        hem[i] = Math.max(hem[i] * fall, rise);
+        if (hem[i] < 0.001) hem[i] = 0;
+      };
+      lift(side, -knee.z / 0.8 - 0.06);
+      lift(2 + side, knee.z / 0.8 - 0.06);
+      lift(4 + side, knee.x * (side ? -1 : 1) - 0.1);
+    }
+  }
   const capsL = handCapsules(handL), capsR = handCapsules(handR);
   for (const [a, b, r] of [...capsL, ...capsR]) handBodies.add(a, b, r + HAND_GAP);
   const cuffR = () => (gloved ? [0.075, 0.055] : [0.058, 0.053]);
@@ -1656,6 +1676,20 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   let hewFirm = 0;
   /** how far his feet are the recorded swordsman's: his own as he steps (0..1) */
   let hewPlanted = 1;
+  const axeGrip = new AxeGrip();
+  let axeStep: GreatStep | undefined, passing: GreatStep | undefined, stepWeight = 0;
+  let gathering: GreatStep | undefined, gatheredStep = 1;
+  function releaseAxe(): void {
+    axeGrip.reset();
+    axeStep = passing = gathering = undefined;
+    stepWeight = 0;
+    if (held && wielded === 'Greataxe') {
+      held.group.position.y = 0;
+      bladeR.from.position.y = held.edge[0];
+      bladeR.to.position.y = held.edge[1];
+      tip.position.y = held.len;
+    }
+  }
   /** a strike is held as he charges */
   let rides = false;
   const legEase = new LegEase();
@@ -1762,6 +1796,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
   }
 
   function setGear(gear: Gear): void {
+    releaseAxe();
     runStop.reset();
     carry.release();
     carry.pose(undefined);
@@ -3424,8 +3459,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // (told as the cut begins: his feet leave that stance partway through it)
     if (link !== roundOf.link || beat < roundOf.beat) roundOf.came = comesRound(link, cutFeet);
     roundOf.link = link; roundOf.beat = beat;
-    if (!fp) chainBody(j, ready ? ready.link : link, ready ? ready.beat : beat, hewPlanted, !ready && !move.strike && roundOf.came,
-      coiledIn(brace?.strike ?? move.strike, ready ? ready.beat : beat, isGreat(link)));
+    if (axeStep) beat = axeStep.at - 2 * kindOf(link);
+    if (!fp) chainBody(j, ready ? ready.link : link, ready ? ready.beat : beat, hewPlanted, !axeStep && !ready && !move.strike && roundOf.came,
+      coiledIn(brace?.strike ?? move.strike, ready ? ready.beat : beat, isGreat(link)), axeStep?.take.body[kindOf(link)]);
     /** a pair's strike: which it is, and whether both make it */
     const ofPair = offHeld ? brace?.strike ?? move.strike : undefined, both = !!ofPair && bothStrike(ofPair);
     const across = !brace ? cleave.across : undefined;
@@ -3443,6 +3479,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (isGreat(link)) {
       if (!fp && !brace) held = hungLow(handsFor(held, wielded, seen.link, seen.beat), wielded, seen.link, seen.beat);
       held = ownWay(held, wielded, seen.link, seen.beat, fp ? 0.5 : 1);
+      if (axeStep) held = carriedBy(j, held, axeStep);
       if (!fp) ownBody(j, wielded, seen.link, seen.beat, hewPlanted);
     } else if (!fp && !made && !ofPair) {
       held = heaved(held, wielded, link, beat);
@@ -3896,7 +3933,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // (nothing of a press shows before his eyes till it's known for a tap or a hold, nor of a pair's hold till its strike is)
     const asked = given.action, holds = asked?.cleave?.brace;
     const waits = fp && (asked?.undecided || (!!offHeld && !!holds && (!holds.chosen || untold(holds)) && !asked!.cleave!.move.strike));
-    const st = waits ? { ...given, action: null } : given;
+    const lift = axeStep && !asked && !fp && given.dead < 0 && !given.sit && !given.over && !given.puts && !given.flinch
+      ? liftFrom(axeStep, given.dt) : undefined;
+    const st = waits ? { ...given, action: null } : lift ? { ...given, action: lifting() } : given;
     closeBodies = undefined;
     carry.release();
     const { t, dt } = st;
@@ -3907,7 +3946,15 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // (a pair's held strike before his eyes, made by its own keys)
     const keyedNow = fp && offHeld ? st.action?.cleave?.brace?.strike ?? st.action?.cleave?.move.strike : undefined;
     if (st.action) keyedLast = keyedNow;
-    const cutBegins = !!st.action?.cleave?.chained && !keyedNow && (!chainedLast || st.action.name !== lastName || st.action.t < lastK - 0.2);
+    const cut = st.action?.cleave;
+    const previous = axeStep;
+    const kind = !fp && cut?.chained && !cut.brace && !cut.move.strike && cut.move.style === 'greataxe' && st.dead < 0
+      ? cutKind(cut.move) : -1;
+    axeStep = lift ?? (cut && kind >= CUT.open && kind <= CUT.drive ? swingOf(wielded, kind, cut.stroke?.beat ?? cut.beat) : undefined);
+    // Only a continuous pass skips the blend out of guard. A late tap, hold or redirect starts
+    // from the pose actually on screen, even if the damage combo still has time left.
+    const joined = !!axeStep && !!previous && kind > 0 && previous.at >= 2 * kind - 0.4 && previous.at <= 2 * kind;
+    const cutBegins = !joined && !!st.action?.cleave?.chained && !keyedNow && (!chainedLast || st.action.name !== lastName || st.action.t < lastK - 0.2);
     // (a pair's cut leaves its hand under the view: a strike held next is raised into it from there)
     fromUnder = cutBegins && fp && !!offHeld && tailT > 0;
     if (cutBegins && held && st.dead < 0) {
@@ -4222,7 +4269,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       bladeL.quiet = !cuts || (!both && hand > 0);
       bladeR.laid = bladeL.laid = 0.09;
     }
-    if (a && STRIKES.has(a.name) && !winding) {
+    if (a && !lift && STRIKES.has(a.name) && !winding) {
       if (held) struck.push(bladeR);
       if (offHeld) struck.push(bladeL);
     }
@@ -4263,7 +4310,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       pairRound = comesRound(0, cutFeet);
       pairNow = pairLink(raw.cleave.move);
     }
-    if (began) fade.cut(fangsKeyed ? FANG_MOVE.fades : pair && wasPair ? 0.08 : fadeIn, legsFade);
+    if (began && !joined) fade.cut(fangsKeyed ? FANG_MOVE.fades : pair && wasPair ? 0.08 : fadeIn, legsFade);
     else if (ended && !inTail) { fade.cut(lastName === 'spin' ? SPIN_BACK : hewHome < 1 ? 0.45 : 0.3, legsFade, !fp && hewHome < 1); if (!fp && two) backFrom(); }
     const wasPairCut = wasPair;
     wasPair = pair;
@@ -5264,7 +5311,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     st.look?.();
     // A glance at the next target can add to the counter-turn of a sweep.
     gaze = damp(gaze, clamp((a?.cleave?.next ?? 0) * 0.8, -1, 1), 26, dt);
-    if (cleave && !fp) {
+    if ((cleave || passing) && !fp) {
       j.neck.rotation.y += 0.37 * gaze;
       const turn = twistAngle(_hq.copy(j.neck.quaternion).multiply(j.head.quaternion), Y_AXIS);
       const extra = turn - clamp(turn, -1.35, 1.35);
@@ -5955,6 +6002,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
           body, shoulderW: cutShoulder, flexion: [-35, 26], inside: 4, wristW: 0.7,
           // (his elbow comes round to the side the wrist needs over a few frames: at once, it was 70 degrees in one)
           maxMove: elbowMoves * dt / j.root.scale.x, slack: HEW_ELBOW.slack,
+          maxJerk: axeStep && !axeStep.travelling && !lift ? 150 * dt * dt : undefined,
         }).slant;
       } else {
         slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined,
@@ -5964,6 +6012,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       slantR = slantEased(1, slantR, dt, !!a || !eases);
       turnArm(hewing, a?.cleave?.stroke?.beat ?? 0, !!a?.cleave?.brace, dt, lone);
       if (!lone) leaveCut(letGo, hewing, dt);
+      if (ROM_ON && (axeStep && !axeStep.travelling || (!a && axeGrip.active))) lowerElbow(j);
       if (offHeld && !st.sit) rolls.R.settle(t, dt);
       if (lone && !st.action) carry.rememberLow(handR, slantR);
       if (lone && !a && !fp && st.swordDraw === 1 && move < 0.05 && hewHome === 1 && !hewEase) {
@@ -6302,6 +6351,31 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
     swordRun.pump(j, legs, body, st.phase, dt);
     runStop.apply(dt);
+    // Fit the mail and tassets to the final passing step. A late leg override leaves the skirt
+    // over the old knee while the new one comes straight through its side.
+    if (axeStep && passing && axeStep.at < passing.at - 0.5) {
+      gathering = passing;
+      gatheredStep = 0;
+    }
+    if (axeStep) passing = axeStep;
+    if (passing) {
+      const planted = axeStep && !a?.under && !flight && !root.userData.onStairs ? hewPlanted : 0;
+      stepWeight = fp || st.dead >= 0 ? 0 : stepWeight + clamp(planted - stepWeight, -dt * 5, dt * 8);
+      gatheredStep = Math.min(1, gatheredStep + dt / 0.28);
+      if (gatheredStep === 1) gathering = undefined;
+      stepUnder(j, passing, smooth(stepWeight), gathering, gatheredStep);
+      if (stepWeight && ROM_ON) {
+        pushThrough();
+        // The support leg turns about its ankle, leaving a little twist on a deep knee bend.
+        unwind(j.thighL, j.kneeL, j.ankleL);
+        unwind(j.thighR, j.kneeR, j.ankleR);
+        followStep(j.thighL, 1);
+        followStep(j.thighR, -1);
+        clampAnkle(j.ankleL.quaternion, true, true);
+        clampAnkle(j.ankleR.quaternion, false, true);
+      }
+      if (!stepWeight) passing = undefined;
+    }
     // The last catch step changes both the knee and the elbow. Fit the shield to their final positions.
     if (stopLoad && shield.visible) fitShield(dt);
     st.over?.legs?.();
@@ -6314,7 +6388,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     placeBodies(!(offHeld && !sheathed) && !twoHeld ? standing * (1 - carry.steady) : 0, freeR && !a ? standing * (1 - fistsUp) * (st.puts?.freeR ?? 1) : 0, dt);
     if (freeR && carry.tube.visible) carry.finishSwing();
     // (through the eyes the body isn't drawn, nor its shadow: the mail swings undraped)
-    skirt.update(fL, fR, move, t, dt, fp ? undefined : legBodies.list, fp ? undefined : handBodies.list, satBy(st.sit));
+    liftMail(!!cut && !!standing, dt);
+    skirt.update(fL, fR, move, t, dt, fp ? undefined : legBodies.list, fp ? undefined : handBodies.list, satBy(st.sit), 0, ...hem);
 
     // Hinge each leather panel over the actual drape. In a wide stance the
     // chainmail can bulge well beyond the thigh even after the leg stops.
@@ -6460,7 +6535,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 0, flaskWant);
     st.puts?.things();
     if (st.over) { st.over(); st.puts?.stays(); sets.bend(); }
-    if (!fp && !a && !st.over && !st.sit && !st.puts && st.dead < 0 && !st.guard && j.root.userData.headed) {
+    if (!fp && (lift || !a) && !st.over && !st.sit && !st.puts && st.dead < 0 && !st.guard && j.root.userData.headed) {
       // Fit the visible palm after the idle/run blend. Rotating the joint here would move the
       // weapon or shield away from the grip the arm has just solved for.
       for (const left of [true, false]) {
@@ -6478,7 +6553,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (!fp && a?.cleave && st.dead < 0) {
       if (held && !st.sit) hiltsOff.R.fitted(grip.getWorldPosition(_hiltHand), root.scale.x);
       if (offHeld && !st.sit) hiltsOff.L.fitted(gripL.getWorldPosition(_hiltHand), root.scale.x);
-      if (held) rollR.follow(root, held.group, held.len, MOUNT, a.cleave, dt);
+      if (held && !axeStep?.take.keys.roll) rollR.follow(root, held.group, held.len, MOUNT, a.cleave, dt);
       if (offHeld) rollL.follow(root, offHeld.group, offHeld.len, MOUNT, a.cleave, dt);
       if (a.cleave.bodies) {
         const { neighbours = [], bodies } = a.cleave;
@@ -6499,6 +6574,14 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
         if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold, undefined, waitsL);
         if (!two) finishPose(true);
       }
+    }
+    if (held && wielded === 'Greataxe') {
+      if (axeStep?.take.keys.roll || axeGrip.active && !a && !fp && st.dead < 0) {
+        const offset = axeGrip.pose(root, held.group, MOUNT, axeStep, dt);
+        bladeR.from.position.y = held.edge[0] + offset;
+        bladeR.to.position.y = held.edge[1] + offset;
+        tip.position.y = held.len + offset;
+      } else if (axeGrip.active) releaseAxe();
     }
     if (dt > 0) for (const f of furs) f.update(dt);
 
@@ -6583,6 +6666,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       runStop.reset();
       pairEnd = null; wasPair = false; pairLast = undefined; pairGone = 1;
       carry.release(); carry.pose(undefined);
+      releaseAxe();
+      hem.fill(0);
       rollR.reset(); rollL.reset(); mountAll();
     },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view

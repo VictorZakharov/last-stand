@@ -16,11 +16,12 @@ import type { ActionState, Gear, Model } from '../../src/types.ts';
 import { COVERS, FLASHES, PASSES, sleeveShare } from '../lab/page/sleeveShare.ts';
 import { roundFaults, type Tip } from '../lab/page/powerRound.ts';
 import { Chainer, checkedInBody } from './chainer.ts';
+import { recoveryOf, stepInto } from './strikeBody';
 import type { Motion } from './motion.ts';
 import { arcFault, arcOf } from './arc.ts';
-import { powerFaults, powerLine, powerOf, type CutStep } from './power.ts';
+import { driveFault, powerFaults, powerLine, powerOf, rollOf, type CutStep } from './power.ts';
 import { ShieldPassed, ShieldSeen } from './shieldFaults.ts';
-import { facingFault, ForearmTurn, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault,
+import { facingFault, ForearmTurn, HeadFlow, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault,
   type Point3 } from './strikeFaults.ts';
 
 const STEP = 1 / 60;
@@ -80,8 +81,10 @@ export class Striker {
   private chest?: Quat;
   private readonly trunk = new TrunkTurn();
   private readonly flow = new TrunkFlow();
+  private readonly headFlow = new HeadFlow();
   /** how far on the strike let go is (1 its blow), 0 before */
   private beat = 0;
+  overhead = false;
   private readonly chain?: Chainer;
   /** the steps of the blow under way, which it is, and what is said of each blow */
   private blow: CutStep[] = [];
@@ -104,7 +107,10 @@ export class Striker {
     this.model.setGear?.(gearOf(motion));
     this.camera = new PerspectiveCamera(LENS, aspect, 0.02, 60);
     this.style = styleOf(motion);
-    if (motion.taps) this.chain = new Chainer(gearOf(motion), this.style, motion.taps[1], !motion.misses, motion.drawn);
+    if (motion.taps) {
+      this.chain = new Chainer(gearOf(motion), this.style, motion.taps[1], !motion.misses, motion.drawn,
+        recoveryOf(motion.strikeBody), motion.strikeBody?.pace);
+    }
     for (let t = 0; t < SETTLES; t += STEP) this.animate(null);
     this.grips = { right: this.model.tip?.parent, left: this.model.offTip?.parent };
   }
@@ -117,6 +123,14 @@ export class Striker {
       if (k % every === 0) await each(k * STEP);
     }
     this.blowRead(until);
+    const roll = !this.eyes && this.motion.strikeBody?.roll;
+    if (roll && this.blows.length) {
+      const drawn = rollOf(this.blows.flatMap(({ steps }) => steps));
+      const keyed = roll.reduce((sum, [, degrees], i) => i ? sum + Math.abs(degrees - roll[i - 1][1]) : 0, 0);
+      this.power.push(`axe rolled ${drawn.toFixed(0)}° about the haft (${keyed.toFixed(0)}° keyed)`);
+      // Allow a few degrees for the curve rounding its keys.
+      if (drawn > keyed + 5) this.find(until, `extra blade roll of ${(drawn - keyed).toFixed(0)}°`);
+    }
     this.forearmsRead();
     this.faults.push(...this.covers.faults());
   }
@@ -159,6 +173,7 @@ export class Striker {
   }
 
   private step(t: number): void {
+    stepInto(this.model.root, t);
     const due = this.motion.strikes?.find(([at]) => Math.abs(at - t) < STEP / 2);
     if (due) this.cast = { strike: this.madeOf(due[1]), hold: due[2], pulled: due[3] ?? PULLED, t: 0 };
     const held = this.cast && this.actionOf(this.cast);
@@ -172,6 +187,7 @@ export class Striker {
     const up = this.cast?.strike === 'overhead' ? LOOKS_UP : 0;
     this.pitch += Math.max(-LOOK_SPEED * STEP, Math.min(LOOK_SPEED * STEP, up - this.pitch));
     this.animate(action);
+    this.overhead = action?.cleave?.move.cut === 'overhead';
     this.beat = fangs ? fangs.beat
       : tapped ? tapped.beat : this.cast?.let === undefined ? 0 : action?.cleave?.stroke?.beat ?? 2;
     if (this.eyes) this.read(t);
@@ -246,16 +262,27 @@ export class Striker {
     if (struck !== this.blowOf) this.blowRead(t);
     this.blowOf = struck;
     if (!struck) return;
-    const { hips, chest } = this.model.joints!;
+    const { hips, chest, ankleL, ankleR } = this.model.joints!;
     const middle = chest.getWorldPosition(new Vec3());
     const world = this.grips.right!.localToWorld(new Vec3(0, this.reach, 0));
+    if (this.motion.strikeBody?.weapon) this.find(t, this.headFlow.step([world.x, world.y, world.z], this.beat));
     const head = world.clone().sub(middle);
     const facing = new Vec3(0, 0, 1).applyQuaternion(hips.getWorldQuaternion(new Quat()));
     const turned = Math.atan2(facing.x, facing.z) / RAD;
+    const forward = new Vec3(0, 0, 1).applyQuaternion(chest.getWorldQuaternion(new Quat()));
+    const toe = (ankle: Node) => ankle.localToWorld(new Vec3(0, -0.081, 0.16)).toArray();
+    const walking = this.motion.strikeBody?.boots;
     const butt = this.grips.right!.localToWorld(new Vec3()).sub(middle);
+    const drawn = this.motion.strikeBody?.roll
+      && this.grips.right?.children.find(part => part.name === this.motion.weapon);
+    const edge = drawn && new Vec3(1, 0, 0).transformDirection(drawn.matrixWorld);
     this.blow.push({
       at: t, beat: this.beat, head: [head.x, head.y, head.z], world: [world.x, world.y, world.z],
       grip: [butt.x, butt.y, butt.z], hips: turned, round: this.roundNow(world),
+      chest: [Math.atan2(forward.x, forward.z) / RAD, Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)) / RAD],
+      pelvis: walking ? hips.getWorldPosition(new Vec3()).toArray() : undefined,
+      feet: walking ? [toe(ankleL), toe(ankleR)] : undefined,
+      edge: edge && [edge.x, edge.y, edge.z],
     });
   }
 
@@ -282,6 +309,10 @@ export class Striker {
       return;
     }
     const arc = arcOf(steps);
+    if (this.motion.strikeBody?.fromChest && arc) {
+      const stepAcross = !!this.motion.strikeBody.boots && this.blows.length === 2;
+      this.find(t, driveFault(steps, arc.tilt < 55, stepAcross), `${this.blowOf} `);
+    }
     const flown = arc ? `, its arc bent ${arc.bent.toFixed(0)}°, tilted ${arc.tilt.toFixed(0)}°` : '';
     this.power.push(`${this.blowOf}: ${powerLine(power)}${flown}`);
     if (this.motion.twoHanded && arc) this.find(t, arcFault(arc) ?? undefined, `${this.blowOf} `);

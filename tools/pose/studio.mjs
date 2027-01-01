@@ -21,7 +21,15 @@ export async function openStudio() {
     logLevel: 'error',
     cacheDir: join(OUT, 'vite'),
     server: { port: PORT, hmr: false, forwardConsole: false },
-    plugins: [watchingNothing()],
+    plugins: [watchingNothing(), {
+      // Only the studio can substitute a rough take for the game's keys.
+      name: 'pose-weapon',
+      enforce: 'pre',
+      resolveId(source, importer) {
+        if (source === './greataxe' && importer?.endsWith('/entities/models/warrior.ts'))
+          return join(HERE, 'strikeWeapon.ts').replaceAll('\\', '/');
+      },
+    }],
   });
   await server.listen();
   useLocalTemp(OUT);

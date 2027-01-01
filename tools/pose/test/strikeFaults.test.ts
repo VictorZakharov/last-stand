@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  facingFault, ForearmTurn, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault, type Point2, type Point3,
+  facingFault, ForearmTurn, HeadFlow, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault, type Point2, type Point3,
 } from '../strikeFaults.ts';
 
 /** before any blow, and as one is struck */
@@ -31,6 +31,15 @@ test('one drawn elsewhere for a step jumps', () => {
 test('a blow may start and stop at once, and what is out of view is nobody\'s jump', () => {
   assert.deepEqual(faultsOf([[0, 0], [0, 0], [0.5, 0], [0.5, 0]], STRUCK), []);
   assert.deepEqual(faultsOf([[3, 0], [3, 0], [4, 0], [4, 0]], RAISED), []);
+});
+
+test('the head carries on across a join, a reversal at equal speed jumps, and impact can stop it', () => {
+  const head = new HeadFlow();
+  head.step([0, 0, 0], 1.84);
+  head.step([0, 0.1, 0], 1.93);
+  assert.equal(head.step([0, 0.2, 0], 1.99), undefined);
+  assert.match(head.step([0, 0.1, 0], 0.03)!, /head jumps 20 cm/);
+  assert.equal(head.step([0, 0.3, 0], STRUCK), undefined);
 });
 
 test('a wrist past what a grip bends is a fault until the blow has landed', () => {

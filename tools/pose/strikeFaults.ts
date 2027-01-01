@@ -42,6 +42,25 @@ export class WeaponWay {
   }
 }
 
+/** The head in world space at 60 Hz. Keep both samples across cut boundaries to catch a snap at the join.
+ * A change of 14 cm in one step's travel is already over 8 m/s gained or lost in a frame. */
+export class HeadFlow {
+  private at?: Point3;
+  private travel?: Point3;
+
+  /** Check the change in direction as well as speed. The blow itself may stop the weapon. */
+  step(at: Point3, beat: number): string | undefined {
+    const { at: was, travel: before } = this;
+    this.at = at;
+    if (!was) return;
+    const travel: Point3 = [at[0] - was[0], at[1] - was[1], at[2] - was[2]];
+    this.travel = travel;
+    if (!before || struck(beat)) return;
+    const change = Math.hypot(travel[0] - before[0], travel[1] - before[1], travel[2] - before[2]);
+    if (change > 0.14) return `weapon head jumps ${Math.round(change * 100)} cm off its path`;
+  }
+}
+
 /** his trunk is turning from this much a step on (degrees), and as good as still under this */
 const TURNS = 1.5;
 const STILL = 0.3;
