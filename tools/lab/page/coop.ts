@@ -8,6 +8,9 @@
 import { Mesh, Node, Vec3 } from './sceneApi.ts';
 import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
+import { POSE_APART_CHECK } from '../../../src/entities/poseApart';
+import { connect, disconnect as stopSocket, viaSocket } from './coopSocket';
+export { takePackets } from './coopSocket';
 import { BRANCHES } from '../../../src/entities/rootmother';
 import { input } from '../../../src/core/input';
 import { cameraYaw } from '../../../src/core/renderer';
@@ -405,6 +408,7 @@ export type HeroState = 'up' | 'down' | 'dead';
  *  a charge runs under it, whether it dashes, the skill it is casting (its `impl`) and whether that has yet to land,
  *  and the skills it landed this frame. */
 export interface Act {
+  applied?: { action: string | null; move: number };
   shown: string | null;
   under: boolean;
   dashing: boolean;
@@ -1435,6 +1439,19 @@ export function coopLinkTime(): number {
 }
 
 /** Stands in for the browser's BroadcastChannel, which the game's `?net=local` link talks over. */
+let relaying = false;
+export function connectRelay(_lab: Lab, { port, host }: { port: number; host: boolean }): Promise<void> {
+  return connect(port, host);
+}
+export function beginRelay(): void {
+  relaying = true;
+  for (const packet of wire.outbox) viaSocket(packet);
+}
+export function disconnect(): void {
+  relaying = false;
+  stopSocket();
+}
+
 class LabChannel {
   onmessage: ((event: { data: unknown; timeStamp?: number }) => void) | null = null;
 
@@ -1448,7 +1465,9 @@ class LabChannel {
     if (lostChoice(data)) return;
     const packet = structuredClone(data) as { to?: string; data?: { expedition?: string } } | null;
     if (wire.unscoped && packet?.data?.expedition) delete packet.to;
-    wire.outbox.push({ at: wireTime(), name: this.name, data: packet });
+    const message = { at: wireTime(), name: this.name, data: packet };
+    if (relaying) viaSocket(message);
+    wire.outbox.push(message);
   }
 
   close(): void {
@@ -1900,7 +1919,7 @@ function clearLeftovers(): void {
 
 let playerAt = NaN, sentAt = NaN, inputAt = NaN;
 let endTiming: (() => void) | undefined;
-let filmingResponses = false;
+let filmingResponses = false, checkPose = false, motionHz = 60;
 const responsesFilm: string[] = [];
 
 /** Take the visible partner's recorded bow, spell or dodge at 30 frames per second. */
@@ -2007,7 +2026,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (moving) return moving;
     // (the party's other heroes stand where they were put)
     if (!scenario || play.extra !== null) return {};
-    const at = play.frame + frame - SETTLE_FRAMES;
+    const at = Math.floor((play.frame + frame - SETTLE_FRAMES) * 60 / motionHz);
     if (at < 0) return {};
     const input = play.role === 'host' ? scenario.hostInput(at) : scenario.guestInput(at);
     pressed = !!input.keys?.length;
@@ -2038,7 +2057,8 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
       sample.roots = { self: [G.player.obj.position.x, G.player.obj.position.z],
         partner: partner.obj.visible ? [pos.x, pos.z] : null };
       const i = play.frame + frame - SETTLE_FRAMES;
-      if (filmingResponses && i >= 0 && i % 2 === 0 && (i < 118 || i >= 278)) {
+      if (filmingResponses && i >= 0 && i % 2 === 0 &&
+          (play.scenario === 'walk' ? i < 240 : i < 118 || i >= 278)) {
         const at = new Vec3(pos.x, pos.y + 1, pos.z);
         responsesFilm.push(filmFrame(lab, { at, from: new Vec3(1, 0.4, -1), distance: 4.6, fov: 36 }));
       }
@@ -2047,7 +2067,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;
-  if (coopChairWatched() || filmingResponses) await stepPosed(lab, turn.frames, inputOf, record);
+  if (coopChairWatched() || filmingResponses || checkPose) await stepPosed(lab, turn.frames, inputOf, record);
   else await lab.step(turn.frames, inputOf, record);
   play.frame += turn.frames;
   play.turnFrame = 0;
@@ -2068,7 +2088,12 @@ export function coopScenarioFrames(_lab: Lab, { name }: { name: string }): { fra
 }
 
 /** Draws the game's frames as it does (on: for a picture) or skips the drawing (off). */
-export function coopDrawing(lab: Lab, { on, film }: { on: boolean; film?: boolean }): void {
+export function coopDrawing(lab: Lab, { on, film, relay, frame, hz }: {
+  on: boolean; film?: boolean; relay?: boolean; frame?: number; hz?: number;
+}): void {
+  checkPose = on && !!relay;
+  motionHz = checkPose ? hz ?? 60 : 60;
+  if (frame) window.__labClock.frame = frame;
   lab.drawing = on;
   filmingResponses = on && !!film;
 }
@@ -2237,6 +2262,8 @@ function playoutNow(): Sample['playout'] {
 
 /** What a hero's hooks saw of the frame: the action it was posed in, and the skills it landed. */
 interface Watched {
+  applied?: Act['applied'];
+  pending?: Act['applied'];
   shown: ActionState | null;
   landed: string[];
 }
@@ -2254,6 +2281,7 @@ function actOf(hero: Player): Act {
   const cast = hero.casting;
   const act: Act = {
     shown: seen.shown?.name ?? null,
+    applied: checkPose ? seen.applied : undefined,
     // (an older tree poses no charge under another action)
     under: Boolean((seen.shown as { under?: unknown } | null)?.under),
     dashing: hero.dash !== null,
@@ -2268,9 +2296,15 @@ function actOf(hero: Player): Act {
 /** `hero`'s pose and landings watched into `seen`: the action each pose is given, and each skill's `fire`. */
 function watch(hero: Player, seen: Watched): void {
   const pose = hero.pose.bind(hero);
-  hero.pose = (dt, t, move, dir, lean, action) => {
+  hero.pose = (dt, t, move, dir, lean, action, draw) => {
     seen.shown = action;
-    pose(dt, t, move, dir, lean, action);
+    const { sent, laid } = POSE_APART_CHECK;
+    pose(dt, t, move, dir, lean, action, draw);
+    // A worker lays the last completed input on this model before submitting its next one.
+    if (checkPose && !hero.local) {
+      if (POSE_APART_CHECK.laid > laid) seen.applied = seen.pending;
+      if (POSE_APART_CHECK.sent > sent) seen.pending = { action: action?.name ?? null, move };
+    }
   };
   const fire = hero.fire.bind(hero);
   hero.fire = (skill, target, power) => {

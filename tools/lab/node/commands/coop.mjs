@@ -166,6 +166,8 @@ export default {
         "(--party 5 to 8): the same with the room's fights on two of the lab's fight servers, each group on " +
         'one of its own',
     },
+    relay: { kind: 'switch', help: 'carry movement over local relay workers, --ping and --jitter per player' },
+    hz: { kind: 'number', usage: 'rate', help: 'with --relay, draw the measured paths at 60 or 144 Hz' },
     ping: { kind: 'number', usage: 'ms', help: 'the link\'s least round trip (300 by default)' },
     jitter: { kind: 'number', usage: 'ms', help: 'how much later each way a message may come (60 by default)' },
     pictures: { kind: 'switch', help: 'picture both screens at a scenario\'s moments (into out/coop)' },
@@ -199,13 +201,19 @@ export default {
   each(side, options) {
     const { scenarios, ping, jitter, party } = options;
     const canary = Boolean(options.canary);
+    const relay = Boolean(options.relay), hz = options.hz ?? 60;
+    if ((options.hz !== undefined && !relay) || (relay && (!scenarios?.length || (party ?? 2) !== 2 ||
+        scenarios.some(s => !['response', 'walk', 'reactions'].includes(s)) || ![60, 144].includes(hz)
+        || options.film && hz !== 60 || !(ping > 0)))) {
+      throw new Error('coop --relay requires --ping and response, walk or reactions at 60 or 144 Hz (film at 60)');
+    }
     const films = scenarios?.length === 1 && ['chess', 'chess-chair', 'reactions'].includes(scenarios[0]);
-    if (options.film && (!films || canary || (party ?? 2) !== 2)) {
-      throw new Error('coop --film needs chess, chess-chair or reactions alone with two players and no canary');
+    if (options.film && (!(films || (relay && scenarios?.includes('walk'))) || canary || (party ?? 2) !== 2)) {
+      throw new Error('coop --film needs chess, chess-chair, relay walk or reactions with two players and no canary');
     }
     const pictures = Boolean(options.pictures);
     const film = Boolean(options.film);
-    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, film, profiled: options.profiled });
+    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled });
   },
   textOf: asText,
   problemsOf: problemsIn,

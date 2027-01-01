@@ -244,7 +244,7 @@ function describeStates(states) {
 
 /** The party's games (the host's, the guest's, any others') and the links between them, stepped together. */
 export class Pair {
-  constructor({ pages, ping, jitter, frameMs }) {
+  constructor({ pages, ping, jitter, frameMs, relay = false }) {
     this.pages = pages;
     this.frameMs = frameMs;
     this.random = seededRandom(LINK_SEED);
@@ -252,6 +252,8 @@ export class Pair {
     // (one way from each page to each other, all drawing from one stream: with two, the host's way to the guest
     // and back, as a pair has always had them)
     this.ways = pages.map((_, from) => pages.map((__, to) => (from === to ? null : this.way())));
+    // Each player has their own round trip to the server. Order each leg independently.
+    if (relay) this.downlinks = pages.map(() => this.way());
     this.inboxes = pages.map(() => []);
     // (how far behind the host's each page's time on the link runs, ms: a page counts from when it joined)
     this.behind = pages.map(() => 0);
@@ -355,6 +357,7 @@ export class Pair {
     const turns = [];
     if (this.oneByOne) for (const [index, page] of this.pages.entries()) turns.push(await stepOne(page, index));
     else turns.push(...await Promise.all(this.pages.map(stepOne)));
+    if (this.socket) await this.socket.exchange(turns);
     turns.forEach((turn, from) => {
       // (the link's channel, as the pages name it: the fight's server posts on it too)
       this.channel ??= turn.sent[0]?.name;
@@ -363,7 +366,9 @@ export class Pair {
       this.onSent?.(from, sent);
       this.ways[from].forEach((way, to) => {
         if (!way) return;
-        this.inboxes[to].push(...way.carry(sent).map((message) => ({ ...message,
+        const up = way.carry(sent);
+        const arrived = this.downlinks ? this.downlinks[to].carry(up.map(m => ({ ...m, at: m.due }))) : up;
+        this.inboxes[to].push(...arrived.map((message) => ({ ...message,
           due: message.due - this.behind[to] })));
       });
     });
@@ -1010,11 +1015,12 @@ export async function runCoop(side, options) {
     bootSeconds.push(((Date.now() - started) / 1000).toFixed(1));
   }
   const guest = partners[0];
+  let socket;
   try {
     const frameMs = await side.page.evaluate(() => window.__labClock.frame);
     const about = await side.page.evaluate(async () => (await import('/tools/lab/page/coop.ts')).COOP_SCENARIOS);
     const settle = await side.page.evaluate(async () => (await import('/tools/lab/page/coop.ts')).SETTLE_FRAMES);
-    const pair = new Pair({ pages: [side.page, ...partners], ping, jitter, frameMs });
+    const pair = new Pair({ pages: [side.page, ...partners], ping, jitter, frameMs, relay: options.relay });
     const lines = [`a link of ${ping} ms round trip, each way up to ${jitter} ms later`];
     lines.push(`partners booted in ${bootSeconds.join(', ')} s`);
     if (watch) {
@@ -1356,6 +1362,12 @@ export async function runCoop(side, options) {
       problems.push(...await joinsToWatch(pair, callPage, lines, watch));
       return { text: lines.join('\n'), problems };
     }
+    const hz = options.hz ?? 60, step = hz === 60 ? frameMs : 1000 / hz;
+    if (options.relay) {
+      const { openLink } = await import('./coopLink.mjs');
+      pair.socket = socket = await openLink(pair.pages, callPage);
+      lines.push(`local WebSocket relay, ${ping} ms RTT per player, jitter ${jitter} ms per leg, ${hz} Hz`);
+    }
     const extra = ['response', 'reactions', 'pressure'];
     for (const name of scenarios ?? Object.keys(about).filter(key => !extra.includes(key))) {
       if (!about[name]) throw labError(`coop: no scenario ${name} (there are ${Object.keys(about).join(', ')})`);
@@ -1371,11 +1383,12 @@ export async function runCoop(side, options) {
       const { frames, pictures: at } = await callPage(side.page, 'coopScenarioFrames', { name });
       // (the games' own hitches read on a link of no jitter: node/coopHitches.mjs)
       pair.steady(name === 'hitches');
-      if (extra.includes(name) || (name === 'walk' && scenarios?.includes('response'))) {
-        const film = name === 'reactions' && options.film;
-        const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing', { on, film })));
+      if (extra.includes(name) || (name === 'walk' && (socket || scenarios?.includes('response')))) {
+        const film = options.film && name === (socket && scenarios.includes('walk') ? 'walk' : 'reactions');
+        const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing',
+          { on, film, relay: !!socket, frame: on ? step : frameMs, hz })));
         await draw(true);
-        try { await pair.run(settle + frames, name); }
+        try { await pair.run(settle + Math.ceil(frames * hz / 60), name); }
         finally { await draw(false); }
         if (film) {
           const moments = [];
@@ -1398,7 +1411,7 @@ export async function runCoop(side, options) {
         samples.some(s => s.acts.self.landed.includes('blink')))) {
         throw labError('reactions needs a mage to blink');
       }
-      const judged = judgeScenario({ name, about: about[name], host: hostSamples, guest: guestSamples, frameMs });
+      const judged = judgeScenario({ name, about: about[name], host: hostSamples, guest: guestSamples, frameMs: step });
       lines.push(...judged.lines);
       // (a scenario's own canary, which must be caught: the belt's skulls, the Stag's stakes)
       if (canary && name === 'belt') problems.push(...beltCanary(judged.problems, lines));
@@ -1415,10 +1428,16 @@ export async function runCoop(side, options) {
         else problems.splice(0, problems.length, ...problems.filter((problem) => !problem.includes(AFK_CANARY)));
       }
     }
+    if (socket) {
+      lines.push(socket.summary());
+      await socket.close();
+      socket = pair.socket = undefined;
+    }
     problems.push(...await backToLobby(pair, lines, canary, pictures));
     lines.push(...await heroCostLines(pair));
     return { text: lines.join('\n'), problems };
   } finally {
+    if (socket) await socket.close();
     await side.closePartner();
   }
 }
