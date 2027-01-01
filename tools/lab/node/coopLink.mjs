@@ -33,14 +33,40 @@ export async function openLink(pages, call) {
         turn.sent = received;
       }));
     },
+    async delivery(inboxes) {
+      const runs = await Promise.all(pages.map((page, i) =>
+        call(page, 'coopDelivery', { arriving: inboxes[i].splice(0) })));
+      return deliveryLines(runs);
+    },
     summary() {
       if (wire.length < 100) throw new Error('too few relay packets');
-      const stats = a => {
-        a.sort((x, y) => x - y);
-        return [0.5, 0.95].map(q => a[Math.ceil(q * a.length) - 1].toFixed(2)).join(' / ');
-      };
       return `${wire.length} packets, page via workers and relay to receiving worker ${stats(wire)} ms, ` +
         `then to page ${stats(tasks)} ms (wall median / p95)`;
     },
   };
+}
+
+function stats(a) {
+  a.sort((x, y) => x - y);
+  return [0.5, 0.95].map(q => a[Math.ceil(q * a.length) - 1].toFixed(2)).join(' / ');
+}
+
+/** Check both directions and both loads before pooling first draws. All three spans are wall times. */
+export function deliveryLines(runs) {
+  return [false, true].map(busy => {
+    const samples = runs.flatMap(run => {
+      const rows = run.filter(row => row.busy === busy);
+      if (rows.length < 12) throw new Error('too few distinct movement reports drawn in a live relay walk');
+      return rows;
+    });
+    for (const { page, draw, task } of samples) {
+      if (!Number.isFinite(page + draw + task) || page < -1 || draw < page || task < (busy ? 7.9 : 0)) {
+        throw new Error('invalid worker, page or draw time in live relay walk');
+      }
+    }
+    const span = field => stats(samples.map(s => s[field]));
+    return `local relay, ${busy ? '8 ms page load' : 'no added load'}, ${samples.length} reports, ` +
+      `worker to page ${span('page')} ms, worker to first draw ${span('draw')} ms, ` +
+      `frame work ${span('task')} ms (wall median / p95)`;
+  });
 }

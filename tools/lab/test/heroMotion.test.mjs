@@ -26,7 +26,12 @@ function playWalk(own, other, hz, Motion) {
     predicted.push(target);
     replay.push([point?.x ?? combat.x, point?.z ?? combat.z]);
     const [x, z] = frame.roots.partner;
-    clear.push(Math.hypot(x - target[0], z - target[1]) < 1e-6);
+    const slide = frame.motion.slide;
+    clear.push(!slide && Math.hypot(x - target[0], z - target[1]) < 1e-6);
+    if (point?.point && slide) {
+      [point.point.x, point.point.z] = frame.roots.partner;
+      [point.vx, point.vz] = slide;
+    }
   }
   // Allow one second for the correction carried over from the countdown to settle.
   assert.ok(replay.length >= 4 * hz);
@@ -48,6 +53,17 @@ if (process.env.COOP_WALK) {
   const { host, guest, hz } = JSON.parse(readFileSync(process.env.COOP_WALK, 'utf8'));
   for (const [role, own, other] of [['host', host, guest], ['guest', guest, host]]) {
     test(`${role} walk replay matches the recorded prediction at ${hz} Hz`, t => {
+      const roots = other.map(f => f.roots.partner);
+      const visible = follow(roots, own.map(f => f.roots.self));
+      const mm = roots.map(([x, z], i) => {
+        const [px, pz] = other[i].motion.predicted;
+        return 1000 * Math.hypot(x - px, z - pz);
+      });
+      const rms = Math.sqrt(mm.reduce((sum, d) => sum + d * d, 0) / mm.length);
+      const contacts = mm.filter(d => d >= 0.001).length;
+      const ms = Math.round(1000 * visible.delay / hz);
+      t.diagnostic(`drawn: ${(visible.rough * hz).toFixed(4)} m/s RMS at ${ms} ms, ` +
+        `${contacts} / ${mm.length} frames corrected, ${rms.toFixed(2)} mm RMS, ${Math.max(...mm).toFixed(2)} mm peak`);
       const show = (label, Motion) => {
         const r = playWalk(own, other, hz, Motion);
         t.diagnostic(`${label}: ${r.rms.toFixed(4)} m/s RMS, ${r.open.toFixed(4)} across ${r.count} clear frames, ` +

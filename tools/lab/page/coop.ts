@@ -9,7 +9,11 @@ import { Mesh, Node, Vec3 } from './sceneApi.ts';
 import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
 import { POSE_APART_CHECK } from '../../../src/entities/poseApart';
-import { connect, disconnect as stopSocket, viaSocket } from './coopSocket';
+import { RUST } from '../../../src/engine';
+import { COOP } from '../../../src/data/balance';
+import { Timeline } from '../../../src/net/timeline';
+import { visualLead } from '../../../src/net/heroMotion';
+import { connect, disconnect as stopSocket, drainRelay, viaSocket } from './coopSocket';
 export { takePackets } from './coopSocket';
 import { BRANCHES } from '../../../src/entities/rootmother';
 import { input } from '../../../src/core/input';
@@ -2109,6 +2113,59 @@ export function coopDrawing(lab: Lab, { on, film, relay, frame, hz }: {
   filmingResponses = on && !!film;
 }
 
+/** After the seeded walk, run the two games independently on wall time. No node round trips,
+ *  simulated delay or waiting on poses between the receiving worker and a drawn partner. */
+export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[] }) {
+  const peer = [...session.peers.values()][0];
+  if (!peer?.player || !relaying || !lab.drawing) throw new Error('live walk needs a visible relay partner');
+  const { realNow } = window.__labClock;
+  const stamps = new Map<number, { workerAt: number; pageMs: number }>();
+  const samples = [];
+  wire.inbox.push(...arriving);
+  // Drain the end of the synthetic link before timing the direct socket.
+  for (const message of wire.inbox) message.due = wireTime();
+  deliver();
+  // A route change leaves the seeded jitter reserve on the game clock for several seconds.
+  // Start the local link with the same empty clock a newly joined partner gets.
+  peer.clock = new Timeline(1000 / COOP.sendRate);
+  const start = realNow();
+  let last = start;
+  for (let i = 0; i < 160; i++) {
+    await new Promise(resolve => setTimeout(resolve, Math.max(1, last + 1000 / 60 - realNow())));
+    const began = realNow();
+    window.__labClock.frame = Math.min(50, began - last);
+    last = began;
+    const busy = i % 80 >= 40;
+    const until = began + (busy ? 8 : 0);
+    while (realNow() < until) { /* hold the page as a long game task would */ }
+    // Preserve the worker's actual arrival spacing when mapping the real epoch to the lab clock.
+    const origin = performance.timeOrigin + realNow() - wireTime();
+    for (const packet of drainRelay()) {
+      const { name, data } = packet;
+      const m = data as { ch?: string; data?: { t: number } };
+      if (m.ch === 'pl' && m.data) stamps.set(m.data.t, packet);
+      wire.inbox.push({ name, data, due: packet.workerAt - origin });
+    }
+    const before = RUST.frames;
+    noteInput();
+    await lab.step(1, () => ({ keys: roundAt(Math.floor((began - start) * 0.06), 12) }));
+    const end = performance.timeOrigin + realNow();
+    play.frame++;
+    wire.outbox.length = 0;
+    const player = peer.player, display = player.displayMotion;
+    if (RUST.frames === before || !player.obj.visible || !display) continue;
+    if (player.obj.position.x !== display.point.x || player.obj.position.z !== display.point.z) continue;
+    const report = peer.track.dataAt(peer.shownAt + visualLead(peer.clock.behind));
+    const stamp = report && stamps.get(report.t);
+    if (!report || !stamp) continue;
+    stamps.delete(report.t);
+    // Exclude the first six frames of each block while the previous load leaves the playout buffer.
+    if (i % 40 < 6 || stamp.workerAt < performance.timeOrigin + start) continue;
+    samples.push({ busy, page: stamp.pageMs, draw: end - stamp.workerAt, task: end - performance.timeOrigin - began });
+  }
+  return samples;
+}
+
 /** What this game recorded of the scenario. */
 export function coopSamples(): Sample[] {
   endTiming?.();
@@ -2281,11 +2338,14 @@ function walkReports() {
   }
   if (reports.length) recordedThrough = reports[reports.length - 1].t;
   const { x, z, vx, vz, f } = peer.player.remote;
-  // Player.pose pushes the model out of walls after this step. Keep the actual predictor
-  // result separate from the root that went through world collision.
-  const target = peer.player.displayMotion ?? peer.player.remote;
+  // The raw prediction is separate from the model's landing. Replay needs the velocity left
+  // after contact too, as it carries into the next prediction.
+  const shown = peer.player.displayMotion;
+  const target = shown ?? peer.player.remote;
+  const slide = shown && (shown.point.x !== shown.x || shown.point.z !== shown.z)
+    ? [shown.vx, shown.vz] : undefined;
   return { reports, at: peer.shownAt, behind: peer.clock.behind, combat: { x, z, vx, vz, f },
-    predicted: [target.x, target.z] };
+    predicted: [target.x, target.z], slide };
 }
 
 /** How this game plays its partner's reports out, where this tree's session has a timeline for it. */

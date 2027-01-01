@@ -17,6 +17,17 @@ comparisons. The relay test reports local socket transit and browser task delive
 The game clock uses the seeded delays alone. The lab waits for pose work between frames, so the game clock
 includes the frames until the pose is applied but excludes any backlog from a busy processor.
 
+With `walk`, a second, live test runs the same browser pair directly over the local relay. A fresh clock
+drops the previous simulated jitter history. Both pages step independently at a target of 60 Hz on the
+wall clock, alternating 40 frames each without added work
+and with an extra 8 ms of synchronous work per frame. Allow six frames per switch for the buffer to turn over.
+Match a player report by its sender timestamp to the first drawn frame that used it as the base of a visible
+prediction. A superseded report contributes no latency sample. Read the sample count alongside the times.
+Worker to page ends at the receiving page's message handler. Worker to first draw includes that handoff,
+playout and game work through CPU submission of the scene. Neither time includes transit to the receiving
+worker, waiting for a future pose, GPU completion or panel scanout. Wall measurements depend on machine load.
+The seeded walk above remains the repeatable comparison of movement and latency.
+
 Use `--hz 144` to run the same inputs at 144 Hz. At 60 Hz, add `--film` to record the first four seconds of
 both walks at 30 fps in `out/coop/film`. With `reactions` alone this records the attacks and evasions.
 The relay run checks the applied attack as well as the requested pose. The stride timer measures from a
@@ -28,9 +39,11 @@ Relay walks save the received movement reports, combat positions, clocks, predic
 `tools/lab/out/coop/walk-144.json` (or `walk-60.json`). To compare the same packet arrivals twice, set
 `COOP_WALK` to that file and `COOP_COMPARE` to a trusted comparison checkout with the same motion API.
 Run `node --test tools/lab/test/heroMotion.test.mjs` from the build that recorded it. The test checks
-its replay matches both predictions within 1 cm after one second of settling. The isolated predictor
-does not resolve collisions against the world. Compare the whole walk and the subset of frames where
-the world left the recorded prediction alone. Both versions receive the same previous-frame wall contacts.
+its replay matches both predictions within 1 cm after one second of settling. The drawn line measures
+the captured model on screen and the distance that world contact pushed it from its prediction, in mm.
+The isolated predictor runs without the world. Compare the whole walk and the subset of frames where
+the world left the recorded prediction alone. The recording supplies the resolved landing and
+remaining velocity on contact for predictors that can use them. The earlier version sees only the contact flag.
 Use the browser run to compare actual rendered roots. With `COOP_COMPARE` alone the test prints the
 comparison checkout’s results for each of the synthetic links as well.
 

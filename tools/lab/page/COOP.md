@@ -60,6 +60,9 @@ place, never at the end.
   partner and holding E at him every frame), each game reading its own hero and its partner as up, down or dead
   (`ServerSeen.self`, `partner`). The server rules the raise (`src/headless/fightPeer.ts` takes the host's
   `raising`); it raised him on both games (#1140 not reproduced there).
+- `coopSocket.ts`: in `coopDelivery`, drain the actual worker queue on each page between draws. The seeded
+  rounds go through Node once per turn to apply simulated arrivals. Including those waits in wall latency
+  would measure the harness. Match the report actually sampled, count it once and require a scene draw.
 - `coopStruck.ts`: an arrow struck a foe on its game's screen when its flight dealt the foe a blow (`watchArrows`
   in `coop.ts` marks the hero's own shot in its `update` and hears `Enemy.takeDamage` under it; a stand-in's own
   `takeDamage` never reaches it), not where it ended: the body nearest an end within 0.8 m of its edge took a mage's

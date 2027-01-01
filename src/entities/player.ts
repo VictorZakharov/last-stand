@@ -11,7 +11,7 @@ import { drinkChoice } from '../game/drinkChoice';
 const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
-import { paceAtSolid, paceToStop, QUICK, roomForSolid, slowForProps, stairPace, stepVelocity, WEIGHTY, type Footing } from './movement';
+import { paceAtSolid, paceToStop, QUICK, roomForSolid, slide, slowForProps, stairPace, stepVelocity, WEIGHTY, type Footing } from './movement';
 import { stairsAhead, paceOnFlight, onFlight, type Flight } from './stairFlight';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
@@ -65,7 +65,7 @@ import { bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, typ
 import { groundHeight } from '../world/arena';
 import { onStorey, standsAloft, upperFloor } from '../world/ground';
 import type { FaceMet } from '../world/outline';
-import { resolveProps, resolveWorld, topsNear } from '../world/collision';
+import { resolveProps, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
 import { PAGE_KEYS, type HeroKeys } from './heroKeys';
@@ -183,6 +183,7 @@ const stillHands = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-redu
  *  within 10° of square on, he stops (with none, he slid along a face he walked into square on without end; within
  *  31°, along the thicket he stopped at every rock and bush that turned its face 19° toward him) */
 const WALL_GRIP = 0.18;
+const _slide = new Vec3();
 /** how hard he slows walking up to the wall (m/s²: a comfortable stop, not `BRAKE`'s hardest) */
 const WALL_BRAKE = 10;
 /** and never more than this share of what his feet can brake by: a heavy hero eased later ran into it */
@@ -2120,34 +2121,20 @@ export class Player {
 
   /** Kept off the props, then the wall, his speed into what pushed him back let go: pressed against the wall at a
    *  run, he kept running into it, his legs striding in place past their ranges. */
-  private resolveWorld(dt: number): void {
-    let x = this.pos.x, z = this.pos.z;
-    resolveProps(this.pos, this.radius, this.sitting.relaxed ?? heroReading.relaxed(this));
-    this.pushedBack(this.pos.x - x, this.pos.z - z, 0, dt);
-    x = this.pos.x;
-    z = this.pos.z;
-    G.arena.wall.keepIn(this.pos, this.radius);
-    this.pushedBack(this.pos.x - x, this.pos.z - z, WALL_GRIP, dt);
-  }
-
-  /**
-   * His speed into a push of (`px`, `pz`) let go, and of his speed along it as much as `grip` times that, and the way
-   * it took him this frame (`dt`): walked into the wall at a slant, he slid along its faces in a corner, his speed
-   * about where he turns to his way, and turned to and fro over his planted feet (a hip turned 103° past its range).
-   */
-  private pushedBack(px: number, pz: number, grip: number, dt: number): void {
-    const push = Math.hypot(px, pz);
-    if (push < 1e-6) return;
-    const nx = px / push, nz = pz / push;
-    const into = this.vel.x * nx + this.vel.z * nz;
-    if (into >= 0) return;
-    this.vel.x -= nx * into;
-    this.vel.z -= nz * into;
-    const along = Math.hypot(this.vel.x, this.vel.z), held = -into * grip;
-    const kept = along > held ? (along - held) / along : 0;
-    this.pos.x -= this.vel.x * (1 - kept) * dt;
-    this.pos.z -= this.vel.z * (1 - kept) * dt;
-    this.vel.multiplyScalar(kept);
+  private resolveWorld(dt: number, motion?: DisplayMotion): void {
+    const pos = motion?.point ?? this.pos;
+    const v = motion ? _slide.set(motion.vx, 0, motion.vz) : this.vel;
+    let x = pos.x, z = pos.z;
+    resolveProps(pos, this.radius, motion ? undefined : this.sitting.relaxed ?? heroReading.relaxed(this));
+    slide(pos, v, pos.x - x, pos.z - z, 0, dt, motion?.goal);
+    x = pos.x;
+    z = pos.z;
+    G.arena.wall.keepIn(pos, this.radius);
+    slide(pos, v, pos.x - x, pos.z - z, WALL_GRIP, dt, motion?.goal);
+    if (motion) {
+      motion.vx = v.x;
+      motion.vz = v.z;
+    }
   }
 
   /** A dash's time on, and the time of what rides on it, let go once over. */
@@ -2626,6 +2613,7 @@ export class Player {
     if (!ROOM_HERO) {
       // Keep aim and collision on the combat timeline. Only the drawn body uses this sample.
       const motion = this.displayMotion;
+      if (motion) this.resolveWorld(dt, motion);
       const facing = motion?.facing ?? this.facing;
       const vx = motion?.vx ?? this.vel.x, vz = motion?.vz ?? this.vel.z;
       if (motion) speed = Math.hypot(vx, vz);
@@ -2769,6 +2757,7 @@ export class Player {
       far: this.farDetail.far,
       setOff: this.apartTaking(),
       chair: over?.chair,
+      goal: display?.goal,
       eases: puts?.eases,
       look: this.model.joints ? {
         reset: dead >= 0 || !!this.eyes, from: [from.x, this.obj.position.y, from.z], facing: display?.facing ?? this.facing,
@@ -2854,6 +2843,10 @@ export class Player {
       }
       legs?.intend(this.turnsBack() ? NO_WAY : this.goal, this.facesWay, this.footing, !this.eyes);
     } else if (this.chair.at) legs?.intend(this.goal, this.facesWay, undefined, !this.eyes);
+    else {
+      const motion = this.displayMotion;
+      if (motion) legs?.steer(motion.goal);
+    }
   }
 
   /** standing still with nothing cast, aimed or held on an aim, and no cutscene posing him: free to glance round
@@ -2915,9 +2908,8 @@ export class Player {
     // into its treads at 14 as he climbed, world/homeLoft.ts)
     const point = this.obj.position;
     const display = !ROOM_HERO && this.displayMotion;
-    point.x = display ? display.x : this.pos.x;
-    point.z = display ? display.z : this.pos.z;
-    if (display) resolveWorld(point, this.radius);
+    point.x = display ? display.point.x : this.pos.x;
+    point.z = display ? display.point.z : this.pos.z;
     const floor = groundHeight(point.x, point.z), y = point.y;
     point.y = damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)

@@ -7,7 +7,7 @@ let worker: Worker | undefined;
 let joined = false, sent = 0, received = 0;
 let failed = '';
 let wake: (() => void) | undefined;
-const packets: (Sent & { wireMs: number; pageMs: number })[] = [];
+const packets: (Sent & { workerAt: number; wireMs: number; pageMs: number })[] = [];
 
 function waitFor(test: () => boolean): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -47,7 +47,7 @@ export async function connect(port: number, host: boolean): Promise<void> {
       if (m.t === 'hi') joined = true;
       if (m.ch) {
         if (m.d.seq !== ++received) failed = 'missing or reordered relay packet';
-        packets.push({ ...m.d.packet, wireMs: reply.at - m.d.start, pageMs: now() - reply.at });
+        packets.push({ ...m.d.packet, workerAt: reply.at, wireMs: reply.at - m.d.start, pageMs: now() - reply.at });
       }
     }
     wake?.();
@@ -64,6 +64,12 @@ export function viaSocket(packet: Sent): void {
   const text = JSON.stringify({ ch: (packet.data as { ch?: string })?.ch ?? 'ctl',
     d: { start: now(), seq: ++sent, packet } });
   worker.postMessage({ k: 'send', text } satisfies ToSocket);
+}
+
+/** During a live walk the browser drains its own queue once per frame. */
+export function drainRelay() {
+  if (failed) throw new Error(failed);
+  return packets.splice(0);
 }
 
 /** Wait for one turn's messages so the lab can play them out at their simulated arrivals. */
