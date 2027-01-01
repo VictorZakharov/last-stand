@@ -27,10 +27,12 @@ interface EngineCalls {
 /** What the page's bridge keeps of its maps and materials, read here and never written. */
 interface BridgeKept {
   core: { engine: EngineCalls };
-  maps: { textures: WeakMap<Texture, { id: number }> };
+  /** (`givenAt`: every number a map was ever given) */
+  maps: { textures: WeakMap<Texture, { id: number }>; givenAt: Map<number, number> };
   materials: {
     materials: WeakMap<Material, { id: number; own: boolean; params: Float32Array }>;
-    shared: Map<string, number>;
+    /** (`SharedMaterials` in src/engine: each one's id under its signature) */
+    shared: { bySignature: Map<string, { id: number }> };
   };
 }
 
@@ -115,18 +117,21 @@ export class MapsWatch {
     this.seed();
   }
 
-  /** What was handed over before the watch began, taken as right: each shared material by the maps' numbers its
-   *  signature names (`Materials.sharedId`, `sharedLook`), each of them the picture it is now. */
+  /** The shared materials as they stand, each signature with its engine material's number. */
+  private sharedNow(): [string, number][] {
+    return [...this.bridge.materials.shared.bySignature].map(([signature, { id }]) => [signature, id]);
+  }
+
+  /** What was handed over before the watch began, taken as right: every map by its number, those no signature names
+   *  too (the Crypt's damp stone's, a look's own, were called let go of on every wave there), and each shared material
+   *  by the maps' numbers its signature names (`Materials.sharedId`, `sharedLook`), each of them the picture it is
+   *  now. A map let go of before the watch can't be told from the rest. */
   private seed(): void {
-    for (const [signature, id] of this.bridge.materials.shared) {
-      const maps = mapsNamed(signature);
-      for (const map of maps) {
-        if (!map || this.pictures.has(map)) continue;
-        this.everGiven.add(map);
-        this.pictures.set(map, ++this.serial);
-      }
-      this.kept(id, Uint32Array.from(maps), null);
+    for (const map of this.bridge.maps.givenAt.keys()) {
+      this.everGiven.add(map);
+      this.pictures.set(map, ++this.serial);
     }
+    for (const [signature, id] of this.sharedNow()) this.kept(id, Uint32Array.from(mapsNamed(signature)), null);
   }
 
   private given(id: number): number {
@@ -182,7 +187,7 @@ export class MapsWatch {
       this.made.get(id)?.params?.set(params);
     };
     engine.drop_material = (id) => {
-      for (const [signature, shared] of this.bridge.materials.shared) {
+      for (const [signature, shared] of this.sharedNow()) {
         if (shared === id) this.letGo.push(`${id} (${signature.slice(0, 90)}) by ${askers()}`);
       }
       was.dropMaterial(id);
@@ -248,7 +253,7 @@ export class MapsWatch {
   twiceNamed(): string[] {
     const named = new Map<number, string>();
     const twice: string[] = [];
-    for (const [signature, id] of this.bridge.materials.shared) {
+    for (const [signature, id] of this.sharedNow()) {
       const before = named.get(id);
       if (before) twice.push(`${id}: ${before.slice(0, 60)} and ${signature.slice(0, 60)}`);
       named.set(id, signature);
