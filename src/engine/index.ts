@@ -7,7 +7,7 @@ import type { PerspectiveCamera, World } from './api/index.ts';
 import { Bridge, TUNE, type Grade } from './bridge';
 import { chairFieldBootIfWanted, chairFieldHeight } from './chairFieldGate';
 import { perfClock } from '../core/perfClock';
-import { setWebGL2Readback } from '../core/textures';
+import { setTextureReadback } from '../core/textures';
 import { cullForEngine } from '../world/doorways';
 import { sceneHeld } from './heldScene';
 import { clusteredHeight } from './clustered';
@@ -279,7 +279,7 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
     // swapping shader sets on the first climb to High compiled 59 pipelines in play (#1373). Keep the
     // specialized shaders on touch devices, where they save 1.4–2.7 ms a frame on the S25.
     if (RUST.backend === 'webgpu' && matchMedia('(pointer: fine)').matches) TUNE.plainShader = 0;
-    setWebGL2Readback(RUST.backend === 'webgl2');
+    setTextureReadback(delivery.webgl || delivery.active);
     // (before the bridge, which joins the looks' shaders as it's made; the WebGL2 build has the `switch` alone)
     if (RUST.backend === 'webgpu') {
       engine.set_looks_by_switch(looksBySwitch(DEVICE_ASKED.gpu, navigator.userAgent, location.search));
