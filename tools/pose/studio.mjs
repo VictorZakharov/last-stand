@@ -29,6 +29,17 @@ export async function openStudio() {
         if (source === './greataxe' && importer?.endsWith('/entities/models/warrior.ts'))
           return join(HERE, 'strikeWeapon.ts').replaceAll('\\', '/');
       },
+      // The live rig only asks for a passing step and sliding grip on the Greataxe.
+      // Let the studio try those tracks on a real Maul, keeping its own strike and grip geometry.
+      transform(source, id) {
+        if (!id.endsWith('/entities/models/warrior.ts')) return;
+        const step = "cut.move.style === 'greataxe'", grip = "held && wielded === 'Greataxe'";
+        if (!source.includes(step) || source.split(grip).length !== 3) {
+          throw Error('The Warrior changed how he selects his step or grip. Check the pose studio override.');
+        }
+        return source.replace(step, `(${step} || cut.move.style === 'maul')`)
+          .replaceAll(grip, "held && (wielded === 'Greataxe' || wielded === 'Maul')");
+      },
     }],
   });
   await server.listen();
