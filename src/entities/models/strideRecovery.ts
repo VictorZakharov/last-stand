@@ -3,7 +3,7 @@
 // this correction and takes each leg back in its own swing.
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, lerp, smooth } from '../../util';
-import { clampAnkle } from './anatomy';
+import { clampAnkle, shoulderExcess } from './anatomy';
 import type { FootShape, LegIK } from './ik';
 import { reachArm, rollOntoToe, type Joints } from './rig';
 
@@ -73,6 +73,19 @@ export class CarryThrough {
         velocity.rotateTowards(this.wish, limit);
         q.copy(previous).multiply(velocity).normalize();
       } else velocity.copy(this.step);
+      // A fast reversal can carry the free arm beyond the range of both
+      // fitted poses. Stop at the last reachable point of that arc and
+      // remember only the motion that actually made it to the screen.
+      if (this.legs.forwardBalance && node === this.j.shoulderL && shoulderExcess(q, true) > 0.01) {
+        let low = 0, high = 1;
+        for (let n = 0; n < 7; n++) {
+          const at = (low + high) / 2;
+          if (shoulderExcess(this.wish.copy(previous).slerp(q, at), true) > 0.01) high = at;
+          else low = at;
+        }
+        q.slerp(previous, 1 - low);
+        velocity.copy(previous).invert().multiply(q);
+      }
       previous.copy(q);
     }
   }
