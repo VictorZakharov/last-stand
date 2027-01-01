@@ -1,0 +1,1 @@
+import{g as e,z as t}from"./pose-Bef0zROx.js";import{t as n}from"./treant-CgwYW2Ih.js";var r=e(`thornheart`);t({thornheart:()=>n(`thornheart`)});export{r as ready};
