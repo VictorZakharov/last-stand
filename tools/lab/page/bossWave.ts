@@ -54,7 +54,7 @@ const WAVES: Record<BiomeId, Encounter[]> = {
     { wave: 5, bosses: ['thornheart'], label: 'Readying Thornheart' },
     { wave: 10, bosses: ['rootmother'], label: 'Readying Rootmother', brought: ['seedpod', 'bigpod'] },
     { wave: 15, bosses: ['stag'], label: 'Readying Stag of Ash' },
-    { wave: 35, bosses: ['lunaveil'], label: 'Readying Lunaveil' },
+    { wave: 20, bosses: ['lunaveil'], label: 'Readying Lunaveil' },
   ],
 };
 

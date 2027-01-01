@@ -16,7 +16,7 @@ export default {
     "the Crypt (its portal used in the village) cleared at wave 4, 9 and 14, Continue shows the fight's bar " +
     'readying the Colossus, the Ossuary Cantor and its two Bell-Wardens and the Ossuary Twins, the wave begins ' +
     'with them loaded and warm, and they rise with no program compiled late. Select the Thornwood with ' +
-    "--biome forest, or one wave with --wave. The Thornwood also has Lunaveil on wave 35.",
+    "--biome forest, or one wave with --wave. The Thornwood also has Lunaveil on wave 20.",
   options: {
     biome: {
       kind: 'choice',
@@ -24,7 +24,7 @@ export default {
       choices: ['crypt', 'forest'],
       help: 'the battleground (crypt by default)',
     },
-    wave: { kind: 'number', usage: '5|10|15|35', help: 'only the selected boss wave (all by default)' },
+    wave: { kind: 'number', usage: '5|10|15|20', help: 'only the selected boss wave (all by default)' },
     fought: {
       kind: 'number', usage: 's', help: 'how long the wave before each is fought (0 by default: cleared at once)',
     },
@@ -41,7 +41,7 @@ export default {
   },
   // (cold: the lab's own boot readies every boss)
   check(options) {
-    const waves = options.biome === 'forest' ? [5, 10, 15, 35] : [5, 10, 15];
+    const waves = options.biome === 'forest' ? [5, 10, 15, 20] : [5, 10, 15];
     if (options.wave !== undefined && !waves.includes(options.wave)) {
       throw labError('bosswave: choose a wave from ' + waves.join(', '));
     }

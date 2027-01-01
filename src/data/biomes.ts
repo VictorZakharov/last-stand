@@ -99,7 +99,7 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       { id: 'rootmother', short: 'Rootmother', banner: 'Something stirs beneath the roots…' },
       { id: 'stag', short: 'Stag of Ash', banner: 'Embers drift between the trees…' },
     ],
-    bossWaves: [{ wave: 35, every: 20, id: 'lunaveil', short: 'Lunaveil', banner: 'A wingbeat blots out the moon…' }],
+    bossWaves: [{ wave: 20, every: 20, id: 'lunaveil', short: 'Lunaveil', banner: 'A wingbeat blots out the moon…' }],
     minimap: { wall: 'circle', portal: '#70ff60', floor: '#34452a', ground: 'moss', rampart: '#2a3d22' },
     surface: { floor: 'earth' },
     music: { lobby: 'quiet-beginnings', battle: 'sunlit-battle' },

@@ -269,7 +269,7 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
   normal leaned to the coat's. Tufts 5 cm across read as feathers, 3.5 cm as fur. She is lowest half way through the
   downstroke and rises out of it: a body bobbing on its own clock hung from nothing. A pose is eased towards, never
   set, so an attack broken off doesn't snap.
-- **Lunaveil's fight** (`entities/bosses/lunaveil.ts`): every attack of the wave 35 moth is something only a moth does.
+- **Lunaveil's fight** (`entities/bosses/lunaveil.ts`): every attack of the wave 20 moth is something only a moth does.
   Her first set (echoes, blades, stars, butterflies) went for Victor's "you would not expect those from a butterfly",
   "like you gave random abilities to a boss"; her second (a gust in a fan, a swoop down a lane, a poison cloud) for
   Kenneth's "her abilites are too similar to the stag": check a new attack against the other bosses' too. Each has a
@@ -288,7 +288,7 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
     never switched on and off by messages, so no broken-off flight leaves her untouchable. The host moves her only
     while she is out of reach, and her shadow is her place on the floor.
   What a cast has going on a game (its danger, its dust, what's drawn) ends with her fall, her daze or her cocoon
-  (`until`, `breakOff`). The headless fight plays it all without drawing. `lab bosswave --biome forest --wave 35`
+  (`until`, `breakOff`). The headless fight plays it all without drawing. `lab bosswave --biome forest --wave 20`
   checks the cold entrance. `lab foelook --foes lunaveil --shots film --front` checks each attack got clear of and
   stood in, and the cocoon left to burst and torn open (`wingWatch.ts`, `moonfallWatch.ts`).
 
