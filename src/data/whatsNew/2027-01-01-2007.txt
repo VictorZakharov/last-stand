@@ -1,0 +1,1 @@
+Character voices now use smaller downloads on supported browsers.
