@@ -391,11 +391,16 @@ async function readStill(lab: Lab, key: string, canary: boolean): Promise<Read> 
   let moment = readMoment(lab, canary);
   for (let tries = 1; tries < STILL_TRIES && !moment.still; tries++) {
     await lab.step(SETTLE);
+    // Count the meadow for the frame whose triangle total we actually compare with the budget.
+    await fieldCounted(lab);
     moment = readMoment(lab, canary);
   }
   // (the canary's plant culls all it may, which the frames after it settle from: it never stands still, and is judged
   // by what it changed)
-  if (!moment.still && !canary) throw new Error(`lab: village: sweep: ${key} never stood still`);
+  if (!moment.still && !canary) {
+    const reading = `flicker ${moment.flicker}, changed ${moment.changed}`;
+    throw new Error(`lab: village: sweep: ${key} never stood still (${reading})`);
+  }
   const counts = canary ? moment.whole.counts : moment.culled.counts;
   const engine = canary ? moment.whole.engine : moment.culled.engine;
   const { changed, flicker, where, oneOff } = moment;

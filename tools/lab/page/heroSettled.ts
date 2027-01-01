@@ -9,6 +9,20 @@ import { CLUSTERS_SAID } from '../../../src/entities/models/heroClusters';
 import { engineWorkDone } from '../../../src/engine/pipelinesAside';
 import { G } from '../../../src/state';
 import { drawNow } from './light';
+import { Mesh, type Geometry } from './sceneApi.ts';
+import { RUST } from '../../../src/engine';
+
+/** Body pieces sewn by the people worker. They go directly to the cluster pool outside heroAsOne.
+ *  Keep mesh and geometry identity so a gear swap that rebuilds either is counted as work. */
+export function dressedInPool(): Map<Mesh, Geometry> {
+  const pieces = new Map<Mesh, Geometry>();
+  G.player.obj.traverseVisible(piece => {
+    if (piece instanceof Mesh && / dressed \d+$/.test(piece.name) && RUST.bridge?.clustersDrawn(piece.geometry)) {
+      pieces.set(piece, piece.geometry);
+    }
+  });
+  return pieces;
+}
 
 /** the most frames he's given to settle, the browser let go after each */
 const SETTLED_WITHIN = 600;

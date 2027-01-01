@@ -11,7 +11,7 @@ import { TRESTLES } from '../../data/swordPickup';
 import { seeThrough } from '../../core/seeThrough';
 import type { Obstacle } from '../../types';
 import { damp } from '../../util';
-import { buildFire, firesMoved, type FireSpec } from '../fire';
+import { buildFire, type FireSpec } from '../fire';
 import { hearthSoot, layFloor, layHearth, layStack, layWalls, raiseFrame, raiseRoof, roofAt, slateRoof } from '../forge';
 import { Batch, forgeMats, type ForgeMats } from '../forgeKit';
 import { buildTools, type ForgeParts } from '../forgeTools';
@@ -60,8 +60,6 @@ export class ForgeFire {
       if (uniforms) uniforms.uGlow.value = FLAMES.rest + FLAMES.blown * this.blown;
     });
     buildFire(root, this.spec, kit.updaters);
-    // (a fire reads the world: told where it stands in the village, its frame turned and moved)
-    firesMoved(root, root.matrixWorld);
     this.flames = root.getObjectByName('flames') as Mesh | undefined;
     kit.hours.push((day) => { this.by = LIGHT.day + (LIGHT.night - LIGHT.day) * (1 - day); });
   }

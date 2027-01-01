@@ -21,7 +21,7 @@ import { heldHour, holdHour } from '../../../src/game/clock';
 import { drawnWhole } from './gpuTurns';
 import * as renderer from '../../../src/core/renderer';
 import { apartPicture } from './heroApart';
-import { heroSettled, poolSaidOf } from './heroSettled';
+import { dressedInPool, heroSettled, poolSaidOf } from './heroSettled';
 import { tileOf } from './ladderLook';
 import { viewBy } from './villageHallCull';
 import { RUST } from '../../../src/engine';
@@ -119,10 +119,15 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
     await viewBy(lab, 'third');
     await wear(lab, equipped);
     await wear(lab, { ...equipped, [slot]: null });
+    await heroSettled(lab);
+    const before = dressedInPool();
     HERO_AS_ONE.stale = canary ? 1 : 0;
     await wear(lab, equipped);
     const { kept: slotsKept, made } = hero.lastRebuild;
     const kept = await frameWhole(lab);
+    const dressed = dressedInPool();
+    let reused = 0;
+    for (const [mesh, shape] of dressed) if (before.get(mesh) === shape) reused++;
     const poolKept = poolSaidOf(lab);
     HERO_AS_ONE.stale = 0;
     HERO_AS_ONE.keep = 0;
@@ -136,6 +141,7 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
     const again = await frameWhole(lab);
     const apart = pixelsApart(kept, whole);
     const line = `his ${slot} taken off and put on: ${slotsKept} slots kept, ${made} merged anew; `
+      + `${reused} of ${dressed.size} dressed pieces reused; `
       + `${apart} pixels apart from him merged whole (merged whole twice: ${pixelsApart(whole, again)}; `
       + `${whereApart(kept, whole)}; slots by the pool: ${poolKept} as kept, ${poolWhole} merged whole)`;
     // (seen only where they differ: which of him it is)
@@ -147,7 +153,7 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
     if (canary) return { lines: [line], problems: [], caught: apart > PIXELS_MOST, moments };
     const problems: string[] = [];
     if (apart > PIXELS_MOST) problems.push(`${line}: ${PIXELS_MOST} at most`);
-    if (slotsKept <= made) problems.push(`${line}: most slots must be kept`);
+    if (slotsKept + reused <= made + dressed.size - reused) problems.push(`${line}: most pieces must be kept`);
     return { lines: [line], problems, caught: null, moments };
   } finally {
     holdHour(hour);
