@@ -31,6 +31,7 @@ export async function runCrowd(pair, guest, name, total) {
 }
 
 function times(values) {
+  if (!values.length) return 'no samples';
   values.sort((a, b) => a - b);
   return [0.5, 0.95, 1].map(q => values[Math.ceil(values.length * q) - 1].toFixed(2)).join(' / ');
 }
@@ -42,11 +43,21 @@ export function crowdCost(name, host, guest, frameMs) {
   const rows = g.map(s => s.crowd);
   const updates = rows.filter(r => r.count);
   const replies = [...responses(h, g, frameMs), ...responses(g, h, frameMs)];
-  if (rows.length < 300 || updates.length < 70 || replies.length !== 12 ||
-      h.concat(g).some(s => s.crowd.size !== size || !s.roots?.partner || !(s.crowd.elapsed > 0)) ||
-      !updates.some(r => r.applied > 0) || !updates.some(r => r.pending > 0) ||
-      rows.reduce((n, r) => n + r.hits, 0) < 100) throw Error(`${name}: missing crowd, hits, timing or movement`);
-  return { line: `${size} foes, ${updates.length} guest update frames (median / p95 / max, ms), ` +
+  const hits = rows.reduce((n, r) => n + r.hits, 0);
+  const pending = Math.max(0, ...updates.map(r => r.pending));
+  const failures = [];
+  for (const [role, samples] of [['host', h], ['guest', g]]) {
+    const sizes = new Set(samples.map(s => s.crowd.size));
+    if (sizes.size !== 1 || !sizes.has(size)) failures.push(`${role} saw ${[...sizes]} foes`);
+    if (samples.some(s => !s.roots?.partner || !(s.crowd.elapsed > 0))) failures.push(`${role} missed a draw`);
+  }
+  if (rows.length < 300 || updates.length < 70 || !updates.some(r => r.applied > 0)) {
+    failures.push(`${updates.length} updates in ${rows.length} frames`);
+  }
+  if (replies.length !== 12) failures.push(`${replies.length} of 12 responses`);
+  if (!pending || hits < 100) failures.push(`${hits} hits, peak ${pending} pending`);
+  console.error(`${name}: ${hits} hits, ${pending} pending, ${replies.length} starts, ${failures.join(', ')}`);
+  return { problems: failures, line: `${size} foes, ${updates.length} guest update frames (median / p95 / max, ms), ` +
     `apply ${times(updates.map(r => r.applied))}, world ${times(updates.map(r => r.work))}, ` +
     `guest frame ${times(rows.map(r => r.elapsed))}, host frame ${times(h.map(s => s.crowd.elapsed))}, ` +
     `input to partner draw ${times(replies)}` };

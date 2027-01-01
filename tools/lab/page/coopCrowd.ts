@@ -14,7 +14,7 @@ export class CrowdFrame {
   /** Hit a rotating subset so each snapshot has both acknowledged and outstanding damage. */
   begin(guest: boolean, frame: number): void {
     const timer = this.timer;
-    timer.work = timer.applied = timer.count = timer.pending = this.hits = 0;
+    this.hits = 0;
     this.start = timer.now();
     if (!guest) return;
     snapshotTiming.watch = timer;
@@ -31,7 +31,12 @@ export class CrowdFrame {
   end() {
     const { now, work, applied, count, pending } = this.timer;
     const elapsed = now() - this.start;
-    snapshotTiming.watch = undefined;
+    this.timer.work = this.timer.applied = this.timer.count = this.timer.pending = 0;
     return { elapsed, work, applied, count, pending, hits: this.hits, size: G.enemies.length };
+  }
+
+  /** End timing before a different scenario or the return to the lobby. */
+  stop(): void {
+    snapshotTiming.watch = undefined;
   }
 }
