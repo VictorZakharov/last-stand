@@ -52,6 +52,7 @@ export const lavaCrust: typeof Textures.lavaCrust = recipe;
 export const leather: typeof Textures.leather = recipe;
 export const limestone: typeof Textures.limestone = recipe;
 export const marble: typeof Textures.marble = recipe;
+export const moonWing: typeof Textures.moonWing = recipe;
 export const moss: typeof Textures.moss = recipe;
 export const needles: typeof Textures.needles = recipe;
 export const rock: typeof Textures.rock = recipe;

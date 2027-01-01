@@ -178,6 +178,8 @@ export const shale = (): PBRCanvases => pbrCanvases('shale');
 export const granite = (seed: number): PBRCanvases => pbrCanvases('granite', seed);
 /** Weathered limestone, pitted, streaked by the rain and cracked, a tile a metre (the crypt's carved stone). */
 export const limestone = (seed: number): PBRCanvases => pbrCanvases('limestone', seed);
+/** Lunaveil's wings (core/moonWing.ts), made as her wave loads her (`readyMap`), not at boot. */
+export const moonWing = (): PBRCanvases => pbrCanvases('moonWing');
 export const moss = (seed: number): PBRCanvases => pbrCanvases('moss', seed);
 export const grunge = (): PBRCanvases => pbrCanvases('grunge');
 export const wood = (): PBRCanvases => pbrCanvases('wood');

@@ -7,6 +7,7 @@ import { Vec3 } from './sceneApi.ts';
 import type { Clip, Lab, Pictured, Tile } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
+import { MOONFALL } from '../../../src/data/foes/lunaveil';
 import { G } from '../../../src/state';
 import { lineClear } from '../../../src/world/navigation';
 import { BOSS_FRAMES, FRAMES } from './foeFrames';
@@ -14,6 +15,8 @@ import { drawFrame } from './light';
 import { canvasOf, readOpaque } from './pixels';
 import { endSideView, holdSideView, sideClip, sideView, type SideView } from './bossSideView';
 import { showRoot } from './rootShown';
+import { MoonfallWatch } from './moonfallWatch';
+import { WingWatch } from './wingWatch';
 
 /** the film's rate (a second), and the game's frames to one of its own */
 export const FILM_RATE = 30;
@@ -64,6 +67,8 @@ const WALKS = 2.4;
 /** the timers of a boss's attacks from afar held off for the whole film, so it comes up to him and strikes there: the
  *  Stag stood and breathed fire from where it rose */
 const FROM_AFAR: Partial<Record<EnemyId, readonly string[]>> = { stag: ['breathT', 'chargeT'] };
+/** the frames Lunaveil's whole flight is let take */
+const MOONFALL_MOST = Math.round(60 * (MOONFALL.hunt + MOONFALL.stuck + 5));
 /** its attacks held off meanwhile (s till the next, set again each frame) */
 const HELD = 1;
 
@@ -76,7 +81,7 @@ export interface FoeFilmed {
 
 /** Foe `id` filmed from its rising to its end (its battleground up already). `canary` holds it still and unhurt: its
  *  walk, its strike and its death must each be missed. */
-export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<FoeFilmed> {
+export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = false): Promise<FoeFilmed> {
   const height = (FRAMES[id] ?? BOSS_FRAMES[id]).high;
   const { radius, range, keepAway, boss } = ENEMIES[id];
   const bossOff = boss ? 2 * radius + (STAYS.includes(id) ? 0 : WALKS / 2) : 0;
@@ -91,6 +96,13 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
   const foe = lab.spawnFoe(id, hero.pos.clone().addScaledVector(way, off));
   const from = foe.pos.clone();
   view.look.y = height * LOOKS_AT;
+  // The wing pattern and the heart opening are edge-on from the normal gait camera.
+  if (front) {
+    view.look.copy(from);
+    view.look.y += height * 0.48;
+    view.pos.copy(view.look).addScaledVector(way, -height * 2.15);
+    view.pos.y += height * 0.32;
+  }
   const rake = G.arena.biome === 'crypt' && LIT;
   const lamp = boss ? size : 1;
   holdSideView(view, rake, lamp);
@@ -103,22 +115,55 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
     view.look.add(step);
     holdSideView(view, rake, lamp);
   };
+  // (from above, the middle of the two kept in the picture: she flies past him and he runs)
+  const between = (): void => {
+    const step = foe.pos.clone().add(G.player.pos).multiplyScalar(0.5).sub(view.look).multiplyScalar(FOLLOWS / 2);
+    step.y = 0;
+    view.pos.add(step);
+    view.look.add(step);
+    holdSideView(view, rake, lamp);
+  };
   const film: Tile[] = [];
   const hudShown = !document.getElementById('hud')!.classList.contains('hidden');
   try {
     await lab.step(2);
-    const area = sideClip(middle, way, 0, SPAN / 2 + 0.6 * size, height * 1.2);
-    area.height *= 1 + NEARER;
+    const area = front ? { x: 0, y: 0, width: innerWidth, height: innerHeight }
+      : sideClip(middle, way, 0, SPAN / 2 + 0.6 * size, height * 1.2);
+    if (!front) area.height *= 1 + NEARER;
+    let vulnerable = false;
+    const sequence: string[] = [];
+    const faults: string[] = [];
+    const showCycle = front && id === 'lunaveil' && !canary;
+    let overhead = false;
+    let life = 0;
+    let lost = 0;
+    const moonfall = new MoonfallWatch(foe);
+    const wings = new WingWatch(foe);
     const shoot = (): void => { film.push(taken(lab, area)); };
     const filmed = async (frames: number, done: () => boolean): Promise<boolean> => {
       for (let frame = 0; frame < frames; frame += EVERY) {
         await lab.step(EVERY, () => {
           if (canary) foe.dazed = Infinity;
           for (const timer of FROM_AFAR[id] ?? []) (foe.brain as Record<string, unknown>)[timer] = Infinity;
+          if (showCycle) {
+            // The free camera idles the hero after every frame. Give the stick back to him.
+            hero.idle = false;
+            life = hero.life;
+            // Meets her eyes at her first stare, so it's seen to strike.
+            return { aim: foe.pos, stick: moonfall.stick() ?? wings.stick() ?? [0, 0] };
+          }
           return {};
+        }, () => {
+          // The lab restores health before the next frame, so sample here.
+          if (!showCycle) return;
+          moonfall.look();
+          lost += Math.max(0, life - hero.life);
+          wings.look();
         });
         clearOverFilm();
-        if (follows) alongside();
+        vulnerable ||= foe.weak > 0;
+        if (follows && !overhead) alongside();
+        else if (overhead) between();
         shoot();
         if (done()) return true;
       }
@@ -134,7 +179,51 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
     }
     foe.cd = 0;
     const struck = await filmed(MOST.strike, () => strikes(foe));
+    if (showCycle && foe.action) sequence.push(foe.action.name);
     if (struck) await filmed(MOST.strike, () => !strikes(foe));
+    if (showCycle && struck) {
+      if (!vulnerable) faults.push('missed first heart opening');
+      if (!lost) faults.push('her first stare passed over a hero who met it');
+      // Cross half life between casts. Pull up to see the ground round him.
+      foe.takeDamage(foe.maxLife * 0.56, { from: hero.pos, type: 'physical' });
+      overhead = true;
+      view.look.copy(hero.pos).addScaledVector(way, 1.85);
+      view.look.y += 0.48;
+      view.pos.copy(view.look).addScaledVector(way, -10);
+      view.pos.y += 13;
+      holdSideView(view, rake, lamp);
+      // Each got clear of, then each stood in, with the cocoon left to burst the first time and torn open the second.
+      const casts = [
+        ['cocoon', 2, true], ['ring', 0, true], ['moonfall', 2, true], ['eyes', 4, true],
+        ['cocoon', 2, false], ['ring', 0, false], ['moonfall', 2, false],
+      ] as const;
+      for (const [index, [name, events, dodging]] of casts.entries()) {
+        // (her second cocoon asked for: she spins one a fight)
+        if (index && name === 'cocoon') foe.brain.lunaSpin = 1;
+        moonfall.dodging = dodging;
+        wings.begin(dodging);
+        const began = await filmed(150, () => strikes(foe));
+        const move = foe.action;
+        if (!began || !move) {
+          faults.push(`missing ${name}`);
+          break;
+        }
+        sequence.push(`${move.name} at ${film.length}`);
+        if (move.name !== name || move.events.length !== events) {
+          faults.push(`expected ${name} with ${events} beats, got ${move.name} with ${move.events.length}`);
+        }
+        lost = 0;
+        const start = hero.pos.clone();
+        const finished = await filmed(MOONFALL_MOST, () => !strikes(foe));
+        const travelled = start.distanceTo(hero.pos);
+        sequence.push(`${travelled.toFixed(1)} m, ${Math.round(lost)} life lost`);
+        if (name === 'moonfall') faults.push(...moonfall.faults(lost));
+        else faults.push(...wings.faults(name, lost));
+        const cutShort = name === 'cocoon' && !dodging;
+        if (!finished || !cutShort && move.events.some(event => !event.done)) faults.push(`${name} did not finish`);
+      }
+      if (foe.bossPhase !== 1 || sequence[0] !== 'eyes') faults.push('missed opening stare or second phase');
+    }
     // (its attack's own way with it: the Stag comes at him in a charge)
     const walked = foe.pos.distanceTo(from);
     await filmed(AFTER_STRIKE, () => false);
@@ -149,7 +238,10 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
     const came = walked >= WALKED || stays;
     const missing = [!came && 'never came', !struck && 'never struck', !died && 'never died'].filter(Boolean);
     const problems = missing.length ? [`${id}'s film: ${missing.join(', ')}`] : [];
-    return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line, problems };
+    if (id === 'lunaveil' && !vulnerable) problems.push('Lunaveil never exposed her heart after her stare');
+    const moves = sequence.length ? ' · ' + sequence.join(' → ') : '';
+    return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line: line + moves,
+      problems: [...problems, ...faults] };
   } finally {
     showRoot('hud', hudShown);
     endSideView();

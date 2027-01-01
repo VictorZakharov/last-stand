@@ -37,6 +37,7 @@ export default {
     + 'the back, above and its head close, then stood in its battleground as the player sees it from above, over the '
     + 'shoulder and through the eyes, with what it is drawn with: tools/lab/out/foelook/',
   options: {
+    front: { kind: 'switch', help: 'film from the front, looking back towards the approaching foe' },
     foes: {
       kind: 'list',
       usage: 'husk,imp',
@@ -84,6 +85,7 @@ export default {
   each(side, options) {
     const command = {
       fixture: fixtureFrom(options),
+      front: Boolean(options.front),
       foes: options.foes ?? [],
       shots: options.shots ?? PICTURES,
       references: options.ref === undefined ? {} : referencesIn(options.ref, options.foes),

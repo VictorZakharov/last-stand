@@ -28,6 +28,8 @@ import { readOpaque, canvasOf } from './pixels';
 
 /** Lighting and framing for the isolated enemy model. */
 export interface FoeLookOptions {
+  /** film from ahead to see a boss unfold its wings */
+  front?: boolean;
   /** the foes pictured, by id (the regular ones by default) */
   foes: string[];
   /** which pictures are taken: the studio's, the player's views, a film of it in motion; or its copies' count */
@@ -72,7 +74,8 @@ const CLAY = new LitMaterial({ color: 0xa8a49c, roughness: 0.85 });
 /** The battleground a foe is met in, by its roster. */
 function biomeOf(id: EnemyId): BiomeId {
   return BIOME_IDS.find((biome) => BIOMES[biome].pool(100).some(([foe]) => foe === id)
-    || BIOMES[biome].bosses.some((rung) => rung.id === id)) ?? 'crypt';
+    || BIOMES[biome].bosses.some((rung) => rung.id === id)
+    || BIOMES[biome].bossWaves?.some((wave) => wave.id === id || wave.twin === id)) ?? 'crypt';
 }
 
 /** Foe `id`'s model standing at rest, a moment into its idle, facing +z. */
@@ -299,7 +302,7 @@ async function asCopies(lab: Lab, id: EnemyId, options: FoeLookOptions, read: Re
 async function inMotion(lab: Lab, id: EnemyId, options: FoeLookOptions, read: Read): Promise<void> {
   const biome = biomeOf(id);
   if (G.arena.biome !== biome) G.arena.setBiome(biome);
-  const { moments, line, problems } = await filmFoe(lab, id, Boolean(options.canary));
+  const { moments, line, problems } = await filmFoe(lab, id, Boolean(options.canary), options.front);
   read.lines.push(line);
   if (!options.canary) read.problems.push(...problems);
   else if (problems.length) read.lines.push(`canary caught: ${problems.join('; ')}`);

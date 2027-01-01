@@ -284,6 +284,8 @@ interface Phase {
   gpu: GpuFrame[];
   /** Frame indices of actual damage events, including separate strikes in the same frame. */
   hits?: number[];
+  /** what the foes did meanwhile: each action's name and how many times it began */
+  did: Map<string, number>;
   /** with `--partners`: their copies' update, a frame's mean (ms), each copy's and all of theirs */
   partners?: { each: number; all: number; own: number; posed: number };
   /** the pose worker's line for the phase (`poseApartLine`), while it poses the partners */
@@ -465,20 +467,31 @@ function lateLines(phase: Phase): string[] {
   ]);
 }
 
+/** Every foe's action begun since the last frame, counted into `did` by its name (`doing`: what each was at). */
+function noteFoeActions(did: Map<string, number>, doing: Map<number, string>): void {
+  for (const foe of G.enemies) {
+    const name = foe.action?.name ?? '';
+    if (name && name !== doing.get(foe.id)) did.set(name, (did.get(name) ?? 0) + 1);
+    doing.set(foe.id, name);
+  }
+}
+
 /** `count` frames timed as a phase, each frame's input from `input`. */
 async function timePhase(lab: Lab, name: string, count: number, input: (f: number) => Frame,
   watchHits = false): Promise<Phase> {
   const hits: number[] | undefined = watchHits ? [] : undefined;
-  const phase: Phase = { name, frames: [], gpu: [], hits };
+  const phase: Phase = { name, frames: [], gpu: [], hits, did: new Map() };
   party?.reset();
   poseApartLine();
   const shown = shownMaterials(G.scene);
   const off = hits && on('dummyHit', () => hits.push(phase.frames.length));
+  const doing = new Map<number, string>();
   try {
     for (let f = 0; f < count; f++) {
       const label = threadPhases ? String(threadPhases.push(name) - 1) : undefined;
       phase.frames.push(await timedFrame(lab, () => input(f), shown, label));
       phase.gpu.push(...perfHud.takeGpuFrames());
+      noteFoeActions(phase.did, doing);
     }
   } finally {
     off?.();
@@ -488,6 +501,13 @@ async function timePhase(lab: Lab, name: string, count: number, input: (f: numbe
   if (party) phase.census = heroCensusLines(countHeroes(RUST.bridge?.stats.triangles ?? 0));
   if (party) phase.spent = trianglesLines(trianglesSpent());
   return phase;
+}
+
+/** What the foes did while a phase was timed: each action and how many times it began (a boss's attack in the frames,
+ *  or not). */
+function foesDidLine(phase: Phase): string {
+  const did = [...phase.did].map(([name, times]) => `${name} ${times}`).join(', ');
+  return `  the foes did: ${did || 'nothing'}`;
 }
 
 /** The GPU's frames timed whole (ms), and each part's median over the frames timed in parts, the most first. */
@@ -1498,6 +1518,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     for (const phase of phases) {
       lines.push(...phaseLines(phase, options.device), ...(options.frames ? frameLines(phase) : []));
       lines.push(...hitLines(phase));
+      if (options.coming) lines.push(foesDidLine(phase));
       const reading = readingProblem(phase.name, phase.frames.map((frame) => frame.storage));
       if (reading) problems.push(reading);
       lines.push(...lateLines(phase));

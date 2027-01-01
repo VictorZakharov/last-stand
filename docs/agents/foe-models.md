@@ -261,6 +261,36 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
     6 m, it bleached her bark. `lab boss --parts rootLight` holds both, its canary planting each fault.
 - Look at a boss's hands, heart and weapon with `--close x,y,z,size` and at its moves with `--act`; then `lab boss` for
   its fight (`tools/lab/commands/boss.md`), `lab bosswave` for how long its wave takes to ready.
+- **Lunaveil** (`sculpts/bosses/lunaveil/`): a pale furred mantle all the way round, an ivory insect mask between
+  faceted eyes, a crescent crown. Her wings are one painted map (`core/moonWing.ts`, 512 px, made as her wave loads:
+  about 1.4 MB a texture on the GPU with its mips), its veins raised in the normal map and its colours the glow too, so
+  a wing needs 1,200 points where painted corners took 6,600. Each wing is skinned to two joints and the hindwing's
+  streamer to two more: rigid sheets flapped like boards. Her fur (`fur.ts`) is slim tufts sharing their corners, each
+  normal leaned to the coat's. Tufts 5 cm across read as feathers, 3.5 cm as fur. She is lowest half way through the
+  downstroke and rises out of it: a body bobbing on its own clock hung from nothing. A pose is eased towards, never
+  set, so an attack broken off doesn't snap.
+- **Lunaveil's fight** (`entities/bosses/lunaveil.ts`): every attack of the wave 20 moth is something only a moth does.
+  Her first set (echoes, blades, stars, butterflies) went for Victor's "you would not expect those from a butterfly",
+  "like you gave random abilities to a boss"; her second (a gust in a fan, a swoop down a lane, a poison cloud) for
+  Kenneth's "her abilites are too similar to the stag": check a new attack against the other bosses' too. Each has a
+  clock of plain numbers that the fight, the model, the effects and a `tools/lab/test/luna*.test.mjs` read:
+  - **Wing Eyes** (`lunaEyes.ts`): the painted eyes on her wings open and flash, and daze whoever is looking at her.
+    Each game judges its own hero by where he faces (`meetsEyes`) with no trunk between (`lineClear`). `lunaGaze`'s
+    threads show who would be taken now. AI heroes turn away through `combat/stares.ts`.
+  - **Flame Dance** (`lunaRing.ts`): a ring of dust shed round where the hero stood, one gap in it, fanned shut. One
+    message starts it and every game runs it on its own clock. What's drawn is one band whose draw range grows as she
+    flies and whose scale shrinks as it shuts, its gap turned to by the mesh's own turn.
+  - **Cocoon** (`lunaCocoon.ts`): at half Health, once, begun in her own turn (`brain.lunaSpin`), never inside the blow
+    that brought her there, nor while she is in the sky. Hits come off `brain.lunaShell`. The lit eyes and the cocoon
+    are pieces of her model kept at `NO_SIZE`, never 0, so nothing is made in the fight.
+  - **Moonfall** (`lunaSky.ts`): her height is the model's body over its root, as `obj.position.y` is eased to the ground
+    every frame. Whether she can be reached is read off her action each frame on every game (`frame` in her hooks),
+    never switched on and off by messages, so no broken-off flight leaves her untouchable. The host moves her only
+    while she is out of reach, and her shadow is her place on the floor.
+  What a cast has going on a game (its danger, its dust, what's drawn) ends with her fall, her daze or her cocoon
+  (`until`, `breakOff`). The headless fight plays it all without drawing. `lab bosswave --biome forest --wave 20`
+  checks the cold entrance. `lab foelook --foes lunaveil --shots film --front` checks each attack got clear of and
+  stood in, and the cocoon left to burst and torn open (`wingWatch.ts`, `moonfallWatch.ts`).
 
 ## What it costs to load
 

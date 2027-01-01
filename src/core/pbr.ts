@@ -5,6 +5,7 @@ import { makeFbm, mulberry, clamp, smooth } from '../util';
 import { CARVING, carvingSurface } from './carving';
 import { CASTLE_STONE, castleStoneSurface, type Laying } from './castleStone';
 import { charcoalSurface } from './charcoal';
+import { moonWingSurface } from './moonWing';
 import { needlesSurface, rootWoodSurface } from './rootWood';
 import { shaleSurface } from './shale';
 import { driedHideSurface } from './driedHide';
@@ -1132,11 +1133,12 @@ const castleStone = (laying: Laying): PBRData => buildPBR(CASTLE_STONE.wide, cas
 const charcoal = (): PBRData => buildPBR(512, charcoalSurface(), 2.6);
 const rootWood = (): PBRData => buildPBR(256, rootWoodSurface(makeVoronoi(163, 6)), 3);
 const needles = (): PBRData => buildPBR(256, needlesSurface(), 4);
+const moonWing = (): PBRData => buildPBR(512, moonWingSurface(), 1.8);
 const shale = (): PBRData => buildPBR(512, shaleSurface(), 2.2);
 const driedHide = (): PBRData => buildPBR(512, driedHideSurface(), 2.4);
 
 /** Every recipe, by name; its arguments are part of what it makes. */
-export const RECIPES = { herringbone, lavaCrust, carving, castleStone, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery };
+export const RECIPES = { herringbone, lavaCrust, carving, castleStone, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moonWing, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery };
 export type RecipeName = keyof typeof RECIPES;
 export type RecipeArgs<N extends RecipeName> = Parameters<(typeof RECIPES)[N]>;
 export const recipeKey = (name: RecipeName, args: readonly unknown[]): string => `${name}(${args.join(',')})`;

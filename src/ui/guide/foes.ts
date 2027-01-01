@@ -8,6 +8,7 @@ import { BELL_WARDEN } from '../../data/foes/bellwarden';
 import { CANTOR } from '../../data/foes/cantor';
 import { ROOTMOTHER } from '../../data/foes/rootmother';
 import { STAG } from '../../data/foes/stag';
+import { COCOON, EYES, MOONFALL, RING } from '../../data/foes/lunaveil';
 import { WAVES } from '../../data/waves';
 import { DAMAGE_COLORS, partyScale, COOP } from '../../data/balance';
 import { AI_NOTES, FOE_NOTES, type FoeNote } from '../../data/guide';
@@ -128,12 +129,20 @@ function bossWavesOf(biome: BiomeId, id: EnemyId): number[] {
   return waves;
 }
 
+/** A special encounter can interrupt the usual rotation. Only promise a fixed interval when it holds. */
+function returnsOn(waves: number[]): string {
+  if (waves.length < 2) return '';
+  const gap = waves[1] - waves[0];
+  if (waves.every((wave, i) => wave === waves[0] + i * gap)) return `then every ${gap} waves`;
+  return 'next on ' + waves.slice(1, 4).join(', ');
+}
+
 /** When a boss comes: its first boss wave, then how often it comes again. */
 function comes(foe: Foe): [string, string] {
-  const [first, next] = bossWavesOf(foe.biome, foe.id);
-  const again = next ? `then every ${next - first} waves` : 'once';
+  const waves = bossWavesOf(foe.biome, foe.id);
+  const first = waves[0], again = returnsOn(waves) || 'once';
   const beside = foe.guards ? `, guarding ${ENEMIES[foe.guards].name}` : '';
-  return [`wave ${first}`, `${again}${beside}· ${BIOMES[foe.biome].title}`];
+  return [`wave ${first}`, `${again}${beside} · ${BIOMES[foe.biome].title}`];
 }
 
 /** Where boss `id` comes, in words, as its page's Comes tile has it: its battleground, its first wave, then how often
@@ -142,9 +151,10 @@ function comes(foe: Foe): [string, string] {
 export function bossComesIn(id: EnemyId): string | null {
   const met = metAt(id);
   if (!met) return null;
-  const [first, next] = bossWavesOf(met.biome, id);
+  const waves = bossWavesOf(met.biome, id);
+  const first = waves[0], next = returnsOn(waves);
   if (!first) return null;
-  const again = next ? `, then every ${next - first} waves` : '';
+  const again = next ? ', ' + next : '';
   const beside = met.guards ? `, guarding ${ENEMIES[met.guards].name}` : '';
   return `${BIOMES[met.biome].title}, wave ${first}${again}${beside}`;
 }
@@ -172,6 +182,14 @@ function attacks(foe: Foe): string[] {
   if (d.ai === 'cantor') out.push(...cantorAttacks(foe));
   if (d.ai === 'rootmother') out.push(...rootmotherAttacks(foe));
   if (d.ai === 'stag') out.push(...stagAttacks(foe));
+  if (d.ai === 'lunaveil') {
+    const bonus = Math.round(100 * (d.bossKit!.weak!.taken - 1));
+    const of = (share: number): string => whole(damage(d, foe.from) * share);
+    out.push(`<b>Wing Eyes:</b> the eyes on her wings open for ${secs(EYES.warn)}, then flash. Look at her as they do, within ${metres(EYES.reach)}, and you take ${of(EYES.hurt)} damage and are dazed for ${secs(EYES.daze)}. Turn your back, stand behind a tree or raise a shield and she can't catch your eye. A thread of light joins you to her while she can. She stares twice below half Health, and takes ${bonus}% more damage for ${secs(EYES.weak)} after the last.`);
+    out.push(`<b>Flame Dance:</b> she circles the spot you stood on, ${metres(RING.radius)} out, shedding a ring of dust with one gap in it, then fans it shut over ${secs(RING.close)}. The dust stings for ${of(RING.hurt)} damage each time it touches you, and ${of(RING.clench)} as it closes on its middle. Below half Health the gap wanders round the ring.`);
+    out.push(`<b>Cocoon:</b> once, at half Health, she winds herself in silk for ${secs(COCOON.sealed)}. Deal ${Math.round(COCOON.shell * 100)}% of her Health before then and she falls out, taking ${bonus}% more damage for ${secs(COCOON.torn)}. Otherwise she bursts out for ${of(COCOON.hurt)} damage within ${metres(COCOON.radius)} and throws you back.`);
+    out.push(`<b>Moonfall:</b> she climbs where nothing reaches her and her shadow hunts a hero. Once it locks she strikes within ${metres(MOONFALL.radius)} after ${secs(MOONFALL.lock)} for ${of(MOONFALL.hurt)} damage. She then lies stunned for ${secs(MOONFALL.stuck)}, taking ${bonus}% more.`);
+  }
   if (d.boss && d.ai === 'boss') {
     const radius = d.slamRadius ?? 5;
     out.push(`<b>Slam:</b> up close (within ${metres(d.range + BOSS_AI.slamReach)}) it slams round itself, or up to ${metres(BOSS_AI.reads.slamOn)} ahead towards where you are heading: ${hit} ${typed(d)} damage within ${metres(radius)}, marked by a ring ${secs(d.windup)} before it lands.`);

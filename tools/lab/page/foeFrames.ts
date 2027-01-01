@@ -36,6 +36,7 @@ export const BOSS_FRAMES: Record<string, Frame> = {
   cantor: { wide: 4.2, high: 8.1, head: [5.9, 0.35], headSize: 1.7 },
   colossus: { wide: 3.7, high: 5.2, head: [3.95, 0.7], headSize: 1.7 },
   deepstone: { wide: 4, high: 6.7, head: [5.5, 0.35], headSize: 1.7 },
+  lunaveil: { wide: 6.4, high: 3.85, head: [2.46, 0.27], headSize: 1.2 },
   rootmother: { wide: 6.6, high: 8.4, head: [5.8, 0.15], headSize: 1.6 },
   sentinel: { wide: 2.1, high: 3.2, head: [2.68, 0.15], headSize: 0.85 },
   stag: { wide: 7, high: 9.6, head: [5.4, 2.6], headSize: 2 },
