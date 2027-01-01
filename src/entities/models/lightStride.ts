@@ -52,6 +52,10 @@ export class LightStride {
     if (this.stairs) {
       this.carry = this.recovery = undefined;
       this.braking = false;
+      // Measure the first ordinary stride from the landing. Measuring it
+      // from the bottom of the flight makes it look like a teleport and
+      // discards the knee's last angle just as it leaves the tread.
+      j.root.getWorldPosition(this.last);
       return this.pass ? lerp(move, 0.68, this.pass.weight) : move;
     }
     if (dt <= 0) return move;
