@@ -155,12 +155,17 @@ export class Stage implements StageLink {
     if (this.parents[id] === parent) return;
     this.parents[id] = parent;
     this.core.engine.set_node_parent(id, parent);
+    // A branch can cross the boundary of a place excluded during a fight.
+    this.core.toPrepare.add(node);
     this.moved(node);
   }
 
   redraw(node: Node): void {
     if (node.userData.shadowMember) markBodyShadowsDirty();
-    if (node.engineId !== NONE) this.draws.redraw(node);
+    if (node.engineId !== NONE) {
+      if (node instanceof Mesh) this.core.toPrepare.add(node);
+      this.draws.redraw(node);
+    }
   }
 
   // Coming and going.
@@ -202,7 +207,10 @@ export class Stage implements StageLink {
     this.draws.nodeEntered(node);
     if (node instanceof Light) this.lights.add(node);
     else if (node instanceof Points || node instanceof Sprite || node instanceof Line) this.sprites.add(node);
-    else if (node instanceof Mesh) this.draws.add(node);
+    else if (node instanceof Mesh) {
+      this.draws.add(node);
+      this.core.toPrepare.add(node);
+    }
   }
 
   /** `node` and what's under it let go by the engine. */
@@ -232,6 +240,7 @@ export class Stage implements StageLink {
     if (node instanceof Light) this.lights.delete(node);
     else if (node instanceof Points || node instanceof Sprite || node instanceof Line) this.sprites.delete(node);
     else if (node instanceof Mesh) this.draws.remove(node);
+    this.core.toPrepare.delete(node);
     this.core.engine.drop_node(id);
     this.nodes[id] = null;
     this.held--;
@@ -267,7 +276,8 @@ export class Stage implements StageLink {
 
   // The frame.
 
-  /** The nodes that moved written into the engine, and every node placed by it. */
+  /** Hand off changed locals. Both renderers place nodes at emission. The page reads
+   * world transforms from Node itself and needs no second pass over the render tree. */
   place(): void {
     this.views();
     const locals = this.locals, shownBytes = this.shownBytes, moves = this.moves;
@@ -286,7 +296,6 @@ export class Stage implements StageLink {
       this.views();
       return this.locals;
     });
-    this.core.engine.place_nodes();
     this.core.freshViews();
   }
 

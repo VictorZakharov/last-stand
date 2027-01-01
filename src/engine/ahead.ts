@@ -21,14 +21,6 @@ function meshPath(mesh: Mesh): string {
   return names.join(' / ');
 }
 
-/** the frames `walk` rests after a walk of the whole scene before it looks again; under the loading screens a few
- *  alone (`AHEAD_REST_LOADING`): the boot adds to the scene after a walk there, and resting 600 frames the village's
- *  shadow caster, its chest's hoard and the rooms' casters were first met as the lobby showed, 125k vertices among
- *  them, frames of 100 to 170 ms with the CPU 4 times slower (`npm run stalls -- --scenario lobby --cpu-slowdown 4
- *  --read "window.__slowMeshes()"`, `slowMeshes.ts`) */
-const AHEAD_REST = 600;
-const AHEAD_REST_LOADING = 4;
-
 /** What of a mesh has a turn of its own as it's handed over: this much for the GPU, some 2 ms of the page's time. */
 const TURN_BYTES = 1 << 20;
 
@@ -56,12 +48,8 @@ function standsUnder(material: Material): boolean {
 export const ROOMS = { asked: false, ready: false };
 
 export class Ahead {
-  private stack: Node[] = [];
-  private rest = 0;
-  /** whether the loading screens were done with when this walk began (it asks for the rooms' pipelines then),
-   *  and whether a walk has begun since they were */
+  private branch: Node[] = [];
   private late = false;
-  private begunLate = false;
   /** the places this walk passes over (`AHEAD.passedOver`) */
   private passed: ReadonlySet<Node> | null = null;
   /** each effect's material met (its id, skinned, counted), by `id|skinned|counted`, till its pipeline at a
@@ -138,45 +126,50 @@ export class Ahead {
    * `budget` ms a call: each mesh's geometry, its materials with their maps, and the pipeline each will draw with.
    * A place first shown handed everything over in its first frame, and the browser compiled each pipeline as it was
    * first drawn with: the village's first frame after the hero was picked waited 1.3 s on the GPU with no script
-   * running, and the loading screen 5.7 s (a report from play, Q8CV-74H0). Walks the whole scene a part a call, then
-   * rests `AHEAD_REST` frames before looking again (the battlegrounds are built later, at Start).
+   * running, and the loading screen 5.7 s (a report from play, Q8CV-74H0). Bulwark schedules loading and the first live walk.
+   * After that Stage queues only new, rebound or reparented objects, including hidden ones.
    *
    * The village isn't walked while a fight is readied or fought (`AHEAD.passedOver`): its houses' layers, asked for two
    * at a time behind the lobby, were most of what a portal pressed early waited for (2.6 s of a cold 9.3 s bar, `npm run
    * stalls -- --scenario boot --cold-return`), and the fight draws none of them. Back in it, it's walked at once.
    */
   walk(scene: World, budget: number): void {
-    const shown = !Number.isFinite(PIPELINES.waitLeft);
-    const passed = AHEAD.passedOver?.() ?? null;
-    if (!passed !== !this.passed) {
-      this.stack.length = 0;
-      this.rest = 0;
+    this.late = !Number.isFinite(PIPELINES.waitLeft);
+    this.passed = AHEAD.passedOver?.() ?? null;
+    const schedule = this.core.preparation;
+    const stack = schedule.begin(scene, this.passed, this.late);
+    if (stack) {
+      this.branch.length = 0;
+      if (!this.walkFor(stack, perfClock.now() + budget)) return;
+      schedule.finish();
+      if (this.late && !this.passed) ROOMS.asked = true;
+      return;
     }
-    this.passed = passed;
-    // (the first walk after the loading screens begins at once, not after the rest of the last one's)
-    if (shown && !this.begunLate && !this.stack.length) this.rest = 0;
-    if (this.rest > 0) { this.rest--; return; }
-    const stack = this.stack;
-    if (!stack.length) {
-      stack.push(scene);
-      this.late = shown;
-      this.begunLate ||= shown;
+    const pending = this.core.toPrepare;
+    if (!this.late || (!pending.size && !this.branch.length)) return;
+    const until = perfClock.now() + budget;
+    if (!this.walkFor(this.branch, until)) return;
+    for (const object of pending) {
+      if (PIPELINES.compiling >= 2 || perfClock.now() >= until) return;
+      pending.delete(object);
+      // Parked worlds and skipped places get a full walk when they return.
+      let at: Node | null = object;
+      while (at && at !== scene && !this.passed?.has(at)) at = at.parent;
+      if (at !== scene) continue;
+      this.branch.push(object);
+      if (!this.walkFor(this.branch, until)) return;
     }
-    if (!this.walkFor(budget)) return;
-    this.rest = this.late ? AHEAD_REST : AHEAD_REST_LOADING;
-    if (this.late && !this.passed) ROOMS.asked = true;
   }
 
-  /** The walk's stack met for up to `budget` ms: whether it was met whole. */
-  private walkFor(budget: number): boolean {
-    const stack = this.stack;
-    const until = perfClock.now() + budget;
+  /** A full walk or a single changed branch, stopping at the same deadline. */
+  private walkFor(stack: Node[], until: number): boolean {
     let visited = 0;
     while (stack.length) {
       // Behind the live scene (`this.late`), cap concurrent room-layer pipeline compiles so Chrome's GPU
       // process doesn't stall presentation with a burst of 12 simultaneous compiles right after `loadingLeft`.
       if (this.late && PIPELINES.compiling >= 2) return false;
       const object = stack.pop()!;
+      this.core.toPrepare.delete(object);
       if (this.passed?.has(object)) continue;
       const isMesh = !!(object as Mesh).isMesh;
       if (isMesh) this.prepareMesh(object as Mesh);

@@ -1,6 +1,8 @@
 // What every part of the bridge shares (`bridge.ts`): the engine's handle, the views of its memory the frame is
 // written into, the counts of what it holds and of what a frame handed over, and what wasn't handed over by its kind.
 import type { Engine, InitOutput } from './pkg/bulwark';
+import { ScenePreparation } from './pkg/bulwark.js';
+import type { Node } from './api/index.ts';
 import type { Tape } from './tape';
 import { GLOBALS } from './globals';
 
@@ -45,7 +47,7 @@ export interface FrameStats {
   arms: number;
   gpuBusy: number;
   /** the walk of the scene, then the engine's own work, ms */
-  /** the scene's matrices made */
+  /** local transforms sent to the renderer */
   placeMs: number;
   walkMs: number;
   engineMs: number;
@@ -63,6 +65,8 @@ export interface FrameStats {
 }
 
 export class Core {
+  readonly preparation = new ScenePreparation<Node>();
+  readonly toPrepare = this.preparation.pending;
   readonly stats: FrameStats = {
     still: 0, records: 0, draws: 0, shadowDraws: 0, shadowTriangles: 0, shadowsKept: 0, lowDraws: 0, lightsLeftOut: 0, fieldKept: 0, fieldCounted: 0, solid: 0, casters: 0, objects: 0, culled: 0, triangles: 0, gpuMs: 0, gpuReads: 0, gpuBusy: 0, arms: 0, placeMs: 0, walkMs: 0,
     engineMs: 0, newMeshes: 0, movedMeshes: 0, newTextures: 0, newMaterials: 0, lampFaces: 0, moverFaces: 0,

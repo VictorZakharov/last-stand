@@ -113,6 +113,7 @@ export class RustLegs {
   private readonly nodes: Node[];
   private readonly state: Float64Array;
   private readonly taken: Float64Array;
+  private readonly hands = new Float64Array(40);
   private readonly footNumbers = new Float64Array(FOOT * 2);
   private readonly readNumbers = new Float64Array(9);
   private shaped = false;
@@ -214,14 +215,25 @@ export class RustLegs {
   }
 
   captureArms(): void {
-    this.put();
-    this.legs.capture_arms();
+    const { handL, handR } = this.j;
+    this.hands.set(handL.matrixWorld.elements);
+    this.hands.set(handR.matrixWorld.elements, 16);
+    this.legs.capture_hands(this.hands);
   }
 
   holdArms(weight: number): void {
-    this.put();
-    this.legs.hold_arms(weight);
-    this.take();
+    const { chest, shoulderL, shoulderR, elbowL, elbowR, handL, handR } = this.j;
+    const turns = this.hands;
+    turns.set(chest.matrixWorld.elements);
+    shoulderL.quaternion.toArray(turns, 16);
+    elbowL.quaternion.toArray(turns, 20);
+    handL.quaternion.toArray(turns, 24);
+    shoulderR.quaternion.toArray(turns, 28);
+    elbowR.quaternion.toArray(turns, 32);
+    handR.quaternion.toArray(turns, 36);
+    if (!this.legs.restore_hands(turns, weight)) return;
+    handL.quaternion.fromArray(turns);
+    handR.quaternion.fromArray(turns, 4);
   }
 
   /** `update`, its feet's shapes handed over first (`shape`, the script's `footShape` of each ankle). */
