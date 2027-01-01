@@ -48,8 +48,11 @@ fn rain_at(p: vec2f) -> vec3f {
   let cell = rain_cell(p);
   return vec3f(rain_height(cell), textureSampleLevel(${map}, samp, p / ${RAIN_SPAN}.0 + 0.5, 0.0).b, cell.a);
 }
+fn water_depth(depth: f32, amount: f32) -> f32 {
+  return depth + amount * ${RISE} - ${SHORE};
+}
 fn pooled(depth: f32, amount: f32) -> f32 {
-  return smoothstep(${SHORE}, ${DEEP}, depth + amount * ${RISE}) * smoothstep(0.0, ${FIRST}, amount);
+  return smoothstep(0.0, ${DEEP} - ${SHORE}, water_depth(depth, amount)) * smoothstep(0.0, ${FIRST}, amount);
 }
 `;
 

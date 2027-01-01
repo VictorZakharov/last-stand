@@ -4,6 +4,7 @@ import { YARD_DRESSING } from '../../../src/data/yardDressing';
 import { lookOf } from '../../../src/engine/custom';
 import { G } from '../../../src/state';
 import { heldVoices } from '../../../src/core/audio';
+import { reliefStepsNow, setReliefSteps } from '../../../src/core/parallax';
 import { holdHour } from '../../../src/game/clock';
 import { grownOn } from '../../../src/entities/models/person/heroHead';
 import { goInto } from './roomsEntered';
@@ -11,7 +12,7 @@ import { frameDrawn } from './clipFrame';
 import { tileOf } from './hallGlow';
 import type { Lab, Pictured } from './lab';
 import { drawFrame, drawNow } from './light';
-import { DataTexture, Mesh, Vec3 } from './sceneApi.ts';
+import { DataTexture, LitMaterial, Mesh, Vec3 } from './sceneApi.ts';
 
 // The same lab can load an older game without rain on the other side of an A/B.
 const weather = Object.values(import.meta.glob<typeof import('../../../src/world/villageWeather')>(
@@ -56,6 +57,47 @@ export function wetSquare() {
   G.camera.position.set(4.1, 0.94, 4.8);
   G.camera.lookAt(new Vec3(2.8, 0.28, -0.3));
   G.camera.updateMatrixWorld(true);
+}
+
+/** Freeze the flooded paving and remove each source of relief in turn. Both maps can
+ *  be bound to the material without the wet shader actually using either one. */
+export function wetStones(lab: Lab, moments: Pictured[], lines: string[], problems: string[]) {
+  let paving: LitMaterial | undefined;
+  G.arena.shownGroup().traverse(object => {
+    if (!(object instanceof Mesh) || !(object.material instanceof LitMaterial)) return;
+    if (lookOf(object.material)?.shader.name === 'paving-unrepeated') paving = object.material;
+  });
+  if (!paving?.normalMap || !paving.roughnessMap) throw new Error('Missing paving normal or height map');
+  G.camera.position.set(4.62, 0.69, 3.28);
+  G.camera.lookAt(new Vec3(5.83, 0.01, 2.39));
+  G.camera.updateMatrixWorld(true);
+  const steps = reliefStepsNow(), scale = paving.normalScale.x;
+  const reference = drawFrame(lab);
+  moments.push({ label: 'cobbles', tiles: [tileOf('wet', reference)], notes: [] });
+  const changed = (name: string) => {
+    const { pixels } = drawFrame(lab);
+    let count = 0;
+    for (let i = 1; i < pixels.length; i += 4) {
+      if (Math.abs(pixels[i] - reference.pixels[i]) > 0.035) count++;
+    }
+    lines.push(name + ' changed ' + count + ' pixels on the wet ground');
+    if (count < pixels.length / 4000) problems.push(name + ' had no effect on wet paving');
+  };
+  try {
+    paving.normalScale.x = 0;
+    paving.needsUpdate = true;
+    changed('Normal map');
+    paving.normalScale.x = scale;
+    paving.needsUpdate = true;
+    if (steps > 0) {
+      setReliefSteps(0);
+      changed('Height parallax');
+    }
+  } finally {
+    paving.normalScale.x = scale;
+    paving.needsUpdate = true;
+    setReliefSteps(steps);
+  }
 }
 
 /** The same overcast close-up when the downpour starts and after the hair has soaked through. */

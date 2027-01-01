@@ -59,16 +59,19 @@ fn boot_wave(p: vec2f, step: vec4f) -> vec2f {
 // Follow the reflected ray through the same roof, fountain and prop heights the drops hit.
 // Keep the floor visible through the water at steep angles. At grazing angles the surface
 // reflects silhouettes and the open sky. A lamp in front of a roof stays visible.
-fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
+fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32, bed: f32) {
   let p = world.xz;
   let t = g.cam_pos.w;
   let wave = vec2f(sin(p.x * 29.0 + p.y * 12.0 + t * 3.0), cos(p.y * 35.0 - t * 2.0));
   let ripple = wave * 0.011 + (vec2f(pave_noise(p * 19.0 + t * 0.52), ground_noise_g(p * 36.0 - t * 0.77)) - 0.5) * 0.043;
   let crest = boot_wave(p, m.c[2]) + boot_wave(p, m.c[3]);
-  let slope = ripple + crest;
+  // A thin skin follows the rough stone. As the joint floods, the air-water
+  // interface flattens and only the waves disturb the reflection.
+  let deep = smoothstep(0.0, 0.145, water_depth(bed, m.c[1].z));
+  let slope = ripple + crest + (*s).normal.xz * (0.115 * (1.0 - deep));
   let water = normalize(vec3f(slope.x, 1.0, slope.y));
   // Preserve the stone's relief under the water, especially at the edges.
-  (*s).normal = normalize(mix((*s).normal, water, film * 0.82));
+  (*s).normal = normalize(mix((*s).normal, water, film * mix(0.34, 0.94, deep)));
   let eye = normalize(g.cam_pos.xyz - world);
   let ray = reflect(-eye, water);
   let facing = clamp(dot(eye, water), 0.0, 1.0);
@@ -90,7 +93,7 @@ fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
   // pool grey even in the shadow of a house at midnight.
   let reflection = fresnel * (0.075 + 0.925 * sky);
   let edge = dot(crest, eye.xz);
-  let transmission = 1.0 - film * (0.21 + 0.47 * fresnel + 1.65 * edge);
+  let transmission = 1.0 - film * (mix(0.09, 0.25, deep) + 0.47 * fresnel + 1.65 * edge);
   (*s).base = vec4f((*s).base.rgb * transmission, (*s).base.a);
   (*s).mirror = film * reflection * mix(1.72, 1.35, m.c[1].x);
   // A narrow glancing reflection of the horizon, broken up by roofs and waves.
@@ -141,15 +144,15 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   } else {
     stone = mix(textureSampleGrad(t_base, samp, ua, dx, dy), textureSampleGrad(t_base, samp, ub, dx, dy), between);
   }
-  // The first centimetres run between stones. As the pool deepens, the crowns disappear below it.
-  let relief = clamp((stone.g - 0.024) * 1.95, -0.044, 0.083);
-  let film = pooled(top.y - relief, m.c[1].z);
+  // The plain presets use just the broad hollows. Dark stains aren't low spots.
+  var bed = top.y;
+  var film = pooled(bed, m.c[1].z);
   let still = stone.rgb * damp;
   // (the barest level, the level's fraction in shelter_lit.z: its stones unrepeated still, their broad shade
   // by the noise that picks them and no stains)
   if (fract(g.shelter_lit.z) > 0.1) {
     (*s).base = vec4f(still * m.base.rgb * in.color.rgb * mix(2.5, 3.9, wash) * pool, (*s).base.a);
-    if (film > 0.0) { puddle(s, in.world, film); }
+    if (film > 0.0) { puddle(s, in.world, film, bed); }
     return true;
   }
   // Static 3-octave broad shade + stain tint baked into t_extra1 (1 sample instead of 4 textureGather calls).
@@ -161,7 +164,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   (*s).base = vec4f(road * mix(vec3f(1.0), stain, edge), (*s).base.a);
   // (the plain levels read no surface map, as the engine's own reads: Low and Very low)
   if (g.shelter_lit.z > 1.5) {
-    if (film > 0.0) { puddle(s, in.world, film); }
+    if (film > 0.0) { puddle(s, in.world, film, bed); }
     return true;
   }
   if (m.flags.w % 2.0 > 0.5) {
@@ -171,10 +174,17 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     } else {
       rough = mix(textureSampleGrad(t_orm, samp, ua, dx, dy), textureSampleGrad(t_orm, samp, ub, dx, dy), between);
     }
-    // Recessed joints hold dark earth, polished crowns catch the sun.
+    // Red holds the scanned height, sampled at the same parallax hit as the normal.
+    // Centre the 4.7 cm relief on the scan's mean so the boot and the waterline
+    // agree across a whole sole. The joints fill before the crowns go under.
+    bed -= (rough.r - 0.59) * 0.32;
+    film = pooled(bed, m.c[1].z);
     let crown = smoothstep(0.25, 0.68, rough.r);
-    (*s).base = vec4f((*s).base.rgb * mix(0.56, 1.12, crown), (*s).base.a);
-    (*s).roughness = mix(mix(m.params.x * rough.g, 0.93, edge), 0.44, wet * 0.33 + film * 0.64);
+    let cavity = clamp((1.0 - rough.b) * 1.85, 0.0, 1.0);
+    let diffuse = mix(0.62, 1.14, crown) * (1.0 - 0.49 * cavity);
+    (*s).base = vec4f((*s).base.rgb * diffuse, (*s).base.a);
+    let damp_rough = mix(mix(m.params.x * rough.g, 0.93, edge), 0.44, wet * 0.33);
+    (*s).roughness = mix(damp_rough, 0.35, film * 0.86);
     if (wet > 0.0) { (*s).lights = vec2f(0.46, 1.0 - 0.83 * wet); }
   }
   if (m.flags.z > 0.5) {
@@ -184,17 +194,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     } else {
       bent = mix(textureSampleGrad(t_normal, samp, ua, dx, dy), textureSampleGrad(t_normal, samp, ub, dx, dy), between);
     }
-    // A finer course of chipped stone, independent of the large stones' shifts. The aligned
-    // colour and normal detail repeat nearly three times as often as the original 1.5 m tile.
-    let fine = vec2f(xz.x, -xz.y) * 1.83;
-    let offset = (mix(ua - a, ub - b, between) - in.uv) * 1.83 / m.c[0].y;
-    let grit = textureSampleGrad(t_base, samp, fine + offset, dpdx(fine), dpdy(fine));
-    let chip = textureSampleGrad(t_normal, samp, fine + offset, dpdx(fine), dpdy(fine));
-    (*s).base = vec4f((*s).base.rgb * clamp(0.85 + grit.g * 13.0, 0.78, 1.25), (*s).base.a);
-    let grain = vec3f(bent.xy + (chip.xy - 0.5) * 0.24, bent.z);
-    (*s).normal = mapped_normal(normalize(in.normal), in.world, in.uv, grain);
+    // The normal, cavity and waterline all belong to the same displaced stone.
+    (*s).normal = mapped_normal(normalize(in.normal), in.world, in.uv, bent.xyz);
   }
-  if (film > 0.0) { puddle(s, in.world, film); }
+  if (film > 0.0) { puddle(s, in.world, film, bed); }
   return true;
 }
 `,

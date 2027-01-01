@@ -822,11 +822,37 @@ function forestFloor(): PBRData {
   return colour && height ? photoGround(colour, height, FLOOR_PHOTO_MEAN, (h) => 0.95 - 0.12 * h, 8) : litterFloor();
 }
 
+// The normal above measures the local slope. For crevices also measure how much
+// of the sky is blocked by higher neighbours. Wrap both radii at the tile edge.
+// Blue is free on stone. The Crypt and castle only use red and green.
+function cobbleOcclusion({ size, rough }: PBRData) {
+  const metresPerByte = 0.047 / 255;
+  const slope = metresPerByte * size / 2.65;
+  const shade = (height: number, near: number, far: number) => {
+    const rise = Math.max(0, (near - height) / 5, (far - height) / 17) * slope;
+    return rise * rise / (1 + rise * rise);
+  };
+  for (let y = 0; y < size; y++) {
+    const north = wrap(y - 5, size) * size, south = wrap(y + 5, size) * size;
+    const up = wrap(y - 17, size) * size, down = wrap(y + 17, size) * size;
+    for (let x = 0; x < size; x++) {
+      const row = y * size, at = (row + x) * 4, h = rough[at];
+      const east = shade(h, rough[(row + wrap(x + 5, size)) * 4], rough[(row + wrap(x + 17, size)) * 4]);
+      const west = shade(h, rough[(row + wrap(x - 5, size)) * 4], rough[(row + wrap(x - 17, size)) * 4]);
+      const top = shade(h, rough[(north + x) * 4], rough[(up + x) * 4]);
+      const bottom = shade(h, rough[(south + x) * 4], rough[(down + x) * 4]);
+      rough[at + 2] = (1 - (east + west + top + bottom) * 0.25) * 255;
+    }
+  }
+}
+
 /** The crypt's cobbles: Poly Haven's Cobblestone Floor 04 (CC0, core/photos/), rounded cobbles in earthy joints,
  *  their tops worn smoother; else the cobbles made here (`cellCobbles`). */
 function cobblestone(): PBRData {
   const colour = photos.get('cobblestone'), height = photos.get('cobblestoneHeight');
-  return colour && height ? photoGround(colour, height, COBBLE_PHOTO_MEAN, (h) => 0.9 - 0.4 * h, 10) : cellCobbles();
+  const maps = colour && height ? photoGround(colour, height, COBBLE_PHOTO_MEAN, (h) => 0.9 - 0.4 * h, 10) : cellCobbles();
+  cobbleOcclusion(maps);
+  return maps;
 }
 
 /**
