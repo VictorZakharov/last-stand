@@ -68,7 +68,7 @@ import { resolveProps, resolveWorld, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
 import { PAGE_KEYS, type HeroKeys } from './heroKeys';
-import { flashHurt, addShake, cameraYaw, lookFacing, turnBy, viewMode, viewSettled, seenFromArms } from '../core/renderer';
+import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { dialogOpen } from '../ui/dialogs';
 import { FLOAT_COLOR, floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
@@ -447,13 +447,13 @@ export class Player {
   /** V changes where we watch from. Enter the eyes looking along the body
    * and keep a held direction across both that turn and the glide back to
    * the saved overhead view. A new direction uses the new camera as usual. */
-  changeView(eyes: boolean): void {
+  changeView(eyes: boolean, turnCamera: (radians: number) => void): void {
     // viewArms changes the render layers after animation. Pose the world
     // body on the first frame out, before the camera can reveal it.
     if (this.eyes && !eyes) this.model.firstPerson?.(false);
     if (eyes && !this.casting && !this.channel && !this.seized && !this.sitting.placed) {
       const delta = this.facing - Math.PI - cameraYaw();
-      turnBy(Math.atan2(Math.sin(delta), Math.cos(delta)));
+      turnCamera(Math.atan2(Math.sin(delta), Math.cos(delta)));
       this.turnedIn = 0;
     }
     const { x, y } = this.keys.stick;
