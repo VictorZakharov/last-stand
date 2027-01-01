@@ -515,12 +515,12 @@ export function relaxHand(h: HandJoints, share = 1, dressed = false): void {
   h.f.forEach(({ j }, i) => {
     // The dressed knuckles sit forward of the finger axes. Start the arc at
     // the palm so the first segment doesn't kick back before the middle joint.
-    const root = dressed ? 0.31 + i * 0.035 : 0.04 + i * 0.04;
-    const curl = (dressed ? 0.20 : 0.30) + i * 0.035;
+    const root = dressed ? 0.36 + i * 0.025 : 0.04 + i * 0.04;
+    const curl = dressed ? 0.115 + i * 0.045 : 0.30 + i * 0.035;
     j[0].rotation.x += (root - j[0].rotation.x) * share;
     j[0].rotation.z += (-s * (i - 1.5) * (dressed ? 0.036 : 0.008) - j[0].rotation.z) * share;
     j[1].rotation.x += (curl - j[1].rotation.x) * share;
-    j[2].rotation.x += (curl * (dressed ? 0.45 : 0.65) - j[2].rotation.x) * share;
+    j[2].rotation.x += (curl * 0.65 - j[2].rotation.x) * share;
   });
   _q.copy(base.quaternion);
   // The dressed hand turns its thumb back toward the palm in thumbRests.
