@@ -62,7 +62,7 @@ function roofDrops(c: BaseAudioContext) {
     for (let j = 0; level > 0.0003; j++) {
       noise += 0.46 * (random() - 0.5 - noise);
       const body = Math.sin(j * pitch) + 0.52 * Math.sin(j * pitch * 1.63);
-      samples[(at + j) % samples.length] += Math.min(1, j / 14) * level * (noise + 0.14 * body);
+      samples[(at + j) % samples.length] += Math.min(1, j / 18) * level * (noise + 0.085 * body);
       level *= decay;
     }
   }
@@ -95,7 +95,7 @@ const beginRain = guard(() => {
     const taps = v.loop(v.lane(0.34, side * 0.87, close), drops);
     taps.playbackRate.value = 0.96 + side * 0.17;
     v.loop(v.lane(0.48, side * 0.69, sparse), beads).playbackRate.value = 1 + side * 0.12;
-    v.loop(v.lane(0.54, side * 0.51, roof), timber).playbackRate.value = 0.97 + side * 0.128;
+    v.loop(v.lane(0.39, side * 0.51, roof), timber).playbackRate.value = 0.97 + side * 0.128;
   }
   const wind = v.sweep('bandpass', 265, 265, 1, 0.72);
   v.loop(wind).playbackRate.value = 0.57;
@@ -106,8 +106,8 @@ const beginRain = guard(() => {
     change(strength: number, cover: number) {
       const now = v.c.currentTime;
       const air = 1 - cover, light = Math.min(1, Math.max(0, (0.6 - strength) / 0.3));
-      outside.frequency.setTargetAtTime(920 + (4480 + strength * 3200) * air * air, now, 0.72);
-      v.out.gain.setTargetAtTime(0.42 + 0.58 * air, now, 0.56);
+      outside.frequency.setTargetAtTime(1030 + (4370 + strength * 3200) * air * air, now, 0.72);
+      v.out.gain.setTargetAtTime(0.49 + 0.51 * air, now, 0.56);
       // Shorter release keeps the roof from getting louder as the outdoor mix fades up.
       roof.gain.setTargetAtTime(cover * strength ** 0.85, now, cover > 0.5 ? 0.47 : 0.24);
       wash.gain.setTargetAtTime(strength ** 1.35 * (1 - 0.28 * light), now, 0.32);
