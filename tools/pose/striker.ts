@@ -275,7 +275,8 @@ export class Striker {
     const facing = new Vec3(0, 0, 1).applyQuaternion(hips.getWorldQuaternion(new Quat()));
     const turned = Math.atan2(facing.x, facing.z) / RAD;
     const forward = new Vec3(0, 0, 1).applyQuaternion(chest.getWorldQuaternion(new Quat()));
-    const toe = (ankle: Node) => ankle.localToWorld(new Vec3(0, -0.081, 0.16)).y;
+    const toe = (ankle: Node) => ankle.localToWorld(new Vec3(0, -0.081, 0.16)).toArray();
+    const walking = this.motion.strikeBody?.boots;
     const butt = this.grips.right!.localToWorld(new Vec3()).sub(middle);
     const drawn = this.axeGrip?.axe;
     const edge = drawn && new Vec3(1, 0, 0).transformDirection(drawn.matrixWorld);
@@ -283,7 +284,8 @@ export class Striker {
       at: t, beat: this.beat, head: [head.x, head.y, head.z], world: [world.x, world.y, world.z],
       grip: [butt.x, butt.y, butt.z], hips: turned, round: this.roundNow(world),
       chest: [Math.atan2(forward.x, forward.z) / RAD, Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)) / RAD],
-      toes: this.motion.strikeBody?.boots ? [toe(ankleL), toe(ankleR)] : undefined,
+      pelvis: walking ? hips.getWorldPosition(new Vec3()).toArray() : undefined,
+      feet: walking ? [toe(ankleL), toe(ankleR)] : undefined,
       edge: edge && [edge.x, edge.y, edge.z],
     });
   }
@@ -311,8 +313,10 @@ export class Striker {
       return;
     }
     const arc = arcOf(steps);
-    if (this.motion.strikeBody?.fromChest && arc)
-      this.find(t, driveFault(steps, arc.tilt < 55), `${this.blowOf} `);
+    if (this.motion.strikeBody?.fromChest && arc) {
+      const stepAcross = !!this.motion.strikeBody.boots && this.blows.length === 2;
+      this.find(t, driveFault(steps, arc.tilt < 55, stepAcross), `${this.blowOf} `);
+    }
     const flown = arc ? `, its arc bent ${arc.bent.toFixed(0)}°, tilted ${arc.tilt.toFixed(0)}°` : '';
     this.power.push(`${this.blowOf}: ${powerLine(power)}${flown}`);
     if (this.motion.twoHanded && arc) this.find(t, arcFault(arc) ?? undefined, `${this.blowOf} `);

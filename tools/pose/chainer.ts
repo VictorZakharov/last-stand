@@ -70,7 +70,12 @@ export class Chainer {
       const entry = this.cuts[cut];
       const { fireAt, dur } = entry.clock;
       const at = beat < 1 ? entry.run + beat * (fireAt - entry.run) : fireAt + (beat - 1) * (dur - fireAt);
-      return { cut, ...this.posed(entry, at) };
+      // A paced chain is one take. Resetting action.t at each link starts another blend
+      // out of guard, freezing the hips and lifting the grip off its continuous path.
+      // The stroke and contact still use the current cut's own beat.
+      const pose = this.posed(entry, at);
+      pose.action.t = progress / (2 * this.cuts.length);
+      return { cut, ...pose };
     }
     let since = t;
     for (const [k, cut] of this.cuts.entries()) {

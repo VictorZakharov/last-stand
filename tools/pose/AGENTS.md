@@ -103,7 +103,9 @@ was waiting for commands. What went wrong, so it isn't done again:
   blow and was fastest in the empty air past it (a Greataxe landed at 16 m/s and left at 31). Read this before tuning keys.
   For a grip keyed `fromChest`, check the last 150 ms too. The old opener's hips were fastest a third of a second
   before impact and the hands finished the cut alone. `driveFault` compares how far the hips, chest and grip turn
-  into a side cut and checks that a toe stays down. `--steps` gives the chest turn, fold and both toe heights.
+  into a side cut and checks that a toe stays down. `--steps` gives chest turn and fold and, for keyed boots,
+  the world positions of the pelvis and both toes. On the travelling backhand check the change of support too.
+  His hips turned through the old return while his grip slid 45 cm up the haft. Watch him step across from behind.
 - `shieldFaults.ts` reads a weapon passing through his own shield, and how much of his view a shield covers.
 - The forearms are read by the hand as drawn (`drawnHand`), never the hand's joint, which is turned otherwise.
 - `strikeBody.ts` tries torso keys for a two-handed chain in the studio. `recover` adds seconds to the final lift
@@ -118,7 +120,9 @@ was waiting for commands. What went wrong, so it isn't done again:
 - `strikeWeapon.ts` poses the leading fist and haft in the studio before the Warrior solves both arms. Try
   `node tools/pose/pose.mjs tools/pose/motions/greataxe-thunder.json --views back,right,front,left --fx --film --fps 60`.
   `pace` maps seconds since the first tap to one continuous beat for the chain. Odd beats meet the target, even
-  beats join cuts. Include resistance and the final lift in the curve. Key the `weapon` and `arm` tracks across
+  beats join cuts. Keep `action.t` continuous for the whole paced take. Restarting it per cut made the Warrior
+  blend out of guard at each join, freezing his hips and lifting the axe 7 cm in a frame. Each stroke keeps its
+  own local beat. Include resistance and the final lift in the curve. Key the `weapon` and `arm` tracks across
   those joins. Per-cut keys eased to a stop twice and the old palm roll kicked the head up at the Warrior's hip.
   With `fromChest`, key the fist offset and haft direction in the chest's axes. The pose reads this frame's
   trunk turn before solving both arms. Keep the palm in hero space and the elbow in chest space.

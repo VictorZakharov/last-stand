@@ -34,8 +34,21 @@ test('a side cut needs the body still turning into contact, even after a strong 
   assert.equal(driveFault([plant, { ...hit, hips: -45, chest: [-75, 0], grip: [-1, 0, 0] }], true), undefined);
   assert.match(driveFault([wind, plant, { ...hit, hips: 0 }], true)!, /hands outrun/);
   assert.match(driveFault([plant, { ...hit, chest: [10, 0] }], true)!, /hands outrun/);
-  assert.equal(driveFault([plant, { ...hit, hips: 0, toes: [0, 0.1] }], false), undefined);
-  assert.match(driveFault([plant, { ...hit, toes: [0.1, 0.1] }], false)!, /both feet/);
+  assert.equal(driveFault([plant, { ...hit, hips: 0, feet: [[0, 0, 0], [0, 0.1, 0]] }], false), undefined);
+  const lifted: CutStep = { ...hit, feet: [[0, 0.1, 0], [0, 0.1, 0]] };
+  assert.match(driveFault([plant, lifted], false)!, /both feet/);
+  assert.match(driveFault([plant, hit, { ...lifted, at: 0.8, beat: 1.8 }], false)!, /both feet lift at 0.80/);
+});
+
+test('a travelling backhand needs the player to step across even when the hips lead the swing', () => {
+  const load: CutStep = { at: 0, beat: 0, hips: 50, chest: [80, 20], grip: [0.2, 0, 0.2],
+    head: [1, 0, 0], world: [1.4, 1, 0], pelvis: [0.4, 0.65, 0], feet: [[0.5, 0, 0], [0, 0.1, 0]] };
+  const hit: CutStep = { at: 0.15, beat: 1, hips: -45, chest: [-30, 15], grip: [-0.2, 0, 0.4],
+    head: [0.2, 0, 1.3], world: [0, 1.4, 2], pelvis: [-0.2, 0.85, 0.4], feet: [[0.4, 0.05, 0], [-0.5, 0, 0.6]] };
+  assert.equal(driveFault([load, hit], true, true), undefined);
+  assert.match(driveFault([load, { ...hit, pelvis: [0.2, 0.7, 0.4] }], true, true)!, /transfers/);
+  assert.match(driveFault([{ ...load, pelvis: [0.2, 0.7, 0] }, hit], true, true)!, /hands carry/);
+  assert.match(driveFault([load, { ...hit, feet: [[0.4, 0, 0], [-0.5, 0.1, 0.6]] }], true, true)!, /transfers/);
 });
 
 test('blade roll ignores the swing but counts both a twist and its reversal', () => {
