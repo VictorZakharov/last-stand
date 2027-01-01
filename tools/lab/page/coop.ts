@@ -1954,7 +1954,7 @@ export function coopResponsesFilm(): string[] {
 }
 
 /** Sets scenario `name` up on this page: its hero on its spot, the foes spawned on the host, nothing recorded yet. */
-export async function coopScenario(lab: Lab, { name, canary }: { name: string; canary?: boolean }): Promise<void> {
+export async function coopScenario(lab: Lab, { name, canary, threads }: { name: string; canary?: boolean; threads?: boolean }): Promise<void> {
   const scenario = SCENARIOS[name];
   if (!scenario) throw new Error(`lab: coop: no scenario ${name}`);
   // (the wall's module loaded only for its scenario: a tree without the wall still plays the others)
@@ -1980,7 +1980,7 @@ export async function coopScenario(lab: Lab, { name, canary }: { name: string; c
   const touchRaiser = scenario.touchRaiser === play.role && play.extra === null;
   await touchReviveSetUp(lab, { raiser: touchRaiser, canary: Boolean(canary) });
   play.scenario = name;
-  crowdFrame = name.startsWith('crowd') ? new CrowdFrame() : undefined;
+  crowdFrame = name.startsWith('crowd') ? new CrowdFrame(threads && play.role === 'host') : undefined;
   endTiming?.();
   endTiming = undefined;
   if (name === 'pressure') {

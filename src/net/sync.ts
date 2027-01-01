@@ -104,6 +104,7 @@ const pending = new PendingDamage();
 /** Optional lab timing for the guest's received world updates. */
 export const snapshotTiming: {
   watch?: { now: () => number; work: number; applied: number; count: number; pending: number };
+  host?: (part: string, edge: string) => void;
 } = {};
 let hitSeq = 0;
 let outgoing: HitReport[] = [];
@@ -339,8 +340,15 @@ export function sendWorld(send: (m: WorldMessage) => void, snapshot: boolean): v
   if (!events.length && !snapshot) return;
   const m: WorldMessage = { t: Math.round(stepNow() * 10) / 10 };
   if (events.length) { m.x = events; events = []; }
-  if (snapshot && G.run) m.s = snap();
+  const mark = import.meta.env?.DEV ? snapshotTiming.host : undefined;
+  if (snapshot && G.run) {
+    mark?.('snapshot', 'start');
+    m.s = snap();
+    mark?.('snapshot', 'end');
+  }
+  mark?.('send', 'start');
   send(m);
+  mark?.('send', 'end');
 }
 
 function snap(): Snapshot {
@@ -371,6 +379,8 @@ function snap(): Snapshot {
 /** Host: a guest's hits on the foes, as its own game dealt them on its copies: dealt here too, its kill and loot. */
 export function onGuestHits(p: Player, hits: HitReport[]): void {
   if (fightRole() !== 'host' || G.mode !== 'run') return;
+  const mark = import.meta.env?.DEV ? snapshotTiming.host : undefined;
+  mark?.('hits', 'start');
   for (const [seq, id, amount, crit, type, knock, ox, oz, chill, freeze, daze, carry, wayX, wayZ, evade, ex, ez, burn, root,
     ...thrown] of hits) {
     dealtUpTo.set(p.slot, Math.max(dealtUpTo.get(p.slot) ?? 0, seq));
@@ -409,6 +419,7 @@ export function onGuestHits(p: Player, hits: HitReport[]): void {
       ...(knock ? { knock, from: { x: ox, z: oz } } : {}), fling: flingFrom(thrown),
     });
   }
+  mark?.('hits', 'end');
 }
 
 /** Guest: an item of the host's loot, a fresh id ours (the fight server's its own, as saves keep it: Odo's credit goes by

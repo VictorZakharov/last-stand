@@ -1,4 +1,6 @@
 // Make the two pages pay for a real wave of copies, without random AI or a trace of every bone.
+import { threadMark } from './callbacks';
+import { frameForCpu, mark, watchTurnCpu } from './turnCpu';
 import { G } from '../../../src/state';
 import { hitEnemy } from '../../../src/combat/damage';
 import { snapshotTiming } from '../../../src/net/sync';
@@ -12,10 +14,23 @@ export class CrowdFrame {
   private hits = 0;
   private readonly timer = { now: window.__labClock.realNow, work: 0, applied: 0, count: 0, pending: 0 };
 
+  private readonly restore?: () => void;
+  private label?: string;
+
+  constructor(threads = false) {
+    if (threads) this.restore = watchTurnCpu();
+  }
+
   /** Hit a rotating subset so each snapshot has both acknowledged and outstanding damage. */
   begin(guest: boolean, frame: number): void {
     const timer = this.timer;
     this.hits = 0;
+    if (this.restore) {
+      this.label = String(frame);
+      threadMark(this.label, 'start');
+      frameForCpu(this.label);
+      snapshotTiming.host = mark;
+    }
     this.start = timer.now();
     if (!guest) return;
     snapshotTiming.watch = timer;
@@ -32,6 +47,12 @@ export class CrowdFrame {
   end() {
     const { now, work, applied, count, pending } = this.timer;
     const elapsed = now() - this.start;
+    if (this.label !== undefined) {
+      snapshotTiming.host = undefined;
+      frameForCpu();
+      threadMark(this.label, 'end');
+      this.label = undefined;
+    }
     this.timer.work = this.timer.applied = this.timer.count = this.timer.pending = 0;
     // The friendly-fire stand-in is a player, never a row in the sender's snapshot.
     let size = 0;
@@ -42,5 +63,7 @@ export class CrowdFrame {
   /** End timing before a different scenario or the return to the lobby. */
   stop(): void {
     snapshotTiming.watch = undefined;
+    snapshotTiming.host = undefined;
+    this.restore?.();
   }
 }

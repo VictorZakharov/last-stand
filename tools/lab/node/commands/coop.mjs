@@ -169,6 +169,7 @@ export default {
         'one of its own',
     },
     relay: { kind: 'switch', help: 'carry movement over local relay workers, --ping and --jitter per player' },
+    threads: { kind: 'switch', help: 'with a crowd scenario, split host frames by Chrome thread time and elapsed time' },
     hz: { kind: 'number', usage: 'rate', help: 'with --relay, draw the measured paths at 60 or 144 Hz' },
     ping: { kind: 'number', usage: 'ms', help: 'the link\'s least round trip (300 by default)' },
     jitter: { kind: 'number', usage: 'ms', help: 'how much later each way a message may come (60 by default)' },
@@ -202,6 +203,9 @@ export default {
   },
   each(side, options) {
     const { scenarios, ping, jitter, party } = options;
+    if (options.threads && (!scenarios?.length || scenarios.some(name => !name.startsWith('crowd')))) {
+      throw new Error('coop --threads requires crowd scenarios');
+    }
     const canary = Boolean(options.canary);
     const relay = Boolean(options.relay), hz = options.hz ?? 60;
     if ((options.hz !== undefined && !relay) || (relay && (!scenarios?.length || (party ?? 2) !== 2 ||
@@ -216,7 +220,7 @@ export default {
     const pictures = Boolean(options.pictures);
     const film = Boolean(options.film);
     return runCoop(side, {
-      scenarios, ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled,
+      scenarios, ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled, threads: options.threads,
     });
   },
   textOf: asText,

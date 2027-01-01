@@ -1382,7 +1382,7 @@ export async function runCoop(side, options) {
         lines.push(`${name}: not played (${unplayable})`);
         continue;
       }
-      await Promise.all(pair.pages.map((page) => callPage(page, 'coopScenario', { name, canary })));
+      await Promise.all(pair.pages.map((page) => callPage(page, 'coopScenario', { name, canary, threads: options.threads })));
       // (the canary of `afk`: the guest's state never says it's away, which the host's screen must miss)
       if (canary && name === 'afk') await callPage(guest, 'coopAfkQuiet', { quiet: true });
       const { frames, pictures: at } = await callPage(side.page, 'coopScenarioFrames', { name });
@@ -1395,7 +1395,7 @@ export async function runCoop(side, options) {
         await draw(true);
         try {
           const total = settle + Math.ceil(frames * hz / 60);
-          if (crowds.includes(name)) lines.push(await runCrowd(pair, guest, name, total));
+          if (crowds.includes(name)) lines.push(await runCrowd(pair, guest, name, total, options.threads ? total - settle : 0));
           else await pair.run(total, name);
         } finally { await draw(false); }
         if (film) {

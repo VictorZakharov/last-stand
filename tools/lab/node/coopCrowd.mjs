@@ -1,4 +1,6 @@
-// The measured frames run without a profiler. Sample allocations in a separate tail on the same guest.
+// Keep guest allocation profiling in a separate tail, including when tracing the host.
+import { beginFrameTrace, threadTimes } from './frameThreads.mjs';
+import { splitCpu, cpuParts } from './turnCpu.mjs';
 import { responses } from './coopResponse.mjs';
 
 /** The same three opt-in scenarios exposed by the page. */
@@ -18,10 +20,43 @@ export function worldBytes(node, sites = new Map(), world = false) {
   return bytes;
 }
 
+/** Separate work on Chrome's main thread from time waiting for it. Each mark belongs to the host only. */
+export function hostCost({ marks, sections, events }, expected) {
+  const frames = threadTimes(marks, [], true);
+  const parts = splitCpu([...marks, ...sections]);
+  if (frames.length !== expected || parts.size !== expected ||
+      frames.some((row, i) => row.cpu === null || row.label !== String(i))) {
+    throw new Error('incomplete host frame clocks');
+  }
+  const time = (row, name) => parts.get(row.label).times.get(name);
+  const sent = frames.filter(row => time(row, 'snapshot') !== undefined);
+  if (sent.length < expected / 5) throw new Error('missing host snapshots');
+  const stats = values => {
+    values.sort((a, b) => a - b);
+    return [0.5, 0.95, 0.99, 1].map(q => (values[Math.ceil(values.length * q) - 1] / 1000).toFixed(2)).join('/');
+  };
+  const desc = (name, rows, read) => name + ' ' + stats(rows.map(read));
+  const lines = [
+    'host ' + expected + ' frames, ' + sent.length + ' snapshots, p50/p95/p99/max ms',
+    desc('elapsed', frames, r => r.elapsed), desc('thread', frames, r => r.cpu),
+    desc('snapshot CPU', sent, r => time(r, 'snapshot')),
+    desc('send CPU', sent, r => time(r, 'send')),
+  ];
+  const peaks = key => [...frames].sort((a, b) => b[key] - a[key]).slice(0, 3);
+  const text = [...new Set([...peaks('elapsed'), ...peaks('cpu')])].map(frame =>
+    '  host #' + frame.label + ' elapsed ' + (frame.elapsed / 1000).toFixed(2) + ', thread ' +
+    (frame.cpu / 1000).toFixed(2) + ' ms, ' + cpuParts(parts.get(frame.label), events));
+  return [lines.join(', '), ...text].join('\n');
+}
+
 /** Keep the same input sequence throughout and include objects that die during the sample. */
-export async function runCrowd(pair, guest, name, total) {
+export async function runCrowd(pair, guest, name, total, traced = 0) {
   console.error(`coop ${name}: ${total - TAIL} frames then ${TAIL} allocation frames`);
-  await pair.run(total - TAIL, name);
+  const finish = traced && await beginFrameTrace(pair.pages[0], true, { slices: true });
+  let trace;
+  try { await pair.run(total - TAIL, name); }
+  finally { if (finish) trace = await finish(); }
+  const report = trace ? hostCost(trace, traced - TAIL) + '\n' : '';
   const session = await guest.context().newCDPSession(guest);
   try {
     await session.send('HeapProfiler.startSampling', {
@@ -32,7 +67,7 @@ export async function runCrowd(pair, guest, name, total) {
     const sites = new Map();
     const bytes = worldBytes(profile.head, sites);
     const top = [...sites].sort((a, b) => b[1] - a[1]).slice(0, 6);
-    return `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
+    return report + `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
       top.map(([fn, size]) => `, ${fn} ${size}`).join('');
   } finally {
     await session.detach();

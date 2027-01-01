@@ -10,7 +10,7 @@ let frame: string | undefined;
 /** Start lab section marks for this frame, or stop at the synchronous end of the step. */
 export function frameForCpu(label?: string): void { frame = label; }
 
-function mark(part: string, edge: string): void {
+export function mark(part: string, edge: string): void {
   const name = `lab-cpu/${frame}/${part}/${edge}`;
   performance.mark(name);
   performance.clearMarks(name);
