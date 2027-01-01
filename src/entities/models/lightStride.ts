@@ -122,7 +122,7 @@ export class LightStride {
         if (!down[1]) this.legs.gatherHeel(1);
       }
       this.landing.update(this.j, dt, false, down);
-      if (this.recovery && (down[0] || down[1])) this.legs.settleSupport();
+      if (this.recovery || this.braking) this.legs.settleSupport();
     }
   }
 

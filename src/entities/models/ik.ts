@@ -3548,8 +3548,21 @@ export class LegIK {
    * still be a little above the height used to solve the stance leg. */
   settleSupport(): void {
     if (!this.shape) return;
-    const gap = Math.min(this.soleGap(0), this.soleGap(1));
-    if (gap > 0.002) this.j.body.position.y -= Math.min(0.018, gap - 0.002) / this.frame.scale;
+    // The corners of the bounding box extend past the rounded heel.
+    // Read the weight-bearing strip down the middle of the boot.
+    let gap = Infinity;
+    for (let i = 0; i < 2; i++) {
+      const contact = this.contacts[i];
+      if (contact.state !== 'plant' && (contact.state !== 'swing' || contact.t < 0.96)) continue;
+      const { sole, heel, toe } = this.shape[i];
+      const ankle = this.legs[i].ankle;
+      ankle.updateWorldMatrix(true, false);
+      for (const z of [-heel * 0.8, toe * 0.88]) {
+        const p = _corner.set(0, -sole, z).applyMatrix4(ankle.matrixWorld);
+        gap = Math.min(gap, p.y - groundHeight(p.x, p.z));
+      }
+    }
+    if (gap > 0.002 && gap < 0.032) this.j.body.position.y -= Math.min(0.014, gap - 0.002) / this.frame.scale;
   }
 
   /** The surface can fall away from both soles as the heel rolls over an
