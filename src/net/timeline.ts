@@ -274,13 +274,17 @@ export class Track<T = undefined> {
   }
 
   /** The latest report's own data at or before `t` (the first one's before any). */
-  dataAt(t: number): T | undefined {
-    let found = this.samples[0];
-    for (const sample of this.samples) {
-      if (sample.t > t) break;
-      found = sample;
+  dataAt(t: number, adjacent?: { previous?: T; next?: T }): T | undefined {
+    // Playback reads near the newest end. The visual predictor needs both neighbours
+    // of this exact report, including an intervening action. Don't rescan or copy the track.
+    const list = this.samples;
+    let i = list.length - 1;
+    while (i > 0 && list[i].t > t) i--;
+    if (adjacent) {
+      adjacent.previous = list[i - 1]?.data;
+      adjacent.next = list[i + 1]?.data;
     }
-    return found?.data;
+    return list[i]?.data;
   }
 
   /** A number read from the reports either side of `t` (`read`: the one before's data, the one after's, and how far

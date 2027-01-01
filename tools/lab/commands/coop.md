@@ -9,6 +9,31 @@ Compare the same seed, display cadence and link on both builds. This is the lab'
 including simulated transit and playout. It excludes hardware input polling, real Internet routing, GPU
 presentation and panel scanout. Use `seats` for actual relay and worker load and `fightservice` for deployment.
 
+`npm run lab -- coop --scenarios response,walk,reactions --relay --ping 80 --jitter 10 --class mage --boot low@518400`
+routes each measured message through both browser socket workers and a local relay. Each player has an
+80 ms round trip to the relay, so delivery takes two ordered 40 ms legs, each with its own jitter and stalls.
+The regular one-link test above has only one 40 ms leg between pages. Keep the same scenario order for
+comparisons. The relay test reports local socket transit and browser task delivery separately in wall time.
+The game clock uses the seeded delays alone. The lab waits for pose work between frames, so the game clock
+includes the frames until the pose is applied but excludes any backlog from a busy processor.
+
+Use `--hz 144` to run the same inputs at 144 Hz. At 60 Hz, add `--film` to record the first four seconds of
+both walks at 30 fps in `out/coop/film`. With `reactions` alone this records the attacks and evasions.
+The relay run checks the applied attack as well as the requested pose. The stride timer measures from a
+press to the first applied pose above a tenth of running speed. Presses already above that threshold are
+counted separately and excluded from its percentiles. The root crossing still requires all 40 starts.
+
+Relay runs pair a Mage with a Ranger when started with `--class mage`.
+Relay walks save the received movement reports, combat positions, clocks, predictions and rendered roots in
+`tools/lab/out/coop/walk-144.json` (or `walk-60.json`). To compare the same packet arrivals twice, set
+`COOP_WALK` to that file and `COOP_COMPARE` to a trusted comparison checkout with the same motion API.
+Run `node --test tools/lab/test/heroMotion.test.mjs` from the build that recorded it. The test checks
+its replay matches both predictions within 1 cm after one second of settling. The isolated predictor
+does not resolve collisions against the world. Compare the whole walk and the subset of frames where
+the world left the recorded prediction alone. Both versions receive the same previous-frame wall contacts.
+Use the browser run to compare actual rendered roots. With `COOP_COMPARE` alone the test prints the
+comparison checkout’s results for each of the synthetic links as well.
+
 Pair `response` with `walk` to draw the zigzags and circles and measure their visible roots as well. Compare
 the per-direction RMS velocity error (m/s, smaller is smoother) after aligning the two paths by whole frames,
 alongside path error, largest move and input delay. `response` also times the partner's combat position and
@@ -17,7 +42,8 @@ after the last input, so arrows in flight and their damage reports can finish. E
 
 `response` times the local 4 cm crossing too. Use `node --test tools/lab/test/heroMotion.test.mjs` for
 the 60 and 144 Hz movement replay across four seeds per link. It uses the real steering cadence and movement
-rules, including full reversals. The comparison in this test is against the combat track within the same run.
+rules, including analog steering, full reversals and a two-leg route. The comparison in this test is
+against the combat track within the same run.
 
 `pressure` records 240 moving frames under 72 foes. It uses elapsed time on each page, from the scripted input
 and from the end of that page's local player update to the handoff to the transport. Compare on the same

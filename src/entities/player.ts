@@ -27,6 +27,7 @@ import { recitalPose, puttingAway } from '../furniture/game/recital';
 import { heroEmote } from './heroEmote';
 import { heroHead, type HeroHead } from './models/person/heroHead';
 import { heroReading } from './heroReading';
+import type { DisplayMotion } from '../net/heroMotion';
 import { POSE_APART, PoseApart, keepWorn, wornBy } from './poseApart';
 import type { ApartState } from './models/poseApartKit';
 import type { AnimState } from '../types';
@@ -309,7 +310,7 @@ export interface RemoteState {
   /** Only the beginning of a confirmed action, until replay takes over. */
   windup?: ActionState;
   /** Presentation only. No target, hit, movement or skill reads this point. */
-  display?: { x: number; z: number };
+  display?: DisplayMotion;
   upper?: boolean;
   x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState;
   /** how far he is into a chess chair as he draws it out and in (0..1, `Sitting.chairShare`); none: 0 */
@@ -2596,6 +2597,12 @@ export class Player {
     if (this.handLight) this.handLight.intensity = this.handLit * (1 - smooth(this.chessQuiet));
   }
 
+  get displayMotion(): DisplayMotion | undefined {
+    if (!this.remote.display || this.driven || !this.active || this.dash || this.casting || this.channel ||
+        this.staggered || this.lift || this.remote.sit.w) return;
+    return this.remote.display;
+  }
+
   private animateBody(dt: number, t: number, speed: number, draw = true, showcase: ActionState | null = null): void {
     // (fewer triangles of him from afar: from above, across the hall; `heroAsOne` syncs in `engine/bridge.ts` after `viewArms`)
     if (!ROOM_HERO && draw) {
@@ -2617,8 +2624,13 @@ export class Player {
     // skill determine those positions even while the hero is running.
     let side = 0;
     if (!ROOM_HERO) {
-      const fwd = Math.sin(this.facing) * this.vel.x + Math.cos(this.facing) * this.vel.z;
-      side = Math.cos(this.facing) * this.vel.x - Math.sin(this.facing) * this.vel.z;
+      // Keep aim and collision on the combat timeline. Only the drawn body uses this sample.
+      const motion = this.displayMotion;
+      const facing = motion?.facing ?? this.facing;
+      const vx = motion?.vx ?? this.vel.x, vz = motion?.vz ?? this.vel.z;
+      if (motion) speed = Math.hypot(vx, vz);
+      const fwd = Math.sin(facing) * vx + Math.cos(facing) * vz;
+      side = Math.cos(facing) * vx - Math.sin(facing) * vz;
       // (a dash's legs step at a sprint's cadence, not at the dash's speed)
       const gs = this.dash ? Math.min(speed, this.stats.moveSpeed) : speed;
       // (setting off from standing, the cycle starts with the first stride)
@@ -2637,7 +2649,7 @@ export class Player {
       // from the first: by the speed it had so far, coming out of a turn round from a run the first swing took a walk's
       // 23 frames, and the foot behind stayed planted as the body sped away from it, 75 cm behind the hips)
       const leg = legLength(this.model);
-      const goalSpeed = this.dash ? 0 : Math.hypot(this.goal.x, this.goal.z);
+      const goalSpeed = this.dash ? 0 : motion?.goalSpeed ?? Math.hypot(this.goal.x, this.goal.z);
       const change = legs?.runner;
       const steps = this.flight ? (this.vel.z * this.flight.up < 0 ? 4.8 : 4) : 2.75;
       const stairRate = this.onStairs ? Math.PI * Math.min(steps, Math.max(goalSpeed, gs) / 0.24) : 0;
@@ -2706,8 +2718,10 @@ export class Player {
     if (!j) return;
     const look = this.look ??= new LookAt(j, this.cls.id);
     if (dead >= 0 || this.eyes) { look.reset(); return; }
-    _lookFrom.set(this.pos.x, this.obj.position.y, this.pos.z);
-    look.update(dt, _lookFrom, this.facing, this.foeLookedAt(idle), weight, this.looksAbout(idle));
+    const display = this.displayMotion;
+    const from = display ? this.obj.position : this.pos;
+    _lookFrom.set(from.x, this.obj.position.y, from.z);
+    look.update(dt, _lookFrom, display?.facing ?? this.facing, this.foeLookedAt(idle), weight, this.looksAbout(idle));
   }
 
   /** Whether he glances round now: idle, not on his way to a seat or up from it, and with no chess piece in his hand
@@ -2742,6 +2756,8 @@ export class Player {
   private apartState(anim: AnimState, dead: number, idle: boolean, owed: number): ApartState {
     const { look: _look, over, puts, ...plain } = anim;
     const root = this.model.root;
+    const display = this.displayMotion;
+    const from = display ? this.obj.position : this.pos;
     const at = this.model.joints && dead < 0 && !this.eyes ? this.foeLookedAt(idle) : null;
     return {
       anim: plain,
@@ -2755,7 +2771,7 @@ export class Player {
       chair: over?.chair,
       eases: puts?.eases,
       look: this.model.joints ? {
-        reset: dead >= 0 || !!this.eyes, from: [this.pos.x, this.obj.position.y, this.pos.z], facing: this.facing,
+        reset: dead >= 0 || !!this.eyes, from: [from.x, this.obj.position.y, from.z], facing: display?.facing ?? this.facing,
         at: at ? [at.x, at.y, at.z] : null, idle: this.looksAbout(idle), dt: owed,
       } : null,
     };
@@ -2898,15 +2914,14 @@ export class Player {
     // (he rises to the floor faster than he settles onto it: Homestead's loft stair, 40 degrees, left him 0.41 m sunk
     // into its treads at 14 as he climbed, world/homeLoft.ts)
     const point = this.obj.position;
-    const display = !ROOM_HERO && !this.driven && this.active && !this.dash && !this.casting && !this.channel &&
-      !this.staggered && !this.lift && !this.remote.sit.w && this.remote.display;
+    const display = !ROOM_HERO && this.displayMotion;
     point.x = display ? display.x : this.pos.x;
     point.z = display ? display.z : this.pos.z;
     if (display) resolveWorld(point, this.radius);
     const floor = groundHeight(point.x, point.z), y = point.y;
     point.y = damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)
-    this.model.root.rotation.set(-this.tilt, this.facing, 0);
+    this.model.root.rotation.set(-this.tilt, display ? display.facing : this.facing, 0);
     // (lain back about his own hips, his facing turned first: the chest leads up)
     this.model.root.rotation.order = this.tilt ? 'YXZ' : 'XYZ';
     if (action && this.style === 'bare') this.fistT = G.time;

@@ -38,7 +38,7 @@ import { aloneIn, atTable, followedInto, inOwnHouse, sharesHome, showCarriedGear
 import { homePeerLeft } from './homeVisits';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
 import { COMBAT_HZ, PartnerPlayout, ReportClock, Smoother, Timeline, Track, type Pose } from './timeline';
-import { HeroMotion, Steering, visualLead, type Intent } from './heroMotion';
+import { HeroMotion, Steering, visualLead, shownDelay, type Intent } from './heroMotion';
 import { WEIGHTY } from '../entities/movement';
 import { portraitOf, receivePortrait } from './portraits';
 import { cleanTag, sameTag, saveTag, tagProblem } from './nameTag';
@@ -1587,7 +1587,7 @@ function onNumbers(from: string, m: NumbersMsg): void {
 }
 
 /** A partner as the scoreboard shows it: its character, its numbers, its round trips to the server, and how far
- *  behind its own game this one shows it (ms: half of both round trips to the server, and the play-out's wait). */
+ *  behind its own game this one shows it (the relay route and buffer less the active visual lead). */
 export interface PartnerBoard { player: Player; tag: string; numbers: RunNumbers; rtt: number | null; pings: number[]; behind: number | null }
 
 export function partnerBoards(): PartnerBoard[] {
@@ -1595,7 +1595,7 @@ export function partnerBoards(): PartnerBoard[] {
   return [...session.peers.values()].flatMap((peer) => {
     if (!peer.player || !alongside(peer.id)) return [];
     const wait = peer.clock.started && !Number.isNaN(peer.clock.behind) ? peer.clock.behind : null;
-    const behind = wait === null ? null : wait + ((own ?? 0) + (peer.rtt ?? 0)) / 2;
+    const behind = shownDelay(own, peer.rtt, wait, peer.player.displayMotion?.lead);
     return [{ player: peer.player, tag: peer.tag, numbers: peer.numbers, rtt: peer.rtt, pings: peer.pings, behind }];
   });
 }
@@ -1623,9 +1623,12 @@ export function playSession(dt: number): void {
     if (peer.track.at(at, _pose)) {
       const state = peer.track.dataAt(at)!;
       playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), state);
-      p.remote.display = native && state.hz === COMBAT_HZ && state.mv
-        ? (peer.motion ??= new HeroMotion()).sample(peer.track, at, _shown, peer.clock.behind)
-        : peer.motion?.reset();
+      if (native && state.hz === COMBAT_HZ && state.mv) {
+        // The last pose was pushed clear of a wall or prop after the visual prediction.
+        const last = p.displayMotion, point = p.obj.position;
+        const blocked = !!last && (point.x !== last.x || point.z !== last.z);
+        p.remote.display = (peer.motion ??= new HeroMotion()).sample(peer.track, at, _shown, peer.clock.behind, blocked);
+      } else p.remote.display = peer.motion?.reset();
       p.remote.chair = peer.track.between(at, chairShare);
       // (where his reports have him at last: shown from here, never on the spawn he was made on)
       if (!peer.placed) {

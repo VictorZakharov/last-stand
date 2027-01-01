@@ -8,6 +8,9 @@
 import { Mesh, Node, Vec3 } from './sceneApi.ts';
 import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
+import { POSE_APART_CHECK } from '../../../src/entities/poseApart';
+import { connect, disconnect as stopSocket, viaSocket } from './coopSocket';
+export { takePackets } from './coopSocket';
 import { BRANCHES } from '../../../src/entities/rootmother';
 import { input } from '../../../src/core/input';
 import { cameraYaw } from '../../../src/core/renderer';
@@ -405,6 +408,8 @@ export type HeroState = 'up' | 'down' | 'dead';
  *  a charge runs under it, whether it dashes, the skill it is casting (its `impl`) and whether that has yet to land,
  *  and the skills it landed this frame. */
 export interface Act {
+  /** Null until the first completed pose. Omitted outside the relay check. */
+  applied?: { action: string | null; move: number } | null;
   shown: string | null;
   under: boolean;
   dashing: boolean;
@@ -447,7 +452,9 @@ export interface Sample {
   /** Sample rendered roots independently of the positions used by combat. */
   roots?: { self: XZ; partner: XZ | null };
   /** In response only, input applied this frame and the partner's root after the frame was drawn. */
-  response?: { pressed: boolean; root: XZ | null };
+  response?: { pressed: boolean; root: XZ | null; relay: boolean };
+  /** Received steering and the two clocks, to replay a walk with identical arrivals. */
+  motion?: ReturnType<typeof walkReports>;
   /** its game's clock (`G.time`, s) */
   time: number;
   /** its own hero */
@@ -1434,6 +1441,24 @@ export function coopLinkTime(): number {
   return wireTime();
 }
 
+let relaying = false;
+
+/** Join the lab's local relay room before starting the measured exchange. */
+export function connectRelay(_lab: Lab, { port, host }: { port: number; host: boolean }): Promise<void> {
+  return connect(port, host);
+}
+
+/** Both workers have joined. Include anything already queued on the page. */
+export function beginRelay(): void {
+  relaying = true;
+  for (const packet of wire.outbox) viaSocket(packet);
+}
+/** Return to the ordinary lab link for the trip back to the village. */
+export function disconnect(): void {
+  relaying = false;
+  stopSocket();
+}
+
 /** Stands in for the browser's BroadcastChannel, which the game's `?net=local` link talks over. */
 class LabChannel {
   onmessage: ((event: { data: unknown; timeStamp?: number }) => void) | null = null;
@@ -1448,7 +1473,9 @@ class LabChannel {
     if (lostChoice(data)) return;
     const packet = structuredClone(data) as { to?: string; data?: { expedition?: string } } | null;
     if (wire.unscoped && packet?.data?.expedition) delete packet.to;
-    wire.outbox.push({ at: wireTime(), name: this.name, data: packet });
+    const message = { at: wireTime(), name: this.name, data: packet };
+    if (relaying) viaSocket(message);
+    wire.outbox.push(message);
   }
 
   close(): void {
@@ -1900,7 +1927,7 @@ function clearLeftovers(): void {
 
 let playerAt = NaN, sentAt = NaN, inputAt = NaN;
 let endTiming: (() => void) | undefined;
-let filmingResponses = false;
+let filmingResponses = false, checkPose = false, motionHz = 60;
 const responsesFilm: string[] = [];
 
 /** Take the visible partner's recorded bow, spell or dodge at 30 frames per second. */
@@ -2007,7 +2034,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (moving) return moving;
     // (the party's other heroes stand where they were put)
     if (!scenario || play.extra !== null) return {};
-    const at = play.frame + frame - SETTLE_FRAMES;
+    const at = Math.floor((play.frame + frame - SETTLE_FRAMES) * 60 / motionHz);
     if (at < 0) return {};
     const input = play.role === 'host' ? scenario.hostInput(at) : scenario.guestInput(at);
     pressed = !!input.keys?.length;
@@ -2038,16 +2065,20 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
       sample.roots = { self: [G.player.obj.position.x, G.player.obj.position.z],
         partner: partner.obj.visible ? [pos.x, pos.z] : null };
       const i = play.frame + frame - SETTLE_FRAMES;
-      if (filmingResponses && i >= 0 && i % 2 === 0 && (i < 118 || i >= 278)) {
+      if (filmingResponses && i >= 0 && i % 2 === 0 &&
+          (play.scenario === 'walk' ? i < 240 : i < 118 || i >= 278)) {
         const at = new Vec3(pos.x, pos.y + 1, pos.z);
         responsesFilm.push(filmFrame(lab, { at, from: new Vec3(1, 0.4, -1), distance: 4.6, fov: 36 }));
       }
     }
-    if (play.scenario === 'response') sample.response = { pressed, root: sample.roots?.partner ?? null };
+    if (play.scenario === 'response') {
+      sample.response = { pressed, relay: checkPose, root: sample.roots?.partner ?? null };
+    }
+    if (checkPose && play.scenario === 'walk') sample.motion = walkReports();
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;
-  if (coopChairWatched() || filmingResponses) await stepPosed(lab, turn.frames, inputOf, record);
+  if (coopChairWatched() || filmingResponses || checkPose) await stepPosed(lab, turn.frames, inputOf, record);
   else await lab.step(turn.frames, inputOf, record);
   play.frame += turn.frames;
   play.turnFrame = 0;
@@ -2068,7 +2099,12 @@ export function coopScenarioFrames(_lab: Lab, { name }: { name: string }): { fra
 }
 
 /** Draws the game's frames as it does (on: for a picture) or skips the drawing (off). */
-export function coopDrawing(lab: Lab, { on, film }: { on: boolean; film?: boolean }): void {
+export function coopDrawing(lab: Lab, { on, film, relay, frame, hz }: {
+  on: boolean; film?: boolean; relay?: boolean; frame?: number; hz?: number;
+}): void {
+  checkPose = on && !!relay;
+  motionHz = checkPose ? hz ?? 60 : 60;
+  if (frame) window.__labClock.frame = frame;
   lab.drawing = on;
   filmingResponses = on && !!film;
 }
@@ -2227,6 +2263,31 @@ function hiddenWhy(foe: Enemy): string {
 /** how long a foe's rise is, for the judge (s) */
 export const FOE_RISE = RISE_TIME;
 
+let recordedThrough = -Infinity;
+
+/** Only the reports received since the previous frame, including a whole burst after a stall. */
+function walkReports() {
+  const peer = [...session.peers.values()][0];
+  if (!peer?.player || !peer.clock.started) return;
+  if (!play.samples.length) recordedThrough = -Infinity;
+  const reports = [];
+  for (let row = peer.track.dataAt(Infinity); row && row.t > recordedThrough;) {
+    const { x, z, vx, vz, f, t, mv } = row;
+    reports.unshift({ x, z, vx, vz, f, t, mv });
+    // Timestamps are quantized to tenths of a millisecond. Before the first, dataAt returns it again.
+    const prior = peer.track.dataAt(t - 0.01);
+    if (prior === row) break;
+    row = prior;
+  }
+  if (reports.length) recordedThrough = reports[reports.length - 1].t;
+  const { x, z, vx, vz, f } = peer.player.remote;
+  // Player.pose pushes the model out of walls after this step. Keep the actual predictor
+  // result separate from the root that went through world collision.
+  const target = peer.player.displayMotion ?? peer.player.remote;
+  return { reports, at: peer.shownAt, behind: peer.clock.behind, combat: { x, z, vx, vz, f },
+    predicted: [target.x, target.z] };
+}
+
 /** How this game plays its partner's reports out, where this tree's session has a timeline for it. */
 function playoutNow(): Sample['playout'] {
   type Peer = { clock?: { behind: number; rate: number; held: boolean } };
@@ -2237,6 +2298,8 @@ function playoutNow(): Sample['playout'] {
 
 /** What a hero's hooks saw of the frame: the action it was posed in, and the skills it landed. */
 interface Watched {
+  applied?: Act['applied'];
+  pending?: Act['applied'];
   shown: ActionState | null;
   landed: string[];
 }
@@ -2254,6 +2317,7 @@ function actOf(hero: Player): Act {
   const cast = hero.casting;
   const act: Act = {
     shown: seen.shown?.name ?? null,
+    applied: checkPose && !hero.local ? seen.applied ?? null : undefined,
     // (an older tree poses no charge under another action)
     under: Boolean((seen.shown as { under?: unknown } | null)?.under),
     dashing: hero.dash !== null,
@@ -2267,10 +2331,27 @@ function actOf(hero: Player): Act {
 
 /** `hero`'s pose and landings watched into `seen`: the action each pose is given, and each skill's `fire`. */
 function watch(hero: Player, seen: Watched): void {
+  // Some actions require the page's own joints. Count those only after animate returns.
+  if (!hero.local) {
+    const animate = hero.model.animate.bind(hero.model);
+    hero.model.animate = anim => {
+      animate(anim);
+      if (checkPose) {
+        seen.pending = undefined;
+        seen.applied = { action: anim.action?.name ?? null, move: anim.move };
+      }
+    };
+  }
   const pose = hero.pose.bind(hero);
-  hero.pose = (dt, t, move, dir, lean, action) => {
+  hero.pose = (dt, t, move, dir, lean, action, draw) => {
     seen.shown = action;
-    pose(dt, t, move, dir, lean, action);
+    const { sent, laid } = POSE_APART_CHECK;
+    pose(dt, t, move, dir, lean, action, draw);
+    // A worker lays the last completed input on this model before submitting its next one.
+    if (checkPose && !hero.local) {
+      if (POSE_APART_CHECK.laid > laid) seen.applied = seen.pending;
+      if (POSE_APART_CHECK.sent > sent) seen.pending = { action: action?.name ?? null, move };
+    }
   };
   const fire = hero.fire.bind(hero);
   hero.fire = (skill, target, power) => {
