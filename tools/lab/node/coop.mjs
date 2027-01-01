@@ -7,7 +7,7 @@
 // judged against each other (coopJudge.mjs); a party's room is judged as it fills (`judgeRoom`).
 import { AFK_CANARY } from './coopAfk.mjs';
 import { JOIN_CANARY, judgeJoined, judgeReadying } from './coopJoin.mjs';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { labError } from './errors.mjs';
 import { judgeScenario } from './coopJudge.mjs';
@@ -1407,6 +1407,14 @@ export async function runCoop(side, options) {
       pair.steady(false);
       const samplesOf = (page) => callPage(page, 'coopSamples');
       const [hostSamples, guestSamples] = await Promise.all([side.page, guest].map(samplesOf));
+      if (socket && name === 'walk') {
+        const frames = samples => samples.map(({ motion, roots }) => ({ motion, roots }));
+        const walk = { hz, host: frames(hostSamples), guest: frames(guestSamples) };
+        const file = join(PICTURES, `${side.name === 'this tree' ? '' : 'main-'}walk-${hz}.json`);
+        mkdirSync(PICTURES, { recursive: true });
+        writeFileSync(file, JSON.stringify(walk));
+        lines.push(`received walk reports for replay in ${file}`);
+      }
       if (name === 'reactions' && ![hostSamples, guestSamples].some(samples =>
         samples.some(s => s.acts.self.landed.includes('blink')))) {
         throw labError('reactions needs a mage to blink');

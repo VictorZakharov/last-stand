@@ -453,6 +453,8 @@ export interface Sample {
   roots?: { self: XZ; partner: XZ | null };
   /** In response only, input applied this frame and the partner's root after the frame was drawn. */
   response?: { pressed: boolean; root: XZ | null; relay: boolean };
+  /** Received steering and the two clocks, to replay a walk with identical arrivals. */
+  motion?: ReturnType<typeof walkReports>;
   /** its game's clock (`G.time`, s) */
   time: number;
   /** its own hero */
@@ -2072,6 +2074,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (play.scenario === 'response') {
       sample.response = { pressed, relay: checkPose, root: sample.roots?.partner ?? null };
     }
+    if (checkPose && play.scenario === 'walk') sample.motion = walkReports();
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;
@@ -2259,6 +2262,27 @@ function hiddenWhy(foe: Enemy): string {
 
 /** how long a foe's rise is, for the judge (s) */
 export const FOE_RISE = RISE_TIME;
+
+let recordedThrough = -Infinity;
+
+/** Only the reports received since the previous frame, including a whole burst after a stall. */
+function walkReports() {
+  const peer = [...session.peers.values()][0];
+  if (!peer?.player || !peer.clock.started) return;
+  if (!play.samples.length) recordedThrough = -Infinity;
+  const reports = [];
+  for (let row = peer.track.dataAt(Infinity); row && row.t > recordedThrough;) {
+    const { x, z, vx, vz, f, t, mv } = row;
+    reports.unshift({ x, z, vx, vz, f, t, mv });
+    // Timestamps are quantized to tenths of a millisecond. Before the first, dataAt returns it again.
+    const prior = peer.track.dataAt(t - 0.01);
+    if (prior === row) break;
+    row = prior;
+  }
+  if (reports.length) recordedThrough = reports[reports.length - 1].t;
+  const { x, z, vx, vz, f } = peer.player.remote;
+  return { reports, at: peer.shownAt, behind: peer.clock.behind, combat: { x, z, vx, vz, f } };
+}
 
 /** How this game plays its partner's reports out, where this tree's session has a timeline for it. */
 function playoutNow(): Sample['playout'] {
