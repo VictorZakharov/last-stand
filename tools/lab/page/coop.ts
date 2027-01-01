@@ -2281,7 +2281,11 @@ function walkReports() {
   }
   if (reports.length) recordedThrough = reports[reports.length - 1].t;
   const { x, z, vx, vz, f } = peer.player.remote;
-  return { reports, at: peer.shownAt, behind: peer.clock.behind, combat: { x, z, vx, vz, f } };
+  // Player.pose pushes the model out of walls after this step. Keep the actual predictor
+  // result separate from the root that went through world collision.
+  const target = peer.player.displayMotion ?? peer.player.remote;
+  return { reports, at: peer.shownAt, behind: peer.clock.behind, combat: { x, z, vx, vz, f },
+    predicted: [target.x, target.z] };
 }
 
 /** How this game plays its partner's reports out, where this tree's session has a timeline for it. */

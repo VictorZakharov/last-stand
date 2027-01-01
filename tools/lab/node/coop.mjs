@@ -1005,7 +1005,7 @@ export async function runCoop(side, options) {
   const most = roomLoad ? ROOM_MOST : PARTY_MOST;
   if (party < 2 || party > most) throw labError(`coop: --party is 2 to ${most}${roomLoad ? '' : ' (8 with load)'}`);
   const partners = [];
-  const mixed = options.film || scenarios?.includes('reactions');
+  const mixed = options.relay || options.film || scenarios?.includes('reactions');
   const guestClass = mixed ? (side.heroClass === 'mage' ? 'ranger' : 'mage') : side.heroClass;
   /** each partner's boot, s (said as the run's first line: 7 of them were most of a room's run) */
   const bootSeconds = [];
