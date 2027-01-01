@@ -1439,20 +1439,25 @@ export function coopLinkTime(): number {
   return wireTime();
 }
 
-/** Stands in for the browser's BroadcastChannel, which the game's `?net=local` link talks over. */
 let relaying = false;
+
+/** Join the lab's local relay room before starting the measured exchange. */
 export function connectRelay(_lab: Lab, { port, host }: { port: number; host: boolean }): Promise<void> {
   return connect(port, host);
 }
+
+/** Both workers have joined. Include anything already queued on the page. */
 export function beginRelay(): void {
   relaying = true;
   for (const packet of wire.outbox) viaSocket(packet);
 }
+/** Return to the ordinary lab link for the trip back to the village. */
 export function disconnect(): void {
   relaying = false;
   stopSocket();
 }
 
+/** Stands in for the browser's BroadcastChannel, which the game's `?net=local` link talks over. */
 class LabChannel {
   onmessage: ((event: { data: unknown; timeStamp?: number }) => void) | null = null;
 
@@ -2064,7 +2069,9 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
         responsesFilm.push(filmFrame(lab, { at, from: new Vec3(1, 0.4, -1), distance: 4.6, fov: 36 }));
       }
     }
-    if (play.scenario === 'response') sample.response = { pressed, relay: checkPose, root: sample.roots?.partner ?? null };
+    if (play.scenario === 'response') {
+      sample.response = { pressed, relay: checkPose, root: sample.roots?.partner ?? null };
+    }
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;

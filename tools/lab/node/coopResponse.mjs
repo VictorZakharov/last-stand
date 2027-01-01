@@ -38,7 +38,10 @@ export function describeResponse(host, guest, frameMs) {
       for (let i = 1; i < own.length; i++) {
         if (!own[i].response.pressed || own[i - 1].response.pressed) continue;
         if (!other[i - 1]?.acts.partner?.applied) continue;
-        if (moving(other[i - 1])) { rolling++; continue; }
+        if (moving(other[i - 1])) {
+          rolling++;
+          continue;
+        }
         const end = Math.min(own.length, i + Math.ceil(500 / frameMs));
         for (let j = i; j < end; j++) {
           if (j > i && own[j].response.pressed && !own[j - 1].response.pressed) break;
@@ -56,8 +59,9 @@ export function describeResponse(host, guest, frameMs) {
   const at = q => Math.round(times[Math.ceil(times.length * q) - 1]);
   const line = `input to remote draw: ${a.length} + ${b.length} starts, ` +
     `${at(0.5)} / ${at(0.95)} / ${at(1)} ms (median / p95 / max)`;
+  const missed = host[0]?.response?.relay && (gait.length + rolling !== 2 * PRESSES || !gait.length);
   const problem = a.length !== PRESSES || b.length !== PRESSES || !times[0] ? 'missing a drawn response'
-    : host[0]?.response?.relay && (gait.length + rolling !== 2 * PRESSES || !gait.length) ? 'missing a completed gait' : null;
+    : missed ? 'missing a completed gait' : null;
   // The same movement on the copy used for combat. Moving the render clock must never advance hits.
   const sim = s => s.partner;
   const own = s => s.roots?.self;
@@ -70,9 +74,10 @@ export function describeResponse(host, guest, frameMs) {
     const p = s.response.root, q = s.partner;
     return p && q ? Math.max(max, Math.hypot(p[0] - q[0], p[1] - q[1])) : max;
   }, 0);
+  const stride = q => Math.round(gait[Math.ceil(gait.length * q) - 1]);
   return {
     line: line + (gait.length ? `\n  gait applied: ${gait.length} starts, ${rolling} already moving, ` +
-      `${Math.round(gait[Math.ceil(gait.length / 2) - 1])} / ${Math.round(gait[Math.ceil(gait.length * 0.95) - 1])} ms (median / p95)` : '') +
+      `${stride(0.5)} / ${stride(0.95)} ms (median / p95)` : '') +
       `\n  combat position: ${positions.length} starts, ${median} ms median, ` +
       `max visual offset ${Math.round(split * 100)} cm\n` +
       `  input to local draw: ${local.length} starts, ${Math.round(local[Math.ceil(local.length / 2) - 1])} ms median`,

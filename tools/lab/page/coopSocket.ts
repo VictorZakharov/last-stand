@@ -28,13 +28,17 @@ function waitFor(test: () => boolean): Promise<void> {
 
 const now = () => performance.timeOrigin + window.__labClock.realNow();
 
+/** Wait for the local relay to acknowledge this page's worker. */
 export async function connect(port: number, host: boolean): Promise<void> {
   joined = false;
   sent = received = 0;
   failed = '';
   packets.length = 0;
   worker = new Worker(new URL('../../../src/net/relaySocket.worker.ts', import.meta.url), { type: 'module' });
-  worker.onerror = () => { failed = 'relay worker failed'; wake?.(); };
+  worker.onerror = () => {
+    failed = 'relay worker failed';
+    wake?.();
+  };
   worker.onmessage = (e: MessageEvent<FromSocket>) => {
     const reply = e.data;
     if (reply.k === 'close') failed = 'relay closed: ' + reply.code + ' ' + reply.reason;
@@ -54,6 +58,7 @@ export async function connect(port: number, host: boolean): Promise<void> {
   await waitFor(() => joined);
 }
 
+/** Carry the lab timestamp alongside the wall time when this page hands off the packet. */
 export function viaSocket(packet: Sent): void {
   if (!worker) return;
   const text = JSON.stringify({ ch: (packet.data as { ch?: string })?.ch ?? 'ctl',
@@ -61,11 +66,13 @@ export function viaSocket(packet: Sent): void {
   worker.postMessage({ k: 'send', text } satisfies ToSocket);
 }
 
+/** Wait for one turn's messages so the lab can play them out at their simulated arrivals. */
 export async function takePackets(_lab: unknown, { count }: { count: number }) {
   await waitFor(() => packets.length >= count);
   return packets.splice(0, count);
 }
 
+/** End this test's worker and discard its receive queue. */
 export function disconnect(): void {
   worker?.terminate();
   worker = undefined;

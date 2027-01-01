@@ -213,7 +213,9 @@ export default {
     }
     const pictures = Boolean(options.pictures);
     const film = Boolean(options.film);
-    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled });
+    return runCoop(side, {
+      scenarios, ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled,
+    });
   },
   textOf: asText,
   problemsOf: problemsIn,
