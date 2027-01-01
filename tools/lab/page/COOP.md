@@ -37,6 +37,12 @@ place, never at the end.
   With `--threads`, repeat the last crowd three times after any smaller ones. Compare the marked host frames
   only against a build with identical marks. A peak in elapsed time may have little thread time. Keep Chrome's
   V8 events inside the section they interrupted. Adding them again would double-count the pause.
+  Count the top-level MajorGC and MinorGC events of at least 0.5 ms CPU inside timed host callbacks.
+  A collection's location doesn't tell which code allocated those objects. The same 60-frame tail samples
+  the host with `--threads`, including collected objects. The page total includes lab work. Game bytes
+  attribute each sample once to the nearest game function, including its builtins, stopping at lab code.
+  Sites and callers are two views of the same bytes. Compare several runs, as V8 samples by byte interval.
+  This measures JS allocation traffic, excluding Wasm linear memory, GPU storage and worker heaps.
   Chrome samples thread and elapsed clocks separately. A single thread cannot use more CPU than elapsed.
   Retain the wall time and count such pairs as invalid, excluding their CPU sections from every percentile
   and peak. Missing marks and backwards clocks still fail. Multi-thread totals can exceed wall time, but

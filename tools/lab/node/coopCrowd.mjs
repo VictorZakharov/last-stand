@@ -42,7 +42,7 @@ export function hostCost({ marks, sections, events }, expected) {
   };
   const desc = (name, rows, read) => name + ' ' + stats(rows.filter(r => !r.overrun).map(read));
   const pauses = events.filter(e => (e.name === 'MajorGC' || e.name === 'MinorGC') &&
-    frames.some(r => r.pid === e.pid && r.tid === e.tid && e.ts >= r.from && e.ts + e.dur <= r.to));
+    e.tdur >= 500 && e.tdur <= e.dur && frames.some(r => r.pid === e.pid && r.tid === e.tid && e.ts >= r.from && e.ts + e.dur <= r.to));
   const gc = kind => pauses.filter(e => e.name === kind);
   const lines = [
     'host ' + expected + ' frames, ' + sent.length + ' snapshots, p50/p95/p99/max ms',
@@ -138,7 +138,8 @@ export async function runCrowd(pair, guest, name, total, traced = 0) {
     const sites = new Map();
     const bytes = worldBytes(profile.head, sites);
     const top = [...sites].sort((a, b) => b[1] - a[1]).slice(0, 6);
-    return report + (host ? hostReport(host.profile.head) + '\n' : '') + `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
+    return report + (host ? hostReport(host.profile.head) + '\n' : '') +
+      `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
       top.map(([fn, size]) => `, ${fn} ${size}`).join('');
   } finally {
     await Promise.all(sessions.map(session => session.detach()));

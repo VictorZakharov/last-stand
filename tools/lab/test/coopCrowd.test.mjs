@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crowdCost, hostCost, worldBytes } from '../node/coopCrowd.mjs';
+import { crowdCost, hostBytes, hostCost, worldBytes } from '../node/coopCrowd.mjs';
 
 function steps() {
   return Array.from({ length: 384 }, (_, i) => {
@@ -40,6 +40,27 @@ test('allocation estimates include transitive work once and skip unrelated frame
   assert.deepEqual(Object.fromEntries(sites), { onWorld: 4, record: 2, playWorld: 7, applySnapshot: 6 });
 });
 
+test('charge builtins once to their game caller and separate the lab from the game it measures', () => {
+  const frame = (url, functionName, selfSize, children = []) => ({
+    callFrame: { functionName, url, lineNumber: 8 }, selfSize, children,
+  });
+  const site = '/src/engine/draws.ts';
+  const root = frame('', '(root)', 0, [
+    frame(site + '?t=1', 'draw', 20, [
+      frame('', 'slice', 4),
+      frame(site, 'write', 10),
+      frame('/tools/lab/page/turnCpu.ts', 'mark', 50, [frame('', 'push', 7)]),
+    ]),
+    frame('/tools/lab/page/coop.ts', 'run', 12, [frame(site + '?t=2', 'draw', 6)]),
+  ]);
+  const { total, game, sites, paths } = hostBytes(root);
+  assert.equal(total, 109);
+  assert.equal(game, 40);
+  assert.equal(sites.get('engine/draws.ts:9 draw'), 30);
+  assert.equal(paths.get('engine/draws.ts:9 write from engine/draws.ts:9 draw'), 10);
+  assert.equal([...paths.values()].reduce((sum, n) => sum + n, 0), game);
+});
+
 test('a stalled host frame reports its elapsed peak separately from the busiest frame and snapshot work', () => {
   const at = (name, ts, tts) => ({ pid: 1, tid: 2, name, ts, tts });
   const marks = [
@@ -58,6 +79,13 @@ test('a stalled host frame reports its elapsed peak separately from the busiest 
   const text = hostCost(trace, 2);
   assert.match(text, /host #0 elapsed 11.00, thread 4.00/);
   assert.match(text, /host #1 elapsed 7.00, thread 6.00/);
+  const pause = { ...at('MajorGC', 4000, 1800), tdur: 800, dur: 1000 };
+  const withGC = hostCost({ ...trace, events: [pause, { ...pause, name: 'V8.GCFinalizeMC' },
+    { ...pause, tdur: 499 }, { ...pause, tdur: 1500 },
+    { ...pause, pid: 5 }, { ...pause, tid: 3 }, { ...pause, ts: 11000 }, { ...pause, name: 'MinorGC', ts: 13000 },
+  ] }, 2);
+  assert.match(withGC, /major 1, minor 1, peak 0.80 ms/);
+  assert.match(withGC, /host #0 elapsed 11.00, thread 4.00/);
   assert.match(text, /snapshot CPU 0.10.*send CPU 0.20/);
   assert.match(text, /partner CPU 0.50\/1.00\/1.00\/1.00, pose apply x1 0.60.*pose matrices x1 0.20/);
   assert.throws(() => hostCost({ ...trace, sections: sections.slice(0, -2) }, 2), /partner pose/);
