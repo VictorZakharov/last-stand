@@ -325,6 +325,8 @@ export async function changedStill(lab: Lab, said: string, canary: boolean): Pro
   let moment = readMoment(lab, canary);
   for (let tries = 1; tries < STILL_TRIES && !moment.still; tries++) {
     await lab.step(SETTLE);
+    // The retry is another stand. Let the GPU finish counting the meadow after moving again.
+    await fieldCounted(lab);
     moment = readMoment(lab, canary);
   }
   if (!moment.still && !canary) throw new Error(`lab: village: ${said} never stood still`);
@@ -395,7 +397,9 @@ async function readStill(lab: Lab, key: string, canary: boolean): Promise<Read> 
   }
   // (the canary's plant culls all it may, which the frames after it settle from: it never stands still, and is judged
   // by what it changed)
-  if (!moment.still && !canary) throw new Error(`lab: village: sweep: ${key} never stood still`);
+  if (!moment.still && !canary) {
+    throw new Error(`lab: village: sweep: ${key} never stood still (flicker ${moment.flicker}, changed ${moment.changed})`);
+  }
   const counts = canary ? moment.whole.counts : moment.culled.counts;
   const engine = canary ? moment.whole.engine : moment.culled.engine;
   const { changed, flicker, where, oneOff } = moment;

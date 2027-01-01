@@ -16,7 +16,7 @@ import { Maths, Mesh, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import type { Pictured } from './lab';
 import { G } from '../../../src/state';
-import { cameraClearsHead, faceCamera, lookBy, updateCamera, zoomBy } from '../../../src/core/renderer';
+import { cameraClearsHead, cameraTargetBoom, faceCamera, lookBy, updateCamera, zoomBy } from '../../../src/core/renderer';
 import { hideBodyNearCamera } from '../../../src/entities/viewModel';
 import { HIDDEN_LAYER } from '../../../src/core/layers';
 import { CAMERA } from '../../../src/data/balance';
@@ -112,8 +112,10 @@ function lookDown(down: number): void {
 
 /** The boom wheeled to `length` m, as the mouse's wheel does. */
 function boomTo(length: number): void {
-  zoomBy(-1000);
-  zoomBy(Math.log(length / CAMERA.third.minBoom) / Math.log(CAMERA.zoomStep));
+  // A second wheel-in at the minimum enters face inspection. Stop at the shoulder every time.
+  const before = cameraTargetBoom();
+  if (Math.abs(length - before) > 1e-6) zoomBy(Math.log(length / before) / Math.log(CAMERA.zoomStep));
+  if (Math.abs(length - cameraTargetBoom()) > 1e-5) throw new Error('lab: could not set the shoulder camera distance');
 }
 
 /** The camera worked out as the game's frame does, for him where he stands. */

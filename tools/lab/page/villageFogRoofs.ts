@@ -173,7 +173,11 @@ async function fogThroughRoof(
     }
   }
   const meshes = shownMeshes();
-  const under = points.filter((point) => overRoofAlone(point, meshes));
+  // Raycasts can find a roof beyond the edge of the picture. Count only pixels lightAt can read.
+  const under = points.filter(point => {
+    const p = point.clone().project(G.camera);
+    return p.x >= -1 && p.x < 1 && p.y >= -1 && p.y < 1 && p.z >= -1 && p.z <= 1 && overRoofAlone(point, meshes);
+  });
   if (under.length === 0) return null;
   return { taken: fogTakesAt(lab, under, canary ? CANARY_SIGHT_OFF : 0), read: under.length };
 }

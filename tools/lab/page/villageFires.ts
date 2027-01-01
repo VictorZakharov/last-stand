@@ -6,7 +6,7 @@
 // Hall of Records' hearth, its room built at the world's middle and set before the living room after, burned and
 // glowed 7.8 m off, so dark where it stood. `canary` puts every ember a few metres off, as those were, and a bed's
 // glow with them.
-import { Box3, LookMaterial, Material, Mesh, Node, Uniform, Vec3 } from './sceneApi.ts';
+import { Box3, InstancedMesh, LookMaterial, Mat4, Material, Mesh, Node, Uniform, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { YARD, yardToWorld } from '../../../src/data/village';
@@ -41,7 +41,7 @@ const BEFORE_GATE = 2;
 const SETTLE = 60;
 
 /** A spawn's fields read here. */
-interface Spawned { x: number; z: number; size?: number; vy?: number; color: { r: number; b: number } }
+interface Spawned { x: number; z: number; size?: number; vy?: number; gravity?: number; color: { r: number; b: number } }
 
 /** A shader's uniforms, by name. */
 type Uniforms = Record<string, Uniform | undefined>;
@@ -72,7 +72,14 @@ function fires(): { at: Vec3[]; off: number } {
 /** A mesh's box in the world. */
 function worldBox(mesh: Mesh): Box3 {
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-  return (mesh.geometry.boundingBox as Box3).clone().applyMatrix4(mesh.matrixWorld);
+  const box = mesh.geometry.boundingBox as Box3;
+  if (!(mesh instanceof InstancedMesh)) return box.clone().applyMatrix4(mesh.matrixWorld);
+  const all = new Box3(), matrix = new Mat4();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    all.union(box.clone().applyMatrix4(matrix.premultiply(mesh.matrixWorld)));
+  }
+  return all;
 }
 
 /** Each glow told to a bed's or a charred log's material, with the box of all that wears it. */
@@ -95,16 +102,20 @@ function glows(): Map<Vec3, Box3> {
 }
 
 /** How many glows are told off what wears them; `thrown` the first one moved as far first, and put back. */
-function glowsOff(thrown: number): { beds: number; off: number } {
+function glowsOff(thrown: number) {
   const found = glows();
   const first = [...found.keys()][0];
   if (first) first.x += thrown;
-  let off = 0;
+  const missed: string[] = [];
   for (const [centre, box] of found) {
-    if (box.distanceToPoint(centre) > GLOW_OFF) off++;
+    const distance = box.distanceToPoint(centre);
+    if (distance > GLOW_OFF) {
+      const xyz = (v: Vec3) => [v.x, v.y, v.z].map(n => n.toFixed(1)).join(',');
+      missed.push(`glow at ${xyz(centre)}, bed at ${xyz(box.getCenter(new Vec3()))}, off ${distance.toFixed(2)} m`);
+    }
   }
   if (first) first.x -= thrown;
-  return { beds: found.size, off };
+  return { beds: found.size, off: missed.length, missed };
 }
 
 /** Every ember near a fire, every fire's shader told where it stands, and every glow where its coals lie. */
@@ -119,10 +130,11 @@ export async function firesWhereTheyStand(lab: Lab, canary: boolean): Promise<Li
   let astray = 0;
   const places: string[] = [];
   pool.spawn = (spawned: Parameters<typeof own>[0]) => {
-    const { x, z, size = 1, vy = 0, color } = spawned as Spawned;
+    const { x, z, size = 1, vy = 0, gravity = 0, color } = spawned as Spawned;
     // (an ember is warm: the Wayfarer's Arch throws blue motes as small and as fast)
     const warm = color.r > color.b;
-    if (warm && size <= EMBER_SIZE && vy >= EMBER_RISE && Math.hypot(x, z) < PORTALS_FROM) {
+    // Smith's sparks fall back to the anvil. Fire embers rise in the hot air.
+    if (gravity <= 0 && warm && size <= EMBER_SIZE && vy >= EMBER_RISE && Math.hypot(x, z) < PORTALS_FROM) {
       embers++;
       const placed = x + (canary ? THROWN : 0);
       const near = at.some((fire) => Math.hypot(fire.x - placed, fire.z - z) < NEAR_FIRE);
@@ -151,5 +163,5 @@ export async function firesWhereTheyStand(lab: Lab, canary: boolean): Promise<Li
   await lab.step(SETTLE);
   const gate = await lab.screen('its gate', ['no fires on its posts']);
   const wrong = astray || off || glowing.off || onGate;
-  return { lines: [line], problems: wrong ? [line] : [], caught: null, moments: [gate] };
+  return { lines: [line, ...glowing.missed], problems: wrong ? [line] : [], caught: null, moments: [gate] };
 }

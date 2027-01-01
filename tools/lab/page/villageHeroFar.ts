@@ -11,6 +11,7 @@ import { drawFrame } from './light';
 import { changedShare, viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
 import { trianglesSpent } from './trianglesSpent';
+import { dressedInPool } from './heroSettled';
 
 /** the game's switch for the far detail (a commit from before it has none: an A/B's other side loads this module) */
 interface FarSwitch { on: boolean }
@@ -36,7 +37,9 @@ function heroTriangles(): number {
 /** His merged slots' triangles whole (`heroAsOne.rungTriangles`'s first rung), or none where the commit hasn't it. */
 function slotsWhole(): number {
   const merged = (G.player as unknown as { heroAsOne?: { rungTriangles?(): number[] } }).heroAsOne;
-  return merged?.rungTriangles?.()[0] ?? 0;
+  let whole = merged?.rungTriangles?.()[0] ?? 0;
+  for (const geometry of dressedInPool().values()) whole += (geometry.index?.count ?? 0) / 3;
+  return whole;
 }
 
 /** The triangles the engine's pool of clusters drew last frame: his merged slots are drawn by it, at a level of the
