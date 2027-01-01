@@ -14,7 +14,7 @@ import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { chairGoesTo } from './partnerChair';
 import { angleDamp } from '../util';
-import { floorFree, furtherOut, highBacked, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
+import { floorFree, furtherOut, highBacked, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, seatWalledOff, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
 import { lineClear, navTarget, steerClear } from '../world/navigation';
 import { queryFoeRadius } from '../world/foeGrid';
@@ -796,7 +796,7 @@ function nearestSpot(me: Sitter, seats: readonly Seat[]): SeatSpot | null {
   let best: SeatSpot | null = null, bd = SIT.within;
   for (const seat of seats) {
     const spot = seatSpot(seat, me.pos.x, me.pos.z, me.radius);
-    if (!spot || seatTaken(spot, me)) continue;
+    if (!spot || seatTaken(spot, me) || seatWalledOff(seat, me.pos.x, me.pos.z)) continue;
     const d = Math.hypot(spot.x - me.pos.x, spot.z - me.pos.z);
     if (d < bd) {
       bd = d;

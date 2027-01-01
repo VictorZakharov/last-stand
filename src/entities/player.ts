@@ -525,6 +525,9 @@ export class Player {
    *  null; a key or the stick takes him back. Its y is the height of the floor the spot is on (0 but where the place
    *  has two floors: up in Homestead's loft) */
   walkTo: Vec3 | null = null;
+  /** where he steps aside to first and stands, on his way there, till whoever sent him lets him on (a door that swings
+   *  his way, world/tavernDoorsLive.ts): the points he goes by, and the walk it's for (any other goes on at once) */
+  private standsBy: { by: [number, number][]; to: Vec3 | null } | null = null;
   /** how much of his pace he walks there at: held while he turns his eyes to his way first (game/walkView.ts) */
   walkShare = 1;
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
@@ -1435,9 +1438,10 @@ export class Player {
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
     // (walking of himself to a spot: along its way round what's in it, slowing as his feet can brake)
     if (!ROOM_HERO && this.walkTo && !len) {
-      const [wx, wz] = this.routeStep(this.walkTo);
-      const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz);
-      const v = d > 1e-3 ? this.wayPace(d, speed * WALK_PACE * this.walkShare) / d : 0;
+      const by = this.stepBy();
+      const [wx, wz] = by ?? this.routeStep(this.walkTo);
+      const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz), most = speed * WALK_PACE * this.walkShare;
+      const v = d > (by ? 0.03 : 1e-3) ? (by ? Math.min(most, paceToStop(d, this.footing)) : this.wayPace(d, most)) / d : 0;
       tx = dx * v;
       tz = dz * v;
     }
@@ -1985,6 +1989,21 @@ export class Player {
       at = next;
     }
     return at;
+  }
+
+  /** Has him go by `points` and stand at the last of them before he walks on, or walk on (null), his way found again. */
+  standAside(points: [number, number][] | null): void {
+    this.standsBy = points && { by: points, to: this.walkTo };
+    if (!points) this.routeFor = null;
+  }
+
+  /** The point he heads for while he's to stand aside, or null. */
+  private stepBy(): [number, number] | null {
+    if (this.standsBy?.to !== this.walkTo) this.standsBy = null;
+    const by = this.standsBy?.by;
+    if (!by) return null;
+    while (by.length > 1 && Math.hypot(by[0][0] - this.pos.x, by[0][1] - this.pos.z) < 0.15) by.shift();
+    return by[0] ?? null;
   }
 
   /** The spot he walks to moves on no more (the button let go): he brakes for it from now. */

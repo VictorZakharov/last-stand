@@ -59,6 +59,7 @@ const PARTS = [
   'life-1: the village\'s folk and animals the same for all who stand by them, ctl life, told by the one who leads the place (net/placeLife.ts)',
   'lift-1: a hero held up or thrown says how high he is, StateMsg hl (the Stag of Ash\'s toss, the Bell-Warden\'s ghosts)',
   'lobby-1: a room has no lobby of its own (the village is every game\'s): none in hello, refuse or a room\'s card',
+  'lodger-doors-1: the tavern\'s upstairs doors opened and shut for everyone, ctl ldoor (one asked of the host), ldoors? (how they stand) and ldoors (the host\'s answer) (game/lodgerDoors.ts)',
   'lunaveil-6: the dusk moth stares with the eyes on her wings, closes a ring of dust, spins a cocoon and dives (lunaEyes, lunaStare, lunaRing, lunaWrap, lunaStir, lunaTear, lunaBurst, lunaClimb)',
   'odo-credit-1: inrun includes a cloud nonce, server loot keeps its unique id and odoBank confirms banked gear',
   'odo-day-2: Odo\'s full curio rotation by host day, ctl odoDay? (a guest\'s ask) and odoDay (game/decorShop.ts)',

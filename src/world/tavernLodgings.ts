@@ -15,7 +15,7 @@ import { paintsOf, stand } from './tavernSculpt';
 import { boots, pack } from './tavernWear';
 import { type Cloths, curtains, wavy } from './tavernCloth';
 import type { Obstacle } from '../types';
-import type { Pictures } from './tavernPictures';
+import { HUNG, type Pictures } from './tavernPictures';
 import {
   bedside, desk, drawers, glass, keyBoard, linenChest, lute, pegs, shelf, sideTable, soft,
 } from './tavernThings';
@@ -57,17 +57,19 @@ function kept(b: Build, at: readonly (readonly [number, number])[], r: number, t
 function bedAt(b: Build, loft: Node, M: Mats, cloths: Cloths, x: number, side: 'back' | 'front', from: 1 | -1 | 0, wool: readonly string[]): void {
   const way = side === 'back' ? 1 : -1, wall = -way * hz, g = set(loft, x, wall, TURN[side]);
   lodgersBed(g, M, cloths, wool);
-  const circles = kept(b, [0.42, 0.86, 1.3, 1.76].map((d): [number, number] => [x, wall + way * d]), 0.36, 0.95);
+  const circles = kept(b, [0.42, 0.93, 1.46, 2.0].map((d): [number, number] => [x, wall + way * d]), 0.36, 0.95);
   const z = wall + way * BED.middle;
   b.seats.push({ ax: x, az: z, bx: x, bz: z, sit: 0.32, near: 0.21, bed: BED.top, faces: { x: way, z: 0 }, into: from ? (from === way ? 1 : -1) : undefined, circles, meshes: [],
     outline: [{ root: g }], floor: top });
 }
-/** where along a bed he lies (its middle, from the wall) and how high its blanket is under him (m) */
-const BED = { middle: 1.08, top: 0.625 };
+/** where along a bed he lies (his hips, from the wall), how high its blanket is under him and how long it is (m): at 2.05
+ *  long and 1.08 from the wall the Warrior's head and the brim of a ranger's hat went through its headboard, his heels over its foot (Victor's,
+ *  1 Jan 2027: "he should not clip through the wall with head (some beds are shorter I think)") */
+const BED = { middle: 1.22, top: 0.625, long: 2.3 };
 
 /** A lodger's bed, its head at its back: posts, boards, a straw mattress, a wool blanket turned down, a pillow. */
 function lodgersBed(g: Node, M: Mats, cloths: Cloths, wool: readonly string[]): void {
-  const x = 0, w = 0.96, z0 = 0.06, z1 = z0 + 2.05, mid = (z0 + z1) / 2;
+  const x = 0, w = 0.96, z0 = 0.06, z1 = z0 + BED.long, mid = (z0 + z1) / 2;
   for (const s of [-1, 1]) {
     for (const [z, h] of [[z0 + 0.04, 1.0], [z1 - 0.04, 0.62]]) {
       box(g, 0.08, h, 0.08, x + s * (w / 2 - 0.04), 0, z, M.oak);
@@ -268,6 +270,7 @@ const FACE = 0.052;
 /** A frame on partition `k`'s face toward `faces` (rad: 0 the front, PI the back, PI / 2 the east), `along` its line. */
 function onPartition(tops: Node, k: number, along: number, faces: number, partitionName: (k: number) => string): Node {
   const line = tops.getObjectByName(partitionName(k))!, g = new Node();
+  g.name = `${HUNG}partition ${k}`;
   const at = [corridor.back, corridor.front, rooms[0].to, ...rooms.filter((r) => r.side === 'front').map((r) => r.from)][k];
   const [ox, oz] = [Math.sin(faces) * FACE, Math.cos(faces) * FACE];
   g.position.set((k < 2 ? along : at) + ox, top, (k < 2 ? at : along) + oz);
@@ -387,15 +390,16 @@ function hangings({ g, tops, M, cloths, pictures, partitionName: name }: Hanging
   pegs(on(0, -3.45, toBack), M, cloths, 0, 1.62, [{ cloak: '#3f5a34' }, { hat: '#4a3424' }, 'satchel']);
   glass(on(2, -2.54, toWest), M, 0, 1.45, 0.19);
   // the other back room
-  pegs(on(0, 4.55, toBack), M, cloths, 0, 1.66, [{ cloak: '#6e2430', long: 0.8 }, { hat: '#2c3040' }]);
+  pegs(on(0, 4.58, toBack), M, cloths, 0, 1.66, [{ cloak: '#6e2430', long: 0.8 }, { hat: '#2c3040' }]);
   shelf(on(2, -1.45, toEast), M, 0, 1.4, 0.62, 71);
   // the three at the front
-  pegs(on(3, 3.06, toEast), M, cloths, 0, 1.62, [{ cloak: '#5a4a7a' }, 'satchel']);
+  pegs(on(3, 3.17, toEast), M, cloths, 0, 1.62, [{ cloak: '#5a4a7a' }, 'satchel']);
   pictures.hang(on(4, 3.25, toWest), 'poppies', 0, 1.45, 0.34, 0.4);
   shelf(on(4, 3.14, toEast), M, 0, 1.4, 0.72, 73);
   pictures.hang(on(5, 3.25, toWest), 'supper', 0, 1.45, 0.4, 0.34);
-  pictures.hang(on(5, 2.65, toEast), 'ship', 0, 1.48, 0.5, 0.4, true);
-  pegs(on(1, 5.02, toFront), M, cloths, 0, 1.66, [{ cloak: '#2c5a5a' }, { hat: '#5a3a20' }]);
+  // (between its partition's posts at 2.7 and 4.05: at 2.65 the first ran down through the ship, from Victor's review)
+  pictures.hang(on(5, 3.37, toEast), 'ship', 0, 1.48, 0.5, 0.4, true);
+  pegs(on(1, 4.97, toFront), M, cloths, 0, 1.66, [{ cloak: '#2c5a5a' }, { hat: '#5a3a20' }]);
   // the corridor
   pictures.hang(on(0, 0.45, toFront), 'keeper', 0, 1.62, 0.44, 0.54, true);
   pictures.hang(on(0, -3.45, toFront), 'stag', 0, 1.5, 0.56, 0.42, true);

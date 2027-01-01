@@ -33,6 +33,9 @@ export const FAR_WALL = {
   roomOut: () => FAR,
   keepIn: () => undefined,
   standsIn: () => true,
+  standsOnWay: () => true,
+  swing: () => undefined,
+  divided: () => false,
   faceAhead: () => false,
   cast: () => false,
 };

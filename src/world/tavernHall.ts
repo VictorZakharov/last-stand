@@ -14,7 +14,7 @@ import { standing } from './solids';
 import { TOP_THINGS } from './tavernTables';
 import { carpet, DYES } from './tavernCarpets';
 import { type Cloths, curtains } from './tavernCloth';
-import type { Pictures } from './tavernPictures';
+import { hung, type Pictures } from './tavernPictures';
 import { jar, pegs, turned } from './tavernThings';
 
 const [hx, hz] = HOUSES.tavern.half;
@@ -136,10 +136,9 @@ export function fillHall(b: Build, cloths: Cloths, pictures: Pictures, rail: { x
   const [back, front, west] = (['back', 'front', 'west'] as const).map((side) => onWall(g, 'tavern', side));
   pictures.hang(back, 'tavern', 2.0, 1.68, 0.62, 0.52, true);
   pictures.hang(west, 'keeper', 3.3, 1.7, 0.48, 0.58, true);
-  dartboard(west, M, cloths, 0.7, 1.7);
-  const coats = new Node();
+  dartboard(hung(west, 'dartboard'), M, cloths, 0.7, 1.7);
+  const coats = hung(front, 'coats');
   coats.position.z = 0.03;
-  front.add(coats);
   pegs(coats, M, cloths, 1.53, 1.72, [{ cloak: '#4a5a34' }, { hat: '#3a2a20' }, { cloak: '#6e2a24', long: 0.86 }, 'satchel']);
   for (const pane of HOUSES.tavern.windows ?? []) {
     if (pane.low >= TAVERN_LOFT.top) continue;

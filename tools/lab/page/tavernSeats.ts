@@ -7,6 +7,7 @@ import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { SIT } from '../../../src/entities/sitting';
 import { setAloft } from '../../../src/world/ground';
+import type { Gear } from '../../../src/types';
 import type { Seat } from '../../../src/world/seatKit';
 import { seatSpot, seatTopAt } from '../../../src/world/seats';
 import { TAVERN_LOFT } from '../../../src/data/houses/tavern';
@@ -29,6 +30,9 @@ const OFF = [0.95, 1.15, 1.4, 1.7];
 const SAT_BY = 900;
 /** how long he stands idle before he sits by himself here (s; the game's own 6 s are most of `SAT_BY`) */
 const IDLE = 0.2;
+/** his head with nothing on it, as it's said, and the frames each thing he puts on is given to hang */
+const BARE = 'bareheaded';
+const WORN = 12;
 /** the frames he's given to lie back on a bed once he sits on it */
 const LAIN_BY = 240;
 /** how far over the upper floor a body sat or lain there may be (m) */
@@ -36,6 +40,10 @@ const LEVEL = 0.12;
 /** where he stands to point at the hall's things: in the corridor, and on the hall's open floor */
 const ABOVE: [number, number] = [0.6, 0.3];
 const BELOW: [number, number] = [0.9, 1.6];
+/** where the beds' headboards stand, from the corridor's middle line (m) */
+const HEADBOARD = 5.28;
+/** a bed west of this has its west side against a wall (x, m) */
+const HEAD_VIEW = { west: -4 };
 /** the least seats upstairs: six beds, the two tables' stools and the desk's, the window seat */
 const LEAST = 10;
 
@@ -52,12 +60,14 @@ export function clearAloft(x: number, z: number): boolean {
   return G.arena.obstacles.every((o) => o.aloft === false || Math.hypot(x - o.x, z - o.z) > o.r + radius);
 }
 
-/** Clear floor near `seat` he can sit down from, and the way to face it; none when there is none. */
+/** Clear floor near `seat`, in its own room, he can sit down from, and the way to face it; none when there is none. */
 export function besides(seat: Seat): { at: [number, number]; facing: number } | null {
   const x = (seat.ax + seat.bx) / 2, z = (seat.az + seat.bz) / 2;
   for (const off of OFF) {
     for (let turn = 0; turn < 24; turn++) {
       const way = (turn / 24) * Math.PI * 2, at: [number, number] = [x + Math.sin(way) * off, z + Math.cos(way) * off];
+      // (an A/B's older side knows no walls between rooms)
+      if (G.arena.wall.divided?.(...at, x, z)) continue;
       if (clearAloft(...at) && seatSpot(seat, at[0], at[1], G.player.radius)) return { at, facing: way + Math.PI };
     }
   }
@@ -72,6 +82,25 @@ function whyNot(seat: Seat): string {
     && Math.hypot(x - o.x, z - o.z) < o.r + 0.75);
   const stood = near.map((o) => `${o.x.toFixed(2)}, ${o.z.toFixed(2)} (r ${o.r.toFixed(2)}, ${o.h.toFixed(2)} m high)`);
   return `near it, ${stood.join('; ') || 'nothing but the walls'}`;
+}
+
+/** All he can have on his head, and nothing: each look a hat of his has, by its base or its rarity. */
+function headwear(): { called: string; worn: Gear }[] {
+  const { gear, cls } = G.player;
+  type Rank = Gear['rarity']['head'];
+  const by = (called: string, base?: string, rarity: Rank = 'common'): { called: string; worn: Gear } => ({
+    called,
+    worn: { ...gear, helm: true, bases: { ...gear.bases, head: base }, rarity: { ...gear.rarity, head: rarity } },
+  });
+  const bare = { called: BARE, worn: { ...gear, helm: false } };
+  if (cls.id === 'mage') {
+    return [bare, ...['Hood', 'Circlet', 'Cowl', 'Crown', 'Mask'].map((base) => by(`in a ${base}`, base))];
+  }
+  if (cls.id === 'ranger') {
+    const ranks = ['common', 'rare', 'legendary', 'ultimate'] as const;
+    return [bare, ...ranks.map((rank) => by(`in a ${rank} hat`, undefined, rank))];
+  }
+  return [bare, by('in a helm', 'Helm')];
 }
 
 /** Where he is, and how far on with sitting. */
@@ -114,9 +143,18 @@ async function sitsOn(lab: Lab, seat: Seat, found: Found): Promise<boolean> {
   if (seat.bed && lain() < 0.99) found.problems.push(`tavernloft: on the ${name} he sits and doesn't lie down`);
   if (seat.bed && lain() >= 0.99) {
     await lab.step(30);
-    const { line, problems } = lainOnBed(seat, builtRoom('tavern').group, HOUSES.tavern.half[1]);
-    found.lines.push(`  ${line}`);
-    found.problems.push(...problems.map((problem) => `tavernloft: on the ${name} ${problem}`));
+    const { model } = player, tightest = { worn: player.gear, near: Infinity };
+    for (const { called, worn } of headwear()) {
+      model.setGear?.(worn);
+      await lab.step(WORN);
+      const room = builtRoom('tavern').group, wall = HOUSES.tavern.half[1];
+      const { line, problems, near } = lainOnBed(seat, room, wall, called !== BARE);
+      found.lines.push(`  ${called}: ${line}`);
+      if (near < tightest.near) Object.assign(tightest, { worn, near });
+      found.problems.push(...problems.map((problem) => `tavernloft: on the ${name}, ${called}, ${problem}`));
+    }
+    // (pictured in what brings his head nearest the headboard)
+    model.setGear?.(tightest.worn);
   }
   return true;
 }
@@ -129,25 +167,35 @@ async function up(lab: Lab): Promise<void> {
   for (let frame = 0; frame < SAT_BY && G.player.sitting.pose; frame++) await lab.step(1, () => ({ keys: ['s'] }));
 }
 
-/** Every seat of the upper floor used in turn; `pictures` one of each kind. */
-export async function seatsUp(lab: Lab): Promise<Found> {
+/** Every seat of the upper floor whose name begins with `only` used in turn, one of each kind pictured. */
+export async function seatsUp(lab: Lab, only = ''): Promise<Found> {
   const found: Found = { lines: [], problems: [], moments: [] };
   const { after } = SIT;
   const seats = G.arena.seats.filter((seat) => (seat.floor ?? 0) >= top);
   if (seats.length < LEAST) found.problems.push(`tavernloft: ${seats.length} seats upstairs, ${LEAST} looked for`);
   const shown = new Set<string>();
-  for (const seat of seats) {
+  for (const seat of seats.filter((each) => nameOf(each).startsWith(only))) {
     setAloft(true);
     const sat = await sitsOn(lab, seat, found), kind = nameOf(seat).split(' at')[0];
-    if (sat && !shown.has(kind)) {
+    if (sat && (seat.bed || !shown.has(kind))) {
       shown.add(kind);
       await lab.step(50);
       const at = new Vec3((seat.ax + seat.bx) / 2, top + 0.7, (seat.az + seat.bz) / 2);
       const out = seat.faces ?? { x: 0, z: 1 }, along = new Vec3(out.x * 0.8, 0.5, at.z < -2 ? 0.5 : -0.5);
-      found.moments.push(shot(lab, `tavernloft on a ${kind}`, [],
-        { near: { at, from: along, distance: 2.0, fov: 66 } }, true));
+      const aims: Parameters<typeof shot>[3] = { near: { at, from: along, distance: 2.0, fov: 66 } };
+      if (seat.bed) {
+        // (his head and the headboard, from the bed's side away from the nearest wall)
+        const way = Math.sign(at.z), open = at.x < HEAD_VIEW.west ? 1 : -1;
+        aims.head = { at: new Vec3(at.x, top + 0.75, at.z + way * 0.75), from: new Vec3(open, 0.35, -way * 0.15),
+          distance: 1.05, fov: 60 };
+        // (and his crown against it, from right over the board, which hides what of him is in it)
+        aims.crown = { at: new Vec3(at.x, top + 0.82, way * HEADBOARD), from: new Vec3(open * 0.1, 1, -way * 0.12),
+          distance: 0.8, fov: 50 };
+      }
+      found.moments.push(shot(lab, `tavernloft on a ${seat.bed ? nameOf(seat) : kind}`, [], aims, true));
     }
     await up(lab);
+    G.player.model.setGear?.(G.player.gear);
   }
   SIT.after = after;
   return found;

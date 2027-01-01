@@ -32,6 +32,7 @@ import {
 import { inVillage, VILLAGE_SPOT } from './draws';
 import { holdHour } from '../../../src/game/clock';
 import { enterRoom } from '../../../src/game/rooms';
+import { setAloft } from '../../../src/world/ground';
 import type { RoomId } from '../../../src/data/houses';
 import { stand } from './houses';
 
@@ -44,6 +45,8 @@ export interface SceneCostOptions {
   facing?: number;
   /** in the village, the house he's in (`at` and `facing` are its room's then; by its door, as he comes in, without) */
   inside?: RoomId;
+  /** on that house's upper floor */
+  up?: boolean;
   /** in the village, the hour it's lit for */
   hour?: number;
   /** in the village, `--tune`'s values, set before the set-up (`meadowOrder.order=1`) */
@@ -377,6 +380,7 @@ async function standInVillage(lab: Lab, command: SceneCostOptions): Promise<void
   if (inside) {
     enterRoom(inside);
     await lab.until(() => G.arena.room === inside, ROOM_OPENS, `scenecost: the ${inside} never opened`);
+    if (command.up) setAloft(true);
     if (command.at) await stand(lab, command.at, facing);
   }
   await lab.step(VILLAGE_SETTLE);

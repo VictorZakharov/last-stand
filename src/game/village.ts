@@ -280,10 +280,18 @@ const named = (o: VillageObject): boolean => {
 /** whether the chest stands open and the chronicle's candle lit for the hero (`wakeByHero`) */
 let chestOpen = false, hallChestOpen = false, candleLit = false;
 
-/** How far the hero is from `o` (m, across the floor), or Infinity where he stands on another level. */
+/** how far short of a thing's middle the line to it is read (m): a door is in its wall itself */
+const SHORT_OF = 0.3;
+/** Whether a wall between two rooms, or a shut door, stands between (`x`, `z`) and `o`: nothing is used through one. */
+function walledOff(o: VillageObject, x: number, z: number): boolean {
+  const dx = o.at[0] - x, dz = o.at[1] - z, long = Math.hypot(dx, dz), share = Math.max(0, 1 - SHORT_OF / (long || 1));
+  return G.arena.wall.divided(x, z, x + dx * share, z + dz * share);
+}
+
+/** How far the hero is from `o` (m, across the floor), or Infinity where he stands on another level or past a wall. */
 function distanceTo(o: VillageObject): number {
   const p = G.player.pos;
-  if (Math.abs(groundHeight(p.x, p.z) - floorAt(o)) > LEVEL) return Infinity;
+  if (Math.abs(groundHeight(p.x, p.z) - floorAt(o)) > LEVEL || walledOff(o, p.x, p.z)) return Infinity;
   return Math.hypot(p.x - o.at[0], p.z - o.at[1]);
 }
 
@@ -506,7 +514,7 @@ export function spotToUse(o: VillageObject): [number, number] {
     const x = o.at[0] + Math.sin(round) * (o.reach - REACH_IN);
     const z = o.at[1] + Math.cos(round) * (o.reach - REACH_IN);
     // (read on its floor where the place has two: under the loft, the floor up there isn't the room's)
-    if (Math.abs(onStorey(up, () => groundHeight(x, z)) - floor) > LEVEL || !stands(x, z, p.radius, up)) continue;
+    if (Math.abs(onStorey(up, () => groundHeight(x, z)) - floor) > LEVEL || !stands(x, z, p.radius, up) || walledOff(o, x, z)) continue;
     const way = walkLength(p.pos.x, p.pos.z, x, z, p.radius, floor);
     if (way < bestWay) {
       best = [x, z];
@@ -668,7 +676,7 @@ function bindPointer(): void {
     const at = pointOf(e);
     const o = dropNameAt(at.clientX, at.clientY) || pointClaimed(at.clientX, at.clientY) ? null
       : alt ? objectAt(at.clientX, at.clientY) : over(e);
-    if ((!o || o.use === 'wordwatch') && (alt || e.target === canvas && viewMode() === 'top') && hooks.active() && !dialogOpen()
+    if ((!o || o.use === 'wordwatch' || o.use === 'lodgerDoor') && (alt || e.target === canvas && viewMode() === 'top') && hooks.active() && !dialogOpen()
       && !G.menuOpen && !overPanels.at(at.clientX, at.clientY) && !pointClaimed(at.clientX, at.clientY)
       && !dropNameAt(at.clientX, at.clientY) && G.arena.seats.some(s => s.wordwatch !== undefined || s.piano || s.bed || s.tap)) {
       ndc.set(at.clientX * 2 / innerWidth - 1, 1 - at.clientY * 2 / innerHeight);
@@ -676,7 +684,7 @@ function bindPointer(): void {
       const hit = seatPointed(ray.ray, G.arena.seats, G.player.pos, SIT_REACH);
       if (hit && (hit.seat.wordwatch !== undefined
         ? G.player.sitting.playAt(G.player, hit.seat)
-        : !o && G.player.sitting.useAt(G.player, hit.seat, hit.x, hit.z))) {
+        : o?.use !== 'wordwatch' && G.player.sitting.useAt(G.player, hit.seat, hit.x, hit.z))) {
         e.preventDefault();
         e.stopPropagation();
         return;

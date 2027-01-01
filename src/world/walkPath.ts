@@ -189,7 +189,7 @@ function makeRows(m: GridMaking, budgetMs = Infinity): boolean {
       } else {
         const cx = (i + 0.5) * cell - half;
         const cz = (j + 0.5) * cell - half;
-        open[idx] = wall.standsIn(cx, cz, pad, STANDS) ? 1 : 0;
+        open[idx] = wall.standsOnWay(cx, cz, pad, STANDS) ? 1 : 0;
       }
       i++;
       if (i >= n - 1) { i = 1; j++; }
@@ -227,7 +227,7 @@ const middleOf = (g: StandGrid, i: number): number => (i + 0.5) * g.cell - g.hal
 function cellOpen(g: StandGrid, c: number): boolean {
   if (g.open[c] === UNTESTED) {
     const x = middleOf(g, c % g.n), z = middleOf(g, Math.floor(c / g.n));
-    g.open[c] = onStorey(g.up, () => (g.wardWall ?? G.arena.wall).standsIn(x, z, g.radius + g.margin, STANDS)) ? 1 : 0;
+    g.open[c] = onStorey(g.up, () => (g.wardWall ?? G.arena.wall).standsOnWay(x, z, g.radius + g.margin, STANDS)) ? 1 : 0;
   }
   return g.open[c] === 1;
 }

@@ -14,10 +14,10 @@ import type { Relief } from './ground';
 import { balusters, beam, cameraCeiling, FLOOR, framing, intoWall, keepOff, RAIL, railing } from './homeLoft';
 import { box, drum, keepApart, LOFT_UNDER, type Build, type Mats, type WallSide } from './rooms';
 import type { Cloths } from './tavernCloth';
-import { doorFrame, doorIrons, doorLeaf, doorLine, DOORWAY, FRAME_OUT, type Door } from './tavernDoors';
+import { doorFoot, doorFrame, doorIrons, doorLeaf, doorLine, DOORWAY, FRAME_OUT, leafLine, type Door } from './tavernDoors';
 import { furnish } from './tavernLodgings';
 import type { Pictures } from './tavernPictures';
-import type { Wall } from './wall';
+import { DIVIDER, type Wall } from './wall';
 import { windowLight, type WindowWall } from './windowLight';
 
 export const TAVERN_LOFT_NAME = 'tavern loft';
@@ -25,6 +25,8 @@ export const TAVERN_LOFT_NAME = 'tavern loft';
 export const TAVERN_FLOOR_PASSES = "the tavern's upper floor";
 /** what each room's door is named by, its number after (`lab tavernloft`) */
 export const TAVERN_LEAF = 'tavern door';
+/** and its low part's, seen from above */
+export const TAVERN_LEAF_FOOT = 'tavern door foot';
 /** its partitions from the waist up, with their doors and lamps: left out from above, where they hid the hero */
 export const TAVERN_TOPS = 'tavern partitions';
 /** what its floor's boards and rugs are named by, which nothing on it opens for (world/tavernLoftLive.ts) */
@@ -36,7 +38,8 @@ const RELIEF = { half: 5.6, cell: 0.07 };
 /** how high what keeps a body off up there stands (m, from the room's floor) */
 const KEEPS = top + 0.95;
 /** a partition's thickness and its boarding's height (m); its doorways are `DOORWAY`'s */
-const PARTITION = { thick: 0.1, board: 0.9 };
+export const PARTITION_THICK = 0.1;
+const PARTITION = { thick: PARTITION_THICK, board: 0.9 };
 /** the partitions, each along x at a z or along z at an x, from one end to the other (m) */
 export interface Line { along: 'x' | 'z'; at: number; from: number; to: number }
 export const PARTITIONS: readonly Line[] = [
@@ -44,6 +47,8 @@ export const PARTITIONS: readonly Line[] = [
   { along: 'z', at: rooms[0].to, from: -hz, to: corridor.back },
   ...rooms.filter((r) => r.side === 'front').map((r): Line => ({ along: 'z', at: r.from, from: corridor.front, to: hz })),
 ];
+/** the name of the line a body is kept off along a partition */
+const PARTITION_LINE = `${DIVIDER} partition`;
 /** what the parts of partition `k` (`PARTITIONS`) are named by, below its cut and over it: it's seen through as one while
  *  it stands between the camera and the hero (world/tavernLoftLive.ts) */
 export const partitionName = (k: number): string => `tavern partition ${k}`;
@@ -156,7 +161,7 @@ function partitionAlong(b: Build, loft: Node, tops: Node, z: number, from: numbe
   const edges = [from, ...doors.flatMap((d) => [d.x - half, d.x + half]), to];
   for (let k = 0; k < edges.length; k += 2) {
     wallPiece(M, loft, tops, edges[k], z, edges[k + 1], z, [k > 0, k + 2 < edges.length]);
-    keepOff(b, edges[k], z, edges[k + 1], z, 'keep', true, undefined, KEEPS);
+    keepOff(b, edges[k], z, edges[k + 1], z, 'keep', true, PARTITION_LINE, KEEPS);
   }
   for (const door of doors) {
     const above = tall + lintel;
@@ -167,13 +172,22 @@ function partitionAlong(b: Build, loft: Node, tops: Node, z: number, from: numbe
     doorFrame(loft, tops, M, door, z, top, into, thick, CUT);
     doorIrons(tops, M, door, z, top, into, thick);
     const { px, pz, ex, ez } = doorLine(door, door.open, into, thick), hung = doorLeaf(M, door, into);
+    const foot = doorFoot(M, door, into, CUT);
     hung.name = `${TAVERN_LEAF} ${door.number}`;
-    hung.position.set(px, top, z + pz);
-    hung.rotation.y = into * door.hinge * door.open;
-    // A swung leaf can fill the camera while the eye is still on the hero's side of the frame.
-    keepApart(hung, true);
-    tops.add(hung);
-    keepOff(b, px, z + pz, ex, z + ez, 'keep', true, undefined, KEEPS);
+    foot.name = `${TAVERN_LEAF_FOOT} ${door.number}`;
+    for (const [part, parent] of [[hung, tops], [foot, loft]]) {
+      part.position.set(px, top, z + pz);
+      part.rotation.y = into * door.hinge * door.open;
+      // A swung leaf can fill the camera while the eye is still on the hero's side of the frame.
+      keepApart(part, true);
+      parent.add(part);
+    }
+    // (it opens and shuts on the page: its shadow its own, and a line for it standing open and one shut, one of the two
+    // kept off at a time, world/tavernDoorsLive.ts)
+    for (const swung of [hung, foot]) swung.traverse((part) => { part.userData.noBake = true; });
+    const shut = doorLine(door, 0, into, thick);
+    keepOff(b, px, z + pz, ex, z + ez, 'keep', true, leafLine(door.number, true), KEEPS);
+    keepOff(b, shut.px, z + shut.pz, shut.ex, z + shut.ez, 'keep', true, leafLine(door.number, false), KEEPS);
   }
 }
 
@@ -291,7 +305,7 @@ export function buildTavernLoft(b: Build, high: number, T: Mats, cloths: Cloths,
       return;
     }
     wallPiece(M, low, up, at, from, at, to);
-    keepOff(b, at, from, at, to, 'keep', true, undefined, KEEPS);
+    keepOff(b, at, from, at, to, 'keep', true, PARTITION_LINE, KEEPS);
   });
   const chimney = new Mesh(shapes.box(2.0, top + 2, 0.68), M.panel);
   chimney.position.set(0.6, (top + 2) / 2, -hz + 0.34);

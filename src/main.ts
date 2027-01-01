@@ -79,6 +79,7 @@ import { initMenus, showMenu, showSummary, hideSummary, showPause, menuStowed, l
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
 import { flippingGlass, glassArmWeight, updateHourglass } from './game/hourglass';
+import './game/lodgerDoors';
 import { drawingCup, stillArmWeight, updateStill } from './furniture/game/copperStill';
 import { beforeFlights, updateFlights } from './furniture/game/homeFlight';
 import { updateMechanisms } from './furniture/game/mechanisms';

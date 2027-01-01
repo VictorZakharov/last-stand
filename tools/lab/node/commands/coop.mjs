@@ -42,6 +42,7 @@ export default {
         'banks',
         'betas',
         'helpers',
+        'lodger-doors',
         'lodgers',
         'load', 'load-servers',
         'gear-between',

@@ -1,8 +1,8 @@
 // Geometry for the lab's measures (tools/lab): the hero's meshes as they are drawn this frame, in world space, and
 // what a line meets on its way through them. Every probe before the lab copied these by hand, and the copies drifted.
 import {
-  Attribute, Box3, Color, DoubleSide, Geometry, Mat4, Material, Maths, Mesh, Node,
-  Raycaster, SkinnedMesh, Sphere, UnlitMaterial, Vec3,
+  Attribute, Box3, Color, DetachedBindMode, DoubleSide, Geometry, Mat4, Material, Maths, Mesh, Node, Raycaster,
+  SkinnedMesh, Sphere, UnlitMaterial, Vec3,
 } from './sceneApi.ts';
 import type { Joints } from '../../../src/entities/models/rig';
 
@@ -238,6 +238,8 @@ function readsDirectly(attribute: Attribute): boolean {
  * goes through three's own.
  */
 export function placeVertices(mesh: Mesh, out: Float32Array): void {
+  // (its bind's inverse as it's held now: a piece merged into the hero isn't drawn, and keeps the one of when it was)
+  if (mesh instanceof SkinnedMesh) mesh.bindInverseNow();
   const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
   const morphed = Boolean(mesh.geometry.morphAttributes.position?.length);
   const skinned = (mesh as SkinnedMesh).isSkinnedMesh;
@@ -258,8 +260,11 @@ export function placeVertices(mesh: Mesh, out: Float32Array): void {
 function placeEachVertex(mesh: Mesh, out: Float32Array): void {
   const vertex = new Vec3();
   const count = mesh.geometry.attributes.position.count;
+  // (a detached skin's bones have it in the world already: `skinPoints`)
+  const detached = (mesh as SkinnedMesh).isSkinnedMesh && (mesh as SkinnedMesh).bindMode === DetachedBindMode;
   for (let i = 0; i < count; i++) {
-    mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+    mesh.getVertexPosition(i, vertex);
+    if (!detached) vertex.applyMatrix4(mesh.matrixWorld);
     vertex.toArray(out, i * 3);
   }
 }
@@ -288,7 +293,10 @@ function skinPoints(mesh: SkinnedMesh, points: ArrayLike<number>, out: Float32Ar
     matrix.multiplyMatrices(bones[j].matrixWorld, boneInverses[j]).multiply(mesh.bindMatrix);
     matrix.toArray(carried, j * 16);
   }
-  const toWorld = new Mat4().multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse).elements;
+  // (a detached skin's bones have it in the world already, as the engine draws it: a hero's merged pieces hang under
+  // him too, and read through his own matrix again they stood twice as far out as he does)
+  const toWorld = (mesh.bindMode === DetachedBindMode ? mesh.bindMatrixInverse.clone()
+    : new Mat4().multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse)).elements;
   const indices = mesh.geometry.attributes.skinIndex.array as ArrayLike<number>;
   const weights = mesh.geometry.attributes.skinWeight.array as ArrayLike<number>;
   for (let i = 0, v = 0; i < points.length; i += 3, v += 4) {
