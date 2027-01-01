@@ -198,8 +198,14 @@ export class StrideRecovery {
       boot.yaw = Math.atan2(front.x, front.z);
       const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
       j[`knee${side}`].getWorldPosition(boot.knee).sub(hip).normalize().applyQuaternion(reverse);
-      if (boot.at.y > this.floor(boot) + 0.012) {
-        const ahead = boot.at.clone().sub(last).dot(new Vec3(Math.sin(previous), 0, Math.cos(previous)));
+      const way = new Vec3(Math.sin(previous), 0, Math.cos(previous));
+      const ahead = boot.at.clone().sub(last).dot(way);
+      // When gathering a quick runner's last stride, the trailing toe
+      // can already be at full reach. Counting it as a new plant forces
+      // the pelvis down another 5 cm before the front foot can take over.
+      const leaving = legs.forwardBalance && ahead < -0.34 * this.scale
+        && here.clone().sub(last).dot(way) > 0 && boot.bend < 0.8;
+      if (leaving || boot.at.y > this.floor(boot) + 0.012) {
         boot.lift(ahead > 0 ? 0.083 : 0.19);
       }
       return boot;
