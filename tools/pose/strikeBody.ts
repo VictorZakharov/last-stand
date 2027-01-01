@@ -28,6 +28,8 @@ export type StrikeBody = Partial<Record<Cut, BodyKey[]>> & {
   travel?: [number, number, number][];
   boots?: Record<'L' | 'R', StepKey[]>;
   weapon?: GripKey[];
+  /** Pose the fist and haft in the moving rib cage's axes before the two arms solve. */
+  fromChest?: boolean;
   arm?: ArmKey[];
   /** Continuous beat and total degrees of roll about the Greataxe haft since the first tap. */
   roll?: [number, number][];
@@ -35,12 +37,21 @@ export type StrikeBody = Partial<Record<Cut, BodyKey[]>> & {
   slide?: [number, number][];
 };
 
-let active: StrikeBody | undefined;
+let active: (StrikeBody & { joints?: Joints }) | undefined;
+
+/** The Warrior poses his trunk just before he asks for the grip. Read that pose in the same tick. */
+export function driveFrom(joints: Joints): void {
+  if (active?.fromChest) active.joints = joints;
+}
+
 /** One track across both changes of hand direction, so the tangents survive the joins. */
 export function activeWeapon(index: number, beat: number) {
   if (!active?.weapon || index >= cuts.length) return;
   const at = index * 2 + beat;
-  return { grip: read(active.weapon, at), arm: active.arm && read(active.arm, at) };
+  const j = active.joints;
+  if (active.fromChest && !j) return; // First-person arms have their own camera and grip.
+  const chest = j && j.root.getWorldQuaternion(new Quat()).invert().multiply(j.chest.getWorldQuaternion(new Quat()));
+  return { grip: read(active.weapon, at), arm: active.arm && read(active.arm, at), chest };
 }
 
 /** Carry the blade with the shortest turn between successive haft directions. Either bit can lead the return.
@@ -116,7 +127,7 @@ export const recoveryOf = (keys?: StrikeBody): number => (keys?.recover ?? 0) * 
 export async function withStrikeBody<T>(keys: StrikeBody, play: () => Promise<T>): Promise<T> {
   const restore = new Map<number[], number[]>();
   try {
-    active = mix.share ? keys : undefined;
+    active = mix.share ? { ...keys } : undefined;
     for (const cut of cuts) {
       for (const key of keys[cut] ?? []) {
         const row = GREAT_BODY[cut].find(([beat]) => beat === key[0]) as number[] | undefined;

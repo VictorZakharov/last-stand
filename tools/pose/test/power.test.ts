@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { powerFaults, powerOf, retimed, rollOf, type CutStep } from '../power.ts';
+import { driveFault, powerFaults, powerOf, retimed, rollOf, type CutStep } from '../power.ts';
 
 /** how far the head has gone round him by `beat` (degrees, 0 its blow), and his hips (degrees) */
 interface Cut { head: (beat: number) => number; hips?: (beat: number) => number }
@@ -25,6 +25,18 @@ function steps({ head, hips = turned }: Cut): CutStep[] {
   });
 }
 const faults = (cut: Cut): string => powerFaults(powerOf(steps(cut))!).join('; ');
+
+test('a side cut needs the body still turning into contact, even after a strong wind-up', () => {
+  const wind: CutStep = { at: 0, beat: 0, hips: -60, head: [-1, 0, 0] };
+  const plant: CutStep = { at: 0.3, beat: 0.7, hips: 0, chest: [0, 0], grip: [0, 0, 1], head: [-1, 0, 0] };
+  const hit: CutStep = { at: 0.45, beat: 1, hips: 45, chest: [75, 0], grip: [1, 0, 0], head: [0, 0, 1] };
+  assert.equal(driveFault([wind, plant, hit], true), undefined);
+  assert.equal(driveFault([plant, { ...hit, hips: -45, chest: [-75, 0], grip: [-1, 0, 0] }], true), undefined);
+  assert.match(driveFault([wind, plant, { ...hit, hips: 0 }], true)!, /hands outrun/);
+  assert.match(driveFault([plant, { ...hit, chest: [10, 0] }], true)!, /hands outrun/);
+  assert.equal(driveFault([plant, { ...hit, hips: 0, toes: [0, 0.1] }], false), undefined);
+  assert.match(driveFault([plant, { ...hit, toes: [0.1, 0.1] }], false)!, /both feet/);
+});
 
 test('blade roll ignores the swing but counts both a twist and its reversal', () => {
   const raised: CutStep = { at: 0, beat: 0, hips: 0, grip: [0, 1, 0], head: [0, 2, 0], edge: [1, 0, 0] };

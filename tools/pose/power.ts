@@ -13,6 +13,10 @@ export interface CutStep {
   /** where its head is on its way round him, in a Power Strike from the side */
   round?: Tip;
   at: number; beat: number; head: [number, number, number]; hips: number;
+  /** Turn towards his left and forward fold as drawn, in degrees. */
+  chest?: [number, number];
+  /** Height of the left and right toe contact points above the floor (m). */
+  toes?: [number, number];
   /** where its head is in the world */
   world?: [number, number, number];
   /** where its grip is, from his middle too */
@@ -54,6 +58,30 @@ const IN_BODY = 1.35;
 /** the hips' drive into a blow begins here */
 const DRIVES = 0.3;
 const DEGREES = 180 / Math.PI;
+
+/** Check the last 150 ms into contact. A fast hip turn early in the wind-up can pass the
+ * peak-speed test even when his arms are doing all the work as the blow lands. */
+export function driveFault(steps: readonly CutStep[], side: boolean): string | undefined {
+  const lands = steps.findIndex(({ beat }) => beat >= 1);
+  if (lands < 1) return;
+  const hit = steps[lands].beat - 1 < 1 - steps[lands - 1].beat ? lands : lands - 1;
+  const end = steps[hit];
+  const drive = steps.slice(0, hit + 1).filter(step => end.at - step.at <= 0.15 + 1e-6);
+  if (drive.some(({ toes }) => toes && Math.min(...toes) > 0.02)) return 'both feet lift during the drive';
+  if (!side) return;
+  const start = drive[0];
+  if (!start.chest || !end.chest || !start.grip || !end.grip) throw Error('A side cut needs chest and grip readings');
+  const turn = (from: number, to: number) => (to - from + 540) % 360 - 180;
+  const angle = (p: readonly number[]) => Math.atan2(p[0], p[2]) * DEGREES;
+  const hands = turn(angle(start.grip), angle(end.grip));
+  const sign = Math.sign(hands);
+  const hips = sign * turn(start.hips, end.hips);
+  const chest = sign * turn(start.chest[0], end.chest[0]);
+  // For a body-driven sweep each link should carry at least half the turn of the next.
+  if (hips < chest / 2 || chest < Math.abs(hands) / 2)
+    return `hands outrun the body into contact (hips ${hips.toFixed(0)}°, chest ${chest.toFixed(0)}°, `
+      + `grip ${Math.abs(hands).toFixed(0)}°)`;
+}
 
 /** Total degrees the blade turns about the haft, including any turn it undoes on the return.
  * Carry the last edge with the swing first, so changing the direction of the haft costs no roll. */

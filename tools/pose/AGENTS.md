@@ -101,6 +101,9 @@ was waiting for commands. What went wrong, so it isn't done again:
 - `power.ts` reads whether a blow is sure of itself: wound far enough, at its fastest as it lands, checked in the body,
   then driven on. The two-handers were "weak and unsure" to the owner while every check passed: each braked before its
   blow and was fastest in the empty air past it (a Greataxe landed at 16 m/s and left at 31). Read this before tuning keys.
+  For a grip keyed `fromChest`, check the last 150 ms too. The old opener's hips were fastest a third of a second
+  before impact and the hands finished the cut alone. `driveFault` compares how far the hips, chest and grip turn
+  into a side cut and checks that a toe stays down. `--steps` gives the chest turn, fold and both toe heights.
 - `shieldFaults.ts` reads a weapon passing through his own shield, and how much of his view a shield covers.
 - The forearms are read by the hand as drawn (`drawnHand`), never the hand's joint, which is turned otherwise.
 - `strikeBody.ts` tries torso keys for a two-handed chain in the studio. `recover` adds seconds to the final lift
@@ -117,6 +120,8 @@ was waiting for commands. What went wrong, so it isn't done again:
   `pace` maps seconds since the first tap to one continuous beat for the chain. Odd beats meet the target, even
   beats join cuts. Include resistance and the final lift in the curve. Key the `weapon` and `arm` tracks across
   those joins. Per-cut keys eased to a stop twice and the old palm roll kicked the head up at the Warrior's hip.
+  With `fromChest`, key the fist offset and haft direction in the chest's axes. The pose reads this frame's
+  trunk turn before solving both arms. Keep the palm in hero space and the elbow in chest space.
   `HeadFlow` checks the drawn head across those joins at 60 Hz. `travel` and `boots` use seconds from the start of
   the film, with boot spots in world space. The sparring partner steps back on contact and falls on the chop. This rough
   shows the blade alone, since the trail drawn on a travelling strike came away from the axe.

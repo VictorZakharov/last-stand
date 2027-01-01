@@ -16,10 +16,10 @@ import type { ActionState, Gear, Model } from '../../src/types.ts';
 import { COVERS, FLASHES, PASSES, sleeveShare } from '../lab/page/sleeveShare.ts';
 import { roundFaults, type Tip } from '../lab/page/powerRound.ts';
 import { Chainer, checkedInBody } from './chainer.ts';
-import { AxeGrip, recoveryOf, stepInto } from './strikeBody';
+import { AxeGrip, driveFrom, recoveryOf, stepInto } from './strikeBody';
 import type { Motion } from './motion.ts';
 import { arcFault, arcOf } from './arc.ts';
-import { powerFaults, powerLine, powerOf, rollOf, type CutStep } from './power.ts';
+import { driveFault, powerFaults, powerLine, powerOf, rollOf, type CutStep } from './power.ts';
 import { ShieldPassed, ShieldSeen } from './shieldFaults.ts';
 import { facingFault, ForearmTurn, HeadFlow, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault,
   type Point3 } from './strikeFaults.ts';
@@ -106,6 +106,7 @@ export class Striker {
     this.model = buildModel('warrior');
     this.model.root.scale.setScalar(1);
     this.model.setGear?.(gearOf(motion));
+    if (!eyes && motion.strikeBody?.fromChest) driveFrom(this.model.joints!);
     this.camera = new PerspectiveCamera(LENS, aspect, 0.02, 60);
     this.style = styleOf(motion);
     if (motion.taps) {
@@ -266,19 +267,23 @@ export class Striker {
     if (struck !== this.blowOf) this.blowRead(t);
     this.blowOf = struck;
     if (!struck) return;
-    const { hips, chest } = this.model.joints!;
+    const { hips, chest, ankleL, ankleR } = this.model.joints!;
     const middle = chest.getWorldPosition(new Vec3());
     const world = this.grips.right!.localToWorld(new Vec3(0, this.reach, 0));
     if (this.motion.strikeBody?.weapon) this.find(t, this.headFlow.step([world.x, world.y, world.z], this.beat));
     const head = world.clone().sub(middle);
     const facing = new Vec3(0, 0, 1).applyQuaternion(hips.getWorldQuaternion(new Quat()));
     const turned = Math.atan2(facing.x, facing.z) / RAD;
+    const forward = new Vec3(0, 0, 1).applyQuaternion(chest.getWorldQuaternion(new Quat()));
+    const toe = (ankle: Node) => ankle.localToWorld(new Vec3(0, -0.081, 0.16)).y;
     const butt = this.grips.right!.localToWorld(new Vec3()).sub(middle);
     const drawn = this.axeGrip?.axe;
     const edge = drawn && new Vec3(1, 0, 0).transformDirection(drawn.matrixWorld);
     this.blow.push({
       at: t, beat: this.beat, head: [head.x, head.y, head.z], world: [world.x, world.y, world.z],
       grip: [butt.x, butt.y, butt.z], hips: turned, round: this.roundNow(world),
+      chest: [Math.atan2(forward.x, forward.z) / RAD, Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)) / RAD],
+      toes: this.motion.strikeBody?.boots ? [toe(ankleL), toe(ankleR)] : undefined,
       edge: edge && [edge.x, edge.y, edge.z],
     });
   }
@@ -306,6 +311,8 @@ export class Striker {
       return;
     }
     const arc = arcOf(steps);
+    if (this.motion.strikeBody?.fromChest && arc)
+      this.find(t, driveFault(steps, arc.tilt < 55), `${this.blowOf} `);
     const flown = arc ? `, its arc bent ${arc.bent.toFixed(0)}°, tilted ${arc.tilt.toFixed(0)}°` : '';
     this.power.push(`${this.blowOf}: ${powerLine(power)}${flown}`);
     if (this.motion.twoHanded && arc) this.find(t, arcFault(arc) ?? undefined, `${this.blowOf} `);

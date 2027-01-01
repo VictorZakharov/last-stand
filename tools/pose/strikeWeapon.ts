@@ -16,6 +16,10 @@ export const ownWay: typeof normal = (held, weapon, link, beat, share) => {
   if (weight <= 0) return base;
   const blade = new Vec3(dx, dy, dz).normalize();
   const at = new Vec3(x, y, z).multiplyScalar(0.01);
+  if (keys.chest) {
+    at.applyQuaternion(keys.chest);
+    blade.applyQuaternion(keys.chest);
+  }
   const palm = keys.arm ? new Vec3().fromArray(keys.arm).projectOnPlane(blade).normalize()
     : base.palm.clone().applyQuaternion(new Quat().setFromUnitVectors(base.blade, blade));
   const elbow = keys.arm ? new Vec3().fromArray(keys.arm, 3).normalize() : base.elbow;
