@@ -26,7 +26,12 @@ function playWalk(own, other, hz, Motion) {
     predicted.push(target);
     replay.push([point?.x ?? combat.x, point?.z ?? combat.z]);
     const [x, z] = frame.roots.partner;
-    clear.push(Math.hypot(x - target[0], z - target[1]) < 1e-6);
+    const slide = frame.motion.slide;
+    clear.push(!slide && Math.hypot(x - target[0], z - target[1]) < 1e-6);
+    if (point?.point && slide) {
+      [point.point.x, point.point.z] = frame.roots.partner;
+      [point.vx, point.vz] = slide;
+    }
   }
   // Allow one second for the correction carried over from the countdown to settle.
   assert.ok(replay.length >= 4 * hz);

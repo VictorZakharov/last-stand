@@ -328,6 +328,9 @@ export class Pair {
   async run(frames, scenario) {
     let states = null;
     for (let done = 0; done < frames; done += this.turnFrames) {
+      if (this.socket && scenario && done % (60 * this.turnFrames) === 0) {
+        console.error(`relay ${scenario}: ${done} / ${frames} frames`);
+      }
       states = await this.turn(Math.min(this.turnFrames, frames - done), scenario);
     }
     return states;
@@ -1015,6 +1018,7 @@ export async function runCoop(side, options) {
     bootSeconds.push(((Date.now() - started) / 1000).toFixed(1));
   }
   const guest = partners[0];
+  if (options.relay) console.error('relay: both games booted, joining the fight');
   let socket;
   try {
     const frameMs = await side.page.evaluate(() => window.__labClock.frame);
@@ -1444,6 +1448,7 @@ export async function runCoop(side, options) {
           { on, relay: true, frame: frameMs })));
         await draw(true);
         try {
+          console.error('relay: timing the receiving worker through the first drawn frame');
           lines.push(...await socket.delivery(pair.inboxes));
         } finally {
           await draw(false);

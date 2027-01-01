@@ -1,5 +1,5 @@
 // Only the visible copy runs ahead. Combat, action replay and the fight clock read the original track.
-import { predictMotion, stepVelocity, QUICK, WEIGHTY, type Flat } from '../entities/movement.ts';
+import { predictMotion, stepVelocity, QUICK, WEIGHTY, type Flat, type StepGoal } from '../entities/movement.ts';
 import { PAST_NEWEST, type Pose, type Track } from './timeline.ts';
 
 /** Steering velocity in cm/s, with the heavy Warrior's footing when needed. */
@@ -50,6 +50,9 @@ export class Steering {
 /** One sample drives the model's world position, facing and stride. */
 export interface DisplayMotion extends Flat {
   vx: number; vz: number; facing: number; goalSpeed: number; lead: number;
+  /** World contact edits only this frame's landing and steering, never the incoming report. */
+  point: Flat;
+  goal: StepGoal;
 }
 
 /** A per-peer presentation filter. Integrate the predicted velocity between frames, easing only
@@ -58,7 +61,10 @@ export class HeroMotion {
   private readonly goal = { x: 0, z: 0 };
   private readonly adjacent: { previous?: Report; next?: Report } = {};
   private readonly projected = { at: { x: 0, z: 0 }, v: { x: 0, z: 0 } };
-  private readonly shown: DisplayMotion = { x: 0, z: 0, vx: 0, vz: 0, facing: 0, goalSpeed: 0, lead: 0 };
+  private readonly shown: DisplayMotion = {
+    x: 0, z: 0, vx: 0, vz: 0, facing: 0, goalSpeed: 0, lead: 0,
+    point: { x: 0, z: 0 }, goal: { x: 0, z: 0, heavy: false },
+  };
   private readonly velocity = { x: 0, z: 0 };
   private time = NaN;
   private pushingOff = false;
@@ -102,8 +108,9 @@ export class HeroMotion {
         !gx && !gz && !r.vx && !r.vz && r.x === combat.x && r.z === combat.z &&
         (Number.isNaN(this.time) || (Math.abs(this.shown.x - combat.x) < 0.001 &&
           Math.abs(this.shown.z - combat.z) < 0.001))) {
-      this.shown.x = combat.x;
-      this.shown.z = combat.z;
+      this.shown.point.x = this.shown.x = combat.x;
+      this.shown.point.z = this.shown.z = combat.z;
+      this.shown.goal.x = this.shown.goal.z = 0;
       // An imminent action can hold this point for one more frame. Don't reuse the last stride.
       this.shown.vx = this.shown.vz = this.shown.goalSpeed = 0;
       this.shown.facing = facing;
@@ -149,6 +156,12 @@ export class HeroMotion {
     const dt = (time - this.time) / 1000;
     const speed = this.velocity;
     if (dt >= 0 && dt < 0.1) {
+      // Contact may have removed the entire normal step. Resume at the actual landing,
+      // with the velocity the legs used, so a turn away from the obstacle works immediately.
+      if (blocked) {
+        speed.x = this.shown.vx;
+        speed.z = this.shown.vz;
+      }
       const starting = speed.x * speed.x + speed.z * speed.z < 0.04 && (gx !== 0 || gz !== 0);
       const braking = gx === 0 && gz === 0;
       // Replay the steering step before correcting its velocity toward that of the last report.
@@ -159,7 +172,8 @@ export class HeroMotion {
       const turn = starting || braking ? (live ? 0.5 : 1) : 1 - Math.exp(-dt / (running ? RECONCILE : 0.009));
       speed.x += (v.x - speed.x) * turn;
       speed.z += (v.z - speed.z) * turn;
-      const dx = this.shown.x + speed.x * dt - x, dz = this.shown.z + speed.z * dt - z;
+      const last = this.shown.point;
+      const dx = last.x + speed.x * dt - x, dz = last.z + speed.z * dt - z;
       if (dx * dx + dz * dz < LIMIT * LIMIT) {
         const keep = Math.exp(-dt / (braking || blocked ? 0.12 : this.pushingOff && straight ? 0.08 : EASE));
         x += dx * keep;
@@ -175,8 +189,11 @@ export class HeroMotion {
     if (!(distance2 < 1)) return this.reset();
     const fade = Math.max(0, time - r.t - LATE) / (lead + PAST_NEWEST - LATE);
     const scale = (1 - fade * fade) * (distance2 > LIMIT * LIMIT ? LIMIT / Math.sqrt(distance2) : 1);
-    this.shown.x = combat.x + dx * scale;
-    this.shown.z = combat.z + dz * scale;
+    this.shown.point.x = this.shown.x = combat.x + dx * scale;
+    this.shown.point.z = this.shown.z = combat.z + dz * scale;
+    this.shown.goal.x = this.goal.x * scale;
+    this.shown.goal.z = this.goal.z * scale;
+    this.shown.goal.heavy = heavy === 1;
     this.shown.vx = speed.x * scale + (combat.vx ?? 0) * (1 - scale);
     this.shown.vz = speed.z * scale + (combat.vz ?? 0) * (1 - scale);
     this.shown.goalSpeed = Math.hypot(gx, gz) * scale / 100;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK, WEIGHTY, stepVelocity } from '../entities/movement.ts';
+import { QUICK, WEIGHTY, slide, stepVelocity } from '../entities/movement.ts';
 import { HeroMotion, shownDelay, visualLead, Steering, type Intent } from './heroMotion.ts';
 import { COMBAT_HZ, PartnerPlayout, ReportClock, Track } from './timeline.ts';
 
@@ -158,6 +158,42 @@ test('corrections are eased, bounded and discarded on stale, incompatible or dis
   assert.equal(hero.sample(one([0, 0]), 250, combat, 40), undefined);
   assert.equal(hero.sample(one([0, 0]), 20, combat, 40), undefined);
   assert.equal(hero.sample(one([0, 0], 0, -0.2), 100, combat, 40)!.x, -0.2);
+});
+
+test('the same contact limits the step and its landing without taking away motion out of the corner', () => {
+  const pos = { x: 2, z: 4 }, vel = { x: -5, z: 3 }, goal = { x: -4, z: 4 };
+  slide(pos, vel, 0.1, 0, 0.18, 0.02, goal);
+  assert.equal(vel.x, 0);
+  assert.equal(goal.x, 0);
+  assert.ok(Math.abs(vel.z - 2.1) < 1e-9);
+  assert.ok(Math.abs(goal.z - 3.28) < 1e-9);
+  assert.ok(Math.abs(pos.z - 3.982) < 1e-9);
+  // The second face blocks the remaining tangent. A turn back out remains free.
+  goal.z = -2;
+  slide(pos, vel, 0, -0.1, 0, 0.02, goal);
+  assert.equal(vel.z, 0);
+  assert.equal(goal.z, -2);
+  goal.x = -3;
+  slide(pos, vel, 0.1, 0, 0, 0.02, goal);
+  assert.equal(goal.x, 0);
+});
+
+test('a predicted partner leaves a prop from the corrected footfall, keeping the raw report for combat', () => {
+  const track = one([600, 0, 1], 4), model = new HeroMotion();
+  const combat = Object.freeze({ x: 0, z: 0 });
+  const lead = visualLead(40);
+  const shown = model.sample(track, 120 - lead, combat, 40)!;
+  assert.deepEqual(shown.goal, { x: 6, z: 0, heavy: true });
+  assert.ok(shown.x > 0.07);
+  shown.point.x = 0;
+  shown.vx = shown.goal.x = 0;
+  const row = { x: 0, z: 0, vx: -1, vz: 0, mv: [-600, 0] as Intent, t: 130 };
+  track.add(row.t, row, row);
+  const away = model.sample(track, row.t - lead, combat, 40, true)!;
+  assert.ok(away.x < 0 && away.vx < 0);
+  assert.equal(away.point.x, away.x);
+  assert.deepEqual(away.goal, { x: -6, z: 0, heavy: false });
+  assert.deepEqual(track.dataAt(100)?.mv, [600, 0, 1]);
 });
 
 test('the next step after a wall uses the reported slide and sheds more position error', () => {

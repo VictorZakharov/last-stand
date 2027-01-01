@@ -76,6 +76,7 @@ export class PosedCopy {
     // (going round a chess chair he's at no speed, as his own game tells his legs: not told, they walked by a cycle that
     // stood still, and a foot in mid-swing hung 25 cm up and trailed through the seat)
     if (chair) legs?.intend(_still);
+    else if (state.goal) legs?.steer(state.goal);
     const over = chair && hands ? (): void => sentChairHands(chair, hands) : undefined;
     const puts = this.easing(state);
     this.model.animate({ ...state.anim, phase, look: (weight) => this.lookAt(state, weight), puts, over });

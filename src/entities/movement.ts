@@ -39,6 +39,37 @@ export interface Flat {
 }
 
 
+/** A remote foot target carries its own acceleration and braking profile. */
+export interface StepGoal extends Flat {
+  heavy: boolean;
+}
+
+/** A push out of a solid removes the inward speed. Wall friction also takes back the
+ *  part of this step held along the wall. A predicted landing must respect both limits. */
+export function slide(pos: Flat, v: Flat, px: number, pz: number, grip: number, dt: number, goal?: Flat): void {
+  const push = Math.hypot(px, pz);
+  if (push < 1e-6) return;
+  const nx = px / push, nz = pz / push;
+  alongFace(v, nx, nz, grip, pos, dt);
+  if (goal) alongFace(goal, nx, nz, grip);
+}
+
+function alongFace(v: Flat, nx: number, nz: number, grip: number, pos?: Flat, dt = 0): void {
+  const into = v.x * nx + v.z * nz;
+  if (into >= 0) return;
+  v.x -= nx * into;
+  v.z -= nz * into;
+  if (!grip) return;
+  const along = Math.hypot(v.x, v.z), held = -into * grip;
+  const kept = along > held ? (along - held) / along : 0;
+  if (pos) {
+    pos.x -= v.x * (1 - kept) * dt;
+    pos.z -= v.z * (1 - kept) * dt;
+  }
+  v.x *= kept;
+  v.z *= kept;
+}
+
 /** Moves velocity `v` on by `dt` (s) towards `goal`, as the feet can push it (in place). */
 export function stepVelocity(v: Flat, goal: Flat, dt: number, { push, brake }: Footing = QUICK): void {
   const k = 1 - Math.exp(-EASE * dt);

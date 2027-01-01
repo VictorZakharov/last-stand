@@ -23,7 +23,7 @@ import { angleDamp, damp, lerp } from '../../util';
 import { ROM, ROM_ON, clampAnkle, clampAnkleRoll, twistAngle } from './anatomy';
 import { curve, type Keys } from './motion';
 import { Glance } from './glance';
-import { predictMotion, QUICK, stepVelocity, timeToSlow, type Flat, type Footing } from '../movement';
+import { predictMotion, QUICK, stepVelocity, timeToSlow, WEIGHTY, type Flat, type Footing, type StepGoal } from '../movement';
 import type { RunLegs } from './runForm';
 import { RustLegs } from './rustLegs';
 
@@ -1000,7 +1000,7 @@ export class LegIK {
    * comes to rest (read from the body's own slowing, a co-op copy's, it is known only a few frames later: the last
    * stride landed where the body would have been at speed, 40 to 60 cm past where it stopped).
    */
-  intend(goal: Vec3, facesWay = false, footing: Footing = QUICK, leans = facesWay): void {
+  intend(goal: Flat, facesWay = false, footing: Footing = QUICK, leans = facesWay): void {
     if (this.rust) {
       this.rust.intend(goal.x, goal.z, facesWay, footing);
       return;
@@ -1010,6 +1010,11 @@ export class LegIK {
     this.footing = footing;
     this.facesWay = facesWay;
     this.leansToTurn = leans;
+  }
+
+  /** A partner reports facing separately. Anticipate the landing even when strafing. */
+  steer(goal: StepGoal): void {
+    this.intend(goal, false, goal.heavy ? WEIGHTY : QUICK, true);
   }
 
   /** whether the body is moving as the gait sees it (read by the lab) */

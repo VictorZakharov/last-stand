@@ -2,6 +2,7 @@
 // dropped, and his pose sent back. Plain data alone: the AnimState's hooks (`look`, `over`) stay on the page, the
 // look-at's target sent in their place.
 import type { AnimState, Gear } from '../../types';
+import type { StepGoal } from '../movement';
 import type { ChairSent } from '../chair';
 import type { BodyStood } from './person/dressed';
 import type { PackedPose } from './poseMirror';
@@ -27,6 +28,8 @@ export interface ApartState {
     dt: number; reset: boolean } | null;
   /** the chess chair his hands are on, over his pose (none: his own class's arms) */
   chair?: ChairSent;
+  /** A walking partner's steering after contact with walls and props. */
+  goal?: StepGoal;
   /** how long his arms have eased out of the pose he was in (s, `AnimState.puts`), over his class's; none: they don't */
   eases?: number;
   /** the lab's canary: the number of the pose sent back at this place moved by 0.01 */
