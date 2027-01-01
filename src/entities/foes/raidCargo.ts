@@ -11,7 +11,7 @@ export function setRaidTarget(aim: Aim | null, hit?: (e: Enemy) => void): void {
   order = aim && { aim, hit };
 }
 
-export function raidCargo(e: Enemy, seek: Approach): boolean {
+export function raidCargo(e: Enemy, seek: Approach, splinters?: (x: number, z: number) => void): boolean {
   const job = order;
   // Finish the swing we started. A defender drawing his attention can spoil a chop, never redirect its damage.
   if (e.action && e.action === chops.get(e)) return true;
@@ -32,7 +32,10 @@ export function raidCargo(e: Enemy, seek: Approach): boolean {
   e.cd = d.cooldown;
   e.startAction('attack', dur, [[d.windup / dur, () => {
     const now = job === order && job.aim(e);
-    if (now && e.alive && Math.hypot(now.x - e.pos.x, now.z - e.pos.z) <= d.range && e.inFront(now.x, now.z, 0.65)) job.hit?.(e);
+    if (now && e.alive && Math.hypot(now.x - e.pos.x, now.z - e.pos.z) <= d.range && e.inFront(now.x, now.z, 0.65)) {
+      job.hit?.(e);
+      splinters?.(now.x, now.z);
+    }
   }]]);
   chops.set(e, e.action);
   return true;

@@ -35,6 +35,9 @@ import {
   CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, GAP_HALF, HALL, NOTICE, PORTICO, STEP_RISE, TERRACE, YARD, exitPlace, portalPlace,
   yardToWorld, type Cottage, type Spot,
 } from '../data/village';
+import { VILLAGE_ARCH } from '../data/villageGrown';
+import { PAVED_APRON } from '../data/wagon';
+import { apronHalf, apronPieces, pavingEnd } from './wagonApron';
 import { YARD_DRESSING } from '../data/yardDressing';
 import { sunHeight } from './skyClock';
 import { VILLAGE_ENV, lookAt } from './villageLook';
@@ -969,10 +972,17 @@ export function curbGeometry(): Geometry {
       uvs.push(along0, 0, along1, 0, along1, 1, along0, 0, along1, 1, along0, 1);
     };
     const off = mitred(run, CURB.w);
-    const h = CURB.h + run.lift;
     // (each point's inner foot and top, outer top and foot)
     const ring = (i: number): number[][] => {
       const [x, z] = line[i], [ox, oz] = off[i];
+      // The stones edging the east road sink into the bank, one side
+      // starting to crumble a little sooner than the other.
+      const dx = x - VILLAGE_ARCH.x, dz = z - VILLAGE_ARCH.z;
+      const side = dx * 0.6 + dz * 0.8;
+      const left = PAVED_APRON - (dx * 0.8 - dz * 0.6);
+      const taper = Math.abs(Math.abs(side) - apronHalf) < 0.03 && left > -0.01
+        ? Math.max(0, 1 - left / (side > 0 ? 2.2 : 1.4)) : 0;
+      const h = CURB.h + run.lift - 0.051 * taper * taper;
       return [[x, 0, z], [x, h, z], [x + ox, h, z + oz], [x + ox, 0, z + oz]];
     };
     let along = 0;
@@ -1037,20 +1047,18 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, fork = fal
   line.forEach((_, i) => {
     // Beyond the timber gate the last courses crumble into the dirt.
     // Keep the two edges against their curbs, wear deeper gaps between them.
-    if (line === roadLines[0].line && i >= line.length - 3) {
+    if (line === roadLines[0].line && i >= line.length - 6) {
       if (i !== line.length - 1) return;
-      const pieces = 32;
-      const rng = mulberry(801);
-      for (let j = 0; j <= pieces; j++) {
-        const t = j / pieces;
+      for (let j = 0; j <= apronPieces; j++) {
+        const t = j / apronPieces;
         const x = left[i][0] * (1 - t) + right[i][0] * t;
         const z = left[i][1] * (1 - t) + right[i][1] * t;
-        const tail = j === 0 || j === pieces ? 0 :
-          0.4 * Math.sin(t * Math.PI * 5) + 0.21 * Math.sin(t * Math.PI * 2) + (rng() - 0.5) * 0.58;
+        const tail = pavingEnd((t - 0.5) * width) - PAVED_APRON;
         const v = positions.length / 3;
-        positions.push(left[i - 3][0] * (1 - t) + right[i - 3][0] * t, 0,
-          left[i - 3][1] * (1 - t) + right[i - 3][1] * t, x + tail * 0.8, 0, z - tail * 0.6);
-        if (j) index.push(v - 2, v, v - 1, v, v + 1, v - 1);
+        positions.push(left[i - 6][0] * (1 - t) + right[i - 6][0] * t, 0,
+          left[i - 6][1] * (1 - t) + right[i - 6][1] * t, x + tail * 0.8, -0.005, z - tail * 0.6,
+          x + (tail + 0.045) * 0.8, -0.02, z - (tail + 0.045) * 0.6);
+        if (j) index.push(v - 3, v, v - 2, v, v + 1, v - 2, v - 2, v + 1, v - 1, v + 1, v + 2, v - 1);
       }
       return;
     }

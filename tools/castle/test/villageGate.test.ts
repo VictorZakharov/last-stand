@@ -5,6 +5,7 @@ import { atGate, VILLAGE_ARCH } from '../../../src/data/villageGrown.ts';
 import { EAST_SILL, keepOnRoad, PAVED_APRON, roadCut, roadLimits, roadX } from '../../../src/data/wagon.ts';
 import { roadsideStops } from '../../../src/data/wagonStops.ts';
 import { roadTrees } from '../../../src/data/wagonWoods.ts';
+import { apronHalf, apronPieces, pavingEnd } from '../../../src/world/wagonApron.ts';
 
 test('Highwarden Road leaves through the east arch and the Crypt has its own street south of the square', async ctx => {
   const vite = await createServer({
@@ -46,6 +47,17 @@ test('Highwarden Road leaves through the east arch and the Crypt has its own str
     const end = axis(lane[lane.length - 1]);
     assert.ok(Math.abs(end.inside + PAVED_APRON) < 0.001 && Math.abs(end.across) < 0.001);
     assert.ok(PAVED_APRON < 4, 'the paving should end before the team turns');
+    const width = plan.roadLines[0].width;
+    assert.equal(width, 2 * apronHalf);
+    const course = Array.from({ length: apronPieces + 1 }, (_, j) => pavingEnd(width * j / apronPieces - apronHalf));
+    assert.equal(course[0], PAVED_APRON);
+    assert.equal(course[apronPieces], PAVED_APRON);
+    assert.ok(Math.min(...course) > -axis(lane[lane.length - 7]).inside, 'worn edge folds back into the road');
+    assert.ok(Math.min(...course) < PAVED_APRON - 0.9, 'last course cuts straight across the path');
+    for (let j = 0; j < apronPieces; j++) {
+      const mid = pavingEnd(width * (j + 0.5) / apronPieces - apronHalf);
+      assert.ok(Math.abs(mid - (course[j] + course[j + 1]) / 2) < 1e-6, 'gravel ignores the broken edge');
+    }
     const before = axis(lane[i - 1]).inside;
     const u = i - 1 + before / (before - axis(lane[i]).inside);
     let length = before;

@@ -1,4 +1,4 @@
-import type { Geometry, Mesh } from '../sceneApi.ts';
+import type { Geometry, InstancedGeometry, Mesh } from '../sceneApi.ts';
 import type { Lab, Pictured, Report } from '../lab';
 
 interface Options {
@@ -191,7 +191,9 @@ export async function wagon(lab: Lab,
   const seen = new Set<string>();
   // Brief site views on the public walk. Switch only the camera, never
   // the player, so the same crossing checks still cover each threshold.
-  const { stageCamera } = await import('../../../../src/core/renderer');
+  const { stageCamera, frameDarkened } = await import('../../../../src/core/renderer');
+  let darkest = 0, revealFrames = 0, previousShade = 0;
+  let grassFrames = 0;
   const sites = [
     { name: 'Woodland', at: 102, eye: [roadX(102) - 1.7, 1.75, 104], aim: [roadX(97), 0.5, 97] },
     { name: 'Old wayhouse', at: 74, eye: [6.1, 2.15, 75.7], aim: [13, 1.2, 73.8] },
@@ -605,6 +607,25 @@ export async function wagon(lab: Lab,
       await lab.step(2, () => aim ? { m0: !draw || time % 1.4 < 0.67, aim } : skip ? { keys: ['e'] } : {},
         draw && aim ? shoulder : bow ? carrying : canary && phase === 'escort' ? turning : undefined);
       const now = global();
+      if (departure && phase === 'departure') {
+        const shade = frameDarkened();
+        if (intro >= 0 && shade > 0.001) throw Error('Still fading during Odo’s introduction');
+        if (intro < 0 && shade < previousShade && shade > 0.01) {
+          if (previousShade - shade > 0.06) throw Error('Abrupt opening reveal');
+          revealFrames++;
+        }
+        darkest = Math.max(darkest, shade);
+        previousShade = shade;
+        if (recording && G.arena.room === 'wagon' && w.phase === 'departure') {
+          // The camera still frames both verges after the local origin changes.
+          const grass = G.arena.village.meadow;
+          const drawn = grass.children.some(m => ((m as Mesh).geometry as InstancedGeometry).instanceCount > 0);
+          if (!grass.visible || !drawn) {
+            throw Error('The village grass vanished at the arch at ' + w.time);
+          }
+          grassFrames++;
+        }
+      }
       const moved = Math.hypot(now[0] - previous[0], now[1] - previous[1]);
       if (hero.inScene) walked[ward ? time > 15 ? 'thanks' : 'bridge' : 'departure'] += moved;
       if (!canary && phase !== 'lost' && moved > 0.65) throw Error('Jumped ' + moved + ' at ' + label);
@@ -644,6 +665,10 @@ export async function wagon(lab: Lab,
         sites.shift();
       }
       if (departure && phase === 'escort' && time >= 8) {
+        if (darkest < 0.99 || revealFrames < 36) throw Error('Missing gate fade: ' + [darkest, revealFrames]);
+        lines.push('Gate reveal ' + revealFrames + ' frames at 30 fps');
+        if (film && !grassFrames) throw Error('No filmed frames of the village from the road');
+        if (film) lines.push('Village grass still drawn across ' + grassFrames + ' road frames');
         if (wagonNotice().caption) throw Error('Lingering conversation');
         const host = G.arena.roomOf('wagon').group.getObjectByName('Odo at the dispatch');
         const body = host?.children[0];

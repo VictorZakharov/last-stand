@@ -5,6 +5,7 @@ import { FRIENDLY_FIRE } from '../../data/balance';
 import { foesFire } from '../../combat/foeFire';
 import { borrowProjectileMesh, spawnProjectile } from '../../combat/projectiles';
 import { hurtPlayer } from '../../combat/damage';
+import { burst, col, debris, particles } from '../../fx/particles';
 import { arrowMat } from '../../fx/stuckArrows';
 import { lineClear } from '../../world/navigation';
 import { hasFoeInLine } from '../../world/foeGrid';
@@ -22,7 +23,11 @@ export { setRaidTarget } from './raidCargo';
 foeModelSteps({ brigand: () => highwaymanSteps(false), outlaw: () => highwaymanSteps(true) });
 
 function raid(e: Enemy, dt: number): void {
-  if (!raidCargo(e, seek) && !pressAttack(e, seek, lineClear, fx)) AI.melee(e, dt);
+  if (!raidCargo(e, seek, splitBoards) && !pressAttack(e, seek, lineClear, fx)) AI.melee(e, dt);
+}
+
+function splitBoards(x: number, z: number): void {
+  fx('roadBoards', x, z);
 }
 
 // In the open, fire a pair. Each arrow has its own fetch, draw and recovery. The
@@ -80,7 +85,7 @@ function highwayBow(e: Enemy, dt: number): void {
   const second = !!b.followUp;
   if (second) fx('roadNock');
   e.cd = second ? 2 * d.cooldown - dur : d.cooldown;
-  e.startAction('attack', dur, [[d.windup / dur, () => {
+  e.startAction('attack', dur, [[(d.windup - COMMIT) / dur, () => fx('roadFlint', e.id)], [d.windup / dur, () => {
     const at = e.model.tip!.getWorldPosition(new Vec3());
     fx('roadArrow', e.id, at.x, at.y, at.z, e.facing, e.damage);
     if (second) b.pairs = (b.pairs ?? 0) + 1;
@@ -95,12 +100,33 @@ foeAI({ raid, highwayBow });
 declare module '../foeKit' {
   interface FoeFx {
     roadArrow(id: number, x: number, y: number, z: number, yaw: number, damage: number): void;
+    roadBoards(x: number, z: number): void;
+    roadFlint(id: number): void;
     roadNock(): void;
   }
 }
 
 foeFx({
   roadNock() { sfx.nock(0); },
+  roadBoards(x, z) {
+    if (import.meta.env?.FIGHT_SERVER) return;
+    const ground = groundHeight(x, z), board = new Vec3(x, ground + 0.84, z);
+    debris(board, { color: 0xb47d42, count: 9, speed: 2.1, size: 0.078, life: 0.54, ground });
+    burst(board, { color: 0xffdf95, colorEnd: 0xbf4318, count: 6, speed: 1.65, up: 1.5,
+      intensity: 2.3, size: 0.11, life: 0.21, gravity: 12, ground });
+  },
+  // The arrowhead catches the light just as his aim locks. Both shots have
+  // the same dodge window. An interrupted draw never reaches this event.
+  roadFlint(id) {
+    if (import.meta.env?.FIGHT_SERVER) return;
+    const e = enemyById(id), tip = e?.model.tip;
+    if (!e?.alive || !tip?.visible) return;
+    const { x, y, z } = tip.localToWorld(new Vec3(0, 0, ARROW / 2));
+    const color = col(0xd9f6ff, 4.8), colorEnd = col(0x78c9ff, 1.6);
+    particles.glow.spawn({ x, y, z, color, colorEnd, size: 0.46, sizeEnd: 0.08, life: COMMIT, gravity: 0 });
+    burst({ x, y, z }, { color: 0xc2edff, colorEnd: 0x8cbcff, count: 6, spread: 0.015,
+      speed: 1.25, up: 0.75, size: 0.068, intensity: 3.5, life: COMMIT, gravity: 2 });
+  },
   roadArrow(id, x, y, z, yaw, damage) {
     const e = enemyById(id), shot = e?.def.projectile;
     if (!e || !shot) return;
@@ -111,6 +137,7 @@ foeFx({
     spawnProjectile({
       pos: new Vec3(x, y, z), dir, speed: shot.speed, radius: shot.radius, life: 1.5,
       mesh, pooledMesh: true, hostile: true, shooter: e, color: shot.color, tip: ARROW / 2, point: ARROW / 2, swept: true,
+      trail: { color: 0xcbf0ff, colorEnd: 0x72bde7, intensity: 2.6, rate: 184, size: 0.15, life: 0.105 },
       tick(proj) {
         const settle = Math.min(1, Math.hypot(proj.pos.x - x, proj.pos.z - z) / 2.2);
         proj.pos.y = y + (groundHeight(proj.pos.x, proj.pos.z) + 1.1 - y) * settle;
@@ -119,6 +146,8 @@ foeFx({
       onHit(target, proj) {
         if ('cls' in target) hurtPlayer(target, damage, 'physical', proj.pos, { foe: e, attack: 'bolt' });
         else strayHit(target, damage, 'physical', proj.pos);
+        if (!import.meta.env?.FIGHT_SERVER) burst(proj.pos, { color: 0xc6efff, colorEnd: 0x86b5cc, count: 7,
+          speed: 2.2, up: 1, life: 0.18, size: 0.1, spread: 0.035, ground: groundHeight(proj.pos.x, proj.pos.z) });
         sfx.arrowHit(0.7);
       },
     });

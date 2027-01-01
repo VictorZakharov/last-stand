@@ -130,6 +130,11 @@ export class SceneCamera {
   private publish(under: number): void {
     this.copyOut();
     stageCamera(this.staged);
+    this.shade(under);
+  }
+
+  /** The live view can fade out before we stage the first shot, including from first person. */
+  shade(under: number): void {
     if (under > 0 || this.darkened) darkenFrame(under);
     this.darkened = under > 0;
   }

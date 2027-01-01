@@ -1,6 +1,6 @@
 import { CatmullRom3, Vec3 } from '../engine/api';
 import { atGate } from '../data/villageGrown';
-import { SET_OUT, WAGON_LINES } from '../data/wagonSpeech';
+import { SET_OUT, THANKS_END, WAGON_LINES } from '../data/wagonSpeech';
 import { clamp, damp, smooth } from '../util';
 
 interface Walker {
@@ -149,7 +149,7 @@ export class WagonWalk {
       this.bend = new Bend(this.hero, points);
     }
     const { heading, ahead, left, metres } = this.bend.follow(this.hero);
-    const pace = clamp(metres / Math.max(0.5, 5.95 - time), 0.74, 1.42);
+    const pace = clamp(metres / Math.max(0.5, THANKS_END + 0.8 - time), 0.74, 1.42);
     const listen = ease((time + 0.8) / 0.8) * (1 - ease((time - 3.36) / 1.26));
     const rowan = clamp(angle(Math.atan2(6.12 - x, 18.61 - z) - heading), -1, 1);
     this.steer(dt, heading, Math.min(pace, left * 2.3), ahead + rowan * listen, heading + rowan * 0.15 * listen);

@@ -3,7 +3,7 @@ import { DoubleSide, Material, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { driedHide, grunge, herringbone, pbrMaterialMaps } from '../../core/textures';
-import type { AnimState } from '../../types';
+import type { AnimState, Blade } from '../../types';
 import { type Joints, buildHumanoid, deathFall, idle, joint, ramp, resetPose, walkCycle } from './rig';
 import { LegIK, shoe } from './ik';
 import { RUN_FORM, RUN_LEGS } from './runForm';
@@ -83,6 +83,7 @@ export function* highwaymanSteps(archer: boolean): ModelSteps {
   bead(j.neck, shade, [0, 0.016, 0], [0.107, 0.089, 0.107]);
   highwayHead(s, head, fabrics, archer);
   const supply = archer ? quiverSeat(j) : null;
+  let swung: Blade[] | undefined;
   if (supply) hipQuiver(s, supply, hips, fabrics);
   else {
     const grip = joint(j.handR);
@@ -90,6 +91,9 @@ export function* highwaymanSteps(archer: boolean): ModelSteps {
     grip.rotation.x = 2.41;
     seat(hands.R, grip, 0.02, 0.43);
     roadCleaver(s, grip, fabrics);
+    // Track the heel and outer corner of the real bevel, including the wrist's roll.
+    swung = [{ from: joint(grip, 0, 0.155, 0.082), to: joint(grip, 0, 0.515, 0.149),
+      trail: 1, laid: 0.16, thin: 0.78, quiet: true }];
     j.root.updateMatrixWorld(true);
     hold(hands.R, new Vec3(0, 1, 0).transformDirection(grip.matrixWorld), 0.02, undefined, 0.43);
     poseHand(hands.L, 0.53, 0.08);
@@ -121,7 +125,7 @@ export function* highwaymanSteps(archer: boolean): ModelSteps {
     j.neck.rotation.x -= lean;
     j.chest.rotation.y -= 0.47 * (st.twist ?? 0);
     j.body.position.y -= 0.12 * (st.crush ?? 0);
-    if (!archery) chop(j, st);
+    if (swung) chop(j, st, swung[0]);
     balance(j, st);
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
     else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); }
@@ -132,19 +136,21 @@ export function* highwaymanSteps(archer: boolean): ModelSteps {
     catchFoot(j, st.catchStep);
     archery?.pose(st);
   }
-  return { root, kit, joints: j, hands, tip: archery?.tip, height: 1.84, animate, dispose() { kit.dispose(); } };
+  return { root, kit, joints: j, hands, swung, tip: archery?.tip, height: 1.84, animate, dispose() { kit.dispose(); } };
 }
 
 // Lead the swing with the shoulder and let the blade follow through after impact.
-function chop(j: Joints, st: AnimState): void {
+function chop(j: Joints, st: AnimState, blade: Blade): void {
   j.shoulderR.rotation.x -= 0.27;
   j.shoulderR.rotation.z -= 0.21;
   j.elbowR.rotation.x -= 0.55;
   j.shoulderL.rotation.z += 0.19;
   j.elbowL.rotation.x -= 0.57;
   const a = st.action;
+  blade.quiet = true;
   if (!a || a.name !== 'attack') return;
   const h = a.hit ?? 0.46, k = a.t, w = st.attackWeight ?? 1;
+  blade.quiet = k < h - 0.21 || k > h + 0.17 || w < 1 || st.dead >= 0;
   const drive = ramp(k, h - 0.21, h), pass = ramp(k, h, h + 0.17);
   const up = w * ramp(k, 0, h - 0.21) * (1 - drive);
   const hit = w * drive * (1 - pass), follow = w * pass * (1 - ramp(k, h + 0.17, 1));

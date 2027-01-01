@@ -240,8 +240,8 @@ function keeper(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
 // The same painted seam and vowel poses as the heroes' emotes. The break
 // between the takes stays silent, even on a skip or a repeated frame.
 const words = timedPose([0.32, 0.07,
-  '0s 7A 14s 20u 27m 34i 41f 52E 64s 74x 144x 150O 161s 168o 176a 189s 198u 210m 221E 233s ' +
-  '246i 255u 269f 278i 289f 298I 311m 322e 337s 345E 354s 364O 376f 388m 397A 407u 420O 438s 466x']);
+  '0x 12s 20A 32s 41u 54m 62i 71f 83E 97s 110x 161x 169O 181s 193o 201a 218s 232u 245m 258E 274s ' +
+  '285i 301u 317f 329i 341f 353I 365m 381e 400s 417E 432s 448O 461f 477m 490A 509u 527O 541s 552x']);
 const shouts = {
   bandits: timedPose([0.55, 0, '0m 8A 27s 33i 43s 61x']),
   archers: timedPose([0.55, 0, '0x 9A 26s 34e 54s 69x']),
@@ -253,11 +253,11 @@ const shouts = {
 // The question to Odo, introduction, warning, request and the call to the
 // donkey. Rest through Odo's answers. Times follow the dispatch recordings.
 const request = timedPose([0.35, 0.13,
-  '0x 359x 366s 375O 394s 401i 407s 413e 420f 428E 441s 455u 466s 473O 487m 495i 508a 518m 531A 541u 552O 564u 578x ' +
-  '657x 664a 671m 680O 689u 701e 723x 771x 779s 790o 802s 817E 826s 840a 851m 862A 877u 889f 900a 909i 921O 933e 948x ' +
+  '0x 355x 360s 367O 379s 387i 394s 401e 407f 415E 424s 435u 447s 453O 464m 472i 483a 492m 504A 516u 529x 559x 566O 582u 608x ' +
+  '655x 665a 673m 682O 691u 700e 726x 801x 808s 817o 829s 841E 852s 864a 875m 887A 900u 912f 923a 933i 943O 960e 981x ' +
   '1036x 1044m 1053A 1063i 1073s 1087u 1097s 1111A 1123s 1133u 1142a 1154e 1169s 1179a 1193s 1207m 1219i 1230O 1241s 1253o 1265m 1275I 1293e 1317x ' +
-  '1373x 1381u 1391i 1400u 1408s 1417I 1426a 1437s 1448A 1458f 1468i 1474u 1486s 1497A 1510s 1521e 1546x ' +
-  '1983x 1992a 2000m 2012o 2028E 2064x 2109x 2117i 2129s 2142i 2153A 2162u 2177x']);
+  '1373x 1381u 1391i 1400u 1408s 1420I 1431a 1442s 1455A 1469f 1480i 1491u 1501s 1513A 1531s 1544e 1569x ' +
+  '1983x 1992a 2000m 2012o 2028E 2056x 2115x 2123i 2134s 2147i 2158A 2173u 2190x']);
 
 function thankSpeaker(body: Body) {
   let speech: ReturnType<typeof beginFaceSpeech> | undefined;

@@ -630,6 +630,12 @@ const followed = new Map<Model, Map<Blade, Trail>>();
  *  the camera has moved and the eyes' view placed the arms (entities/viewModel.ts `viewArms`). */
 export function updateSwingTrails(): void {
   const models = new Set(G.players.map((p) => p.model));
+  // Road brigands own their bodies. Never sample a crowd's shared rig or walk a wave here.
+  if (G.arena?.room === 'wagon') for (const e of G.enemies) {
+    if (e.type !== 'brigand' || !e.alive || e.removed || !e.obj.visible) continue;
+    const model = e.model;
+    if (followed.has(model) || model.swung?.some(blade => !blade.quiet)) models.add(model);
+  }
   for (const [model, trails] of followed) {
     if (models.has(model)) continue;
     for (const trail of trails.values()) trail.dispose();

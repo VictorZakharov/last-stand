@@ -209,8 +209,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `village.ts`: a cottage's chimney (`chimneyStack`, `CHIMNEY`) is its stack, a coping-stone corbel, neck and cap, a bed of mortar round the flue's sooty mouth (no pots: Victor had them taken off), and lead flashing sheared to the slope; **only the stack casts a shadow**. With every part casting, the sun's shadow pass over the village went from 69 draws more to 255 and some 250k triangles more (`lab rust --village`), though the parts are some 300 triangles a chimney: keep a still part's small details off the shadows. The lead is a smooth material of its own: tinted coping, its pits read as a pale concrete curb at noon.
 - `villageStorm.ts` and `hallRounds.ts` share [shelter, shears and conversations](../../docs/agents/highwarden-road.md#neighbours).
 - `villageTreesSeen.ts`: where the village's trees stand, kept as its build places them (`seeVillageTrees` from `village.ts`), for the minimap to draw their crowns (`ui/villageMinimap.ts`): the trees are placed by the village's own stream, and the minimap can't place them again without moving every prop placed after them. The minimap's plan is drawn again once they come (it may be drawn under the loading screen first).
-- `wagonDetail.ts`: band grass by road Z. Beyond full fog pack shrubs once per shape and hide wildlife with shadow margin. Keep trunks and skyline.
-- `wagonOdo.ts`: start in the shop stance to avoid stepping twice (`odoGreeting.test.ts`).
+- `wagonApron.ts`: setts, grit and chips share `pavingEnd`.
+- `wagonDetail.ts`: band grass by Z. Past fog pack shrubs by shape and hide fauna with shadow margin. Keep trunks and skyline.
+- `wagonOdo.ts`: shop stance avoids a double step (`odoGreeting.test.ts`).
 - `wagonStops.ts`, `wagonSurface.ts`: [road footprint](../../docs/agents/highwarden-road.md#village-routes-and-the-road).
 - `walkPath.ts`: a house's room's walk grid (quarter-metre cells, a 0.08 m margin), where a walk starts
   from, and what it leaves out: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The walk in a room.

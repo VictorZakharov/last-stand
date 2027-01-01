@@ -32,7 +32,7 @@ import { showUi } from './trialRise';
 import { TRIAL } from './trialState';
 import { atHandover, waitForEscort, WagonTrip } from './wagonTrip';
 import { grantWagonReward, hasWagonReward } from './wagonReward';
-import { CRIES, SET_OUT } from '../data/wagonSpeech';
+import { CRIES, SET_OUT, THANKS_END } from '../data/wagonSpeech';
 import { WagonAlarm } from './wagonAlarm';
 import { ForestHunt } from './forestHunt';
 import { stopWagonVoices, wagonVoice, waitingForWagonVoices, warmWagonVoices } from '../audio/wagon';
@@ -66,7 +66,7 @@ export const wagonOpeningTime = () => escort?.opening?.time;
 
 function beginShot(f: Escort) {
   f.scene = new SceneCamera();
-  f.scene.begin();
+  if (!f.opening) f.scene.begin();
   const v = G.player.vel.clone();
   G.player.seize(f.opening ? SET_OUT + 28 : 16);
   G.player.vel.copy(v);
@@ -301,7 +301,7 @@ function crossBridge(f: Escort, dt: number) {
     // to the merchant, then widen as he watches the hero walk into the ward.
     if (t < 1.27) f.scene!.follow(1, eye.set(9.84, 2.12, 14.96),
       look.set(6.1, 1.26, 18.54), 50, dt);
-    else if (t < 4.99) f.scene!.follow(2, eye.set(6.12 + side * 0.53, 1.66, 16.49),
+    else if (t < THANKS_END) f.scene!.follow(2, eye.set(6.12 + side * 0.53, 1.66, 16.49),
       look.set(6.12, 1.49, 18.61), 39, dt);
     // Make the player's own view the last cut. A crane behind Rowan
     // enters the gatehouse and a half-turn back to play dips to black.
@@ -310,11 +310,11 @@ function crossBridge(f: Escort, dt: number) {
       stageCamera(null, true);
     }
     if (t >= 0) {
-      wagonVoice(t < 5.15 ? 'home' : undefined, t);
-      wagonCaption(t < 1.36 ? 'Thank you, my friend.' : t < 3.01 ? 'Odo and the other merchants'
-        : t < 5.15 ? 'will give you fifteen percent off from now on.' : '');
+      wagonVoice(t < THANKS_END ? 'home' : undefined, t);
+      wagonCaption(t < 1.58 ? 'Thank you, my friend.' : t < 2.94 ? 'Odo and the other merchants'
+        : t < THANKS_END ? 'will give you fifteen percent off from now on.' : '');
     }
-    if (t < 5.95 && !skipHeld()) return;
+    if (t < THANKS_END + 0.8 && !skipHeld()) return;
   } else if (hero.z > GATE.z - 3) return;
   trip.phase = 'delivered';
   finish();
@@ -520,7 +520,7 @@ export function updateWagon(dt: number) {
     if (intro.time < 0) {
       intro.meet(stage, f.scene!, G.player.pos, dt);
       const near = f.walk!.approach(dt, across, inside, hx, hz, intro.time);
-      if (near && !waitingForWagonVoices(dt)) intro.time = 0;
+      if (near && intro.revealed && !waitingForWagonVoices(dt)) intro.time = 0;
       return;
     }
     intro.time = Math.min(SET_OUT, intro.time + dt);

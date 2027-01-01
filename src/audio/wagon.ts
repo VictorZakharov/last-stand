@@ -1,7 +1,7 @@
 // The introductory scene crosses the village boundary. Its voices belong
 // to the shot, independent of the current room and its shop conversations.
 import { audioContext, playClip, type ClipPlaying } from '../core/audio';
-import { CRIES, WAGON_LINES, type WagonCry, type WagonTake } from '../data/wagonSpeech';
+import { CRIES, THANKS_END, WAGON_LINES, type WagonCry, type WagonTake } from '../data/wagonSpeech';
 import { audioFiles, decode } from './recording';
 
 const files = import.meta.glob<string>(['./castle/rowan-*.{mp3,webm}', './odo/{enter2,leave2}.{mp3,webm}'],
@@ -52,7 +52,7 @@ export function wagonVoice(take?: WagonTake, seconds = 0) {
   // Allow a missed frame or late decode when the whole spoken sentence
   // still fits. Don't start halfway through a word or cut off its ending.
   const line = WAGON_LINES.find(l => l.take === take);
-  const window = line ? line.end - line.at : take === 'home' ? 5.2 : CRIES[take as WagonCry].end;
+  const window = line ? line.end - line.at : take === 'home' ? THANKS_END : CRIES[take as WagonCry].end;
   if (seconds <= Math.max(0.15, window - buffer.duration + 0.08)) {
     playing = playClip(buffer, { wet: 0, combat: true });
   }

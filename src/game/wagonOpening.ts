@@ -29,6 +29,8 @@ export function waitByCart(stage: WagonStage, hero: Vec3, dt: number, fresh = fa
  * is relative to the parked cart. The camera and the player use town space. */
 export class WagonOpening {
   time = -1;
+  private approach = 0;
+  get revealed() { return this.approach >= 1.95; }
   readonly cue: EscortThanks = { opening: true, elapsed: 0, hero: { x: 0, z: 0 } };
   private eye = new Vec3();
   private aim = new Vec3();
@@ -37,9 +39,18 @@ export class WagonOpening {
     const s = this.time, line = wagonLine(s);
     if (s < 0) {
       waitByCart(stage, hero, dt);
+      // Let the player's walk continue under the fade. Cut at full black,
+      // then reveal the party before Odo speaks, even on a short approach.
+      const cut = 0.5;
+      this.approach += dt;
+      if (this.approach < cut) {
+        camera.shade(ease(this.approach, 0, cut));
+        return;
+      }
       const x = axle + town.x, z = PARKED + town.z;
       camera.follow(9, this.eye.set(x - 2.08, 3.42, z - 5.04),
-        this.aim.set((x + hero.x) / 2 + 0.58, 0.84, (z + hero.z) / 2 - 0.9), 60, dt);
+        this.aim.set((x + hero.x) / 2 + 0.58, 0.84, (z + hero.z) / 2 - 0.9), 60, dt,
+        1 - ease(this.approach, cut, 1.95));
       return;
     }
     const seconds = line ? s - line.at : 0;

@@ -12,6 +12,11 @@ The road shares a gate with Wardenhollow and a bridge with Highwarden. The team,
   farewell. Listen through the return to play and check the destruction run stays silent
   at that point.
 
+- `meadow.ts` keeps the tile grid and masks in village space when the road becomes
+  active. Account for the village translation in the camera, frustum and material
+  together. Otherwise the grass disappears beside the open gate on the first road
+  frame. Check both edges of the road in the departure film as the axle crosses.
+
 - `talkShare.ts` measures outdoor escort detail separately from indoor dialogue. Keep measuring
   after the cut so a device that holds the resolution can keep it in play. Leave manual settings alone.
 
@@ -19,7 +24,9 @@ The road shares a gate with Wardenhollow and a bridge with Highwarden. The team,
   trigger another plea for help. Run `lab wagon --canary --film --class ranger` to check zero HP,
   the pause in Rowan’s final take and the return without a reward.
 
-- `wagonOpening.ts` uses offsets from the axle for shots of the team. The hero's nod uses
+- `wagonOpening.ts` fades the live camera before the opening shot. The approach clock
+  runs while the player walks, independently of the dialogue clock. Shots of the team
+  use offsets from the axle. The reaction shot uses
   the hero's village position directly. Adding the axle twice filmed an empty meadow even
   though the hero and the head solver were correct. Inspect the Nod frame in the departure film.
 

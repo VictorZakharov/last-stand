@@ -1,10 +1,11 @@
 // The triangulated forest floor. Both the walkable height grid and
 // decoration use the triangle under the requested point.
-import { EAST_SILL, PAVED_APRON, roadX as roadCentre, WAGON_END, WAGON_START } from '../data/wagon';
+import { EAST_SILL, roadX as roadCentre, WAGON_END, WAGON_START } from '../data/wagon';
 import { CROFT, doorPath, HALT, SCREE } from '../data/wagonStops';
 import { roadTrees } from '../data/wagonWoods';
 import { Color, floats, Geometry, Mesh, type LitMaterial, type Node } from '../engine/api/index.ts';
 import { eased, noiseAt } from './castle/pass/noise';
+import { apronHalf, pavingEnd } from './wagonApron';
 import { bridgeRow, roadHeight, roadRow, roadRows } from './wagonRelief';
 
 const villageZ = WAGON_START + 6;
@@ -15,7 +16,7 @@ export function ground(group: Node, m: { earth: LitMaterial }) {
   const sod = new Color(0x506431), dry = new Color(0x8b7d4b), mud = new Color(0x86654a);
   const scrub = new Color(0x364627), ochre = new Color(0xa0805d);
   const turf = new Color(0x84804c);
-  const grit = new Color(0x463f38);
+  const grit = new Color(0x504942);
   const rock = new Color(0x696a60), snow = new Color(0xe0e3da), shade = new Color();
   const n = bridgeRow.length;
   for (const [j, z] of roadRows.entries()) {
@@ -41,12 +42,13 @@ export function ground(group: Node, m: { earth: LitMaterial }) {
       shade.copy(sod).lerp(dry, drift).lerp(scrub, bank * (0.55 - sun * 0.33));
       shade.lerp(mud, worn).lerp(ochre, worn * drift * 0.48);
       // Dark crushed stone gives way to earth over the first few strides.
-      if (z > EAST_SILL - 9) {
+      if (z > EAST_SILL - 10) {
         const out = (x - roadCentre(EAST_SILL)) * 0.8 - (z - EAST_SILL) * 0.6;
-        const across = Math.abs((x - roadCentre(EAST_SILL)) * 0.6 + (z - EAST_SILL) * 0.8);
-        const shoulder = eased(1 - Math.abs(across - 2.15) / 0.85);
-        const gritEnd = PAVED_APRON + 4.5 + patch * 1.1 + mottling * 0.62;
-        shade.lerp(grit, Math.max(worn, 0.58 * shoulder) * eased((gritEnd - out) / 4.8));
+        const cross = (x - roadCentre(EAST_SILL)) * 0.6 + (z - EAST_SILL) * 0.8;
+        const shoulder = eased(1 - Math.abs(Math.abs(cross) - apronHalf) / 0.85);
+        const beyond = out - pavingEnd(cross);
+        const dust = eased(1 - (beyond + 0.3 - 1.4 * patch - 0.72 * mottling) / 6.6);
+        shade.lerp(grit, Math.max(worn, 0.62 * shoulder) * dust);
       }
       // Shade the understorey and leave a small bed of needles at each foot.
       let nearest = 11;

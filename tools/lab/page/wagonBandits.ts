@@ -1,6 +1,7 @@
 import { stageCamera } from '../../../src/core/renderer';
 import { roadX } from '../../../src/data/wagon';
 import { spawnEnemy } from '../../../src/entities/spawner';
+import { swingTrailsOf } from '../../../src/fx/swingTrail';
 import { heldHour } from '../../../src/game/clock';
 import { showUi } from '../../../src/game/trialRise';
 import { G } from '../../../src/state';
@@ -22,8 +23,8 @@ export async function wagonBandits(lab: Lab, capture?: () => Promise<void>): Pro
   };
   const bow = enter('outlaw', z - 15);
   const eye = hero.pos.clone(), look = eye.clone(), before = hero.life;
-  const arrows = new Set<unknown>();
-  let approach = 0, rush = 0, recovery = 0, stepAway = 0;
+  const arrows = new Set<unknown>(), traced = new Set<unknown>();
+  let approach = 0, rush = 0, recovery = 0, stepAway = 0, sweep = 0;
   let axe: typeof bow | undefined;
   lab.drawing = true;
   showUi(false);
@@ -38,21 +39,31 @@ export async function wagonBandits(lab: Lab, capture?: () => Promise<void>): Pro
       look.set(x, e.worldY + 1.12, at + 0.32 + widen * 0.33);
       stageCamera({ pos: eye, look, fov: 42, glide: Infinity }, true);
       await lab.step(2);
+      // Read the canvas before any still presents and clears the same frame.
+      if (capture) await capture();
       if (heldHour() !== 12) throw Error('Bandit film lost the midday hold at frame ' + i);
-      for (const p of G.projectiles) if (p.hostile && p.shooter === bow && p.alive) arrows.add(p);
+      for (const p of G.projectiles) if (p.hostile && p.shooter === bow && p.alive) {
+        arrows.add(p);
+        if (p.trail?.rate && p.trail.size) traced.add(p);
+      }
       if (axe) {
         if (!e.action && e.vel.length() > 2.5) approach++;
         if (e.action && e.action.dur > e.def.windup + e.def.recover) {
           if (e.action.t < e.action.dur * 0.46) rush++;
           else recovery++;
+          if (swingTrailsOf(e.model).some(mesh => mesh.visible)) {
+            sweep++;
+            if (sweep === 4) moments.push(await lab.screenNow('Cleaver in flight'));
+          }
         }
       } else if (bow.brain.pairs && Math.abs(bow.vel.x) > 0.6) stepAway++;
-      if (capture) await capture();
       if ([39, 94, 150, 196, 230, 257].includes(i)) moments.push(await lab.screenNow('Road ' + i));
     }
     const text = 'Arrows ' + arrows.size + ', pairs ' + (bow.brain.pairs ?? 0) + ', reposition ' + stepAway
-      + ', approach ' + approach + ', rush ' + rush + ', recovery ' + recovery + ', damage ' + (before - hero.life);
-    const ok = arrows.size >= 2 && bow.brain.pairs && stepAway && approach && rush && recovery && hero.life < before;
+      + ', traced ' + traced.size + ', approach ' + approach + ', rush ' + rush + ', sweep ' + sweep
+      + ', recovery ' + recovery + ', damage ' + (before - hero.life);
+    const ok = arrows.size >= 2 && traced.size === arrows.size && bow.brain.pairs && stepAway
+      && approach && rush && sweep >= 4 && recovery && hero.life < before;
     return { text, problems: ok ? [] : ['Missing bandit action: ' + text], moments };
   } finally {
     stageCamera(null, true);

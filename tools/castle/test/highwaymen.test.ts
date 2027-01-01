@@ -81,12 +81,15 @@ test('a cargo swing belongs to the original wagon and can be spoiled by the esco
     const e = brigand();
     let point: typeof load | null = load;
     let hits = 0;
-    const step = () => raidCargo(e, () => assert.fail('at the wagon already'));
+    const chips: typeof load[] = [];
+    const step = () => raidCargo(e, () => assert.fail('at the wagon already'), (x, z) => chips.push({ x, z }));
     setRaidTarget(() => point, () => hits++);
     assert.ok(step());
     const swing = e.action!;
+    assert.equal(chips.length, 0);
     assert.equal(swing.name, 'attack');
     assert.ok(Math.abs(swing.events[0].at - e.def.windup) < 1e-6);
+    if (event === 'reach') point = { x: 0.1, z: 1.1 };
     if (event === 'hero') point = null;
     if (event === 'distant') point = { x: 0, z: e.def.range + 0.01 };
     if (event === 'behind') point = { x: 0, z: -1 };
@@ -97,6 +100,7 @@ test('a cargo swing belongs to the original wagon and can be spoiled by the esco
     assert.equal(e.action, swing);
     swing.events[0].fn();
     assert.equal(hits, Number(event === 'reach'), event);
+    assert.deepEqual(chips, hits ? [point] : [], event);
     e.action = null;
     if (event === 'hero') assert.equal(step(), false);
     setRaidTarget(null);

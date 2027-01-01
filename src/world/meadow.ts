@@ -162,6 +162,7 @@ interface RingUniforms extends MaskUniforms {
   /** the first cell of each tile drawn, two floats from the grid's origin */
   tiles: Float32Array;
   uFocus: { value: Vec2 };
+  offset: Vec2;
   uEye: { value: Vec2 };
   uBand: { value: Vec4 };
   uByStrand: { value: number };
@@ -397,6 +398,7 @@ export function holdEyeWithinOccluders(held: boolean): void {
 }
 
 const _forward = new Vec3(), _frustum = new Frustum(), _viewProj = new Mat4();
+const meadowEye = new Vec3();
 const _box = new Box3();
 /** the scene's size, as the engine draws it (a pixel's width for the tufts) */
 const scratchSize = new Vec2();
@@ -472,6 +474,7 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       uS: { value: cellsATile(ring) },
       tiles: map,
       uFocus: { value: new Vec2() },
+      offset: new Vec2(),
       uEye: { value: new Vec2() },
       // (handed over from the ring inside; the first's inner edge never reached)
       uBand: { value: new Vec4() },
@@ -537,6 +540,13 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
         ? u.uFocus.value.set(_eye3.x, _eye3.z).add(focusMoved)
         : focusOf(camera, u.uFocus.value).add(focusMoved);
       eyeOf(camera, above || fromAbove, u.uEye.value);
+      // When looking back from the road the village is translated. Tile
+      // indices, the walls and the baked mask stay in village coordinates.
+      const origin = group.parent?.position ?? group.position;
+      u.offset.set(origin.x, origin.z);
+      focus.sub(u.offset);
+      if (!(above || fromAbove) || eyeFollowsAbove) u.uEye.value.sub(u.offset);
+      meadowEye.copy(camera.position).sub(origin);
       // (the last ring out to all the meadow in a whole view, whole to its end: uniforms and a count alone, its own
       // put back as the view is let go)
       const whole = last && wholeView();
@@ -582,10 +592,11 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       const ox = Math.floor(focus.x / cell) - (N >> 1), oz = Math.floor(focus.y / cell) - (N >> 1);
       u.uOrigin.value.set(ox, oz);
       _viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      if (group.parent && (origin.x || origin.z)) _viewProj.multiply(group.parent.matrix);
       _frustum.setFromProjectionMatrix(_viewProj, camera.coordinateSystem);
       const w = S * cell;
       const byWalls = !above && !fromAbove && !occlusionHeld;
-      if (byWalls) walls.from(camera.position, eyeWithinHeld);
+      if (byWalls) walls.from(meadowEye, eyeWithinHeld);
       let listed = 0;
       // whether a square of `tiles` tiles a side from tile (tx, ty) may show grass: in the ring's band and the view
       // (its box left in `_box`)
@@ -606,14 +617,14 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       for (let by = 0; by < TILES; by += block) {
         for (let bx = 0; bx < TILES; bx += block) {
           if (!mayShow(bx, by, block)) continue;
-          const behind = byWalls && walls.block(_box, camera.position);
+          const behind = byWalls && walls.block(_box, meadowEye);
           for (let ty = by; ty < by + block; ty++) {
             for (let tx = bx; tx < bx + block; tx++) {
               if (block > 1 && !mayShow(tx, ty, 1)) continue;
               // (from inside the hall of heroes, only what its doorway shows)
               if (hiddenByDoorway(_box)) continue;
               // (nor behind a cottage: over the shoulder and through the eyes, where what's built never thins)
-              if (behind && walls.hiddenBehind(_box, camera.position)) continue;
+              if (behind && walls.hiddenBehind(_box, meadowEye)) continue;
               const x0 = (ox + tx * S) * cell, z0 = (oz + ty * S) * cell;
               if (!anyGrass(x0, z0, x0 + w, z0 + w)) continue;
               map[listed * 2] = tx * S;

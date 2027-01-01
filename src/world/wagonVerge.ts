@@ -7,6 +7,7 @@ import { clearing, doorPath } from '../data/wagonStops';
 import { Color, DoubleSide, InstancedMesh, LitMaterial, Mat4, type Node } from '../engine/api/index.ts';
 import { drawAsClusters } from '../engine/clustered';
 import { mulberry, TAU } from '../util';
+import { pavingEnd } from './wagonApron';
 import { bloomClump } from './castle/blooms';
 import { framed } from './castle/joinery';
 import { drum } from './castle/kit';
@@ -122,7 +123,7 @@ function outcrops(group: Node, m: RoadMats, relief: Relief, detail: RoadDetail) 
     }
     const cobble = k < 148;
     const wear = rng() ** 1.8, cross = rng() * 4.12 - 2.06;
-    const out = PAVED_APRON - 0.38 + wear * 3.45;
+    const out = cobble ? pavingEnd(cross) + 0.05 + wear * 4.1 : 0;
     const z = cobble ? EAST_SILL - out * 0.6 + cross * 0.8 : centre + rng() * 1.14 - 0.57;
     const x = cobble ? roadX(EAST_SILL) + out * 0.8 + cross * 0.6 : along(across + rng() * 0.68 - 0.34, z);
     const r = cobble ? (0.074 + 0.089 * rng()) * (1 - 0.79 * wear) : 0.014 + 0.071 * rng() ** 2;
