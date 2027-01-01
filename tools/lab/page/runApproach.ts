@@ -30,7 +30,7 @@ export async function runViews(lab: Lab, take: RunTake): Promise<Report> {
       lab.wield({ ...gear, wear: [] });
     }
     const hero = lab.player, j = hero.model.joints!, yaw = blocked ? Math.PI : lane.facing;
-    const controls = new CleaveInputs('Change view / ' + name, false, true);
+    const controls = CleaveInputs.running('Change view / ' + name);
     hero.place(blocked ? new Vec3(0, 0, 8) : new Vec3(lane.at[0], 0, lane.at[1]), yaw);
     turnBy(yaw - Math.PI / 2 - cameraYaw());
     settleCamera(hero.pos);
@@ -85,7 +85,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   const gear = runKit(lab);
   await lab.setup({ ...gear, wear: [], view: 'third', tune: take.tune });
   const lane = clearLane([-14, 14], 0, { long: 19, wide: 6 });
-  const controls = new CleaveInputs(gear.weapon, false, true);
+  const controls = CleaveInputs.running(gear.weapon);
   let course = '';
   const outside = new Map<string, { joint: Breach; at: string }>();
   const step = async (tick: number, keys: string[], film = true) => {

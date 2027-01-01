@@ -38,7 +38,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
   const hero = lab.player, j = hero.model.joints!, ik = j.root.userData.legs as LegIK;
   for (const [gear, weapon] of runGear(lab)) {
     lab.wield({ gear, weapon, wear: [] });
-    const controls = new CleaveInputs(weapon === 'Sword' ? 'Sheathed sword' : weapon, false, true);
+    const controls = CleaveInputs.running(weapon === 'Sword' ? 'Sheathed sword' : weapon);
     const feet = [j.ankleL, j.ankleR].map(ankle => bootOf(ankle, j.root));
     const strides = take.sample ? [76] : [68, 76, 84, 92];
     for (const key of ['a', 'd']) for (const run of strides) {

@@ -38,12 +38,24 @@ export class CleaveInputs {
   private form = 0;
   private step = 'Ready';
   private lastHit = -60;
+  private pace?: number;
 
   constructor(private readonly weapon: string, private readonly quarter = false, private readonly bottom = false) {}
+
+  /** Show the actual travel speed and keys, leaving the boots unobstructed. */
+  static running(weapon: string): CleaveInputs {
+    const panel = new CleaveInputs(weapon);
+    panel.pace = 0;
+    return panel;
+  }
 
   read(i: number, input: Frame, lab: Lab, contact: boolean): void {
     this.at = i;
     this.keys = input.keys ?? [];
+    if (this.pace !== undefined) {
+      this.pace = Math.hypot(lab.player.vel.x, lab.player.vel.z);
+      return;
+    }
     if (input.m0 && this.held < 0) this.held = i;
     if (!input.m0 && this.held >= 0) {
       this.up = i;
@@ -99,6 +111,21 @@ export class CleaveInputs {
       ctx.fillStyle = color;
       ctx.fillText(s, x, y);
     };
+    const directions = (x: number, y: number) => {
+      for (const [i, key] of ['w', 'a', 's', 'd'].entries()) {
+        const down = this.keys.includes(key), u = i ? x + (i - 1) * 48 : x + 48, v = i ? y + 44 : y;
+        box(u, v, 42, 38, down ? gold : '#1a2332', down ? white : '#455269');
+        label(key.toUpperCase(), u + 21, v + 26, 20, down ? ink : '#bbc6d7', true);
+      }
+    };
+    if (this.pace !== undefined) {
+      box(26, 26, 430, 112, '#090e17ef', '#ac946455', 14);
+      label(this.weapon, 51, 71, 22, gold);
+      label(this.pace.toFixed(1) + ' m/s', 50, 111, 32);
+      directions(297, 41);
+      ctx.restore();
+      return;
+    }
     const accent = pressed ? gold : white;
     this.trail.push({ x, y });
     if (this.trail.length > 7) this.trail.shift();
@@ -144,11 +171,7 @@ export class CleaveInputs {
     box(202, 764, 1196, 112, '#090e17ef', '#ac946455', 14);
     label(this.quarter ? 'RENDING CLEAVE    0.25×' : 'RENDING CLEAVE', 235, 809, 16, gold);
     label(this.weapon === 'Sword' ? 'Dual swords' : this.weapon === 'Axe' ? 'Dual axes' : this.weapon, 233, 848, 31);
-    for (const [i, key] of ['w', 'a', 's', 'd'].entries()) {
-      const down = this.keys.includes(key), u = i ? 496 + (i - 1) * 48 : 544, v = i ? 823 : 779;
-      box(u, v, 42, 38, down ? gold : '#1a2332', down ? white : '#455269');
-      label(key.toUpperCase(), u + 21, v + 26, 20, down ? ink : '#bbc6d7', true);
-    }
+    directions(496, 779);
     for (const [i, key] of ['LMB', 'RMB'].entries()) {
       const down = !i && pressed, u = 690 + i * 86;
       box(u, 791, 79, 57, down ? gold : '#1a2332', down ? white : '#455269');

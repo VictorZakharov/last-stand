@@ -78,7 +78,7 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
       turnBy(lane.facing - Math.PI - cameraYaw() + (first === 'd' ? Math.PI / 2 : 0));
       settleCamera(hero.pos);
-      const controls = new CleaveInputs(weapon === 'Sword' ? 'Sheathed sword' : weapon ?? 'Bare hands', false, true);
+      const controls = CleaveInputs.running(weapon === 'Sword' ? 'Sheathed sword' : weapon ?? 'Bare hands');
       const turns: Record<string, Turn[]> = {};
       const course: string[] = [];
       let last = new Vec3(), delta = new Vec3(), air = 0, speed = 0, travel = 0, changes = 0;

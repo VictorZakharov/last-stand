@@ -204,7 +204,7 @@ export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
   hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
   turnBy(lane.facing - Math.PI - cameraYaw() + (take.side ? Math.PI / 2 : 0));
   settleCamera(hero.pos);
-  const controls = new CleaveInputs(`Running  /  ${warrior ? take.weapon : kit.weapon}`, false, true);
+  const controls = CleaveInputs.running(`Running  /  ${warrior ? take.weapon : kit.weapon}`);
   const moments: Pictured[] = [];
   const lines: string[] = [];
   const problems: string[] = [];
@@ -264,7 +264,7 @@ async function releases(lab: Lab, take: RunTake): Promise<Report> {
     hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
     turnBy(lane.facing - Math.PI - cameraYaw() + (side ? Math.PI / 2 : 0));
     settleCamera(hero.pos);
-    const controls = new CleaveInputs(weapon === 'Sword' ? 'Sheathed sword' : name, false, true);
+    const controls = CleaveInputs.running(weapon === 'Sword' ? 'Sheathed sword' : name);
     const arms = new ArmJumps(lab);
     let braking: Carriage | undefined;
     const release = side ? 90 : 107;

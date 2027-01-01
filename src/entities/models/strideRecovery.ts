@@ -34,6 +34,7 @@ export class CarryThrough {
   private readonly ankles;
   private readonly step = new Quat();
   private readonly wish = new Quat();
+  private readonly incoming = new Quat();
   private readonly still = new Quat();
   private readonly toe = new Vec3();
   private readonly scale: number;
@@ -65,6 +66,7 @@ export class CarryThrough {
     const limit = 185 * dt * dt;
     for (const { node, previous, velocity } of this.chain) {
       const q = node.quaternion;
+      this.incoming.copy(velocity);
       this.step.copy(previous).invert().multiply(q);
       if (velocity.angleTo(this.step) > limit) {
         const left = this.still.angleTo(this.step);
@@ -73,18 +75,16 @@ export class CarryThrough {
         velocity.rotateTowards(this.wish, limit);
         q.copy(previous).multiply(velocity).normalize();
       } else velocity.copy(this.step);
-      // A fast reversal can carry the free arm beyond the range of both
-      // fitted poses. Stop at the last reachable point of that arc and
-      // remember only the motion that actually made it to the screen.
-      if (this.legs.forwardBalance && node === this.j.shoulderL && shoulderExcess(q, true) > 0.01) {
-        let low = 0, high = 1;
-        for (let n = 0; n < 7; n++) {
-          const at = (low + high) / 2;
-          if (shoulderExcess(this.wish.copy(previous).slerp(q, at), true) > 0.01) high = at;
-          else low = at;
+      // Brake the free arm before its momentum can carry it past the
+      // shoulder's range. Clipping it at the limit stopped it in one frame.
+      if (this.legs.forwardBalance && node === this.j.shoulderL) {
+        const speed = velocity.angleTo(this.still);
+        const braking = speed / (2 * limit);
+        const stop = this.wish.copy(this.still).slerp(velocity, braking).premultiply(q);
+        if (shoulderExcess(stop, true) > 0.01 && shoulderExcess(stop, true) > shoulderExcess(previous, true)) {
+          velocity.copy(this.incoming).rotateTowards(this.still, limit);
+          q.copy(previous).multiply(velocity).normalize();
         }
-        q.slerp(previous, 1 - low);
-        velocity.copy(previous).invert().multiply(q);
       }
       previous.copy(q);
     }
