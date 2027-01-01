@@ -1462,20 +1462,18 @@ export class Player {
     this.goal.set(tx, 0, tz);
     if (!ROOM_HERO && this.sitting.walking) this.sitting.walkGoal(this, speed, this.goal);
     const directed = len > 0 && !this.dash && !this.sitting.walking && !(skill && !skill.impl.channel && skill.impl.pursue);
-    if (this.cls.id === 'warrior') {
-      if (!peace || this.dash || this.sitting.walking) {
-        this.onStairs = false;
-        this.flight = undefined;
-      } else if (tx || tz) {
-        this.flight = G.arena.place === 'village'
-          ? stairsAhead(this.pos, this.goal, this.footing, G.arena.room, standsAloft()) : undefined;
-        this.onStairs = this.flight ? paceOnFlight(this.flight, this.pos, this.goal, this.footing)
-          : stairPace(this.goal, this.pos, this.footing, groundHeight);
-      } else if (this.flight?.clear(this.pos.z)) {
-        // Momentum can carry him past the edge after the key is released.
-        this.flight = undefined;
-        this.onStairs = false;
-      }
+    if (!peace || this.dash || this.sitting.walking) {
+      this.onStairs = false;
+      this.flight = undefined;
+    } else if (tx || tz) {
+      this.flight = G.arena.place === 'village'
+        ? stairsAhead(this.pos, this.goal, this.footing, G.arena.room, standsAloft()) : undefined;
+      this.onStairs = this.flight ? paceOnFlight(this.flight, this.pos, this.goal, this.footing)
+        : stairPace(this.goal, this.pos, this.footing, groundHeight);
+    } else if (this.flight?.clear(this.pos.z)) {
+      // Momentum can carry the runner past the edge after the key is released.
+      this.flight = undefined;
+      this.onStairs = false;
     }
     this.slowForWall(this.goal, directed);
     if (directed) {
@@ -2825,7 +2823,7 @@ export class Player {
   private tellLegs(): void {
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
     const data = this.model.joints?.root.userData;
-    if (data && this.cls.id === 'warrior') {
+    if (data) {
       data.onStairs = this.local && !this.dash && this.steered && this.onStairs;
       data.stairFlight = data.onStairs ? this.flight : undefined;
       data.stairPass = data.onStairs && this.flight ? onFlight(this.flight, this.pos, this.vel, this.facing) : undefined;

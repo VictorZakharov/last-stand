@@ -11,7 +11,7 @@ import { STEP_RISE, TERRACE } from '../../../src/data/village';
 import { LOFT } from '../../../src/data/houses/home';
 import { enterRoom } from '../../../src/game/rooms';
 import { openRuinsForPage } from '../../../src/game/trialsQuest';
-import { groundHeight, setAloft } from '../../../src/world/ground';
+import { setAloft } from '../../../src/world/ground';
 import { bootOf, leastMoved, placed } from './bootSlip';
 import { holdHour } from '../../../src/game/clock';
 import { capture } from './cleaveShowcase';
@@ -76,7 +76,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       ? (LOFT.stair.foot - LOFT.front) / count : (TERRACE.stairFoot - TERRACE.front) / count;
     // The hall has a long, unobstructed landing at both ends. Keep running
     // past the edge so a second slowdown on level ground is visible.
-    const through = !short && name === 'hall' && lab.player.cls.id === 'warrior';
+    const through = !short && name === 'hall';
     const end = to + (through ? 2.4 * dir : 0);
     const exitDir = reverse ? -dir : dir;
     const exit = down !== reverse ? foot : foot + exitDir * (count - 1) * tread;
@@ -161,7 +161,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
         }
         last[i] = sole;
         for (const p of sole) {
-          const off = p.y - (lab.player.cls.id === 'warrior' ? level(p.z) : groundHeight(p.x, p.z));
+          const off = p.y - level(p.z);
           clearance = Math.min(clearance, off);
           if (-off > depth) {
             depth = -off;
@@ -211,7 +211,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     if (!(Math.abs(rise - (reverse ? 0 : height)) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
     if (![knee, ankle, rear, closest, extension].every(Number.isFinite)) problems.push(label + ' incomplete stride');
     if (extension < ROM['hip.flexion'][0] - 5) problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees`);
-    if (lab.player.cls.id === 'warrior') {
+    if (!options.canary) {
       lines.push(`${label} landing: last stair pose ${lastPose.toFixed(2)} m, stair mode ${lastStair.toFixed(2)} m, `
         + `speed after 0.1 s ${speedOut.toFixed(2)} m/s` + (through ? `, run-out ${speedFar.toFixed(2)} m/s` : ''));
       if (crossed < 7 || lastPose > 0.36 || lastStair > 0.5) problems.push(label + ' late return to flat ground');
@@ -244,7 +244,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down);
   }
   // Also release on the original short landing in both directions.
-  if (lab.player.cls.id === 'warrior') for (const down of [true, false]) {
+  for (const down of [true, false]) {
     await walk('hall', TERRACE.x, TERRACE.front - 1, TERRACE.stairFoot + 1, TERRACE.high, down, 'release');
   }
   await stand(lab, [0, 10], Math.PI);
@@ -259,7 +259,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
   }
   // Turn immediately on the way down. On the way up, stop and settle before reversing.
   const centre = (LOFT.stair.x0 + LOFT.stair.x1) / 2;
-  for (const reverse of lab.player.cls.id === 'warrior' ? [false, true] : [false]) {
+  for (const reverse of [false, true]) {
     for (const down of [false, true]) {
       await walk('loft', centre, LOFT.front - 0.6, LOFT.stair.foot + 0.9, LOFT.top, down, reverse ? 'reverse' : 'run');
     }

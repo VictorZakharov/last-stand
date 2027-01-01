@@ -137,7 +137,14 @@ export const RUN_LEGS: RunLegs = tunable('runLegs', {
 
 /** The Ranger's: on his aim his feet skim the ground, as an archer's who walks his shot along (jogging under a drawn bow,
  *  his boot was kicked up to his knee as he was about to turn). */
-export const RANGER_LEGS: RunLegs = tunable('rangerLegs', { ...RUN_LEGS, aimsLow: 1 });
+export const RANGER_LEGS: RunLegs = tunable('rangerLegs', {
+  ...RUN_LEGS, aimsLow: 1, curveMost: 0.159, curveAt: 5.2, curveTrack: 0.09, pushLean: 0.1,
+});
+
+/** The coat shortens the Mage's steps. Keep the staff closer to vertical as he turns. */
+export const MAGE_LEGS: RunLegs = tunable('mageLegs', {
+  ...RUN_LEGS, curveMost: 0.14, curveAt: 4.8, curveTrack: 0.085, pushLean: 0.08,
+});
 
 /** The Warrior's: his trunk is thrown into each push and sat back against each stop by his weight (`carriage.ts`), so his
  *  legs don't lean him by it again (by both, he hung so far out over the foot he pushed from that it slid 29 cm as he turned

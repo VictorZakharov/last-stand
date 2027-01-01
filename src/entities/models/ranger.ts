@@ -30,6 +30,7 @@ import { bare, buildHand, closeHand, hold, fistOn, fistReach, fistTurn, loosen, 
 import { footShape, LegIK, shoe } from './ik';
 import { rangerOutfit } from './rangerOutfit';
 import { BOW_RUN, RANGER_LEGS, RUN_FIST, RUN_FORM } from './runForm';
+import { LightStride } from './lightStride';
 import { moonLeapPose } from './rangerLeap';
 import { reducedMotion } from '../../core/reducedMotion';
 import { fitArm, recall, remembered, solveArm, type ArmMemory } from './armIK';
@@ -880,6 +881,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
   const legs = new LegIK(j), root = j.root;
   legs.runner = RANGER_LEGS;
+  const stride = new LightStride(j, legs);
   // The moving gait keeps 2% of the leg in reserve for a landing. At rest,
   // rise over the supporting foot with a soft knee. Keep both soles planted
   // where the gait put them, including their yaw and pitch.
@@ -1260,6 +1262,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
   function animate(st: AnimState): void {
     const dt = st.dt, a = st.action, s = sc();
     dtNow = dt;
+    const pace = stride.begin(st, fp, aimT > 0.01);
     resetPose(j); idle(j, st.t, 1 - st.move * 0.5);
     // (the draw arm pumps at a run as a runner's does while its hand is free: its ways to the string and the quiver set
     // off from a hanging arm, and set off from one pumping before the chest, the elbow swung up and out level with the
@@ -1270,7 +1273,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     const drawBusy = Boolean(a) || stowT >= 0 || stowWanted || free > 0.01;
     drawPump = damp(drawPump, drawBusy ? 0 : 1, DRAW_PUMP_RATE, dt);
     const bowPump = BOW_RUN.pump * drawPump, runs = legs.running * drawPump;
-    walkCycle(j, st.phase, st.move, {
+    walkCycle(j, st.phase, pace, {
       form: RUN_FORM, run: true, arm: 0.25, stride: 0.5, dir: st.moveDir ?? 1, pump: drawPump, pumpL: bowPump,
     });
     const shooting = a?.name === 'bow' && a.draw !== undefined, loosed = shooting && a.loosed !== undefined;
@@ -1338,7 +1341,8 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     else { j.chest.rotation.z += lean * 0.6 * aim; j.spine.rotation.z += lean * 0.25 * aim; }
     // (the trunk a little forward over the stride, the head held up against it: at 0.1, with the whole body leant into the
     // speed by the leg IK, the trunk leant 16 degrees at a run, a runner's 12)
-    j.spine.rotation.x += st.move * 0.06; j.neck.rotation.x -= st.move * 0.06;
+    stride.walk(st.phase, pace);
+    j.spine.rotation.x += pace * 0.06; j.neck.rotation.x -= pace * 0.06;
     // (Moonleap's body, under whatever her arms do: a shot loosed in the air is posed over it, models/rangerLeap.ts)
     const leapT = a?.name === 'moonleap' ? a.t : a?.under?.name === 'moonleap' ? a.under.t : -1;
     const leapOwn = leapT >= 0 ? moonLeapPose(j, leapT, st.t, reducedMotion()) : 0;
@@ -1382,6 +1386,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1);
       if (!fp) standTall(smooth(clamp(1 - st.move * 2, 0, 1)) * (1 - aim) * legW * (1 - leapOwn));
       groundFeet(j, 0.07);
+      stride.plant(dt);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (drinking && a?.ale ? drinkOut : 0));
@@ -1767,7 +1772,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     },
     // (by a fire, the bow let go of on the floor and taken again: `layBow`)
     sitHands: (floor: boolean) => ({ before: 0, after: floor && hasBow && !cross ? BOW_SIT.hands : 0 }),
-    firstPerson(on) { fp = on; }, reset() { legs.reset(); aimT = 0; raise = 0; strung = 0; fetchFrom = -1; kHook = -1; stowT = -1; },
+    firstPerson(on) { fp = on; }, reset() { legs.reset(); stride.reset(); aimT = 0; raise = 0; strung = 0; fetchFrom = -1; kHook = -1; stowT = -1; },
     setGear(gear) {
       hasBow = !!gear.weapon;
       const equipped = gear.weapon === 'Crossbow';

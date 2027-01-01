@@ -1,0 +1,99 @@
+// The Ranger and Mage brake in a shorter distance than a Warrior in armour.
+// Use the quick recovery steps throughout the stop. Their own hand passes
+// still fit the bow, string, crossbow or staff after the legs have settled.
+import { Vec3 } from '../../engine/api';
+import type { AnimState } from '../../types';
+import { clamp, lerp, smooth } from '../../util';
+import { groundHeight } from '../../world/ground';
+import { IK, type LegIK } from './ik';
+import { LegEase } from './legEase';
+import type { Joints } from './rig';
+import { stairContacts, type StairPass } from './stairRun';
+import { CarryThrough, StrideRecovery } from './strideRecovery';
+
+export class LightStride {
+  private readonly here = new Vec3();
+  private readonly last = new Vec3();
+  private readonly goal = new Vec3();
+  private readonly velocity = new Vec3();
+  private readonly landing = new LegEase();
+  private recovery?: StrideRecovery;
+  private carry?: CarryThrough;
+  private pass?: StairPass;
+  private yaw = 0;
+  private moving = false;
+  private stairs = false;
+  private still = 0;
+
+  constructor(private readonly j: Joints, private readonly legs: LegIK) {}
+
+  reset(): void {
+    this.carry = this.recovery = this.pass = undefined;
+    this.moving = this.stairs = false;
+    this.landing.reset();
+  }
+
+  /** Sample the last visible soles before resetPose. Don't filter any action or aim. */
+  begin(st: AnimState, eyes: boolean, aiming: boolean): number {
+    const { j, legs } = this;
+    const { dt, move } = st;
+    const data = j.root.userData;
+    const goal = data.headed as Vec3 | undefined;
+    if (!IK || !goal || eyes || aiming || st.action || st.dead >= 0 || st.sit || st.over ||
+      st.puts || st.flinch || st.guard || st.chairStep || dt > 0.12) {
+      this.reset();
+      return move;
+    }
+    this.stairs = !!data.onStairs;
+    this.pass = this.stairs ? data.stairPass : undefined;
+    if (this.stairs) {
+      this.carry = this.recovery = undefined;
+      return this.pass ? lerp(move, 0.68, this.pass.weight) : move;
+    }
+    if (dt <= 0) return move;
+    j.root.getWorldPosition(this.here);
+    const facing = this.velocity.set(0, 0, 1).transformDirection(j.root.matrixWorld);
+    const yaw = Math.atan2(facing.x, facing.z);
+    const moving = goal.lengthSq() > (data.brakingForObstacle ? 1.1 ** 2 : 0.001);
+    const changed = moving !== this.moving || (moving && goal.dot(this.goal) < 0);
+    this.velocity.subVectors(this.here, this.last).multiplyScalar(1 / dt);
+    if (this.velocity.lengthSq() > 16 ** 2) this.reset();
+    if (!this.carry) {
+      this.carry = new CarryThrough(j, legs, groundHeight);
+      this.still = 1;
+    } else if (changed && !this.recovery && (!moving || this.velocity.lengthSq() < 2.8 ** 2)) {
+      this.recovery = new StrideRecovery(j, legs, groundHeight, this.last, this.here, yaw, this.yaw);
+    }
+    if (this.recovery && !this.recovery.advance(dt, this.velocity, changed, moving)) this.recovery = undefined;
+    this.still = moving || this.recovery ? 0 : this.still + dt;
+    this.goal.copy(goal);
+    this.last.copy(this.here);
+    this.yaw = yaw;
+    this.moving = moving;
+    return move;
+  }
+
+  /** A walking step also turns the shoulders against the hips. Keep the
+   * gaze steady while that weight rolls across the planted foot. */
+  walk(phase: number, move: number): void {
+    if (!this.carry) return;
+    const strength = smooth(clamp(move * 4, 0, 1)) * (1 - smooth(clamp((move - 0.27) / 0.25, 0, 1)));
+    const round = Math.sin(phase) * strength;
+    this.j.hips.rotation.y -= 0.035 * round;
+    this.j.spine.rotation.y += 0.032 * round;
+    this.j.chest.rotation.y += 0.05 * round;
+    this.j.neck.rotation.y -= 0.068 * round;
+    this.j.head.rotation.y -= 0.025 * round;
+  }
+
+  /** After the ground pass and before the final fit of the hands and cloth. */
+  plant(dt: number): void {
+    if (this.stairs) {
+      stairContacts(this.j, this.legs, this.landing, dt, this.pass);
+    } else if (this.carry) {
+      this.landing.update(this.j, dt, false);
+      this.recovery?.apply(this.here, this.yaw, dt, this.moving);
+      this.carry.follow(dt, this.still < 0.45);
+    }
+  }
+}
