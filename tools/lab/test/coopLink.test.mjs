@@ -49,7 +49,7 @@ test('live pose counts include reused draws and reject missing results and inver
     applied: i % 2 && i !== 7 ? { total: 17, ready: 12, work: 3 } : undefined,
   })));
   const [idle] = poseLines([run, run]);
-  assert.match(idle, /16 sent, 14 applied \/ 32 draws, 2 blocked/);
+  assert.match(idle, /16 sent, 14 applied \/ 32 draws, 18 reused, 2 blocked/);
   assert.match(idle, /send to draw 17.00 \/ 17.00 ms/);
   assert.throws(() => poseLines([run, run.slice(0, 16)]), /too few/);
   run[1].applied.ready = 20;

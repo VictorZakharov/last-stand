@@ -27,8 +27,8 @@ Worker to page ends at the receiving page's message handler. Worker to first dra
 playout and game work through CPU submission of the scene. Neither time includes transit to the receiving
 worker, waiting for a future pose, GPU completion or panel scanout. Wall measurements depend on machine load.
 The pose lines follow each partner request by number through worker receipt, application to the model and
-scene submission. Read the worker's own solve time, receipt to draw and request to draw separately. The gap
-between draws and applications counts reused poses. Blocked counts draws starting with a request still out,
+scene submission. Read the worker's own solve time, receipt to draw and request to draw separately. Reused
+counts draws without a fresh pose. Blocked counts draws starting with a request still out,
 including those where the partner would have skipped the solve anyway. Sample windows may cut through a request.
 The seeded walk above remains the repeatable comparison of movement and latency.
 

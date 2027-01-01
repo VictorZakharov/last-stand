@@ -68,7 +68,8 @@ export function poseLines(runs) {
     }
     const span = field => stats(applied.map(p => p[field]));
     const sent = frames.filter(f => f.sent).length, blocked = frames.filter(f => f.blocked).length;
-    return `pose ${busy ? '8 ms load' : 'no load'}, ${sent} sent, ${applied.length} applied / ${frames.length} draws, ` +
+    return `pose ${busy ? '8 ms load' : 'no load'}, ${sent} sent, ` +
+      `${applied.length} applied / ${frames.length} draws, ${frames.length - applied.length} reused, ` +
       `${blocked} blocked, interval ${stats(frames.map(f => f.interval))} ms, worker ${span('work')} ms, ` +
       `ready to draw ${span('ready')} ms, send to draw ${span('total')} ms (wall median / p95)`;
   });
