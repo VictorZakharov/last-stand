@@ -66,6 +66,7 @@ export const clips = {
   white: new URL('./hollis/white.mp3', import.meta.url).href,
 };
 export type HollisLine = keyof typeof clips;
+const opus = import.meta.glob<string>('./hollis/*.webm', { eager: true, query: '?url&no-inline', import: 'default' });
 
 export function reply(node: string, c: TalkContext): HollisLine | null {
   const full = c.challengeCount === c.challengeNeed;
@@ -87,7 +88,12 @@ export function reply(node: string, c: TalkContext): HollisLine | null {
 }
 
 export const mouthOpen = (): number => speechPose().open;
-export const recording = (line: HollisLine): Recording => ({ url: clips[line], mood: takes[line][2], said: said('hollis', line, takes[line]) });
+export const recording = (line: HollisLine): Recording => ({
+  url: clips[line],
+  opus: opus[`./hollis/${line}.webm`],
+  mood: takes[line][2],
+  said: said('hollis', line, takes[line]),
+});
 
 export function speak(scene: 'talk' | 'chess', line: HollisLine | null, after?: HollisLine): void {
   playVoice('scholar', scene, line && recording(line), after && recording(after));

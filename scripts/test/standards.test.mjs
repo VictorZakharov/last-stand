@@ -1,7 +1,7 @@
 // The standards' rules (`scripts/standards/`) on planted faults: each must name what breaks it and pass what keeps it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assetProblem, isBinary } from '../standards/assets.mjs';
+import { assetProblem, isBinary, missingOpus } from '../standards/assets.mjs';
 import { mayCallEngine, unnamedEngineCalls } from '../standards/engineCalls.mjs';
 import { deadPaths, pathsIn, treeOf } from '../standards/notePaths.mjs';
 import { isNote, MOST, sizeProblem } from '../standards/notesSize.mjs';
@@ -191,7 +191,17 @@ test('assets: Trials recordings are limited to the named effects and dialogue', 
   assert.match(assetProblem('src/audio/sounds/other.mp3', 1000), /where none may be/);
 });
 
-test('assets: villager recordings are individual MP3 lines of at most 100 KB', () => {
+test('assets: new MP3 fallbacks need matching WebMs, existing files and chunked music are left alone', () => {
+  const changed = ['src/audio/hollis/door.mp3', 'src/audio/sfx/sfx-dove-coo.mp3', 'src/audio/music/theme.mp3'];
+  const files = new Set([...changed, 'src/audio/hollis/door.webm', 'src/audio/hollis/hunt.mp3']);
+  assert.deepEqual(missingOpus(changed, files), ['src/audio/sfx/sfx-dove-coo.mp3']);
+});
+
+test('assets: villagers use Opus in WebM with a separate MP3 fallback', () => {
+  assert.equal(assetProblem('src/audio/hollis/pages.webm', 52 * 1024), null);
+  assert.match(assetProblem('src/audio/odo/self.webm', 52 * 1024 + 1), /over 52 KB/);
+  assert.equal(assetProblem('src/audio/sfx/sfx-dove-coo.webm', 12 * 1024), null);
+  assert.match(assetProblem('src/audio/sounds/other.webm', 1000), /where none may be/);
   assert.equal(assetProblem('src/audio/hollis/check.mp3', 100 * 1024), null);
   assert.match(assetProblem('src/audio/odo/self.mp3', 100 * 1024 + 1), /over 100 KB/);
   assert.match(assetProblem('src/audio/bertram/self.wav', 1000), /where none may be/);

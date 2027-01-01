@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { assetProblem, isBinary } from './standards/assets.mjs';
+import { assetProblem, isBinary, missingOpus } from './standards/assets.mjs';
 import { mayCallEngine, unnamedEngineCalls } from './standards/engineCalls.mjs';
 import { deadPaths, readingsOf, treeOf } from './standards/notePaths.mjs';
 import { isNote, sizeProblem } from './standards/notesSize.mjs';
@@ -127,8 +127,14 @@ function noteFindings(files, base) {
   return findings;
 }
 
-function assetFindings(files) {
+function assetFindings(files, base) {
   const findings = [];
+  if (base) {
+    const changed = git('diff', '-z', '--name-only', '--diff-filter=AMR', forkPoint(base), '--', 'src/audio').split('\0');
+    for (const file of missingOpus(changed, new Set(files))) {
+      findings.push({ rule: 'assets', file, message: 'Encode the matching Opus WebM alongside this MP3 fallback.' });
+    }
+  }
   for (const file of files) {
     if (!isBinary(headOf(file))) continue;
     const message = assetProblem(file, statSync(file).size);
@@ -148,7 +154,7 @@ const files = git('ls-files', '-z').split('\0').filter(Boolean).filter((file) =>
 });
 const findings = [
   ...whatsNewFindings(files, options), ...shaderFindings(files), ...noteFindings(files, options.base),
-  ...assetFindings(files), ...engineCallFindings(files), ...toolsFindings(options.base),
+  ...assetFindings(files, options.base), ...engineCallFindings(files), ...toolsFindings(options.base),
 ];
 for (const found of findings) console.log(`${found.file}: [${found.rule}] ${found.message}`);
 const took = `${((performance.now() - started) / 1000).toFixed(1)} s`;

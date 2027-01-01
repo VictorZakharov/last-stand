@@ -68,10 +68,11 @@ const takes = {
 } satisfies Record<string, Take>;
 
 export type OdoLine = keyof typeof takes;
-const urls = import.meta.glob<string>('./*.mp3', { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob<string>('./*.{mp3,webm}', { eager: true, query: '?url', import: 'default' });
 export const odoLines = Object.keys(takes) as OdoLine[];
 export const recording = (line: OdoLine): Recording => ({
   url: urls[`./${line}.mp3`],
+  opus: urls[`./${line}.webm`],
   mood: (takes[line] as Take)[2],
   said: said('odo', line, takes[line]),
 });

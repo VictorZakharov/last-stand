@@ -13,9 +13,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 - **Never edit a clip by hand.** Each is cut from the owner's file by `npm run music -- sfx` (a loop by `sfxloop`,
   which prints where it loops): the originals aren't committed (no binary asset is but what the game ships), and the
-  cuts below make each again. Name a new one `sfx-<skill>-<sound>.mp3`; it is out of the precache as an MP3 is, by its
-  extension, whatever its name.
-- **Mono MP3s at 44.1 kHz, LAME's VBR quality 7** (about 60 kbps): Moonleap's six are 45 KB.
+  cuts below make each again. Use [Opus first](../AGENTS.md) for new or replaced effects. Name the WebM
+  `sfx-<skill>-<sound>.webm` and keep the same stem for any MP3 fallback. Check the tool and loader both
+  handle Opus when adding a clip. The original MP3s are mono at 44.1 kHz, LAME VBR quality 7 (about 60 kbps).
 - **Levelled in the game, not in the file** (`GAIN` in the skill's sounds module): each clip's loudest half second
   within 1 dB of the game's own sound of its kind, read by `npm run lab -- sound <module>.<sound>` with the clips and
   with `--clips=false` (their stand-ins).

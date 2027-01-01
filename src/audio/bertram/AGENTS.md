@@ -1,7 +1,8 @@
 # Bertram Voice - Last Stand
 
 These 55 English lines use the requested ElevenLabs voice of the same name (Eleven v4).
-Keep the individual mono MP3s at 24 kHz and 64 kb/s, normalized to −18 LUFS.
+Use [Opus first](../AGENTS.md) for new or replaced lines. The existing MP3s and fallbacks are mono
+at 24 kHz and 64 kb/s, normalized to −18 LUFS.
 Delivery directions in brackets are omitted from the dialogue card.
 `lips.json` holds when each sound is said, made by `npm run lips -- make` (`tools/lips`): run it after replacing a take
 or its words. `poses.ts` holds each take's brows and mood.

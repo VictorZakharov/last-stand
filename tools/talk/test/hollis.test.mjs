@@ -6,7 +6,7 @@ import { wordsOf as caption } from '../../../src/data/moods.ts';
 import { scriptOf, wordsOf } from '../../lips/script.ts';
 
 const words = line => line.words.map(({ word }) => word);
-const script = new Map(scriptOf('hollis').map(line => [line.id, words(line)]));
+const script = new Map(scriptOf('hollis').map(line => [line.id, line]));
 
 test('every Hollis reply has a recording of the displayed words', async () => {
   const vite = await createServer({
@@ -15,7 +15,7 @@ test('every Hollis reply has a recording of the displayed words', async () => {
   });
   try {
     const { HOLLIS, said } = await vite.ssrLoadModule('/src/data/talk.ts');
-    const { reply, clips } = await vite.ssrLoadModule('/src/audio/hollis.ts');
+    const { reply, recording } = await vite.ssrLoadModule('/src/audio/hollis.ts');
     const { SCENES } = await vite.ssrLoadModule('/tools/talk/scenes.ts');
     const states = [
       SCENES.hollis.hero, SCENES.hunt.hero, SCENES.medallion.hero,
@@ -29,8 +29,13 @@ test('every Hollis reply has a recording of the displayed words', async () => {
         const line = reply(node, hero);
         const text = caption(card.says.map(s => said(s, hero)).join(' '));
         const spoken = text.replace(/\b15\b/g, 'fifteen').replace(/\b2%/g, 'two percent');
-        assert.ok(line && clips[line]?.endsWith(`/hollis/${line}.mp3`), node + ' has no Hollis recording');
-        assert.deepEqual(script.get(line), words(wordsOf(spoken)), node + ' playing ' + line);
+        const take = script.get(line);
+        assert.ok(take, node + ' has no Hollis recording');
+        const { url, opus } = recording(line);
+        assert.ok(url.endsWith(`/hollis/${line}.mp3`), line);
+        if (take.fallback) assert.ok(opus?.split('?')[0].endsWith(`/hollis/${line}.webm`), line);
+        else assert.equal(opus, undefined, line);
+        assert.deepEqual(words(take), words(wordsOf(spoken)), node + ' playing ' + line);
       }
     }
   } finally {

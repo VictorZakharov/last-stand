@@ -16,7 +16,8 @@ npm run talk -- --say hollis/quest                   # the line said to the came
 
 ## A new recording
 
-1. Put the MP3 beside the others of its voice and its words in the voice's script (`src/audio/<who>/AGENTS.md`).
+1. Put the [Opus WebM and MP3 fallback](../../src/audio/AGENTS.md) beside the others of its voice with the
+   same filename stem. Put the words in the voice's script (`src/audio/<who>/AGENTS.md`).
 2. Name its take in the voice's `poses.ts`: how far his brows go on the words he leans on.
 3. `npm run lips -- make`. A word it doesn't know is named: add it to `words.txt`, by its sounds.
 4. Look at it with `npm run talk -- --say <who>/<line>`.

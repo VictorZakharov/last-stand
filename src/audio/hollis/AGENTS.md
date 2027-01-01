@@ -3,12 +3,13 @@
 Hollis's original 41 lines use Hollis Voice in ElevenLabs. The 17 library follow-ups use the local
 [Chatterbox English recipe](../../../tools/voicebox/README.md) with his own `hunt.mp3` as reference.
 For `hub` record “Now, then. What else?” and cut in the pause. For `ruinsSeen` slow the second sentence
-to 88% for the quick “you have”. Normalize to −18 LUFS and encode as mono MP3 at 24 kHz. The five main
-story takes and `ruinsSeen` use 48 kb/s, as do `hub`, `keyGiven`, `ruinsFound` and `wallStones`. At 40 kb/s
-those last four fell outside his voice range in `tools/voicebox/alike.ts`. Other library replies use 40 kb/s
-and the shorter chess reactions 64 kb/s.
-The original set is about 1.2 MiB and the follow-ups add about 661 KiB. Fetch only the two short door holds ahead
-of time. Playback needs no credentials or online speech service.
+to 88% for the quick “you have”. Follow the [shared audio rules](../AGENTS.md). Encode mono Opus
+in WebM at 24 kb/s from the edited WAV and a matching 24 kHz MP3 fallback. Use 48 kb/s for the MP3s
+of `ruinsSeen`, `hub`, `keyGiven`, `ruinsFound` and `wallStones`, 40 kb/s for the other follow-ups.
+The last four fell outside his voice range at 40 kb/s in `tools/voicebox/alike.ts`.
+
+The original MP3s total about 1.2 MiB. The 17 follow-ups total 410 KiB in Opus or 661 KiB in MP3.
+Fetch only the two short door holds ahead of time. Playback needs no credentials or online speech service.
 
 The audio clock drives the scholar and his eight portrait poses. `lips.json` holds when each sound is said, made by `npm run lips -- make` (`tools/lips`): run it after replacing a take or its words. Keep the new tracks only, since fitting the shared sounds also retimes unchanged recordings. `poses.ts` holds each take's brows and mood. Check the recordings and the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.
 
