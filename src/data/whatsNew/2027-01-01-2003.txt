@@ -1,0 +1,1 @@
+Co-op heroes move more smoothly along walls and around obstacles.
