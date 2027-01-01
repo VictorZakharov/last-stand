@@ -292,7 +292,6 @@ export class PoseApart {
   /** A pose back from the worker. */
   take(reply: ApartReply): void {
     this.inFlight = Math.max(0, this.inFlight - 1);
-    if (this.gone && this.inFlight === 0) this.forget();
     POSE_APART_CHECK.workerMs += reply.took;
     if (reply.built) {
       const worker = slots.indexOf(this.slot);
@@ -306,14 +305,24 @@ export class PoseApart {
       POSE_APART_CHECK.watch?.(this.hero, 'ready', reply.frame, undefined, reply.took);
       return;
     }
+    // A retired check rig still owns the last comparison. Releasing it first treated the
+    // final reply as an ordinary display pose and silently skipped it.
+    try {
+      this.compare(this.twin, reply);
+    } finally {
+      if (this.gone && this.inFlight === 0) this.forget();
+    }
+  }
+
+  private compare(twin: PosedCopy, reply: ApartReply): void {
     const mine = this.twinPoses.get(reply.frame);
     this.twinPoses.delete(reply.frame);
     if (!mine) return;
-    const twinNames = nodeNames(this.twin.parts, this.twin.model.joints);
-    let apart = poseApartBy(this.twin.parts, mine.pose, reply.pose, twinNames);
+    const twinNames = nodeNames(twin.parts, twin.model.joints);
+    let apart = poseApartBy(twin.parts, mine.pose, reply.pose, twinNames);
     if (mine.stood) {
       POSE_APART_CHECK.bodies++;
-      const body = this.twin.bodyApart(mine.stood, reply.body?.stood);
+      const body = twin.bodyApart(mine.stood, reply.body?.stood);
       POSE_APART_CHECK.hangs.push(body.hangs);
       if (body.most > apart.most) apart = body;
     }

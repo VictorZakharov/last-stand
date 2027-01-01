@@ -78,8 +78,9 @@ async function scenarios(lab: Lab, options: PoseCheckOptions, lines: string[]): 
 /** The problems of the count: none compared, a worker's error, a pose apart (or, for the canary, none apart). */
 function problemsOf(canary: boolean, agree: boolean): string[] {
   const problems: string[] = [];
-  const { compared, errors, worst, where } = POSE_APART_CHECK;
+  const { compared, sent, errors, worst, where } = POSE_APART_CHECK;
   if (compared === 0) problems.push('no pose was compared');
+  if (compared !== sent) problems.push(`compared ${compared} of ${sent} poses sent`);
   if (errors.length) problems.push(`the worker failed: ${errors[0].split('\n')[0]}`);
   const hung = [...POSE_APART_CHECK.hangs].sort((a, b) => a - b)[POSE_APART_CHECK.hangs.length >> 1] ?? 0;
   if (hung > HANGS_MOST) problems.push(`what hangs of his clothes is ${hung.toFixed(0)} mm apart at the middle pose`);
