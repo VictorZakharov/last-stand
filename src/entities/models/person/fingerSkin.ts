@@ -3,27 +3,19 @@ import type { GrownBody } from './growing';
 // The dressed hand has its own bind pose. Tint skin near each knuckle and
 // fingertip in that pose, once in the worker, before the levels are built.
 export function shadeFingers({ parts, names, rest }: GrownBody): void {
-  // The dressed Ranger replaces the rig surface. Use his own joint spacing
-  // for the taper and keep his nail and pad moving as a single cross section.
+  // The dressed Ranger replaces the rig surface. Taper only the four fingers.
+  // His thumb pad locates the bow in fitHandle. Widening it folds the web.
   const axes = names.map((name, joint) => {
-    const match = /^finger([1-5])-([123])\.([LR])$/.exec(name);
+    const match = /^finger([2-5])-3\.([LR])$/.exec(name);
     if (!match) return;
-    const [, digit, section, side] = match;
-    const next = names.indexOf('finger' + digit + '-' + (section === '1' ? 2 : 3) + '.' + side);
-    const from = section === '3' ? names.indexOf('finger' + digit + '-2.' + side) : joint;
-    if (next < 0 || from < 0) return;
-    let x = rest[3 * next] - rest[3 * from], y = rest[3 * next + 1] - rest[3 * from + 1];
-    let z = rest[3 * next + 2] - rest[3 * from + 2];
+    const [, digit, side] = match;
+    const from = names.indexOf('finger' + digit + '-2.' + side);
+    if (from < 0) return;
+    const x = rest[3 * joint] - rest[3 * from], y = rest[3 * joint + 1] - rest[3 * from + 1];
+    const z = rest[3 * joint + 2] - rest[3 * from + 2];
     const length = Math.hypot(x, y, z);
     if (!length) return;
-    if (digit === '1' && section === '3') {
-      // Same thumb tip direction as the dressed rig.
-      x = side === 'L' ? -0.68 : 0.68;
-      y = -0.73;
-      z = 0.08;
-    }
-    const norm = Math.hypot(x, y, z);
-    return { x: x / norm, y: y / norm, z: z / norm, length, digit: Number(digit) };
+    return { x: x / length, y: y / length, z: z / length, length, taper: digit === '5' ? 0.15 : 0.10 };
   });
   const finger = names.map(name => /^finger[1-5]-([123])\.[LR]$/.exec(name)?.[1]);
   const hand = names.map(name => /^hand\.[LR]$/.test(name));
@@ -55,9 +47,7 @@ export function shadeFingers({ parts, names, rest }: GrownBody): void {
         if (axis) {
           const along = x * axis.x + y * axis.y + z * axis.z;
           const t = Math.max(0, Math.min(1, along / axis.length + 0.24));
-          const tip = section === '3' ? t * t * (3 - 2 * t) : 0;
-          const base = axis.digit === 1 && section === '2' ? 0.095 * (1 - t) : 0;
-          const scale = weights[k] * (base - tip * (axis.digit === 5 ? 0.15 : 0.10));
+          const scale = -weights[k] * t * t * (3 - 2 * t) * axis.taper;
           dx += scale * (x - along * axis.x);
           dy += scale * (y - along * axis.y);
           dz += scale * (z - along * axis.z);

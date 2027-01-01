@@ -525,7 +525,8 @@ export function relaxHand(h: HandJoints, share = 1, dressed = false): void {
   base.rotation.set(dressed ? 0.82 : 0.7, s * 0.16, -s * (h.build.fist ? 0.4 : 0.54));
   base.rotateY(s * THUMB_ROLL);
   if (share < 1) base.quaternion.slerp(_q, 1 - share);
-  knuckle.rotation.x += (0.4 - knuckle.rotation.x) * share;
+  // The dressed thumb already bends toward the index in its bind pose.
+  knuckle.rotation.x += ((dressed ? 0.21 : 0.4) - knuckle.rotation.x) * share;
   tip.rotation.x += (0.06 - tip.rotation.x) * share;
 }
 
