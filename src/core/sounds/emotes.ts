@@ -1,30 +1,24 @@
 // Recordings are warmed when the hero starts the corresponding gesture.
-import cheer from '../../audio/sfx/sfx-emote-cheer.mp3?url&no-inline';
-import whoop from '../../audio/sfx/sfx-emote-whoop.mp3?url&no-inline';
-import hurrah from '../../audio/sfx/sfx-emote-hurrah.mp3?url&no-inline';
 import clap from '../../audio/sfx/sfx-emote-clap.mp3?url&no-inline';
 import soft from '../../audio/sfx/sfx-emote-clap-soft.mp3?url&no-inline';
-import hello2 from '../../audio/sfx/sfx-emote-hello-2.mp3?url&no-inline';
-import hello3 from '../../audio/sfx/sfx-emote-hello-3.mp3?url&no-inline';
-import think1 from '../../audio/sfx/sfx-emote-think-1.mp3?url&no-inline';
-import think2 from '../../audio/sfx/sfx-emote-think-2.mp3?url&no-inline';
-import think3 from '../../audio/sfx/sfx-emote-think-3.mp3?url&no-inline';
-import think4 from '../../audio/sfx/sfx-emote-think-4.mp3?url&no-inline';
-import nod2 from '../../audio/sfx/sfx-emote-nod-2.mp3?url&no-inline';
-import nod4 from '../../audio/sfx/sfx-emote-nod-4.mp3?url&no-inline';
-import shake1 from '../../audio/sfx/sfx-emote-shake-1.mp3?url&no-inline';
-import shake2 from '../../audio/sfx/sfx-emote-shake-2.mp3?url&no-inline';
-import shake3 from '../../audio/sfx/sfx-emote-shake-3.mp3?url&no-inline';
-import shake4 from '../../audio/sfx/sfx-emote-shake-4.mp3?url&no-inline';
+import { voiceFiles } from '../../audio/voiceDecode';
 import { Clip } from '../clips';
 import { guard, playClip, swellAt, voice } from '../audio';
 
-export const CHEERS = [new Clip(cheer), new Clip(whoop), new Clip(hurrah)] as const;
+const urls = import.meta.glob<string>('../../audio/sfx/sfx-emote-*.{webm,mp3}',
+  { eager: true, query: '?url&no-inline', import: 'default' });
+
+function reaction(name: string): Clip {
+  const { url, fallback } = voiceFiles(urls, '../../audio/sfx/sfx-emote-' + name);
+  return new Clip(url, fallback);
+}
+
+export const CHEERS = [reaction('cheer'), reaction('whoop'), reaction('hurrah')] as const;
 export const CLAPS = [new Clip(clap), new Clip(soft)] as const;
-export const GREETINGS = [new Clip(hello2), new Clip(hello3)] as const;
-export const HUMS = [new Clip(think1), new Clip(think2), new Clip(think3), new Clip(think4)] as const;
-export const NODS = [new Clip(nod2), new Clip(nod4)] as const;
-export const SHAKES = [new Clip(shake1), new Clip(shake2), new Clip(shake3), new Clip(shake4)] as const;
+export const GREETINGS = [reaction('hello-2'), reaction('hello-3')] as const;
+export const HUMS = [reaction('think-1'), reaction('think-2'), reaction('think-3'), reaction('think-4')] as const;
+export const NODS = [reaction('nod-2'), reaction('nod-4')] as const;
+export const SHAKES = [reaction('shake-1'), reaction('shake-2'), reaction('shake-3'), reaction('shake-4')] as const;
 
 function vocal(clips: readonly Clip[], gains: readonly number[], wet = .055) {
   return guard((near: number = 1, take: number = 0) => {

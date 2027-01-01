@@ -16,15 +16,15 @@ test('only a decoder failure switches dialogue to MP3', async t => {
     requests.push(url);
     return new Response('audio', { status: url === 'missing' ? 404 : 200 });
   });
-  const clip = { url: 'fallback.mp3', opus: 'reply.webm' };
+  const clip = { url: 'reply.webm', fallback: 'fallback.mp3' };
   const controller = new AbortController();
   const signal = controller.signal;
   const decoded = {} as AudioBuffer;
   const ok = { decodeAudioData: async () => decoded };
-  await decode(ok, { url: 'village.mp3' }, signal);
+  await decode(ok, { url: 'clap.mp3' }, signal);
   await decode(ok, clip, signal);
-  await assert.rejects(decode(ok, { ...clip, opus: 'missing' }, signal));
-  assert.deepEqual(requests.splice(0), ['village.mp3', 'reply.webm', 'missing']);
+  await assert.rejects(decode(ok, { ...clip, url: 'missing' }, signal));
+  assert.deepEqual(requests.splice(0), ['clap.mp3', 'reply.webm', 'missing']);
 
   const cancelled = new AbortController();
   await assert.rejects(decode({ decodeAudioData: async () => {
@@ -34,10 +34,10 @@ test('only a decoder failure switches dialogue to MP3', async t => {
   assert.deepEqual(requests.splice(0), ['reply.webm']);
 
   const legacy = { decodeAudioData: async () => {
-    if (requests.at(-1) === clip.opus) throw new Error('unsupported codec');
+    if (requests.at(-1) === clip.url) throw new Error('unsupported codec');
     return decoded;
   } };
   assert.equal(await decode(legacy, clip, signal), decoded);
-  await decode(legacy, { url: 'next.mp3', opus: 'next.webm' }, signal);
+  await decode(legacy, { url: 'next.webm', fallback: 'next.mp3' }, signal);
   assert.deepEqual(requests, ['reply.webm', 'fallback.mp3', 'next.mp3']);
 });

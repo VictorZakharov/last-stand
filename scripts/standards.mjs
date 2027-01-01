@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { assetProblem, isBinary, missingOpus } from './standards/assets.mjs';
+import { assetProblem, audioProblems, isBinary } from './standards/assets.mjs';
 import { mayCallEngine, unnamedEngineCalls } from './standards/engineCalls.mjs';
 import { deadPaths, readingsOf, treeOf } from './standards/notePaths.mjs';
 import { isNote, sizeProblem } from './standards/notesSize.mjs';
@@ -128,13 +128,10 @@ function noteFindings(files, base) {
 }
 
 function assetFindings(files, base) {
-  const findings = [];
-  if (base) {
-    const changed = git('diff', '-z', '--name-only', '--diff-filter=AMR', forkPoint(base), '--', 'src/audio').split('\0');
-    for (const file of missingOpus(changed, new Set(files))) {
-      findings.push({ rule: 'assets', file, message: 'Encode the matching Opus WebM alongside this MP3 fallback.' });
-    }
-  }
+  const changed = base ? git('diff', '-z', '--no-renames', '--name-only', forkPoint(base), '--', 'src/audio') : '';
+  // An MP3's ID3 tag can extend beyond the first 8000 bytes (cave-touch).
+  const findings = audioProblems(new Set(files), new Set(changed.split('\0')), readFileSync)
+    .map(problem => ({ rule: 'assets', ...problem }));
   for (const file of files) {
     if (!isBinary(headOf(file))) continue;
     const message = assetProblem(file, statSync(file).size);

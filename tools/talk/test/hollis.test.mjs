@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'vite';
 import { wordsOf as caption } from '../../../src/data/moods.ts';
-import { scriptOf, wordsOf } from '../../lips/script.ts';
+import { scriptOf, SPEAKERS, wordsOf } from '../../lips/script.ts';
 
 const words = line => line.words.map(({ word }) => word);
 const script = new Map(scriptOf('hollis').map(line => [line.id, line]));
@@ -15,7 +15,7 @@ test('every Hollis reply has a recording of the displayed words', async () => {
   });
   try {
     const { HOLLIS, said } = await vite.ssrLoadModule('/src/data/talk.ts');
-    const { reply, recording } = await vite.ssrLoadModule('/src/audio/hollis.ts');
+    const { reply } = await vite.ssrLoadModule('/src/audio/hollis.ts');
     const { SCENES } = await vite.ssrLoadModule('/tools/talk/scenes.ts');
     const states = [
       SCENES.hollis.hero, SCENES.hunt.hero, SCENES.medallion.hero,
@@ -31,11 +31,17 @@ test('every Hollis reply has a recording of the displayed words', async () => {
         const spoken = text.replace(/\b15\b/g, 'fifteen').replace(/\b2%/g, 'two percent');
         const take = script.get(line);
         assert.ok(take, node + ' has no Hollis recording');
-        const { url, opus } = recording(line);
-        assert.ok(url.endsWith(`/hollis/${line}.mp3`), line);
-        if (take.fallback) assert.ok(opus?.split('?')[0].endsWith(`/hollis/${line}.webm`), line);
-        else assert.equal(opus, undefined, line);
         assert.deepEqual(words(take), words(wordsOf(spoken)), node + ' playing ' + line);
+      }
+    }
+    for (const who of SPEAKERS) {
+      const path = who === 'hollis' ? 'hollis' : who + '/poses';
+      const { recording } = await vite.ssrLoadModule('/src/audio/' + path + '.ts');
+      for (const { id } of scriptOf(who)) {
+        const { url, fallback } = recording(id);
+        const stem = `/${who}/${id}`;
+        assert.ok(url?.split('?')[0].endsWith(stem + '.webm'), stem);
+        assert.ok(fallback?.split('?')[0].endsWith(stem + '.mp3'), stem);
       }
     }
   } finally {

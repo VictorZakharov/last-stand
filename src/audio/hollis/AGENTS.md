@@ -8,7 +8,7 @@ in WebM at 24 kb/s from the edited WAV and a matching 24 kHz MP3 fallback. Use 4
 of `ruinsSeen`, `hub`, `keyGiven`, `ruinsFound` and `wallStones`, 40 kb/s for the other follow-ups.
 The last four fell outside his voice range at 40 kb/s in `tools/voicebox/alike.ts`.
 
-The original MP3s total about 1.2 MiB. The 17 follow-ups total 410 KiB in Opus or 661 KiB in MP3.
+The original lines total 702 KiB in Opus or 1.2 MiB in MP3. The 17 follow-ups total 410 KiB in Opus or 661 KiB in MP3.
 Fetch only the two short door holds ahead of time. Playback needs no credentials or online speech service.
 
 The audio clock drives the scholar and his eight portrait poses. `lips.json` holds when each sound is said, made by `npm run lips -- make` (`tools/lips`): run it after replacing a take or its words. Keep the new tracks only, since fitting the shared sounds also retimes unchanged recordings. `poses.ts` holds each take's brows and mood. Check the recordings and the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.

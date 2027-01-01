@@ -1,7 +1,8 @@
 // The standards' rules (`scripts/standards/`) on planted faults: each must name what breaks it and pass what keeps it.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { assetProblem, isBinary, missingOpus } from '../standards/assets.mjs';
+import { assetProblem, audioProblems, isBinary } from '../standards/assets.mjs';
 import { mayCallEngine, unnamedEngineCalls } from '../standards/engineCalls.mjs';
 import { deadPaths, pathsIn, treeOf } from '../standards/notePaths.mjs';
 import { isNote, MOST, sizeProblem } from '../standards/notesSize.mjs';
@@ -191,10 +192,40 @@ test('assets: Trials recordings are limited to the named effects and dialogue', 
   assert.match(assetProblem('src/audio/sounds/other.mp3', 1000), /where none may be/);
 });
 
-test('assets: new MP3 fallbacks need matching WebMs, existing files and chunked music are left alone', () => {
-  const changed = ['src/audio/hollis/door.mp3', 'src/audio/sfx/sfx-dove-coo.mp3', 'src/audio/music/theme.mp3'];
-  const files = new Set([...changed, 'src/audio/hollis/door.webm', 'src/audio/hollis/hunt.mp3']);
-  assert.deepEqual(missingOpus(changed, files), ['src/audio/sfx/sfx-dove-coo.mp3']);
+const example = ext => readFileSync(new URL('../../src/audio/hollis/pages.' + ext, import.meta.url));
+const audio = (files, changed = [], read = file => example(file.split('.').at(-1))) =>
+  audioProblems(new Set(files), new Set(changed), read);
+
+test('assets: every voice needs both formats even without a diff or after a deletion', () => {
+  for (const name of ['hollis/pages', 'castle/smith-a', 'forge/odo1', 'bertram-welcome',
+    'sounds/hollis-dialogue', 'sfx/sfx-emote-cheer', 'future/reply']) {
+    const mp3 = 'src/audio/' + name + '.mp3';
+    const webm = 'src/audio/' + name + '.webm';
+    assert.deepEqual(audio([mp3, webm]), []);
+    assert.match(audio([mp3])[0].message, /Opus/);
+    assert.match(audio([mp3], [webm])[0].message, /Opus/);
+    assert.match(audio([webm])[0].message, /MP3/);
+  }
+});
+
+test('assets: only untouched legacy effects and separately checked music can stay MP3-only', () => {
+  const effect = 'src/audio/sfx/sfx-dove-coo.mp3';
+  const track = 'src/audio/music/theme.mp3';
+  assert.deepEqual(audio([effect, track, 'src/audio/music/theme/1.webm'], [track]), []);
+  assert.match(audio([effect], [effect])[0].message, /Opus/);
+  assert.match(audio([effect], [effect.replace('.mp3', '.webm')])[0].message, /Opus/);
+});
+
+test('assets: a renamed file, empty file or another WebM codec cannot pass for Opus', () => {
+  const files = ['src/audio/odo/self.mp3', 'src/audio/odo/self.webm'];
+  const wrong = example('webm');
+  wrong.write('A_FAKE', wrong.indexOf('A_OPUS'));
+  for (const bad of [example('mp3'), Buffer.alloc(0), wrong]) {
+    const [issue] = audio(files, [], file => file === files[1] ? bad : example('mp3'));
+    assert.equal(issue.file, files[1]);
+    assert.match(issue.message, /Opus/);
+  }
+  assert.match(audio(files, [], () => example('webm'))[0].message, /MP3/);
 });
 
 test('assets: villagers use Opus in WebM with a separate MP3 fallback', () => {

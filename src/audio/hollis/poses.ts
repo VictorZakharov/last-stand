@@ -1,5 +1,4 @@
 // How Brother Hollis delivers each line, and what the faces on the cards are pictured with.
-import type { HollisLine } from '../hollis';
 import type { Take } from '../lips';
 
 /** Jaw drop, lip rounding, lift at the corners and brow raise. The latter two can go negative. */
@@ -13,7 +12,7 @@ export interface SpeechPose {
 export const rest: SpeechPose = { open: 0, round: 0, smile: 0, brow: 0 };
 
 // Each line's take: his brow and smile where he leans on a word, and how he looks as he says it.
-export const takes: Record<HollisLine, Take> = {
+export const takes = {
   again: [0.9, 0.65, 'warm'],
   black: [0.55, 0.62, 'thoughtful'],
   brilliant: [1, 0.85, 'surprised'],
@@ -72,7 +71,7 @@ export const takes: Record<HollisLine, Take> = {
   village: [-0.63, -0.24],
   wallStones: [0.6, 0.42],
   white: [0.73, 0.45, 'curious'],
-};
+} satisfies Record<string, Take>;
 
 // A small set of real renders for the card. Match the continuous pose without a new GPU draw per frame.
 export const portraitPoses: SpeechPose[] = [

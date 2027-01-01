@@ -40,7 +40,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   `npm run music -- sfx` cuts coo (2.4 s) from 0.10 to 2.25, fade 0.14, and flutter (1.24 s)
   from 0.08 to 1.23, fade 0.15. Check the close mix with `lab sound pavilion`. The room fades it with distance.
 - Emotes (`core/sounds/emotes.ts`), ElevenLabs Sound Effects v3. The first three solo cheers
-  play in order. The sender supplies the take so a late joiner hears the same one.
+  play in order. The sender supplies the take so a late joiner hears the same one. Each vocal cut below
+  plays its WebM first with the listed MP3 as fallback. The two handclaps are effects.
   Alternate two handclaps on palm contact. Think cycles through four hums as the hand reaches the chin.
   Nod alternates takes 2 and 4. Shake cycles all four takes. Check with `lab sound answers`.
   Wave alternates Hello takes 2 and 3. Keep the greeting and cheer vowel times in `emoteSpeech.ts` aligned to the cuts below.

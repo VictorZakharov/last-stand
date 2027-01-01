@@ -16,8 +16,10 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   sound put 100 ms late must be told.
 - A click inside a word (the shutting of a "k") was once heard as a chuckle and cut the word in two: a laugh is looked
   for only between words (`chuckled` in `track.ts`). The tests count each track's words.
-- `script.ts` picks the Opus WebM for lip timing and filmed speech. Existing MP3-only recordings still
-  work. Both encodings share a mouth track and `kept.ts` checks both so changing either is caught.
+- `script.ts` and `scenes.ts` use WebM for dialogue timing and filmed speech. Both encodings share
+  a mouth track and `kept.ts` checks both. The medallion scene streams in chunks, so use its whole MP3
+  to fit that track. For a codec change alone, verify the decoded timing and keep the original mouth
+  track when it still matches. Fitting every speaker again can move sounds on unchanged lines.
 - `track.ts` starts rounding a short “oo” during the previous “y” in the same word. Waiting until the vowel
   left Hollis's lips flat on “you have” in `ruinsSeen`. Keep both ends of the word fixed.
 - `words.txt` is sorted, British (an r only before a vowel), and holds only words the villagers say.

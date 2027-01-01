@@ -33,7 +33,8 @@ function fixture(t) {
   const scene = new ForgeDialogue([
     { who: 'odo', line: 'Heavy?' }, { who: 'smith', line: 'Aye.' }, { who: 'odo', line: 'Bye.' },
   ], {
-    './forge/odo1.mp3': 'greet', './forge/smith1.mp3': 'aye', './forge/odo2.mp3': 'bye',
+    './forge/odo1.webm': 'greet', './forge/smith1.webm': 'aye', './forge/odo2.webm': 'bye',
+    './forge/odo1.mp3': 'greet-mp3', './forge/smith1.mp3': 'aye-mp3', './forge/odo2.mp3': 'bye-mp3',
   }, () => bus);
   return { scene, heard, requests, bus };
 }
@@ -74,4 +75,16 @@ test('a late decode cannot talk over the next reply, on leaving, or outside the 
   await late;
   assert.deepEqual(heard.map(line => line.buffer.url), ['aye']);
   assert.equal(scene.active, false);
+});
+
+test('the forge retries in MP3 once a WebM fails to decode', async t => {
+  const { scene, requests, heard, bus } = fixture(t);
+  bus.context.decodeAudioData = async url => {
+    if (!url.endsWith('-mp3')) throw new Error('unsupported codec');
+    return { duration: 1, url };
+  };
+  await scene.say('odo', 'Heavy?', 2, 1);
+  await scene.say('smith', 'Aye.', 2, 1);
+  assert.deepEqual(requests, ['greet', 'greet-mp3', 'aye-mp3']);
+  assert.deepEqual(heard.map(line => line.buffer.url), ['greet-mp3', 'aye-mp3']);
 });

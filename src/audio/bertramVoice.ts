@@ -1,5 +1,7 @@
 // One local voice track for the first conversation. Use the playback clock even at very low frame rates.
-import url from './bertram-welcome.mp3?url';
+import url from './bertram-welcome.webm?url';
+import fallback from './bertram-welcome.mp3?url';
+import { decode } from './voiceDecode';
 import { audioContext, effectsOutput } from '../core/audio';
 
 /** The lab steps the recorded performance frame by frame, then checks actual playback on a second opening. */
@@ -15,9 +17,7 @@ export function bertramVoice() {
   if (loading && context && bus) {
     void (async () => {
       try {
-        const response = await fetch(url, { signal });
-        if (!response.ok) return;
-        const buffer = await context.decodeAudioData(await response.arrayBuffer());
+        const buffer = await decode(context, { url, fallback }, signal);
         if (signal.aborted || context.state !== 'running') return;
         const source = context.createBufferSource(), gain = context.createGain();
         source.buffer = buffer;

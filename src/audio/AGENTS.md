@@ -9,16 +9,21 @@ cutscenes and sound effects. Where playback needs an MP3 fallback, encode both v
 master with the same edits, gain and timing. Keep them out of the install download. Fetch one format
 at a time. The MP3 settings for existing files below describe those recordings and their fallbacks.
 
-For dialogue use mono Opus at 24 kb/s and −18 LUFS. Give `speech.ts` the WebM as `opus` and the matching
-MP3 as `url`. The shared `voiceDecode.ts` falls back for the session on a decode failure. A cancellation
+Every voice needs a pair, including welcomes, scene dialogue and voiced emotes. For dialogue use mono
+Opus at 24 kb/s and −18 LUFS. Use `voiceFiles` for URL maps. Give `voiceDecode.ts` the WebM as `url`
+and the matching MP3 as `fallback`. A decode failure switches the session to MP3. A cancellation
 or network error leaves the codec choice alone. Check both paths with `npm run castle:test`. For music,
 keep the [Opus chunks and whole-track fallback](music/AGENTS.md). Keep procedural sounds procedural.
+
+The older village lines, forge, welcome, key and voiced emotes had only their released MP3s available.
+Their WebMs use those cuts with no timing or gain changes. Use the lossless master for both encodings
+when replacing one. Check the files with `npm run check:standards` and the URL pairs with `npm run talk:test`.
 
 ## Notes by module
 
 - `approach.ts` rotates three lines per villager. `world/chessVisit.ts` cues one within 2.4 m of the chair entry on the way in. Use the world position here and for volume, since Hollis’s root is in his reading desk’s frame. Cancel on a withdrawn invitation and let a playing line finish before the opening commentary.
-- `bertram-welcome.mp3` is the first talk at the Ember & Oak. Bertram Voice - Last Stand in ElevenLabs v4,
-  mono 24 kHz, 64 kb/s, 180 KB limit, fetched only for this conversation. The opening starts at
+- `bertram-welcome.webm` is the first talk at the Ember & Oak. Bertram Voice - Last Stand in ElevenLabs v4,
+  MP3 fallback mono 24 kHz, 64 kb/s, 180 KB limit, fetched only for this conversation. The opening starts at
   0.25 s and the offer at 4.91 s. All three drinks are one continuous take at 8.72 s. Use
   `/eɪl/ to keep you standing.` in the voice prompt and “Ale” in the caption. Replacing a single
   word broke the rhythm. Keep edits in the pauses between passages and update `data/tavern.ts`
@@ -26,7 +31,7 @@ keep the [Opus chunks and whole-track fallback](music/AGENTS.md). Keep procedura
 - `bertram.ts` rotates the [tavern lines](bertram/AGENTS.md) per topic in the save's optional `talk.keeper.next`. Keep the next question with the preceding take in `data/talk.ts`. The accepted order speaks after the card closes, and leaving the tavern cancels it. Check the four visits, voice, beard and portrait in `lab talk` and the seated voice in `lab ui --states chessBertramBoard`.
 - `castle.ts` selects one of Highwarden’s [recordings](castle/AGENTS.md) by speaker and displayed text. Keep both formats out of the install download. Only the URL strings are eager. The ward is open to the sky, so skip the room reflections there.
 - `farewell.ts` cues one goodbye per approach to the inside door, within 0.95 m or as the exit hold starts. Each villager rotates three walk-up lines separately from two short hold lines. Warm the pair on entry and check their decoded length against the remaining hold before starting. A slow fetch used to lose the last word on exit. Check all three doors with `lab talk` and record them with `lab talk --doors`.
-- `forgeDialogue.ts` plays the sword delivery through Effects and Master. `forgeRecordings.ts` maps `forge/odo1.mp3` to `odo5.mp3` and `smith1.mp3` to `smith5.mp3` in each speaker’s order in `world/swordTalk.ts`. Keep each clip within its caption. The first three per speaker belong at the forge and the last two in the shop. Verify all ten in `lab forge --dialogue`.
+- `forgeDialogue.ts` plays the sword delivery through Effects and Master. `forgeRecordings.ts` pairs both formats of Odo’s and the smith’s five takes each in their order in `world/swordTalk.ts`. Keep each clip within its caption. The first three per speaker belong at the forge and the last two in the shop. Verify all ten in `lab forge --dialogue`.
   When replacing a take, measure its integrated loudness with FFmpeg’s `ebur128` filter. `SMITH_DB` brings each reply to Odo’s average of −18.6 LUFS. Keep that gain on every distance update. The original smith takes range from −26.8 to −37.1 LUFS.
 - `hollis.ts` selects the [library replies](hollis/AGENTS.md). Its takes are in `hollis/poses.ts`.
 - `hollisSpeech.ts` is his face as he hands over the medallion, apart from the lines and times it follows
