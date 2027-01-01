@@ -49,12 +49,18 @@ test('a stalled host frame reports its elapsed peak separately from the busiest 
   const sections = [
     at('lab-cpu/0/snapshot/start', 1000, 500), at('lab-cpu/0/snapshot/end', 1200, 600),
     at('lab-cpu/0/send/start', 1300, 700), at('lab-cpu/0/send/end', 1600, 900),
+    at('lab-cpu/0/display pose/start', 1800, 1000), at('lab-cpu/0/display pose/end', 3000, 2000),
+    at('lab-cpu/0/pose apply/start', 1900, 1100), at('lab-cpu/0/pose apply/end', 2900, 1900),
+    at('lab-cpu/0/pose matrices/start', 2100, 1300), at('lab-cpu/0/pose matrices/end', 2500, 1500),
+    at('lab-cpu/1/display pose/start', 12200, 5100), at('lab-cpu/1/display pose/end', 12800, 5600),
   ];
   const trace = { marks, sections, events: [] };
   const text = hostCost(trace, 2);
   assert.match(text, /host #0 elapsed 11.00, thread 4.00/);
   assert.match(text, /host #1 elapsed 7.00, thread 6.00/);
   assert.match(text, /snapshot CPU 0.10.*send CPU 0.20/);
+  assert.match(text, /partner CPU 0.50\/1.00\/1.00\/1.00, pose apply x1 0.60.*pose matrices x1 0.20/);
+  assert.throws(() => hostCost({ ...trace, sections: sections.slice(0, -2) }, 2), /partner pose/);
   assert.throws(() => hostCost(trace, 3));
   assert.throws(() => hostCost({ ...trace, sections: [] }, 2));
   marks[1].tts = undefined;
