@@ -17,7 +17,7 @@ function patter(c: BaseAudioContext): AudioBuffer {
     for (let j = 0; amplitude > 0.0005; j++) {
       phase += pitch * (1 + j * 0.0012);
       wave = wave * 0.53 + random() - 0.5;
-      samples[(at + j) % samples.length] += amplitude * (wave + 0.35 * Math.sin(phase));
+      samples[(at + j) % samples.length] += Math.min(1, j / 5) * amplitude * (wave + 0.35 * Math.sin(phase));
       amplitude *= decay;
     }
   }
@@ -34,12 +34,35 @@ function sprinkle(c: BaseAudioContext) {
     const water = random() < 0.18, size = random();
     const pitch = (water ? 680 + random() * 820 : 1700 + random() * 1800) * 2 * Math.PI / rate;
     const decay = Math.exp(-1 / ((water ? 118 : 39) + 74 * size));
+    const scatter = Math.round(rate * (0.018 + 0.047 * random()));
     let level = 0.09 + 0.28 * size ** 2, phase = 0, noise = 0;
     for (let j = 0; level > 0.0004; j++) {
       phase += pitch * (1 + j * (water ? 0.0016 : 0.00028));
       noise = noise * 0.61 + random() - 0.5;
       samples[(at + j) % samples.length] += Math.min(1, j / 9) * level
         * (noise + (water ? 0.44 : 0.12) * Math.sin(phase));
+      if (size > 0.56) samples[(at + j + scatter) % samples.length] += level * 0.23 * noise;
+      level *= decay;
+    }
+  }
+  return buffer;
+}
+
+// Drops on the roof have a dull impact and a short wooden resonance. Vary
+// the damping with size so they never ring in unison.
+function roofDrops(c: BaseAudioContext) {
+  const rate = 12000, random = mulberry(412);
+  const buffer = c.createBuffer(1, rate * 9, rate), samples = buffer.getChannelData(0);
+  for (let i = 0; i < 176; i++) {
+    const at = Math.floor(random() * samples.length);
+    const size = random() ** 2;
+    const pitch = (290 + 370 * (1 - size) + random() * 230) * 2 * Math.PI / rate;
+    const decay = Math.exp(-1 / (80 + 132 * size));
+    let level = 0.08 + size * 0.26, noise = 0;
+    for (let j = 0; level > 0.0003; j++) {
+      noise += 0.46 * (random() - 0.5 - noise);
+      const body = Math.sin(j * pitch) + 0.52 * Math.sin(j * pitch * 1.63);
+      samples[(at + j) % samples.length] += Math.min(1, j / 14) * level * (noise + 0.14 * body);
       level *= decay;
     }
   }
@@ -49,6 +72,9 @@ function sprinkle(c: BaseAudioContext) {
 const beginRain = guard(() => {
   const v = voice(0, 0.035), drops = patter(v.c);
   const beads = sprinkle(v.c), sparse = v.c.createGain();
+  const timber = roofDrops(v.c), roof = v.c.createGain();
+  roof.gain.value = 0;
+  roof.connect(v.out);
   const outside = v.c.createBiquadFilter();
   outside.type = 'lowpass';
   outside.Q.value = -3;
@@ -60,6 +86,8 @@ const beginRain = guard(() => {
   close.connect(outside);
   for (const side of [-1, 1]) {
     const air = v.sweep('bandpass', 1150, 1150, 1, 0.38);
+    // The nearer edge of a passing sheet brightens before the wind catches the other side.
+    v.lfo(side < 0 ? 0.053 : 0.071, 166, air.frequency);
     v.loop(air).playbackRate.value = 0.82 + side * 0.11;
     const gust = v.lane(0.09, side * 0.76, wash);
     v.lfo(side < 0 ? 0.093 : 0.127, 0.011, gust.gain);
@@ -67,6 +95,7 @@ const beginRain = guard(() => {
     const taps = v.loop(v.lane(0.34, side * 0.87, close), drops);
     taps.playbackRate.value = 0.96 + side * 0.17;
     v.loop(v.lane(0.48, side * 0.69, sparse), beads).playbackRate.value = 1 + side * 0.12;
+    v.loop(v.lane(0.54, side * 0.51, roof), timber).playbackRate.value = 0.97 + side * 0.128;
   }
   const wind = v.sweep('bandpass', 265, 265, 1, 0.72);
   v.loop(wind).playbackRate.value = 0.57;
@@ -77,11 +106,13 @@ const beginRain = guard(() => {
     change(strength: number, cover: number) {
       const now = v.c.currentTime;
       const air = 1 - cover, light = Math.min(1, Math.max(0, (0.6 - strength) / 0.3));
-      outside.frequency.setTargetAtTime(1100 + (4300 + strength * 3200) * air * air, now, 0.72);
-      v.out.gain.setTargetAtTime(0.45 + 0.55 * air, now, 0.56);
+      outside.frequency.setTargetAtTime(920 + (4480 + strength * 3200) * air * air, now, 0.72);
+      v.out.gain.setTargetAtTime(0.42 + 0.58 * air, now, 0.56);
+      // Shorter release keeps the roof from getting louder as the outdoor mix fades up.
+      roof.gain.setTargetAtTime(cover * strength ** 0.85, now, cover > 0.5 ? 0.47 : 0.24);
       wash.gain.setTargetAtTime(strength ** 1.35 * (1 - 0.28 * light), now, 0.32);
       close.gain.setTargetAtTime(Math.sqrt(strength) * (1 - 0.93 * light), now, 0.12);
-      sparse.gain.setTargetAtTime(light * Math.sqrt(strength) * 1.32, now, 0.18);
+      sparse.gain.setTargetAtTime((0.3 + light * 1.02) * Math.sqrt(strength), now, 0.24);
     },
     stop() { v.end(0.7); },
   };

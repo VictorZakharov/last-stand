@@ -903,6 +903,10 @@ async function measureScene(name: string, canary: boolean) {
     if (!(roof < downpour - 6 && roof > -60)) problems.push('Rain under a roof was loud or silent');
     const leaving = loudestOf(mixed.subarray(13 * RATE, Math.floor(13.1 * RATE)), RATE, 0.05);
     const outside = level(15);
+    const insideHz = centroidOf(spectrumOf(mixed, RATE, 12 * RATE, 13 * RATE));
+    const outsideHz = centroidOf(spectrumOf(mixed, RATE, 15 * RATE, 16 * RATE));
+    lines.push('  rain brightness in the house and outside (Hz) ' + [insideHz, outsideHz].map(Math.round).join(', '));
+    if (!(insideHz > 260 && insideHz < outsideHz * 0.74)) problems.push('Rain lost its indoor tone');
     lines.push('  first 100 ms out of shelter, then outside (dB) ' + [leaving, outside].map(tenth).join(', '));
     if (!(leaving < outside - 3 && Math.abs(outside - downpour) < 3)) problems.push('Rain jumped or stayed muffled');
     if (level(10) > -60) problems.push('Rain continued under clear skies');
