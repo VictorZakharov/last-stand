@@ -70,7 +70,8 @@ export class HeroMotion {
     return undefined;
   }
 
-  sample(track: Track<Report>, at: number, combat: Flat & Partial<Pose>, behind: number): DisplayMotion | undefined {
+  sample(track: Track<Report>, at: number, combat: Flat & Partial<Pose>, behind: number,
+    blocked = false): DisplayMotion | undefined {
     const lead = visualLead(behind);
     const time = at + lead;
     const r = track.dataAt(time, this.adjacent);
@@ -151,14 +152,16 @@ export class HeroMotion {
       const starting = speed.x * speed.x + speed.z * speed.z < 0.04 && (gx !== 0 || gz !== 0);
       const braking = gx === 0 && gz === 0;
       // Replay the steering step before correcting its velocity toward that of the last report.
-      const running = speed2 > 1 && along > 0;
+      // A wall stopped the last prediction. Trust the reported slide along it instead of
+      // accelerating back into the wall, and shed the residual position error as when braking.
+      const running = !blocked && speed2 > 1 && along > 0;
       if (live || running) stepVelocity(speed, this.goal, dt, heavy === 1 ? WEIGHTY : QUICK);
       const turn = starting || braking ? (live ? 0.5 : 1) : 1 - Math.exp(-dt / (running ? RECONCILE : 0.009));
       speed.x += (v.x - speed.x) * turn;
       speed.z += (v.z - speed.z) * turn;
       const dx = this.shown.x + speed.x * dt - x, dz = this.shown.z + speed.z * dt - z;
       if (dx * dx + dz * dz < LIMIT * LIMIT) {
-        const keep = Math.exp(-dt / (braking ? 0.12 : this.pushingOff && straight ? 0.08 : EASE));
+        const keep = Math.exp(-dt / (braking || blocked ? 0.12 : this.pushingOff && straight ? 0.08 : EASE));
         x += dx * keep;
         z += dz * keep;
       }

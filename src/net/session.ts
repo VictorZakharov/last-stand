@@ -1623,9 +1623,12 @@ export function playSession(dt: number): void {
     if (peer.track.at(at, _pose)) {
       const state = peer.track.dataAt(at)!;
       playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), state);
-      p.remote.display = native && state.hz === COMBAT_HZ && state.mv
-        ? (peer.motion ??= new HeroMotion()).sample(peer.track, at, _shown, peer.clock.behind)
-        : peer.motion?.reset();
+      if (native && state.hz === COMBAT_HZ && state.mv) {
+        // The last pose was pushed clear of a wall or prop after the visual prediction.
+        const last = p.displayMotion, point = p.obj.position;
+        const blocked = !!last && (point.x !== last.x || point.z !== last.z);
+        p.remote.display = (peer.motion ??= new HeroMotion()).sample(peer.track, at, _shown, peer.clock.behind, blocked);
+      } else p.remote.display = peer.motion?.reset();
       p.remote.chair = peer.track.between(at, chairShare);
       // (where his reports have him at last: shown from here, never on the spawn he was made on)
       if (!peer.placed) {
