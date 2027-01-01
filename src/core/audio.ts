@@ -214,11 +214,6 @@ export function playInto(c: BaseAudioContext): () => void {
   return () => ({ ctx, master, noiseBuf, crackleBuf, arcBuf, hall, last } = kept);
 }
 
-/** A recorded clip's bytes (the owner's, `core/clips.ts`) decoded in the game's context: null where it has none. */
-export async function decodeClip(bytes: ArrayBuffer): Promise<AudioBuffer | null> {
-  return live ? live.decodeAudioData(bytes) : null;
-}
-
 /** How a clip plays: its level (1 as recorded), its rate (pitch and pace together), the stretch it loops (s, its
  *  file's own: it starts there), its fade in (s), its share sent to the hall, and how long after now it starts (s). */
 export interface ClipPlay {

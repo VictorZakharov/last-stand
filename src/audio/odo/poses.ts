@@ -1,6 +1,7 @@
 // Odo's recordings: how he delivers each line, his brow and smile where he leans on a word, and how he looks.
 import { said, type Take } from '../lips';
 import type { Recording } from '../speech';
+import { voiceFiles } from '../voiceDecode';
 
 const takes = {
   enter1: [0.76, 0.62, 'warm'],
@@ -68,11 +69,10 @@ const takes = {
 } satisfies Record<string, Take>;
 
 export type OdoLine = keyof typeof takes;
-const urls = import.meta.glob<string>('./*.{mp3,webm}', { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob<string>('./*.{mp3,webm}', { eager: true, query: '?url&no-inline', import: 'default' });
 export const odoLines = Object.keys(takes) as OdoLine[];
 export const recording = (line: OdoLine): Recording => ({
-  url: urls[`./${line}.mp3`],
-  opus: urls[`./${line}.webm`],
+  ...voiceFiles(urls, `./${line}`),
   mood: (takes[line] as Take)[2],
   said: said('odo', line, takes[line]),
 });

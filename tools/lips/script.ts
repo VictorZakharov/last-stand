@@ -1,6 +1,6 @@
 // What the villagers say in each recording: their scripts, as their notes list them (`src/audio/<who>/AGENTS.md`),
 // a line an entry: - `quest` — The wind tore ten pages from our oldest charter... [sighs] then let go to catch my hat.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,9 +52,7 @@ export function scriptOf(speaker: Speaker): Line[] {
   return readFileSync(join(folder, 'AGENTS.md'), 'utf8').split(/\r?\n/).flatMap((entry) => {
     const [, id, text] = ENTRY.exec(entry) ?? [];
     if (!id) return [];
-    const opus = join(folder, `${id}.webm`);
-    const mp3 = join(folder, `${id}.mp3`);
-    const files = existsSync(opus) ? { path: opus, fallback: mp3 } : { path: mp3 };
-    return [{ speaker, id, ...files, ...wordsOf(text) }];
+    const stem = join(folder, id);
+    return [{ speaker, id, path: stem + '.webm', fallback: stem + '.mp3', ...wordsOf(text) }];
   });
 }

@@ -54,7 +54,7 @@ export async function sayingOf(voice: Voice, line: string, spoken: string,
   const text = lineOf(speaker, line, wordSet(spoken), hero);
   const felt = text === null ? null : feltIn(feelingsOf(text), text, recording.said);
   return {
-    url: recording.opus ?? recording.url, text, pose: recording.said.pose,
+    url: recording.url, text, pose: recording.said.pose,
     mood: (seconds) => (felt ? moodAt(felt, seconds) : recording.mood ?? 'calm'),
   };
 }

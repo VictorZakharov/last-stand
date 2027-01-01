@@ -2,6 +2,8 @@
 // size: a binary file is one with a zero byte in its first 8000, as git judges it. A new kind of asset is the owner's
 // choice: it goes in `ALLOWED` with the line of the AGENTS.md that allows it.
 
+import { readMp3Header, readWebmHeader } from '../../tools/music/containers.ts';
+
 const KB = 1024;
 
 /** where binary files may be, why, and the most bytes one may take (null: another check's, or no limit) */
@@ -46,10 +48,45 @@ export function isBinary(head) {
   return head.includes(0);
 }
 
-/** New and replaced MP3s are fallbacks. Music has a folder of Opus chunks checked by check:music. */
-export function missingOpus(changed, files) {
-  return changed.filter(file => file.startsWith('src/audio/') && !file.startsWith('src/audio/music/')
-    && file.endsWith('.mp3') && !files.has(file.slice(0, -4) + '.webm'));
+// Only these untouched effects and the key scene's strings predate Opus. No voice is exempt.
+const legacy = [
+  /^sfx\/sfx-(dove-(coo|flutter)|emote-clap(-soft)?)$/,
+  /^sfx\/sfx-moonleap-(float|headshot|landing|launch|loose|mark)$/,
+  /^sfx\/sfx-wordwatch-(flip|hover|note|pick|wrong)$/,
+  /^sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star|hollis-strings)$/,
+];
+
+/** Check the whole tree, including when only one half of a pair was deleted. Music has its own chunk check. */
+export function audioProblems(files, changed, read) {
+  const problems = [];
+  for (const file of files) {
+    const match = /^src\/audio\/(?!music\/)(.+)\.(mp3|webm)$/.exec(file);
+    if (!match) continue;
+    const [, name, format] = match;
+    const stem = 'src/audio/' + name;
+    const mp3 = stem + '.mp3';
+    const webm = stem + '.webm';
+    if (format === 'mp3') {
+      if (!files.has(webm) && (changed.has(mp3) || changed.has(webm) || !legacy.some(re => re.test(name)))) {
+        problems.push({ file, message: 'Encode the matching Opus WebM alongside this MP3 fallback.' });
+      }
+      try {
+        readMp3Header(read(file));
+      } catch {
+        problems.push({ file, message: 'Expected an MP3 recording.' });
+      }
+      continue;
+    }
+    if (!files.has(mp3) && !legacy.some(re => re.test(name))) {
+      problems.push({ file, message: 'Keep a matching MP3 fallback for this voice.' });
+    }
+    try {
+      const { docType, tracks } = readWebmHeader(read(file));
+      if (docType === 'webm' && tracks.length === 1 && tracks[0].type === 2 && tracks[0].codec === 'A_OPUS') continue;
+    } catch { /* Report malformed files and wrong codecs alike. */ }
+    problems.push({ file, message: 'Expected WebM with one Opus audio track.' });
+  }
+  return problems;
 }
 
 /** A binary file's problem, or null. */

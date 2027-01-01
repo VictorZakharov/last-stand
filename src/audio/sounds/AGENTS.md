@@ -6,7 +6,8 @@ it on the moment it's for.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
-- `hollis-dialogue.mp3` and `hollis-strings.mp3` are the two tracks of the library cutscene, requested from
+- `hollis-dialogue.webm` (with `hollis-dialogue.mp3` fallback) and `hollis-strings.mp3` are the two tracks
+  of the library cutscene, requested from
   ElevenLabs by Kenneth. Keep their leading silence. Bill's five v4 takes start at 0.42, 1.74, 5.15, 10.61
   and 14.90 s. The second ends in a chuckle. `game/hollisVoice.ts` follows the takes' word timings and pauses.
   The instrumental (Music v2.5) puts the plucked phrase under the joke and bowed strings over the vault opening.

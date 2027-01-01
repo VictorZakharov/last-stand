@@ -4,6 +4,7 @@ import { lineName } from './castle/line';
 import { rest } from './hollis/poses';
 import type { Said } from './lips';
 import { hush, playVoice } from './speech';
+import { voiceFiles } from './voiceDecode';
 
 const urls = import.meta.glob<string>('./castle/*.{mp3,webm}', { eager: true, query: '?url&no-inline', import: 'default' });
 
@@ -13,7 +14,7 @@ const STILL: Said = { pose: () => rest, words: () => null };
 export function castleReply(id: string, caption?: string): void {
   if (!caption || !Object.hasOwn(CASTLE_SPEAKERS, id)) return hush('talk');
   const path = `./castle/${lineName(id, caption)}`;
-  const url = urls[path + '.mp3'], opus = urls[path + '.webm'];
-  if (!url) return hush('talk');
-  playVoice(id as keyof typeof CASTLE_SPEAKERS, 'talk', { url, opus, said: STILL });
+  const files = voiceFiles(urls, path);
+  if (!files.url) return hush('talk');
+  playVoice(id as keyof typeof CASTLE_SPEAKERS, 'talk', { ...files, said: STILL });
 }

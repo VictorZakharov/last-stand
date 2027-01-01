@@ -55,5 +55,6 @@ export function wordsOff(said: readonly Said[], late = 0): number {
   const starts = new Map<number, number>();
   for (const { word, from } of said) if (word >= 0 && !starts.has(word)) starts.set(word, from + late);
   const off = KEY_WORDS.map((start, word) => Math.abs(starts.get(word)! - start)).sort((a, b) => a - b);
-  return off[Math.floor(off.length / 2)];
+  // Both clocks tick in 10 ms steps. Subtracting seconds can put exactly 60 ms a fraction over the limit.
+  return Math.round(off[Math.floor(off.length / 2)] * 1000) / 1000;
 }
