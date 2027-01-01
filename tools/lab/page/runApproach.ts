@@ -94,7 +94,9 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
       settleCamera(hero.pos);
       await lab.step(60);
       let last = 0, loss = 0, peak = 0, end = 0, least = 90, palm = 1, samples = 0;
-      let still = 0, exit = 0;
+      let still = 0, exit = 0, pitch = 0, snap = 0, neckJump = 0, footJump = 0;
+      const tracked = [j.neck, j.ankleL, j.ankleR, j.handL];
+      const prev = tracked.map(() => new Vec3()), travel = tracked.map(() => new Vec3());
       const speeds: string[] = [];
       for (let t = 0; t < 294; t++) {
         const before = hero.pos.clone();
@@ -104,7 +106,26 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
           const { forward, left } = waysOf(hero.facing);
           const neck = j.neck.getWorldPosition(new Vec3());
           const trunk = neck.sub(j.hips.getWorldPosition(new Vec3()));
-          least = Math.min(least, Math.atan2(trunk.dot(forward), trunk.y) * degrees);
+          const tilt = Math.atan2(trunk.dot(forward), trunk.y) * degrees;
+          least = Math.min(least, tilt);
+          const changes = tracked.map((node, i) => {
+            const p = node.getWorldPosition(new Vec3());
+            const d = p.clone().sub(prev[i]);
+            const change = d.distanceTo(travel[i]) * 100;
+            prev[i].copy(p);
+            travel[i].copy(d);
+            return change;
+          });
+          if (peak > hero.stats.moveSpeed * 0.85 && speed < 1.8) {
+            snap = Math.max(snap, Math.abs(tilt - pitch));
+            neckJump = Math.max(neckJump, changes[0]);
+            footJump = Math.max(footJump, changes[1], changes[2]);
+            if (take.trace && (last > 0.01 || Math.max(...changes) > 0.35 || t % 12 === 0)) {
+              lines.push([name, t, speed.toFixed(3), (hero.pos.z - fountain).toFixed(3), fmt(tilt),
+                ...changes.map(c => c.toFixed(2)), ...prev.map(p => fmt(100 * p.y))].join(' '));
+            }
+          }
+          pitch = tilt;
           if (speed < 2.5) {
             const inward = new Vec3(0, 0, -1).transformDirection(hand.matrixWorld).dot(left.negate());
             if (t < 24) still += inward / 24;
@@ -120,6 +141,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
           end = Math.hypot(hero.pos.x, hero.pos.z) - fountain;
         } else if (t === 249) exit = Math.abs(hero.pos.x);
       }
+      lines.push(`${name} final pitch step ${snap.toFixed(2)} deg, neck ${neckJump.toFixed(2)}, foot ${footJump.toFixed(2)} cm/frame²`);
       lines.push(`${name} to fountain: peak ${fmt(peak)}, ended ${fmt(last)} m/s, `
         + `biggest speed drop ${loss.toFixed(2)} m/s/frame, clearance ${fmt(end * 100)} cm, `
         + `lean at least ${fmt(least)} deg, free palm inward idle ${still.toFixed(2)} moving ${palm.toFixed(2)}, `
