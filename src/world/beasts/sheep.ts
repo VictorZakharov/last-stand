@@ -9,7 +9,7 @@ import { distanceOf, type Part } from '../../entities/models/sdf';
 import { fbm } from '../decorCarve';
 import { tinted } from '../houseKit';
 import { bump, drifts, halfway, since, soft, type Lively } from './lively';
-import { eyeOf, fur, leaf, lipped, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
+import { eyeAfar, eyeOf, fur, hoofsAfar, leaf, lipped, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
 import type { Hold, Kind, Skin } from './quadruped';
 import type { Pose } from '../animals';
 import { fleeceOn, locks } from './wool';
@@ -106,7 +106,7 @@ function coatOf(c: Coat, wool: readonly Part[], bare: readonly Part[], afar = fa
       } else if (c.horns) into.lerp(t.set(0xa98f6c), ramp(0.24, 0.1, y + wander * 0.05) * 0.6);
       else into.multiplyScalar(1 + ramp(0.1, 0.2, y) * 0.25);
       if (hair > 0) {
-        const high = afar ? 0.33 + 0.3 * locks(x, y, z) : locks(x, y, z);
+        const high = afar ? 0.37 + 0.2 * locks(x, y, z) : locks(x, y, z);
         t.copy(deep).lerp(light, ramp(0.06, 0.62, high)).multiplyScalar(0.86 + 0.2 * high + 0.34 * wander);
         // (the meadow in it: under its belly, behind its thighs and at its knees)
         t.lerp(soil, Math.min(0.62, 0.5 * ramp(0.42, 0.3, y + wander * 0.1) + 0.45 * ramp(-0.31, -0.4, z) * ramp(0.58, 0.44, y) + 0.3 * ramp(0.1, 0.34, wander)) * (1 - 0.35 * high));
@@ -178,10 +178,10 @@ export function* sheepSkin(k: number): Generator<void, Skin, undefined> {
   };
   const near = whole([{ geometry: body }, { geometry: skull }, { geometry: fur(body, 4800, 71 + k, lies) }, { geometry: fur(skull, 260, 72 + k, lies) }, ...bits], RIG);
   yield;
-  const apart = bits.filter(({ bone, geometry }) => bone?.startsWith('ear') || geometry.attributes.position.count > 800);
+  const apart = bits.filter(({ bone, geometry }) => bone?.startsWith('ear') || geometry.attributes.position.count > 2000);
   // (its locks no deeper than triangles this big can round)
-  const shallow = woolParts(c, 0.5);
-  const far = whole([{ geometry: mouth(yield* pelt([...shallow, ...legs, ...head], new Box3(box.min, v(0.21, 0.83, 0.57)), 0.022, coatOf(c, shallow, [...legs, ...head], true).tones, n, 0.03, RIG)) }, ...apart], RIG);
+  const shallow = woolParts(c, 0.35), hooves = hoofsAfar([1, -1].flatMap((s) => [[s > 0 ? 'pawL' : 'pawR', s * 0.074, 0.19], [s > 0 ? 'footL' : 'footR', s * 0.077, -0.288]] as const), 0.027, 0.048, c.hoof);
+  const far = whole([{ geometry: mouth(yield* pelt([...shallow, ...legs, ...head], new Box3(box.min, v(0.21, 0.83, 0.57)), 0.022, coatOf(c, shallow, [...legs, ...head], true).tones, n, 0.03, RIG)) }, ...apart, ...hooves, eyeAfar(1, EYE, c.iris), eyeAfar(-1, EYE, c.iris)], RIG);
   for (const g of [near, far]) g.boundingSphere = new Sphere(v(0, 0.45, -0.02), 0.85);
   return { near, far, cells: [0.04, 0.062] };
 }

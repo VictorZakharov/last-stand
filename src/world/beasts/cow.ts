@@ -10,7 +10,7 @@ import { mulberry } from '../../util';
 import { fbm } from '../decorCarve';
 import { tinted } from '../houseKit';
 import { bump, drifts, halfway, since, soft, type Lively } from './lively';
-import { eyeOf, fur, leaf, lipped, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
+import { eyeAfar, eyeOf, fur, hoofsAfar, leaf, lipped, partsOn, pelt, ramp, rigOf, v, whole, type Joint, type Lies, type P3, type Piece, type Tones } from './pelt';
 import type { Hold, Kind, Skin } from './quadruped';
 import type { Pose } from '../animals';
 
@@ -79,6 +79,7 @@ function headParts(): Part[] {
   return parts;
 }
 
+const hoofOf = (c: Coat): number => (c.face ? 0x6b5a46 : 0x241d18);
 interface Coat { hide: number; back: number; belly: number; points: number; muzzle: number; horn: number; face: boolean; laid: boolean }
 const COATS: readonly Coat[] = [
   { hide: 0x4e2415, back: 0x3f1b0f, belly: 0x5a3320, points: 0x3a1a0e, muzzle: 0x96695a, horn: 0xbba988, face: true, laid: false },
@@ -126,7 +127,7 @@ const lies: Lies = ({ y, z }, up, flow) => {
 
 /** Her horns, ears, eyes, nostrils, lips and hooves, the curls on her poll, and the switch of her tail. */
 function features(c: Coat, seed: number): Piece[] {
-  const pieces: Piece[] = [], rng = mulberry(seed), horn = new Color(c.horn), tip = new Color(0x2c241c), hide = new Color(c.hide), white = new Color(0xbfb39b), points = new Color(c.points), hoof = new Color(c.face ? 0x6b5a46 : 0x241d18);
+  const pieces: Piece[] = [], rng = mulberry(seed), horn = new Color(c.horn), tip = new Color(0x2c241c), hide = new Color(c.hide), white = new Color(0xbfb39b), points = new Color(c.points), hoof = new Color(hoofOf(c));
   const add = (bone: string, geometry: Geometry): void => { pieces.push({ bone, geometry }); };
   for (const s of [1, -1]) {
     const spine = [[0.05, 1.345, 0.965], [0.1, 1.362, 0.962], [0.165, 1.37, 0.972], [0.222, 1.392, 1.005], [0.252, 1.44, 1.04], [0.25, 1.492, 1.058]].map(([x, y, z]) => v(s * x, y, z));
@@ -179,8 +180,9 @@ export function* cowSkin(k: number): Generator<void, Skin, undefined> {
   yield;
   const near = whole([{ geometry: body }, { geometry: skull }, { geometry: fur(body, 6200, 81 + k, lies) }, ...bits], RIG);
   yield;
-  const apart = bits.filter(({ bone, geometry }, i) => bone?.startsWith('ear') ? geometry.attributes.position.count > 60 : geometry.attributes.position.count > 400 || (bone?.startsWith('tail') && i % 3 === 0));
-  const far = whole([{ geometry: mouth(yield* pelt([...parts, ...head], new Box3(box.min, v(0.38, 1.42, 1.37)), 0.043, tones, n, undefined, RIG)) }, ...apart], RIG);
+  const apart = bits.filter(({ bone, geometry }, i) => bone?.startsWith('ear') ? geometry.attributes.position.count > 60 : geometry.attributes.position.count > 1400 || (bone?.startsWith('tail') && i % 3 === 0));
+  const hooves = hoofsAfar([1, -1].flatMap((s) => [[s > 0 ? 'pawL' : 'pawR', s * 0.155, 0.42], [s > 0 ? 'footL' : 'footR', s * 0.16, -0.635]] as const), 0.067, 0.105, hoofOf(c));
+  const far = whole([{ geometry: mouth(yield* pelt([...parts, ...head], new Box3(box.min, v(0.38, 1.42, 1.37)), 0.043, tones, n, undefined, RIG)) }, ...apart, ...hooves, eyeAfar(1, EYE, 0x3a2416), eyeAfar(-1, EYE, 0x3a2416)], RIG);
   for (const g of [near, far]) g.boundingSphere = new Sphere(v(0, 0.85, -0.05), 1.75);
   return { near, far, cells: [0.07, 0.115] };
 }

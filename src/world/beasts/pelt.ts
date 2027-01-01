@@ -68,6 +68,15 @@ function* skinned(geometry: Geometry, parts: Part[], bones: number, soft: number
   geometry.setAttribute('skinWeight', new Attribute(weights, 4));
 }
 
+/** Its hooves as they're seen from across a meadow, a block each (`broad` from its middle, `high`, m): without, a body
+ *  that leaves its toes off stood that much off the grass. */
+export const hoofsAfar = (feet: readonly (readonly [bone: string, x: number, z: number])[], broad: number, high: number, tone: Tone): Piece[] =>
+  feet.map(([bone, x, z]) => ({ bone, geometry: tinted(shapes.cylinder(broad * 0.84, broad, high, 7, 1).translate(x, high / 2, z), tone) }));
+
+/** An eye at `side` as it's seen from across a meadow: a dark bead. Its ball alone there was a bright one. */
+export const eyeAfar = (side: number, { x, y, z, r }: EyeAt, iris: number): Piece =>
+  ({ bone: 'head', geometry: tinted(shapes.sphere(r * 1.02, 7, 5).translate(side * x, y, z), new Color(iris).multiplyScalar(0.16).getHex()) });
+
 /** `geometry`'s mouth parted along its lips, from `front` back to their `corner` ([y, z]): what's over them stays with the
  *  skull and what's under goes with the jaw, softly from `edge` (m) about them and wider up the cheek. By the nearest
  *  alone, a cow chewing threw her whole nose from side to side. */
