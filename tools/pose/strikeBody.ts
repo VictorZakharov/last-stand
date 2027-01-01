@@ -2,7 +2,7 @@
 // The linked curves in swordChain keep references to the rows in greatChain.
 import { GREAT_BODY } from '../../src/entities/models/greatChain';
 import { read } from '../../src/entities/models/swordChain';
-import { Vec3, Quat } from '../../src/engine/api/index.ts';
+import { Vec3, Quat, type Node } from '../../src/engine/api/index.ts';
 import { reachArm, type Joints } from '../../src/entities/models/rig';
 import { clampAnkle } from '../../src/entities/models/anatomy';
 import { tunable } from '../../src/core/tuning';
@@ -29,6 +29,10 @@ export type StrikeBody = Partial<Record<Cut, BodyKey[]>> & {
   boots?: Record<'L' | 'R', StepKey[]>;
   weapon?: GripKey[];
   arm?: ArmKey[];
+  /** Continuous beat and total degrees of roll about the Greataxe haft since the first tap. */
+  roll?: [number, number][];
+  /** Continuous beat and how far both hands have gone up the haft from their striking grip (cm). */
+  slide?: [number, number][];
 };
 
 let active: StrikeBody | undefined;
@@ -37,6 +41,47 @@ export function activeWeapon(index: number, beat: number) {
   if (!active?.weapon || index >= cuts.length) return;
   const at = index * 2 + beat;
   return { grip: read(active.weapon, at), arm: active.arm && read(active.arm, at) };
+}
+
+/** Carry the blade with the shortest turn between successive haft directions. Either bit can lead the return.
+ * Only the keyed change of cutting plane should spin the axe in his hands, even when it slows or reverses. */
+export class AxeGrip {
+  private readonly shaft = new Vec3();
+  private readonly edge = new Vec3();
+  readonly axe: Node;
+  readonly roll = active?.roll;
+
+  static forGrip(grip: Node, weapon?: string): AxeGrip | undefined {
+    if (!active?.roll && !active?.slide) return;
+    const axe = grip.children.find(({ name }) => name === weapon);
+    if (axe?.name !== 'Greataxe') throw Error('A keyed roll or slide needs the Greataxe');
+    return new AxeGrip(axe);
+  }
+
+  private constructor(axe: Node) { this.axe = axe; }
+
+  /** The weapon is mounted along the grip's Y. A roll about that axis leaves both fists in place. */
+  pose(beat?: number): void {
+    if (beat === undefined) {
+      this.shaft.set(0, 0, 0);
+      if (!this.axe.position.y) return;
+      this.axe.position.y = 0;
+    } else {
+      if (active?.slide) this.axe.position.y = -read(active.slide, beat)[0] / 100;
+      if (this.roll) this.turn(read(this.roll, beat)[0]);
+    }
+    this.axe.updateMatrixWorld(true);
+  }
+
+  private turn(degrees: number): void {
+    const held = this.axe.parent!.getWorldQuaternion(new Quat());
+    const next = new Vec3(0, 1, 0).applyQuaternion(held);
+    if (this.shaft.lengthSq() === 0) this.edge.set(1, 0, 0).transformDirection(this.axe.matrixWorld);
+    else this.edge.applyQuaternion(new Quat().setFromUnitVectors(this.shaft, next));
+    this.shaft.copy(next);
+    const local = this.edge.clone().applyQuaternion(held.invert());
+    this.axe.rotation.y = Math.atan2(-local.z, local.x) + degrees * Math.PI / 180;
+  }
 }
 
 /** Pose a travelling attack on the studio floor. A boot stays at the same spot as the pelvis passes over it. */

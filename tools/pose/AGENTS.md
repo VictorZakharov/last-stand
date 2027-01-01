@@ -108,6 +108,10 @@ was waiting for commands. What went wrong, so it isn't done again:
   `node tools/pose/pose.mjs tools/pose/motions/greataxe-drive.json --views back,right,front,left --film`
   with `--tries "strikeBody.share=0|strikeBody.share=1;greataxeLow.at=32,-27,25"`. The second setting puts the grip
   further out on the first follow-through so the axe slows on the way into the return.
+  For the Greataxe, `slide` moves both hands up the haft in cm. Bring the head in low before lifting it by his side.
+  `roll` gives the cumulative turn about the haft in degrees. Both tracks use the chain's continuous beat.
+  Let the other bit lead the return. Following the head's velocity spun the blade one way and back each time the
+  swing reversed. `--steps` includes the drawn edge, and `rollOf` counts both turns after removing the swing.
 - `strikeWeapon.ts` poses the leading fist and haft in the studio before the Warrior solves both arms. Try
   `node tools/pose/pose.mjs tools/pose/motions/greataxe-thunder.json --views back,right,front,left --fx --film --fps 60`.
   `pace` maps seconds since the first tap to one continuous beat for the chain. Odd beats meet the target, even

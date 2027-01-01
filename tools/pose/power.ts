@@ -3,6 +3,7 @@
 // each blow and was at its fastest in the empty air after it, and read as one unsure he was hitting (from the owner:
 // "weak and unsure... like he's not sure he's hitting or not"), while every other check passed. Numbers alone, so it
 // runs with no page (test/power.test.ts).
+import { Quat, Vec3 } from '../../src/engine/api/index.ts';
 import type { Tip } from '../lab/page/powerRound.ts';
 
 /** One step of a cut: seconds since the last cut's end, its beat (1 it lands), where the weapon's head is off his
@@ -16,6 +17,8 @@ export interface CutStep {
   world?: [number, number, number];
   /** where its grip is, from his middle too */
   grip?: readonly number[];
+  /** The drawn edge's direction after the weapon has rolled in its grip. */
+  edge?: [number, number, number];
 }
 
 /** What a cut's steps say of it. */
@@ -51,6 +54,22 @@ const IN_BODY = 1.35;
 /** the hips' drive into a blow begins here */
 const DRIVES = 0.3;
 const DEGREES = 180 / Math.PI;
+
+/** Total degrees the blade turns about the haft, including any turn it undoes on the return.
+ * Carry the last edge with the swing first, so changing the direction of the haft costs no roll. */
+export function rollOf(steps: readonly CutStep[]): number {
+  let shaft: Vec3 | undefined, edge: Vec3 | undefined;
+  let total = 0;
+  for (const step of steps) {
+    if (!step.grip || !step.edge) throw Error('Blade roll needs the grip and edge at every step');
+    const next = new Vec3(...step.head).sub(new Vec3().fromArray(step.grip)).normalize();
+    const drawn = new Vec3(...step.edge);
+    if (shaft && edge) total += edge.applyQuaternion(new Quat().setFromUnitVectors(shaft, next)).angleTo(drawn);
+    shaft = next;
+    edge = drawn;
+  }
+  return total * DEGREES;
+}
 
 const away = (a: CutStep, b: CutStep): number =>
   Math.hypot(b.head[0] - a.head[0], b.head[1] - a.head[1], b.head[2] - a.head[2]);

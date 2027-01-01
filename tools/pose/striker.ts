@@ -16,10 +16,10 @@ import type { ActionState, Gear, Model } from '../../src/types.ts';
 import { COVERS, FLASHES, PASSES, sleeveShare } from '../lab/page/sleeveShare.ts';
 import { roundFaults, type Tip } from '../lab/page/powerRound.ts';
 import { Chainer, checkedInBody } from './chainer.ts';
-import { recoveryOf, stepInto } from './strikeBody';
+import { AxeGrip, recoveryOf, stepInto } from './strikeBody';
 import type { Motion } from './motion.ts';
 import { arcFault, arcOf } from './arc.ts';
-import { powerFaults, powerLine, powerOf, type CutStep } from './power.ts';
+import { powerFaults, powerLine, powerOf, rollOf, type CutStep } from './power.ts';
 import { ShieldPassed, ShieldSeen } from './shieldFaults.ts';
 import { facingFault, ForearmTurn, HeadFlow, TrunkFlow, TrunkTurn, turnedFrom, WeaponWay, wristFault,
   type Point3 } from './strikeFaults.ts';
@@ -82,6 +82,7 @@ export class Striker {
   private readonly trunk = new TrunkTurn();
   private readonly flow = new TrunkFlow();
   private readonly headFlow = new HeadFlow();
+  private readonly axeGrip?: AxeGrip;
   /** how far on the strike let go is (1 its blow), 0 before */
   private beat = 0;
   overhead = false;
@@ -113,6 +114,7 @@ export class Striker {
     }
     for (let t = 0; t < SETTLES; t += STEP) this.animate(null);
     this.grips = { right: this.model.tip?.parent, left: this.model.offTip?.parent };
+    if (!eyes && this.grips.right) this.axeGrip = AxeGrip.forGrip(this.grips.right, motion.weapon);
   }
 
   /** The strikes from the start to `until` (s), `each` called after every `every`th step. */
@@ -123,6 +125,14 @@ export class Striker {
       if (k % every === 0) await each(k * STEP);
     }
     this.blowRead(until);
+    const roll = this.axeGrip?.roll;
+    if (roll && this.blows.length) {
+      const drawn = rollOf(this.blows.flatMap(({ steps }) => steps));
+      const keyed = roll.reduce((sum, [, degrees], i) => i ? sum + Math.abs(degrees - roll[i - 1][1]) : 0, 0);
+      this.power.push(`axe rolled ${drawn.toFixed(0)}° about the haft (${keyed.toFixed(0)}° keyed)`);
+      // Allow a few degrees for the curve rounding its keys.
+      if (drawn > keyed + 5) this.find(until, `extra blade roll of ${(drawn - keyed).toFixed(0)}°`);
+    }
     this.forearmsRead();
     this.faults.push(...this.covers.faults());
   }
@@ -181,6 +191,7 @@ export class Striker {
     this.animate(action);
     this.overhead = action?.cleave?.move.cut === 'overhead';
     stepInto(this.model.joints!, t, this.motion.strikeBody);
+    this.axeGrip?.pose(tapped ? 2 * tapped.cut + tapped.beat : undefined);
     this.beat = fangs ? fangs.beat
       : tapped ? tapped.beat : this.cast?.let === undefined ? 0 : action?.cleave?.stroke?.beat ?? 2;
     if (this.eyes) this.read(t);
@@ -263,9 +274,12 @@ export class Striker {
     const facing = new Vec3(0, 0, 1).applyQuaternion(hips.getWorldQuaternion(new Quat()));
     const turned = Math.atan2(facing.x, facing.z) / RAD;
     const butt = this.grips.right!.localToWorld(new Vec3()).sub(middle);
+    const drawn = this.axeGrip?.axe;
+    const edge = drawn && new Vec3(1, 0, 0).transformDirection(drawn.matrixWorld);
     this.blow.push({
       at: t, beat: this.beat, head: [head.x, head.y, head.z], world: [world.x, world.y, world.z],
       grip: [butt.x, butt.y, butt.z], hips: turned, round: this.roundNow(world),
+      edge: edge && [edge.x, edge.y, edge.z],
     });
   }
 
@@ -301,7 +315,7 @@ export class Striker {
   /** How far up its haft the weapon's striking part is (m). */
   private get reach(): number {
     const { tip } = this.model;
-    return tip ? tip.position.length() : ALONG;
+    return tip ? tip.position.length() + (this.axeGrip?.axe.position.y ?? 0) : ALONG;
   }
 
   /** The weapon through his own shield, and the shield over what he looks at. */
