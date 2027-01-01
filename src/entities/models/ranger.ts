@@ -881,7 +881,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
   const legs = new LegIK(j), root = j.root;
   legs.runner = RANGER_LEGS;
-  const stride = new LightStride(j, legs);
+  const stride = new LightStride(j, legs, 0.008);
   // The moving gait keeps 2% of the leg in reserve for a landing. At rest,
   // rise over the supporting foot with a soft knee. Keep both soles planted
   // where the gait put them, including their yaw and pitch.

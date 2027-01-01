@@ -26,7 +26,9 @@ export class LightStride {
   private still = 0;
   private braking = false;
 
-  constructor(private readonly j: Joints, private readonly legs: LegIK) {}
+  // At full roll the outside corner of a box extends beyond a rounded
+  // boot. The dressed Ranger has a narrower heel than the Mage.
+  constructor(private readonly j: Joints, private readonly legs: LegIK, private readonly soleInset: number) {}
 
   reset(): void {
     this.legs.forwardBalance = false;
@@ -122,7 +124,7 @@ export class LightStride {
         if (!down[1]) this.legs.gatherHeel(1);
       }
       this.landing.update(this.j, dt, false, down);
-      if (this.still === 0 || this.braking) this.legs.settleSupport();
+      if (this.still === 0 || this.braking) this.legs.settleSupport(this.soleInset);
     }
   }
 

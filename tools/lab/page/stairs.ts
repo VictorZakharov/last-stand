@@ -219,28 +219,26 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     if (extension < ROM['hip.flexion'][0] - 5) {
       problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees at ${extendedAt}`);
     }
-    if (!options.canary) {
-      lines.push(`${label} landing: last stair pose ${lastPose.toFixed(2)} m, stair mode ${lastStair.toFixed(2)} m, `
-        + `speed after 0.1 s ${speedOut.toFixed(2)} m/s` + (through ? `, run-out ${speedFar.toFixed(2)} m/s` : ''));
-      if (crossed < 7 || lastPose > 0.36 || lastStair > 0.5) problems.push(label + ' late return to flat ground');
-      if (through) {
-        lines.push(`${label} flat run airborne ${flatAir} frames`);
-        if (speedFar < 5 || speedOut < tread * (down ? 4.8 : 8) + 0.5) problems.push(label + ' slow on landing');
-      }
-      if (flatAir > 11) problems.push(label + ' excessive flight on flat ground');
-      lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
-        + ` at ${slippedAt.toFixed(2)}, return ${back}`);
-      if (reverse && back < 10) problems.push(label + ' never ran back');
-      if (reverse && !down && !stood) problems.push(label + ' never stopped on a step');
-      if (!reverse && stride / running < tread * (down ? 4.3 : 7.2)) problems.push(label + ' below running pace');
-      const expected = down ? count + 1 : Math.floor(count / 2) + 1;
-      if (!reverse && marks.size < expected) problems.push(label + ' missed a foot placement');
-      if (running < 25) problems.push(`${label} never ran the flight`);
-      if (slip > 0.005) problems.push(`${label} planted sole slid at phase ${slippedAt.toFixed(2)}`);
-      if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
-      if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
-      if (flight > 6) problems.push(`${label} both soles off the steps for ${flight} frames`);
+    lines.push(`${label} landing: last stair pose ${lastPose.toFixed(2)} m, stair mode ${lastStair.toFixed(2)} m, `
+      + `speed after 0.1 s ${speedOut.toFixed(2)} m/s` + (through ? `, run-out ${speedFar.toFixed(2)} m/s` : ''));
+    if (crossed < 7 || lastPose > 0.36 || lastStair > 0.5) problems.push(label + ' late return to flat ground');
+    if (through) {
+      lines.push(`${label} flat run airborne ${flatAir} frames`);
+      if (speedFar < 5 || speedOut < tread * (down ? 4.8 : 8) + 0.5) problems.push(label + ' slow on landing');
     }
+    if (flatAir > 11) problems.push(label + ' excessive flight on flat ground');
+    lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
+      + ` at ${slippedAt.toFixed(2)}, return ${back}`);
+    if (reverse && back < 10) problems.push(label + ' never ran back');
+    if (reverse && !down && !stood) problems.push(label + ' never stopped on a step');
+    if (!reverse && stride / running < tread * (down ? 4.3 : 7.2)) problems.push(label + ' below running pace');
+    const expected = down ? count + 1 : Math.floor(count / 2) + 1;
+    if (!reverse && marks.size < expected) problems.push(label + ' missed a foot placement');
+    if (running < 25) problems.push(`${label} never ran the flight`);
+    if (slip > 0.005) problems.push(`${label} planted sole slid at phase ${slippedAt.toFixed(2)}`);
+    if (kneeSpeed > Math.PI / 10) problems.push(`${label} abrupt knee turn at ${kneeFrame}`);
+    if (depth > 0.04) problems.push(`${label} boot through tread at ${worst}`);
+    if (flight > 6) problems.push(`${label} both soles off the steps for ${flight} frames`);
     // The knee can come level with the hip on a high step. The heel must stay well below it,
     // particularly on descent, and the shin should never fold right back against the thigh.
     const folded = ankle > -0.25 || (down && rear > -0.32) || knee > 0.05 || closest < 0.35;

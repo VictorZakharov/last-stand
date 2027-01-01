@@ -823,7 +823,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
   j.hips.add(tunicSkirt);
   const legs = new LegIK(j);
   legs.runner = RUN_LEGS;
-  const stride = new LightStride(j, legs);
+  const stride = new LightStride(j, legs, 0.005);
   let facing = 0, wheel = 0;
   /** how far his head wanders as he stands or sits idle (0 to 1): none as he watches a chess piece in his hand */
   let wanders = 1;
