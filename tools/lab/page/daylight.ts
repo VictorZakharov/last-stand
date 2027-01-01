@@ -4,7 +4,7 @@ import { heldVoices } from '../../../src/core/audio';
 import { showOverlays, showPanels } from '../../../src/core/renderer';
 import { RUST } from '../../../src/engine';
 import { frameDrawn } from './clipFrame';
-import { RAIN_PREVIEW, rainCamera, rainContacts } from './rainPreview';
+import { RAIN_PREVIEW, rainAtHome, rainCamera, rainContacts, rainHair, wetSquare } from './rainPreview';
 import { seenNow } from './seen';
 import { heldHour, holdHour } from '../../../src/game/clock';
 import { G } from '../../../src/state';
@@ -168,13 +168,22 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
         }
         if (index === 1) close('bench', 'dry');
         if (index === 5) {
+          const start = rainHair(lab, moments, 'start');
           await lab.settle(265);
+          const soaked = rainHair(lab, moments, 'wet');
+          lines.push('Hair in rain ' + start.toFixed(2) + ' to ' + soaked.toFixed(2));
+          if (!(soaked > start && soaked > 0.8)) problems.push('Exposed hair stayed dry');
           close('bench', 'wet');
+          wetSquare();
+          moments.push({ label: 'pools-day', tiles: [tileOf('day', drawFrame(lab))], notes: [] });
           await viewBy(lab, 'top');
           moments.push({ label: 'Above', tiles: [tileOf('top', drawFrame(lab))], notes: [] });
           await standAt(lab, ...spot.at, spot.facing, 0);
           moments.push({ label: 'Night', tiles: [tileOf('night', drawFrame(lab))], notes: [] });
           close('bench', 'night');
+          wetSquare();
+          moments.push({ label: 'pools-night', tiles: [tileOf('night', drawFrame(lab))], notes: [] });
+          await rainAtHome(lab, choose, lines, problems);
           await standAt(lab, ...spot.at, spot.facing, 17 + 39 / 60);
         }
       }

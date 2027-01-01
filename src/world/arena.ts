@@ -452,6 +452,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     /** the place shown: the village (the lobby), or the run's biome */
     get place(): PlaceId { return shown; },
     get villageDaylight(): number { return shown === 'village' ? villageDaylight(hour) : 0; },
+    rainAt(x: number, z: number) {
+      return shown === 'village' && !hallShown && !room ? village.rainAt(x, z) : 0;
+    },
     /** whether it's a room under the open sky that's shown (a castle's ward), graded as the village is */
     get roomOutdoors(): boolean { return room !== null && rooms[room]!.byHour === 'sky'; },
     get obstacles() { return room ? rooms[room]!.obstacles : active.obstacles; },
@@ -617,7 +620,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
         village.daylight(hour, villageLook);
         setColours(villageLook);
       }
-      village.listenToRain(shown === 'village' && !hallShown && !room ? G.player?.pos : undefined);
+      // Interiors have their own scene and don't draw the outdoor sky. Keep listening to its clock.
+      const inVillage = shown === 'village' && !hallShown;
+      village.listenToRain(inVillage ? G.player?.pos : undefined, inVillage && room ? hour : undefined);
       // (the still shadows of its warmest lights, drawn again when what stands in it changed: shown, broken, rolled)
       // (a house's scene by its own room: walked from one of its rooms into the other, nothing it stands changed)
       const now = (room && sceneOf(room)) ?? (hallShown ? 'hall' : shown);

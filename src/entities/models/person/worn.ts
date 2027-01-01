@@ -17,7 +17,7 @@ import { MET, type Who } from './who';
 
 /** His face now: how much of each of its nine moves (`face_moves` in Bulwark's people module, 0 to 1.5), how far his
  *  mouth is open (0 to 1.6, a vowel said out loud) and how far his lids are down (0 to 1). */
-export interface Expression { moves: Float32Array; open: number; blink: number }
+export interface Expression { moves: Float32Array; open: number; blink: number; wetHair?: number }
 /** A face with nothing on it. */
 export const plainFace = (): Expression => ({ moves: new Float32Array(9), open: 0, blink: 0 });
 

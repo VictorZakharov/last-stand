@@ -133,8 +133,18 @@ export function passingRain(field: RainField, surface: RainSurfaces) {
       mesh.visible = intensity > 0.012;
       geometry.instanceCount = GRID * GRID * Math.max(1, Math.ceil(intensity * LAYERS));
     },
-    listen(at?: { x: number; z: number }) {
-      sound(at ? intensity : 0, !!at && intensity > 0 && surface.covered(at.x, at.z));
+    rainAt(x: number, z: number) {
+      return intensity && !surface.covered(x, z) ? intensity : 0;
+    },
+    listen(at?: { x: number; z: number }, indoors?: number) {
+      if (indoors !== undefined) return sound(indoors, 1);
+      if (!at || !intensity) return sound(0);
+      // Hear past the edge of a roof, even while the hair directly under it stays dry.
+      let sheltered = 0;
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+        if (surface.covered(at.x + i * 0.54, at.z + j * 0.54)) sheltered++;
+      }
+      sound(intensity, sheltered / 25);
     },
   };
 }

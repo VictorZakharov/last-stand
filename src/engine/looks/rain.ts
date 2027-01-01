@@ -17,11 +17,17 @@ export class RainField {
 }
 
 export const rainContact = (map: string) => /* wgsl */ `
-fn rain_at(p: vec2f) -> vec3f {
+fn rain_cell(p: vec2f) -> vec4f {
   let uv = clamp(p / ${RAIN_SPAN}.0 + 0.5, vec2f(0.0), vec2f(0.99999));
   let centre = (floor(uv * ${RAIN_SIDE}.0) + 0.5) / ${RAIN_SIDE}.0;
-  let cell = textureSampleLevel(${map}, samp, centre, 0.0);
-  return vec3f(dot(cell.rg, vec2f(2.55, 652.8)), textureSampleLevel(${map}, samp, uv, 0.0).b, cell.a);
+  return textureSampleLevel(${map}, samp, centre, 0.0);
+}
+fn rain_height(cell: vec4f) -> f32 {
+  return dot(cell.rg, vec2f(2.55, 652.8));
+}
+fn rain_at(p: vec2f) -> vec3f {
+  let cell = rain_cell(p);
+  return vec3f(rain_height(cell), textureSampleLevel(${map}, samp, p / ${RAIN_SPAN}.0 + 0.5, 0.0).b, cell.a);
 }
 fn pooled(depth: f32, amount: f32) -> f32 {
   return smoothstep(0.814, 0.86, depth + amount * 0.265) * smoothstep(0.0, 0.18, amount);

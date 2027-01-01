@@ -92,6 +92,16 @@ export class HeroHead {
     this.shown?.frame(dt, away);
     // (one made ready out of the scene is left whole: what's drawn ahead of him goes by what of him is visible)
     const staged = !!this.model.root.parent?.parent;
+    // Keep the water on the person across changes of gear, hair colour and detail level.
+    if (staged && !this.atRest) {
+      const exposure = this.place.worn === 'covered' ? 0 : this.place.worn === 'hat' ? 0.32 : 1;
+      const rain = exposure * (G.arena?.rainAt(this.at.x, this.at.z) ?? 0);
+      const wet = this.face.wetHair ?? 0;
+      const target = Math.sqrt(rain);
+      const rate = target > wet ? 0.22 + 0.53 * rain : 0.055;
+      const next = wet + (target - wet) * (1 - Math.exp(-dt * rate));
+      this.face.wetHair = next < 0.001 && !rain ? 0 : next;
+    }
     this.without = this.here || !staged ? 0 : this.without + dt;
     // (past the longest he's waited for he's there without: a player has to see his hero)
     this.model.root.visible = this.here || !staged || 1000 * this.without > HELD_MOST;

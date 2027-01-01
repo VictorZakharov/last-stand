@@ -666,9 +666,9 @@ type Play = (...args: unknown[]) => unknown;
 /** A scene by its name: one of `SCENES`, or a sound of the game's played once. */
 function sceneFor(name: string): Scene {
   if (name === 'rain') return {
-    what: 'Wardenhollow from drizzle to downpour, clearing, then the downpour under a roof',
+    what: 'Wardenhollow from drizzle to downpour, clearing, then leaving shelter in heavy rain',
     cues: [],
-    duration: 15,
+    duration: 18,
     most: -28,
     held: [6.5, 9.5],
     score: rainPreview,
@@ -901,6 +901,10 @@ async function measureScene(name: string, canary: boolean) {
     lines.push('  drizzle, rain, downpour, sheltered (dB) ' + [drizzle, rain, downpour, roof].map(tenth).join(', '));
     if (!(drizzle > -55 && rain > drizzle + 2 && downpour > rain + 1)) problems.push('Rain levels lost');
     if (!(roof < downpour - 6 && roof > -60)) problems.push('Rain under a roof was loud or silent');
+    const leaving = loudestOf(mixed.subarray(13 * RATE, Math.floor(13.1 * RATE)), RATE, 0.05);
+    const outside = level(15);
+    lines.push('  first 100 ms out of shelter, then outside (dB) ' + [leaving, outside].map(tenth).join(', '));
+    if (!(leaving < outside - 3 && Math.abs(outside - downpour) < 3)) problems.push('Rain jumped or stayed muffled');
     if (level(10) > -60) problems.push('Rain continued under clear skies');
   }
   if (name === 'pavilion') {

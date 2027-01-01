@@ -83,6 +83,8 @@ Ten dressed rangers in the village drew 7.0M triangles a frame, and posing nine 
 
 ## The heroes' grown heads
 
+- `heroHead.ts` keeps rain on each hero's expression across dye, gear and hair detail changes. The last
+  number is the eye's vertical rotation on eyes alone. Hair reads wetness there in `realHead.ts`.
 - `heroHead.ts` exposes the actual pending swap to the Look panel. The boot timeout cannot mark a new
   selection loaded. The first draw of an attached replacement uses its distance to the live camera.
 

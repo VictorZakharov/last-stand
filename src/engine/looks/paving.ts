@@ -44,6 +44,42 @@ fn pave_noise(p: vec2f) -> f32 { return ground_noise_r(p); }
 
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 
+// Follow the reflected ray through the same roof, fountain and prop heights the drops hit.
+// Keep the floor visible through the water at steep angles. At grazing angles the surface
+// reflects silhouettes and the open sky. A lamp in front of a roof stays visible.
+fn puddle(s: ptr<function, Surface>, world: vec3f, film: f32) {
+  let p = world.xz;
+  let t = g.cam_pos.w;
+  let wave = vec2f(sin(p.x * 29.0 + p.y * 12.0 + t * 3.0), cos(p.y * 35.0 - t * 2.0));
+  let ripple = wave * 0.011 + (vec2f(pave_noise(p * 19.0 + t * 0.52), ground_noise_g(p * 36.0 - t * 0.77)) - 0.5) * 0.043;
+  let water = normalize(vec3f(ripple.x, 1.0, ripple.y));
+  (*s).normal = normalize(mix((*s).normal, water, film * 0.985));
+  let eye = normalize(g.cam_pos.xyz - world);
+  let ray = reflect(-eye, water);
+  let facing = clamp(dot(eye, water), 0.0, 1.0);
+  let fresnel = 0.021 + 0.979 * pow(1.0 - facing, 5.0);
+  let distance_to_light = (m.c[1].w - world.y) / max(0.06, ray.y);
+  var sky = 1.0;
+  var lamp = 1.0;
+  // The plain ground levels skip the height march, but still have the sky and lanterns.
+  let steps = select(8, 0, g.shelter_lit.z > 1.5 || fract(g.shelter_lit.z) > 0.1);
+  for (var i = 1; i <= steps; i++) {
+    let d = f32(i * i) * 0.235;
+    let point = world + ray * d;
+    let h = rain_height(rain_cell(point.xz));
+    let clearance = smoothstep(-0.04, 0.13 + 0.012 * d, point.y - h);
+    sky = min(sky, clearance);
+    if (d < distance_to_light - 0.65) { lamp = min(lamp, clearance); }
+  }
+  (*s).base = vec4f((*s).base.rgb * (1.0 - film * (0.16 + 0.63 * fresnel)), (*s).base.a);
+  (*s).mirror = film * (0.10 + 1.65 * fresnel) * (0.08 + 0.92 * sky);
+  if (m.c[1].x > 0.0 && distance_to_light < 23.0) {
+    let glass = reflected_lamp(p + ray.xz * distance_to_light);
+    let glint = glass * lamp * m.c[1].x * (1.0 - smoothstep(14.0, 23.0, distance_to_light));
+    (*s).emissive += vec3f(0.48, 0.23, 0.074) * glint * film * min(1.0, 0.34 + 4.8 * fresnel);
+  }
+}
+
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let xz = in.world.xz;
   let wash = pave_noise(xz * 0.23);
@@ -77,14 +113,14 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     stone = mix(textureSampleGrad(t_base, samp, ua, dx, dy), textureSampleGrad(t_base, samp, ub, dx, dy), between);
   }
   // The first centimetres run between stones. As the pool deepens, the crowns disappear below it.
-  let relief = clamp((stone.g - 0.024) * 0.7, -0.018, 0.04);
+  let relief = clamp((stone.g - 0.024) * 1.95, -0.044, 0.083);
   let film = pooled(top.y - relief, m.c[1].z);
-  let dampStone = stone.rgb * damp * (1.0 - film * 0.46);
-  let still = dampStone + vec3f(0.003, 0.004, 0.005) * film;
+  let still = stone.rgb * damp * (1.0 - film * 0.22);
   // (the barest level, the level's fraction in shelter_lit.z: its stones unrepeated still, their broad shade
   // by the noise that picks them and no stains)
   if (fract(g.shelter_lit.z) > 0.1) {
     (*s).base = vec4f(still * m.base.rgb * in.color.rgb * mix(2.5, 3.9, wash) * pool, (*s).base.a);
+    if (film > 0.0) { puddle(s, in.world, film); }
     return true;
   }
   // Static 3-octave broad shade + stain tint baked into t_extra1 (1 sample instead of 4 textureGather calls).
@@ -95,7 +131,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let road = 3.65 * still * m.base.rgb * in.color.rgb * tint * pool;
   (*s).base = vec4f(road * mix(vec3f(1.0), stain, edge), (*s).base.a);
   // (the plain levels read no surface map, as the engine's own reads: Low and Very low)
-  if (g.shelter_lit.z > 1.5) { return true; }
+  if (g.shelter_lit.z > 1.5) {
+    if (film > 0.0) { puddle(s, in.world, film); }
+    return true;
+  }
   if (m.flags.w % 2.0 > 0.5) {
     var rough: vec4f;
     if (single) {
@@ -125,15 +164,8 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     (*s).base = vec4f((*s).base.rgb * clamp(0.85 + grit.g * 13.0, 0.78, 1.25), (*s).base.a);
     let grain = vec3f(bent.xy + (chip.xy - 0.5) * 0.24, bent.z);
     (*s).normal = mapped_normal(normalize(in.normal), in.world, in.uv, grain);
-    if (film > 0.0) {
-      // Wind breaks up the sky in the pools. Keep the direct lamp reflection broad and dim.
-      let wind = vec2f(sin(xz.x * 29.0 + xz.y * 12.0 + g.cam_pos.w * 3.0), cos(xz.y * 35.0 - g.cam_pos.w * 2.0));
-      (*s).normal = normalize(mix((*s).normal, in.normal + vec3f(wind.x, 0.0, wind.y) * 0.022, 0.93 * film));
-      let eye = normalize(g.cam_pos.xyz - in.world);
-      let glancing = 1.0 - clamp(dot((*s).normal, eye), 0.0, 1.0);
-      (*s).mirror += film * (1.42 + 2.15 * glancing * glancing);
-    }
   }
+  if (film > 0.0) { puddle(s, in.world, film); }
   return true;
 }
 `,
@@ -141,11 +173,12 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 /** The paving's look: its maps read unrepeated, its vertices where its mesh has them. */
 export const pavingLook = (edges: readonly Spot[][], span: number, pools: LanternPools, rain: RainField): RustLook => movedByNumbers({
-  shader: PAVING, maps: [noiseTable(), pavingTintMap(edges), pools.map, rain.map], casts: true, numbersUsed: 7,
+  shader: PAVING, maps: [noiseTable(), pavingTintMap(edges), pools.map, rain.map], casts: true, numbersUsed: 8,
   numbers(out) {
     reliefNumbers(out, 0, { depth: 0.047, perMetre: 1 / span, fade: 34 });
     out[4] = pools.night;
     out[5] = rain.wet;
     out[6] = rain.pooled;
+    out[7] = pools.height;
   },
 });

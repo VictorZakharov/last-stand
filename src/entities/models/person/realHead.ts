@@ -32,7 +32,25 @@ export const SHADERS: Record<LookGroup, RustShader> = {
 const looksCome = LOOKS.then((looks) => {
   for (const [group, shader] of Object.entries(SHADERS)) shader.hooks = looks[Number(group) as LookGroup] ?? '';
   SHADERS[2].hooks = glowing(SHADERS[2].hooks);
+  SHADERS[4].hooks = wetHair(SHADERS[4].hooks);
 });
+
+// Hair uses neither eye rotation. Send its wetness with the face so two heroes
+// wearing the same hair can stand on opposite sides of a doorway.
+function wetHair(hooks: string) {
+  return hooks.replace('fn surface_hook(', 'fn strand_surface(') + /* wgsl */ `
+fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
+  let keep = strand_surface(s, in);
+  let wet = in.own1.w;
+  if (wet > 0.0) {
+    (*s).base = vec4f((*s).base.rgb * (1.0 - 0.58 * wet), (*s).base.a);
+    (*s).roughness = mix((*s).roughness, 0.36, wet);
+    (*s).specular *= 1.0 - 0.32 * wet;
+  }
+  return keep;
+}
+`;
+}
 export const KIND = { skin: 1, clothes: 2, shoes: 3, hair: 4, mouth: 6, eye: 7, frame: 8, hands: 9, lens: 10 };
 const WHAT: Record<LookGroup, string> = { 1: 'skin', 2: 'clothes', 4: 'hair', 7: 'eye', 9: 'hands', 10: 'lens' };
 /** the kinds drawn by another's shader */
@@ -166,6 +184,7 @@ export function materialOf(part: GrownPart, head: Marked, face: Expression, eye:
       out.fill(0, to, to + 8);
       if (!moves) return;
       writeFace(face, out, to);
+      if (hair) out[to + 7] = face.wetHair ?? 0;
       if (kind !== KIND.eye) return;
       const { rotation } = eye;
       out[to + 6] = rotation.y / GAZE.across;

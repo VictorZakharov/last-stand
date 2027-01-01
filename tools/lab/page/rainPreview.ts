@@ -3,6 +3,12 @@ import { HALL, TERRACE, yardToWorld } from '../../../src/data/village';
 import { YARD_DRESSING } from '../../../src/data/yardDressing';
 import { lookOf } from '../../../src/engine/custom';
 import { G } from '../../../src/state';
+import { heldVoices } from '../../../src/core/audio';
+import { grownOn } from '../../../src/entities/models/person/heroHead';
+import { goInto, goOut } from './decorStand';
+import { tileOf } from './hallGlow';
+import type { Lab, Pictured } from './lab';
+import { drawFrame, drawNow } from './light';
 import { DataTexture, Mesh, Vec3 } from './sceneApi.ts';
 
 // The same lab can load an older game without rain on the other side of an A/B.
@@ -43,6 +49,49 @@ export function rainContacts(lines: string[], problems: string[]) {
   if (basin.water !== 255 || basin.cm !== 57) problems.push('Rain missed the fountain water');
 }
 
+/** A glancing view along the square toward the two lamps on the hall steps. */
+export function wetSquare() {
+  G.camera.position.set(2.8, 1.18, 6.3);
+  G.camera.lookAt(new Vec3(2.9, 0.12, 0.8));
+  G.camera.updateMatrixWorld(true);
+}
+
+export function rainHair(lab: Lab, moments: Pictured[], label: string) {
+  const head = grownOn(G.player.model)!;
+  const centre = G.player.model.joints!.head.getWorldPosition(new Vec3());
+  centre.y += 0.13;
+  G.camera.position.copy(centre).add(new Vec3(0.36, 0.18, 0.25));
+  G.camera.lookAt(centre);
+  G.camera.updateMatrixWorld(true);
+  head.seenFrom(0.47);
+  drawNow(lab);
+  moments.push({ label: 'hair-' + label, tiles: [tileOf(label, drawFrame(lab))], notes: [] });
+  return head.expression.wetHair ?? 0;
+}
+
+/** Check actual door travel as well as the sound mix. Other voices in the room cancel out. */
+export async function rainAtHome(lab: Lab, choose: (index: number) => void, lines: string[], problems: string[]) {
+  const wet = () => grownOn(G.player.model)?.expression.wetHair ?? 0;
+  const before = wet();
+  await goInto(lab, 'home');
+  try {
+    await lab.settle(80);
+    const inside = wet(), rainy = heldVoices();
+    if (!(inside > 0 && inside < before)) problems.push('Hair did not dry gradually in the Homestead');
+    if (G.arena.rainAt(G.player.pos.x, G.player.pos.z)) problems.push('Rain fell through the Homestead roof');
+    choose(1);
+    await lab.step(3);
+    const clear = heldVoices();
+    choose(5);
+    await lab.step(3);
+    if (rainy !== clear + 1 || heldVoices() !== rainy) problems.push('Rain inaudible in the Homestead');
+    lines.push('Homestead rain voices ' + (rainy - clear) + ', hair ' + before.toFixed(2) + ' to ' + inside.toFixed(2));
+  } finally {
+    await goOut(lab);
+  }
+  if (G.arena.room) problems.push('Did not leave the Homestead');
+}
+
 /** Fixed close-ups of the half-open barrel and the paving facing the eastern bench. */
 export function rainCamera(view: 'barrel' | 'bench') {
   if (view === 'barrel') {
@@ -69,11 +118,11 @@ export const RAIN_PREVIEW = [
 /** Play the continuous voice through the slider changes, then start a second shower under cover. */
 export async function rainPreview(context: OfflineAudioContext): Promise<void> {
   const listen = audio.rainSound();
-  const timeline = [...RAIN_PREVIEW, { at: 11, index: 5 }, { at: 13, index: 1 }];
+  const timeline = [...RAIN_PREVIEW, { at: 11, index: 5 }, { at: 13, index: 5 }, { at: 16, index: 1 }];
   for (const { at, index } of timeline) {
     if (at === 0) continue;
     void context.suspend(at).then(() => {
-      listen(weather.WEATHER[index].sky?.rain ?? 0, at === 11);
+      listen(weather.WEATHER[index].sky?.rain ?? 0, at === 11 ? 1 : 0);
       return context.resume();
     });
   }
