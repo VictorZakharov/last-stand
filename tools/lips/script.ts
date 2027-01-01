@@ -1,6 +1,6 @@
 // What the villagers say in each recording: their scripts, as their notes list them (`src/audio/<who>/AGENTS.md`),
 // a line an entry: - `quest` — The wind tore ten pages from our oldest charter... [sighs] then let go to catch my hat.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,7 +15,14 @@ export type Speaker = typeof SPEAKERS[number];
 export interface Word { word: string; pause: boolean; noise: boolean }
 
 /** One recording: whose, which, its file and its words. */
-export interface Line { speaker: Speaker; id: string; path: string; words: Word[]; noiseFirst: boolean }
+export interface Line {
+  speaker: Speaker;
+  id: string;
+  path: string;
+  fallback?: string;
+  words: Word[];
+  noiseFirst: boolean;
+}
 
 /** the directions that are heard, not only how the words after them are said */
 const HEARD = /chuckle|laugh|sigh/;
@@ -44,6 +51,10 @@ export function scriptOf(speaker: Speaker): Line[] {
   const folder = folderOf(speaker);
   return readFileSync(join(folder, 'AGENTS.md'), 'utf8').split(/\r?\n/).flatMap((entry) => {
     const [, id, text] = ENTRY.exec(entry) ?? [];
-    return id ? [{ speaker, id, path: join(folder, `${id}.mp3`), ...wordsOf(text) }] : [];
+    if (!id) return [];
+    const opus = join(folder, `${id}.webm`);
+    const mp3 = join(folder, `${id}.mp3`);
+    const files = existsSync(opus) ? { path: opus, fallback: mp3 } : { path: mp3 };
+    return [{ speaker, id, ...files, ...wordsOf(text) }];
   });
 }

@@ -11,21 +11,22 @@ export const ALLOWED = [
     why: 'the chair field\'s chair and its 17 levels, fetched with ?go=chairs alone (PR 1537)', most: 6144 * KB },
   { where: /^public\//, why: 'the page\'s own files, served as they are', most: 256 * KB },
   { where: /^src\/audio\/(bertram|hollis|odo)\/[a-zA-Z0-9]+\.mp3$/, why: 'village dialogue', most: 100 * KB },
-  { where: /^src\/audio\/forge\/(odo|smith)[1-5]\.mp3$/, why: 'sword delivery dialogue', most: 100 * KB },
+  { where: /^src\/audio\/(bertram|hollis|odo)\/[a-zA-Z0-9]+\.webm$/, why: 'village dialogue in Opus', most: 52 * KB },
+  { where: /^src\/audio\/forge\/(odo|smith)[1-5]\.(mp3|webm)$/, why: 'sword delivery dialogue', most: 100 * KB },
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.mp3$/, why: 'Highwarden dialogue', most: 100 * KB },
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.webm$/, why: 'Highwarden dialogue', most: 52 * KB },
-  { where: /^src\/audio\/bertram-welcome\.mp3$/, why: 'the requested first greeting (#1462)', most: 180 * KB },
+  { where: /^src\/audio\/bertram-welcome\.(mp3|webm)$/, why: 'the requested first greeting (#1462)', most: 180 * KB },
   { where: /^src\/audio\/music\//, why: 'the music (npm run check:music holds its files)', most: null },
-  { where: /^src\/audio\/sfx\/sfx-dove-(coo|flutter)\.mp3$/, why: 'Dove pavilion effects', most: 12 * KB },
-  { where: /^src\/audio\/sfx\/sfx-emote-(cheer|whoop|hurrah|clap|clap-soft|hello-[23]|think-[1-4]|nod-[24]|shake-[1-4])\.mp3$/,
+  { where: /^src\/audio\/sfx\/sfx-dove-(coo|flutter)\.(mp3|webm)$/, why: 'Dove pavilion effects', most: 12 * KB },
+  { where: /^src\/audio\/sfx\/sfx-emote-(cheer|whoop|hurrah|clap|clap-soft|hello-[23]|think-[1-4]|nod-[24]|shake-[1-4])\.(mp3|webm)$/,
     why: 'the heroes\' cheers, greetings, hums, claps, nods and shakes (#1521)', most: 12 * KB },
-  { where: /^src\/audio\/sfx\/sfx-moonleap-(float|headshot|landing|launch|loose|mark)\.mp3$/,
+  { where: /^src\/audio\/sfx\/sfx-moonleap-(float|headshot|landing|launch|loose|mark)\.(mp3|webm)$/,
     why: 'Moonleap effects', most: 20 * KB },
-  { where: /^src\/audio\/sfx\/sfx-wordwatch-(flip|hover|note|pick|wrong)\.mp3$/,
+  { where: /^src\/audio\/sfx\/sfx-wordwatch-(flip|hover|note|pick|wrong)\.(mp3|webm)$/,
     why: 'Wordwatch card effects requested for the two tables (#1521)', most: 4 * KB },
-  { where: /^src\/audio\/sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star)\.mp3$/,
+  { where: /^src\/audio\/sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star)\.(mp3|webm)$/,
     why: 'Trials travel and Hollow Star', most: 128 * KB },
-  { where: /^src\/audio\/sounds\/hollis-(dialogue|strings)\.mp3$/, why: 'Sunken Key scene', most: 300 * KB },
+  { where: /^src\/audio\/sounds\/hollis-(dialogue|strings)\.(mp3|webm)$/, why: 'Sunken Key scene', most: 300 * KB },
   { where: /^src\/core\/photos\//, why: 'the photos a map recipe takes its colours from (a few hundred KB)',
     most: 512 * KB },
   { where: /^src\/engine\/pkg(-webgl|-people)?\//, why: 'the Rust engine\'s build', most: null },
@@ -43,6 +44,12 @@ export const ALLOWED = [
 /** Whether the first bytes of a file are a binary file's. */
 export function isBinary(head) {
   return head.includes(0);
+}
+
+/** New and replaced MP3s are fallbacks. Music has a folder of Opus chunks checked by check:music. */
+export function missingOpus(changed, files) {
+  return changed.filter(file => file.startsWith('src/audio/') && !file.startsWith('src/audio/music/')
+    && file.endsWith('.mp3') && !files.has(file.slice(0, -4) + '.webm'));
 }
 
 /** A binary file's problem, or null. */

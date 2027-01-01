@@ -1,8 +1,21 @@
 # Brother Hollis
 
-These 41 lines are the requested exception for prerecorded speech. Each is one take of Hollis Voice in ElevenLabs, normalized to −18 LUFS and encoded as a mono MP3 at 24 kHz. The five main story takes use 48 kb/s, other library replies 40 kb/s and the shorter chess reactions 64 kb/s. No credentials or online speech service are needed at play time. Keep the set under 1.2 MiB, fetching only the two short door holds ahead of time. Keep changing quest totals and rewards on the card.
+Hollis's original 41 lines use Hollis Voice in ElevenLabs. The 17 library follow-ups use the local
+[Chatterbox English recipe](../../../tools/voicebox/README.md) with his own `hunt.mp3` as reference.
+For `hub` record “Now, then. What else?” and cut in the pause. For `ruinsSeen` slow the second sentence
+to 88% for the quick “you have”. Follow the [shared audio rules](../AGENTS.md). Encode mono Opus
+in WebM at 24 kb/s from the edited WAV and a matching 24 kHz MP3 fallback. Use 48 kb/s for the MP3s
+of `ruinsSeen`, `hub`, `keyGiven`, `ruinsFound` and `wallStones`, 40 kb/s for the other follow-ups.
+The last four fell outside his voice range at 40 kb/s in `tools/voicebox/alike.ts`.
 
-The audio clock drives the scholar and his eight portrait poses. `lips.json` holds when each sound is said, made by `npm run lips -- make` (`tools/lips`): run it after replacing a take or its words. `poses.ts` holds each take's brows and mood. Check all 41 tracks and the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.
+The original MP3s total about 1.2 MiB. The 17 follow-ups total 410 KiB in Opus or 661 KiB in MP3.
+Fetch only the two short door holds ahead of time. Playback needs no credentials or online speech service.
+
+The audio clock drives the scholar and his eight portrait poses. `lips.json` holds when each sound is said, made by `npm run lips -- make` (`tools/lips`): run it after replacing a take or its words. Keep the new tracks only, since fitting the shared sounds also retimes unchanged recordings. `poses.ts` holds each take's brows and mood. Check the recordings and the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.
+
+Keep changing quest totals and rewards on the card. `npm run talk:test` matches each answer's spoken words
+to the script below across quest states. `sunkenKey` is the reply about the key, `key` the handoff scene.
+`wallStones` is the wall story, `stones` the medallion.
 
 ## Script
 
@@ -25,6 +38,26 @@ The directions in brackets are for the voice performance. The player reads the s
 - `self` — Oh... [chuckles] Forty winters ago? I was a novice then. This whole library was a cart with a broken wheel. I stopped to mend it, opened a book, and... [chuckles] well, the wheel's still broken.
 - `village` — When the old wall fell, we rebuilt it with headstones. We turned the names inwards, so the dead could keep an eye on us. [softly] My mother's by the gate. I tell her the news on my way home.
 - `rumour` — [quietly] The old charter mentions a sealed door behind the great hall. I knocked on it once. Three quick taps, two slow. [pause] Last night I heard the very same knock. [whispers] From inside this table.
+
+### Library follow-ups
+
+- `below` — The charters call it the way down to the Waking Stone. Its guardians test whoever comes.
+- `door` — You found the Sunken Door behind the hall. I keep its key.
+- `hub` — What else?
+- `keyGiven` — Take it, then. The Sunken Key.
+- `notYet` — Not yet. Stand fifteen waves deep on a battleground first. The stone does not test the untested.
+- `pages` — Bring me all ten pages of my chronicle, scattered by one gust and one careless novice. They are somewhere round the village and its houses. I would like them back.
+- `pagesReward` — Hollis's Circlet. Set it in your homestead. Two percent more movement speed for every hero of yours. Forever.
+- `pagesWhere` — By water, board, fire, fence, both roads, the stair, and three indoors. Novices are thorough in their carelessness.
+- `pen` — A borrowed pen. I still have it. It writes. Not well, and not always what I meant. Rather like novices.
+- `ruins` — You stood fifteen waves deep. Then you are ready for what lies behind the hall of heroes. Old ruins, and a sunken stair.
+- `ruinsFound` — You found the chamber! Touch the stone, and listen. Its guardians stir only when it is ready.
+- `ruinsOn` — The door at the foot of the old stair, behind the great hall. The Sunken Key opens it. Then stand back.
+- `ruinsOpen` — The old stair among the ruins, behind the great hall. Down it, all the way. Mind the dark.
+- `ruinsSeen` — You stood fifteen waves deep. And you have seen the ruins wake. The way down stands open to the eye, not yet to you.
+- `sealer` — No one knows. The door is older than the village. The masons built round it and swore it was a wall.
+- `sunkenKey` — I have it. The Sunken Key, left in my keeping by the keeper before me. Turn it at the stair's foot, and stand back.
+- `wallStones` — Altar stones, milestones, a gallows or two. Best not to ask which one is your doorstep.
 
 ### At the door
 

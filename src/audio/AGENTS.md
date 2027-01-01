@@ -2,6 +2,18 @@
 
 The recorded audio here covers music and Hollis’s medallion performance (`music/`), Trials travel sounds, Hollis’s scene and Hollow Star (`sounds/`), Highwarden’s conversations (`castle/`), the smith’s and Odo’s sword delivery (`forge/`), Bertram’s, Hollis’s and Odo’s lines, Bertram’s welcome, the Dove pavilion and Moonleap, a ranger skill since retired (`sfx/`). Keep other effects synthesized with WebAudio (`core/audio.ts`).
 
+## Audio formats
+
+Use Opus in WebM first for every new or replaced recording, including dialogue, music, ambience,
+cutscenes and sound effects. Where playback needs an MP3 fallback, encode both versions from the same
+master with the same edits, gain and timing. Keep them out of the install download. Fetch one format
+at a time. The MP3 settings for existing files below describe those recordings and their fallbacks.
+
+For dialogue use mono Opus at 24 kb/s and −18 LUFS. Give `speech.ts` the WebM as `opus` and the matching
+MP3 as `url`. The shared `voiceDecode.ts` falls back for the session on a decode failure. A cancellation
+or network error leaves the codec choice alone. Check both paths with `npm run castle:test`. For music,
+keep the [Opus chunks and whole-track fallback](music/AGENTS.md). Keep procedural sounds procedural.
+
 ## Notes by module
 
 - `approach.ts` rotates three lines per villager. `world/chessVisit.ts` cues one within 2.4 m of the chair entry on the way in. Use the world position here and for volume, since Hollis’s root is in his reading desk’s frame. Cancel on a withdrawn invitation and let a playing line finish before the opening commentary.

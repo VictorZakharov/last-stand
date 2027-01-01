@@ -115,6 +115,17 @@ export function soundsIn(track: string): Said[] {
 export function trackOf(all: readonly Said[], heard: Heard): string {
   const said = chuckled(trimmed(all, heard), heard);
   const leant = leans(said, heard);
+  // Lips start rounding during the glide in a quick "you". Give the vowel up to 20 ms of the Y
+  // without moving the word or cutting the glide shorter than any other sound.
+  for (let i = 1; i < said.length; i++) {
+    const glide = said[i - 1], vowel = said[i];
+    if (glide.phone !== 'Y' || vowel.phone !== 'UW' || glide.word !== vowel.word) continue;
+    const ahead = Math.min(0.02, glide.to - glide.from - LEAST, 0.11 - (vowel.to - vowel.from));
+    if (ahead > 0) {
+      vowel.from -= ahead;
+      glide.to = vowel.from;
+    }
+  }
   let track = '';
   let last: Said | null = null;
   for (const sound of said) {

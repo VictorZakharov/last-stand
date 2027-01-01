@@ -1,9 +1,10 @@
 // The tracks the game ships (src/audio/<who>/lips.json) against what they were made from: every recording has one, made
 // from the recording and the words as they are now, and the engine's mouth goes through each as those sounds are said.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { test } from 'node:test';
+import { readWebmHeader } from '../../music/containers.ts';
 import { everyLine, nameOf, printOf, readMade, readTracks } from '../kept.ts';
 import { curveOf, spokenBy } from '../mouth.ts';
 import { readWords } from '../phones.ts';
@@ -41,13 +42,29 @@ function reached(track: string, part: string, phones: readonly string[], least =
 test('every recording is in its script, and has a track made from both as they are now', () => {
   const words = readWords();
   const made = readMade();
+  for (const { path, fallback } of LINES) {
+    assert.ok(existsSync(path), path);
+    if (fallback) assert.ok(existsSync(fallback), fallback);
+  }
   const stale = LINES.filter((line) => !trackOf(line) || made[nameOf(line)] !== printOf(line, words)).map(nameOf);
   assert.deepEqual(stale, [], 'npm run lips -- make');
-  assert.deepEqual(LINES.filter(({ path }) => !existsSync(path)).map(nameOf), []);
   for (const speaker of SPEAKERS) {
-    const written = new Set(LINES.filter((line) => line.speaker === speaker).map(({ path }) => basename(path)));
-    const unwritten = readdirSync(folderOf(speaker)).filter((file) => file.endsWith('.mp3') && !written.has(file));
+    const written = new Set(LINES.filter((line) => line.speaker === speaker)
+      .flatMap(({ path, fallback }) => fallback ? [basename(path), basename(fallback)] : [basename(path)]));
+    const unwritten = readdirSync(folderOf(speaker)).filter((file) => /\.(mp3|webm)$/.test(file) && !written.has(file));
     assert.deepEqual(unwritten, [], `recordings with no line in src/audio/${speaker}/AGENTS.md`);
+  }
+});
+
+test('each WebM voice line holds one mono Opus track', () => {
+  for (const { path } of LINES) {
+    if (!path.endsWith('.webm')) continue;
+    const { docType, tracks } = readWebmHeader(readFileSync(path));
+    assert.equal(docType, 'webm', path);
+    assert.equal(tracks.length, 1, path);
+    assert.equal(tracks[0].type, 2, path);
+    assert.equal(tracks[0].codec, 'A_OPUS', path);
+    assert.equal(tracks[0].channels, 1, path);
   }
 });
 

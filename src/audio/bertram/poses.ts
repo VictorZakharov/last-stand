@@ -61,10 +61,11 @@ const takes = {
 } satisfies Record<string, Take>;
 
 export type BertramLine = keyof typeof takes;
-const urls = import.meta.glob<string>('./*.mp3', { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob<string>('./*.{mp3,webm}', { eager: true, query: '?url', import: 'default' });
 export const bertramLines = Object.keys(takes) as BertramLine[];
 export const recording = (line: BertramLine): Recording => ({
   url: urls[`./${line}.mp3`],
+  opus: urls[`./${line}.webm`],
   mood: (takes[line] as Take)[2],
   said: said('bertram', line, takes[line]),
 });

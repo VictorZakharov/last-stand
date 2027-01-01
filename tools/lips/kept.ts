@@ -20,7 +20,9 @@ export const nameOf = ({ speaker, id }: Line): string => `${speaker}/${id}`;
 /** What a line's track is made from: its recording, its words and how each is said. */
 export function printOf(line: Line, words: ReadonlyMap<string, unknown>): string {
   const said = line.words.map(({ word }) => [word, words.get(word)]);
-  return createHash('sha1').update(readFileSync(line.path)).update(JSON.stringify(said)).digest('hex').slice(0, 10);
+  const hash = createHash('sha1').update(readFileSync(line.path));
+  if (line.fallback) hash.update(readFileSync(line.fallback));
+  return hash.update(JSON.stringify(said)).digest('hex').slice(0, 10);
 }
 
 const readJson = <T>(path: string): Record<string, T> =>
