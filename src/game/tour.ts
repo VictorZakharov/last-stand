@@ -7,7 +7,7 @@ import { Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { flashFree, release, type LightSlot } from '../fx/lights';
 import { HOME_CHEST } from '../data/houses/home';
-import { COTTAGES, DAY, YARD_DUMMIES } from '../data/village';
+import { CAMPFIRE, COTTAGES, DAY, YARD_DUMMIES } from '../data/village';
 import { hourNow } from './clock';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
@@ -20,7 +20,7 @@ import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { viewArms } from '../entities/viewModel';
-import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, campfireAt, hallAt, insideHome, stashAt, villagersAt, yardAt } from '../data/tour';
+import { CLIPS, GREETING, SHOTS, TOUR, TOUR_LENGTH, campfireAt, hallAt, insideHome, stashAt, villagersAt, yardAt } from '../data/tour';
 import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildTourRow, hallOpen, hallReady, showTourRow, tourRowReady } from './hall';
@@ -30,7 +30,7 @@ import { beginRoomWorkers, buildRoomsBehind, reserveCameraRoom, roomReady } from
 import { painted } from '../world/arena';
 import { isWarm, needShare, readyingWhile, urgeHeroes, warmed, want, type Progress } from './warm';
 import { battleShadersWait } from './battleShaders';
-import { gatherVillagers } from './tourFolk';
+import { gatherVillagers, keepClear } from './tourFolk';
 import { Curve, Path, type PathKey } from './tourPath';
 import { musicStreamed } from '../core/music';
 import { ChunkPlayer, type Chunks } from '../core/musicStream';
@@ -66,6 +66,8 @@ const state = {
   shotLight: null as LightSlot | null,
   lit: null as keyof typeof shotLights | null,
   folk: null as ReturnType<typeof gatherVillagers> | null,
+  /** who's kept out of the shot's picture, and the shot */
+  clear: null as { shot: number } & ReturnType<typeof keepClear> | null,
   heroShown: true,
   kept: null as { sight: number; menuOpen: boolean; idle: boolean; camera: { fov: number; near: number } } | null,
   /** the game's own camera as the tour began (where the glide in begins and the glide out ends) and the two glides' lengths (s) */
@@ -530,6 +532,8 @@ function end(fade: number): void {
   showTourRow(false);
   state.folk?.restore();
   state.folk = null;
+  state.clear?.restore();
+  state.clear = null;
   state.restoreCamera?.();
   state.restoreCamera = null;
   setGrassFarSeen(false);
@@ -707,6 +711,19 @@ function lightShot(id: keyof typeof shotLights | null): void {
   if (state.shotLight) state.shotLight.light.intensity = state.shotLight.peak;
 }
 
+/** The villagers going by kept clear of the two shots the camera takes among them, each from its cut to the next: as far
+ *  as one walks in that time, so none comes into it half way or is seen to go. */
+const clearOf = [{ shot: villagersAt, at: GREETING, people: false }, { shot: campfireAt, at: CAMPFIRE, people: true }];
+const WALKED = 10;
+function keepShotClear(): void {
+  const cut = clearOf.findLast(c => state.t >= c.shot && state.t < yardAt);
+  if (state.clear && state.clear.shot !== cut?.shot) {
+    state.clear.restore();
+    state.clear = null;
+  }
+  if (cut) (state.clear ??= { shot: cut.shot, ...keepClear(cut.at, WALKED, cut.people) }).hold();
+}
+
 /** A frame of the tour, after the game's own (`dt`: the browser's). */
 export function tourFrame(dt: number): void {
   if (state.phase === 'off') return;
@@ -734,6 +751,7 @@ export function tourFrame(dt: number): void {
     state.folk.restore();
     state.folk = null;
   }
+  keepShotClear();
   placeCamera();
   updateScreen(state.manual);
 }

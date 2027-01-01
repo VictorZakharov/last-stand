@@ -1,6 +1,12 @@
 # The village tour
 
-The campfire camera travels with the fire. Frame each gate along its own inward normal, including the south entrance on Northern Ridge. The playable hero is present for takeoff and the whole return, hidden between those cuts so a replay beside the campfire cannot obstruct the flame. The hall’s three display heroes are independent.
+The campfire camera travels with the fire. Frame each gate along its own inward normal. Every other stop keeps to what the plans share: the square, the west road, the Hall and the training yard. Check the flight on each plan that has one when the village is laid out afresh.
+
+Keep whoever walks the village out of the greeting and the campfire (`keepClear` in `tourFolk.ts`, `isMoving` tells who): the west road is the villagers' way to the square, so they walked through the three who greet the camera, and past the lens by the fire. They are hidden from a cut to the next on this player's screen alone and their errands go on, the same for a party. Odo is hidden at his counter each frame while he is out for his swords, so the greeting shows him again every frame.
+
+The camera's room is drawn (`drawnGroup` in `arena.ts`) while the hero still stands in the village (`shownGroup`). Hand what lives in the village the latter, or a shot of the Homestead takes it indoors.
+
+The playable hero is present for takeoff and the whole return, hidden between those cuts so a replay beside the campfire cannot obstruct the flame. The hall’s three display heroes are independent.
 
 Let the work started in the hall finish its quality check before deciding whether the village needs another pass. The last room can be ready while that check is still in flight. Consume the hall work once and release its progress callback so later replays start independently.
 

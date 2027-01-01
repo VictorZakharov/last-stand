@@ -21,11 +21,12 @@ import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Path } from '../../../src/game/tourPath';
+import { onTheMove } from '../../../src/world/behindWalls';
 import { heroesStanding } from '../../../src/game/hall';
 import { HOME_CHEST, HOME_WORDWATCH, LOFT } from '../../../src/data/houses/home';
 import { CAMPFIRE, COTTAGES, START_SPOTS, YARD_DUMMIES, portalPlace, yardToWorld } from '../../../src/data/village';
 import { barRoot } from '../../../src/ui/bottomBar';
-import { CLIPS, CUTS, TOUR, TOUR_LENGTH, insideHome } from '../../../src/data/tour';
+import { CLIPS, CUTS, GREETING, TOUR, TOUR_LENGTH, insideHome } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { battleAt, inset } from '../../../src/ui/screens/tour/campfireInset';
 import { settleInset } from './tourCapture';
@@ -1066,6 +1067,39 @@ function residents() {
   return [builtRoom('library').folk?.(), builtRoom('merchant').odo?.(), builtRoom('tavern').keeper?.()];
 }
 
+/** Two who walk the village stood in the way of a shot: gone from its picture till the cut, then there again.
+ *  One over by the bridge, too far to walk into it, stays. */
+async function passersBy(lab: Lab): Promise<Found> {
+  const problems: string[] = [];
+  const village = G.arena.groupOf('village');
+  const stood = ([x, z]: readonly [number, number], out: number): Mesh => {
+    const body = new Mesh(shapes.cylinder(0.2, 0.2, 1.7, 8), new UnlitMaterial({ color: 0x808080 }));
+    body.position.set(x - out, G.arena.groundHeight(x - out, z) + 0.85, z);
+    village.add(body);
+    onTheMove(body);
+    return body;
+  };
+  const near = [{ body: stood(GREETING, 0.5), t: 20 }, { body: stood(CAMPFIRE, 1.7), t: 25 }];
+  const far = stood(GREETING, 12);
+  try {
+    if (!startTour({ manual: true, silent: true })) return { lines: [],
+      problems: ['passers-by: the tour would not begin'] };
+    await waitForTour(lab);
+    for (const { body, t } of near) {
+      await at(lab, t);
+      if (body.visible) problems.push(`passers-by: one stands in the shot at ${t} s`);
+      if (t < CUTS[3] && !far.visible) problems.push('passers-by: one far down the road was hidden too');
+    }
+    await at(lab, CUTS[4] + 0.2);
+    if (near.some(({ body }) => !body.visible)) problems.push('passers-by: one is still hidden after the cut');
+  } finally {
+    skipTour();
+    for (const body of [far, ...near.map(n => n.body)]) body.removeFromParent();
+    await lab.step(READ_FRAMES);
+  }
+  return { lines: ['passers-by: kept out of the greeting and the campfire, back after the cut'], problems };
+}
+
 /** The first visit's rules: pending only on a first visit with no tour seen, started after the hero is chosen,
  *  marked seen, never again unasked. */
 async function firstVisit(lab: Lab): Promise<Found> {
@@ -1454,6 +1488,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
       await closingWind(lab, !!options.quick, problems, lines, moments);
     }
     for (const when of [0, 8, 15, 20, 26, TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
+    take(await passersBy(lab));
     take(await firstVisit(lab));
     take(await programs(lab));
   }

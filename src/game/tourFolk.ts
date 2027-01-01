@@ -3,11 +3,13 @@
 import { G } from '../state';
 import { GREETING } from '../data/tour';
 import { setAway } from '../chess/villagers';
+import type { Spot } from '../data/village';
 import { emotePose } from '../entities/models/emotePose';
-import { CanvasTexture, Mesh, UnlitMaterial, Vec3 } from '../engine/api/index.ts';
+import { CanvasTexture, Mesh, type Node, UnlitMaterial, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { resetPose } from '../entities/models/rig';
 import { poseHand } from '../entities/models/hands';
+import { isMoving } from '../world/behindWalls';
 
 /** a soft patch of shade under a villager's feet, made once */
 let contact: Mesh | null = null;
@@ -26,6 +28,28 @@ function footShade(): Mesh {
       new UnlitMaterial({ map: new CanvasTexture(canvas), transparent: true, depthWrite: false }));
   }
   return contact.clone();
+}
+
+/** Whoever goes about the village (its neighbours on their errands, and its animals unless `people` alone) within `reach`
+ *  of `at` as a shot begins, kept out of its picture till `restore`: the west road is their way to the square, and one
+ *  walked through the three who greet the camera. Only this player's picture: each goes on with his errand, the same
+ *  on every game of a party. `hold` each frame, after the village has shown them again. */
+export function keepClear(at: Spot, reach: number, people = false) {
+  const near: Node[] = [];
+  const look = (parts: readonly Node[]): void => {
+    for (const part of parts) {
+      if (!part.visible || !isMoving(part)) continue;
+      const { x, z } = part.position;
+      if (Math.hypot(x - at[0], z - at[1]) < reach) near.push(part);
+      // (the animals stand together in a group of their own, at the village's middle)
+      else if (!people && !x && !z) look(part.children);
+    }
+  };
+  look(G.arena.groupOf('village').children);
+  return {
+    hold(): void { for (const part of near) part.visible = false; },
+    restore(): void { for (const part of near) part.visible = true; },
+  };
 }
 
 /** The three residents, once their rooms have seated them, and their hands (Odo's right one waves). */
@@ -84,6 +108,8 @@ export function gatherVillagers() {
     return shade;
   });
   const j = odo.joints, gait = odo.gait;
+  // (out fetching his swords, he's hidden at his counter every frame: game/swordPickup.ts)
+  let atCounter = odo.root.visible;
   const visitor = new Vec3(x + 4.5, 1.6, z + 0.1);
   return {
     pose(dt: number, t: number) {
@@ -105,6 +131,8 @@ export function gatherVillagers() {
       // keeper.pose already dressed him before the shoulder adjustment. Fit the final pose
       // without stepping the apron a second time.
       keeper.worn.real?.body.frame(0);
+      atCounter = odo.root.visible;
+      odo.root.visible = true;
       odo.root.updateMatrixWorld(true);
       odo.worn.frame(dt);
     },
@@ -112,6 +140,7 @@ export function gatherVillagers() {
       for (const shade of shades) G.scene.remove(shade);
       for (const [part, casts, receives] of unshaded) { part.castShadow = casts; part.receiveShadow = receives; }
       for (const putBack of saved) putBack();
+      odo.root.visible = atCounter;
       for (const prop of props) prop.visible = true;
       Object.assign(scholar.act, work);
       keeper.tuckRag(tucked);

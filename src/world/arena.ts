@@ -290,7 +290,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
    *  folk and what they do kept: handed over again as it's held, never built again). Not the one shown. */
   function letGoRoom(id: RoomId): boolean {
     const r = rooms[id];
-    if (!r || !r.group.parent || r.group === shownGroup()) return false;
+    if (!r || !r.group.parent || r.group === drawnGroup()) return false;
     scene.remove(r.group);
     setsWhole(r.group);
     placeWhole(r.group);
@@ -380,17 +380,18 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   function viewRoom(id: RoomId | null): void {
     if (id === cameraRoom) return;
     if (id && !holdRoom(id)) throw new Error('Camera room must be built before the shot');
-    shownGroup().visible = false;
+    drawnGroup().visible = false;
     cameraRoom = id;
     if (!id) { show(shown); return; }
     const next = rooms[id]!;
     next.group.visible = true;
     setLook(next.look);
   }
-  const shownGroup = (): Node => {
-    const visible = cameraRoom ?? room;
-    return visible ? rooms[visible]!.group : hallShown ? hallGroup : placeOf(shown).group;
-  };
+  /** what stands now in the place's stead where the hero is, or the place */
+  const shownGroup = (): Node => (room ? rooms[room]!.group : hallShown ? hallGroup : placeOf(shown).group);
+  /** what's drawn now: the tour's room, or what stands where the hero is. Whoever lives in the village goes by
+   *  `shownGroup`: a shot of the Homestead took the neighbours in with it. */
+  const drawnGroup = (): Node => (cameraRoom ? rooms[cameraRoom]!.group : shownGroup());
   const neighbours = neighbourhood(painted);
   /** Every place's group built, the hall's room and the houses' rooms: what may stand where the player is. */
   const everyPlace = (): Node[] => [
@@ -398,11 +399,11 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   ];
   /**
    * What's wrong with what the frame is about to draw where the player stands: every place but the one shown
-   * (`shownGroup`) hidden, and that one shown. A warm-up drawing another place in its stead put back what it never
+   * (`drawnGroup`) hidden, and that one shown. A warm-up drawing another place in its stead put back what it never
    * found (#746: the village drawn under Odo's shop, its fountain in the room, the shop's own furniture gone).
    */
   function placesWrong(): string[] {
-    const want = shownGroup();
+    const want = drawnGroup();
     const wrong = everyPlace().filter((group) => group.visible !== (group === want));
     return wrong.map((group) => `${group.name || 'a room'} ${group.visible ? 'shown' : 'hidden'}`);
   }
@@ -413,7 +414,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   function checkPlaces(): void {
     const wrong = placesWrong().join(', ');
     if (wrong && wrong !== saidWrong) {
-      console.error(`arena: ${wrong} where ${shownGroup().name || 'a room'} alone should show (a place put back wrong)`);
+      console.error(`arena: ${wrong} where ${drawnGroup().name || 'a room'} alone should show (a place put back wrong)`);
     }
     saidWrong = wrong;
   }
@@ -608,8 +609,8 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     groupOf(id: PlaceId): Node { return placeOf(id).group; },
     /** the village's own places, the hall of heroes' room and the houses' with it: what no fight draws */
     villagePlaces: new Set<Node>([villageGroup, hallGroup, ...roomGroups]) as ReadonlySet<Node>,
-    /** what stands where the player is now: a house's room, the hall of heroes' room or the place shown */
-    shownGroup,
+    /** what's drawn where the player is now: a house's room, the hall of heroes' room or the place shown */
+    shownGroup: drawnGroup,
     /** what's wrong with which places are shown, read as the frame would draw them (none: the shown one alone) */
     placesWrong,
     /** whether biome `id` is built (a run's biome is built as a run first needs it) */
@@ -642,7 +643,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       placeLife.step(dt, draw);
       if (!draw) return;
       neighbours(shown === 'village' && !hallShown && (!room || room === 'tavern' || STREETS.some(id => id === room))
-        ? (room ? rooms[room]!.group : placeOf(shown).group) : undefined, room, dt, hour);
+        ? shownGroup() : undefined, room, dt, hour);
       const visibleRoom = cameraRoom ?? room;
       if (visibleRoom) {
         const { byHour } = rooms[visibleRoom]!;
@@ -673,7 +674,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
           breakablesAt.set(shown, propState.rev);
           return;
         }
-        drawStillShadows(renderer, scene, G.camera, shownGroup(), moon.shadow,
+        drawStillShadows(renderer, scene, G.camera, drawnGroup(), moon.shadow,
           { lights: all || lampsMoved, sun: all || sunMoved });
         stillDrawn.place = now;
         stillDrawn.rev = propState.rev;
@@ -684,7 +685,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       // (a lamp's cube at the lamp its light moved to, a face a frame: `drawLampShadows`)
       const next = nextLampFace();
       if (next) {
-        drawStillShadows(renderer, scene, G.camera, shownGroup(), moon.shadow,
+        drawStillShadows(renderer, scene, G.camera, drawnGroup(), moon.shadow,
           { lights: [next.light], sun: false, face: next.face });
         lampFaceDrawn(next.light, next.face);
       }
