@@ -5,7 +5,7 @@ import type * as Village from '../../src/data/village';
 import type * as Stairs from '../../src/entities/stairFlight';
 import type * as Bounds from '../../src/game/yardBounds';
 
-export const YARD: typeof Village.YARD = { x: 0, z: 0, halfX: 0, halfZ: 0, gate: 0, gateAt: 0, turn: 0 };
+export const YARD: typeof Village.YARD = { x: 0, z: 0, halfX: 0, halfZ: 0, gate: 0, gateAt: 0, backGate: 0, turn: 0 };
 export const YARD_FADE: typeof Village.YARD_FADE = 0.5;
 export const yardClamp: typeof Village.yardClamp = (x, z) => [x, z];
 export const yardClearance: typeof Village.yardClearance = () => Infinity;
