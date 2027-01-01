@@ -26,6 +26,9 @@ export const WEIGHTY: Footing = { push: 8.5, brake: 9.8 };
 /** walking to a spot, how much of what his feet can brake by he slows with, and how quickly the last of it is eased (1/s:
  *  under half of `EASE`, so he isn't carried past and back) */
 const STOPS = { share: 0.85, settles: 4 };
+// A solid takes away the entire remaining normal speed on contact. Allow
+// the velocity another 0.11 s to settle before reaching it.
+const SOLID_SETTLE = 2.75;
 /** the step the prediction moves on by (s: the game's own frame) */
 const PREDICT_STEP = 1 / 60;
 
@@ -66,16 +69,19 @@ export function stepVelocity(v: Flat, goal: Flat, dt: number, { push, brake }: F
  *  brake from by there, the velocity's own lag behind what's asked of it (`EASE`) allowed for. Slowed over the last metre
  *  whatever his speed and weight, the Warrior went a metre past the spot he was sent to and walked back, two in quicker
  *  boots. */
-export function paceToStop(left: number, { brake }: Footing, speed = 0): number {
-  const slows = STOPS.share * brake, lags = slows / STOPS.settles;
+export function paceToStop(left: number, { brake }: Footing, speed = 0, settles = STOPS.settles): number {
+  const slows = STOPS.share * brake, lags = slows / settles;
   // (to go by at `speed`, asked of him that much sooner than there: his own speed is a moment behind it)
   return Math.sqrt((speed + lags) ** 2 + 2 * slows * Math.max(0, left - speed / EASE)) - lags;
 }
 
 /** Inverse of paceToStop for a full stop. Include the time spent easing the velocity. */
-export function stoppingRoom(speed: number, { brake }: Footing): number {
-  return speed * speed / (2 * STOPS.share * brake) + speed / STOPS.settles;
+export function stoppingRoom(speed: number, { brake }: Footing, settles = STOPS.settles): number {
+  return speed * speed / (2 * STOPS.share * brake) + speed / settles;
 }
+
+export const roomForSolid = (speed: number, footing: Footing) => stoppingRoom(speed, footing, SOLID_SETTLE);
+export const paceAtSolid = (room: number, footing: Footing) => paceToStop(room, footing, 0, SOLID_SETTLE);
 
 /** Shorten the stride over a flight of steps. Look for successive changes
  * in the same direction so an isolated kerb or a drop to another floor
@@ -123,7 +129,7 @@ export function slowForProps(goal: Flat, pos: Flat, girth: number, footing: Foot
   const speed = Math.hypot(goal.x, goal.z);
   if (speed < 1e-3) return;
   const ux = goal.x / speed, uz = goal.z / speed;
-  let nearest = stoppingRoom(speed, footing);
+  let nearest = roomForSolid(speed, footing);
   let nx = 0, nz = 0, room = Infinity;
   for (const o of obstacles) {
     if (o.aloft !== undefined && o.aloft !== up) continue;
@@ -143,7 +149,7 @@ export function slowForProps(goal: Flat, pos: Flat, girth: number, footing: Foot
   }
   if (room === Infinity) return;
   const into = goal.x * nx + goal.z * nz;
-  const most = paceToStop(room, footing);
+  const most = paceAtSolid(room, footing);
   if (into <= most) return;
   goal.x -= nx * (into - most);
   goal.z -= nz * (into - most);

@@ -144,7 +144,7 @@ export const RANGER_LEGS: RunLegs = tunable('rangerLegs', { ...RUN_LEGS, aimsLow
  *  back). Backing up as he strikes, he keeps a fighter's stance (under his hips, his feet came down on one line with his
  *  knees together, his blows throwing his hips over them). */
 export const WARRIOR_LEGS: RunLegs = tunable('warriorLegs', {
-  ...RUN_LEGS, pushLean: 0, backApart: 0.16, curveAt: 4.6, curveTrack: 0.095,
+  ...RUN_LEGS, pushLean: 0, backApart: 0.16, curveMost: 0.155, curveAt: 4.6, curveTrack: 0.095,
 });
 
 /** A run with a staff in one hand (rad). */

@@ -11,7 +11,7 @@ import { drinkChoice } from '../game/drinkChoice';
 const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
-import { paceToStop, QUICK, slowForProps, stairPace, stepVelocity, stoppingRoom, WEIGHTY, type Footing } from './movement';
+import { paceAtSolid, paceToStop, QUICK, roomForSolid, slowForProps, stairPace, stepVelocity, WEIGHTY, type Footing } from './movement';
 import { stairsAhead, paceOnFlight, onFlight, type Flight } from './stairFlight';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
@@ -2046,13 +2046,13 @@ export class Player {
     this.slowForRim(goal, brake, directed);
     const speed = Math.hypot(goal.x, goal.z);
     if (speed < 1e-3) return;
-    const reach = directed ? stoppingRoom(speed, this.footing) : (speed * speed) / (2 * brake);
+    const reach = directed ? roomForSolid(speed, this.footing) : (speed * speed) / (2 * brake);
     const { pos, radius } = this;
     // (a little under his girth: a wall he slides along is beside him, never before him)
     if (!G.arena.wall.faceAhead(pos.x, pos.z, goal.x / speed, goal.z / speed, radius - WALL_BESIDE, reach, FACE_AHEAD)) return;
     const { off, nx, nz } = FACE_AHEAD;
     const into = -(goal.x * nx + goal.z * nz);
-    const most = directed ? paceToStop(off - WALL_BESIDE, this.footing)
+    const most = directed ? paceAtSolid(off - WALL_BESIDE, this.footing)
       : Math.sqrt(2 * brake * Math.max(0, off - WALL_BESIDE));
     if (into <= most) return;
     goal.x += nx * (into - most);
@@ -2067,7 +2067,7 @@ export class Player {
     const out = goal.x * ux + goal.z * uz;
     if (out <= 0) return;
     const room = G.arena.wall.roomOut(this.pos.x, this.pos.z, this.radius);
-    const most = directed ? paceToStop(room, this.footing) : Math.sqrt(2 * brake * Math.max(0, room));
+    const most = directed ? paceAtSolid(room, this.footing) : Math.sqrt(2 * brake * Math.max(0, room));
     if (out <= most) return;
     goal.x -= ux * (out - most);
     goal.z -= uz * (out - most);

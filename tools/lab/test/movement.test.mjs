@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  QUICK, WEIGHTY, paceToStop, slowForProps, stairPace, stepVelocity, stoppingRoom, timeToSlow,
+  QUICK, WEIGHTY, paceAtSolid, paceToStop, roomForSolid, slowForProps, stairPace, stepVelocity, timeToSlow,
 } from '../../../src/entities/movement.ts';
 
 const RUN = 5.8;
@@ -42,8 +42,8 @@ test('steps behind the runner cannot shorten the next stride on flat ground', ()
 
 test('a held direction brakes to the first circle at walking and running speeds', () => {
   for (const footing of [WEIGHTY, QUICK]) for (const speed of [2, 6.2, 9]) {
-    const reach = stoppingRoom(speed, footing);
-    assert.ok(Math.abs(paceToStop(reach, footing) - speed) < 1e-8);
+    const reach = roomForSolid(speed, footing);
+    assert.ok(Math.abs(paceAtSolid(reach, footing) - speed) < 1e-8);
     for (const dt of [1 / 20, FRAME, 1 / 144]) for (const r of [0.15, 2.6]) {
       const pos = { x: -reach - 1, z: 0 }, v = { x: speed, z: 0 };
       const obstacles = [{ x: 5, z: 0, r: 0.6 }, { x: r + 0.35, z: 0, r }];
@@ -54,7 +54,8 @@ test('a held direction brakes to the first circle at walking and running speeds'
         stepVelocity(v, goal, dt, footing);
         pos.x += v.x * dt;
         assert.ok(v.x <= previous + 1e-8 && previous - v.x <= footing.brake * dt + 1e-8);
-        assert.ok(pos.x < 0.05, `past the surface by ${pos.x} at ${speed} m/s`);
+        if (pos.x >= 0) assert.ok(v.x < 0.05, `hit at ${v.x} m/s from ${speed} m/s`);
+        assert.ok(pos.x < 0.005, `past the surface by ${pos.x} at ${speed} m/s`);
       }
       assert.ok(Math.abs(pos.x) < 0.05 && v.x < 0.01);
     }

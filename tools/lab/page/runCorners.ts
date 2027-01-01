@@ -47,7 +47,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
       settleCamera(hero.pos);
       await lab.step(30);
       let ankle = Infinity, knee = Infinity, hip = Infinity, crossed = 0, slide = 0, air = 0, most = 0;
-      let start = 0, end = 0, turn = 0, at = '', sliding = '';
+      let start = 0, end = 0, turn = 0, at = '', sliding = '', bank = 0, pitch = 0;
       const previous = feet.map(() => ({ points: [] as Vec3[], slip: 0, down: false }));
       const label = weapon + ' ' + key + run;
       const turns: Record<string, Turn[]> = {};
@@ -75,6 +75,9 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
           (turns[name] ??= []).push([q.x, q.y, q.z, q.w]);
         }
         const pelvis = j.hips.getWorldPosition(new Vec3());
+        const trunk = j.neck.getWorldPosition(new Vec3()).sub(pelvis);
+        bank = Math.max(bank, Math.atan2(Math.abs(trunk.dot(left)), trunk.y) * 180 / Math.PI);
+        pitch = Math.max(pitch, Math.atan2(trunk.dot(waysOf(hero.facing).forward), trunk.y) * 180 / Math.PI);
         const spots = [j.ankleL, j.ankleR].map(a => a.getWorldPosition(new Vec3()).sub(pelvis).dot(left));
         const knees = j.kneeL.getWorldPosition(new Vec3()).sub(j.kneeR.getWorldPosition(new Vec3())).dot(left);
         const gap = spots[0] - spots[1];
@@ -108,7 +111,7 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         most = Math.max(most, air);
       }
       lines.push(`${label} gap ${cm(ankle)} knees ${cm(knee)} inward ${cm(-hip)} crossed ${crossed} `
-        + `slip ${cm(slide)} ${sliding} air ${most} worst ${at}`);
+        + `slip ${cm(slide)} ${sliding} air ${most} lean ${bank.toFixed(1)} sideways ${pitch.toFixed(1)} forward, worst ${at}`);
       if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(`${label} missed turn ${turn} ${start} ${end}`);
       if (ankle < 0.02 || knee < 0) problems.push(label + ' crossed');
       const snap = snapsIn(turns, 18)[0];

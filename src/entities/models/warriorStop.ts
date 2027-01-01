@@ -403,12 +403,15 @@ export class WarriorStop {
       return undefined;
     }
     if (dt <= 0) return this.active?.style ?? this.lastLoad ?? this.approach ?? this.pivot;
-    // On the way to a solid the controller progressively shortens the stride.
-    // Keep those live foot contacts, using the load only to balance the torso.
+    // The last fraction of a stride takes longer than the regular swing.
+    // Gather from the boots on screen before the shrinking goal leaves a
+    // raised heel to be put down in a single frame. Turning away interrupts
+    // this just like pressing the key again during a release.
     const obstacle = !!j.root.userData.brakingForObstacle;
     if (!obstacle) this.approach = undefined;
     else this.approach ??= balance(j, weapon, off, grip, gripL, shield, cased, two);
-    const released = goal.lengthSq() < 0.001;
+    const gathering = obstacle && goal.lengthSq() < 1.5 ** 2;
+    const released = gathering || goal.lengthSq() < 0.001;
     j.root.getWorldPosition(this.here);
     this.facing.set(0, 0, 1).transformDirection(j.root.matrixWorld);
     const yaw = Math.atan2(this.facing.x, this.facing.z);
@@ -429,10 +432,10 @@ export class WarriorStop {
       return ankle.dot(this.facing) < -0.26 && ankle.y > 0.11;
     });
     if (!this.ready || this.step.length() > 16) this.reset();
-    else if (!this.recovery && (trailing ||
+    else if (!this.recovery && (trailing || (gathering && this.running) ||
       (!released && (!this.running || opposite) && (this.active || this.step.length() < 2.8)))) {
       this.recovery = new StrideRecovery(j, legs, ground, this.was, this.here, yaw, this.yaw);
-      this.lastLoad = this.active?.style ?? balance(j, weapon, off, grip, gripL, shield, cased, two);
+      this.lastLoad = this.active?.style ?? this.approach ?? balance(j, weapon, off, grip, gripL, shield, cased, two);
       this.active = undefined;
     }
     if (this.recovery) {
