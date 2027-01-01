@@ -56,6 +56,11 @@ const beside = ([x, z]: Spot, dx: number, dz: number): Spot => [x + dx, z + dz];
 export const GREETING: Spot = [-10.8, 2.9];
 const cottage = COTTAGES[0];
 const home: Spot = [cottage.x, cottage.z];
+/** A spot by the Homestead's front: `out` from its middle the way its door faces, `across` to the door's left (m). */
+const byDoor = (out: number, across: number): Spot => {
+  const s = Math.sin(cottage.facing), c = Math.cos(cottage.facing);
+  return [home[0] + out * s + across * c, home[1] + out * c - across * s];
+};
 const dais: Spot = [TERRACE.x, HALL.plinthZ];
 const square: Spot = [-1.5, -1];
 const yard = YARD_DUMMIES[1];
@@ -81,8 +86,9 @@ export const SHOTS: readonly View[][] = [
   [
     view(0, [1, 20], 12, square, 2),
     view(3.1, [-3, 13], 9, [-6, -2], 2),
-    view(5.8, [-7, 5.5], 5.2, home, 2.4),
-    view(stashAt, [-6.8, 2.1], 4.6, [home[0] + 1, home[1] - 1.5], 2.4),
+    // Come round to the door and its sign. Seen from the square, whatever stands beside the house hides it.
+    view(5.8, byDoor(10.8, 7.2), 5.6, home, 2.4),
+    view(stashAt, byDoor(9.6, 4.6), 4.7, byDoor(1, 0.6), 2.3),
   ],
   [
     // From the foot of the stairs, open the view across the table towards the hearth.
