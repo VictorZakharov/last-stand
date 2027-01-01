@@ -3562,7 +3562,11 @@ export class LegIK {
         gap = Math.min(gap, p.y - groundHeight(p.x, p.z));
       }
     }
-    if (gap > 0.002 && gap < 0.032) this.j.body.position.y -= Math.min(0.014, gap - 0.002) / this.frame.scale;
+    if (gap > 0.002 && gap < 0.032) {
+      // Leave the body where it is when a broad toe already bears weight.
+      const room = Math.min(this.soleGap(0), this.soleGap(1)) + 0.005;
+      this.j.body.position.y -= Math.max(0, Math.min(0.014, room, gap - 0.002)) / this.frame.scale;
+    }
   }
 
   /** The surface can fall away from both soles as the heel rolls over an

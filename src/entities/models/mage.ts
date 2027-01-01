@@ -1829,7 +1829,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
         clampAnkle(j.ankleR.quaternion, false, true);
       }
       groundFeet(j, 0.07);
-      stride.plant(dt);
+      stride.plant(dt, true);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (a?.ale ? drinkLift : 0));
@@ -1884,6 +1884,7 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
       fitArm(j, true, undefined, body, undefined, st.sit ? WRIST_INSIDE : 0);
       slant = fitArm(j, false, gripped ? gripTurn(handR, staff, _vr) : undefined, body, gripped ? SLANT : undefined, st.sit ? WRIST_INSIDE : 0).slant;
     }
+    stride.settle(dt);
     // (the haft seated in the fist as the hand holds it, diagonal across the palm by the slant the arm took)
     if (armed) seat(handR, staff, STAFF_R, slant);
     // As the staff comes upright its long end can meet the ground. Keep the grip on the shaft.

@@ -90,7 +90,7 @@ export class CarryThrough {
       const { node, knee, previous } = leg;
       const foot = this.legs.contacts[i];
       const least = leg.bend - 16 * dt;
-      if (foot.state === 'plant' && knee.rotation.x < least && Math.abs(this.legs.leansAside) > 0.04) {
+      if (foot.state === 'plant' && knee.rotation.x < least && (this.legs.forwardBalance || Math.abs(this.legs.leansAside) > 0.04)) {
         const thigh = i ? this.j.thighR : this.j.thighL;
         if (this.j.hips.worldToLocal(node.getWorldPosition(this.toe)).z < thigh.position.z) {
           finishPush(this.j, sides[i], this.legs.measureFeet()[i], least, this.step, this.toe);

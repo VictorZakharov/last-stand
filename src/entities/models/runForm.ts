@@ -129,7 +129,7 @@ export interface RunLegs {
 export const RUN_LEGS: RunLegs = tunable('runLegs', {
   behind: 0.87, push: 1.25, loaded: 0.75, leaves: 0.38, point: 0.44, pointJogs: 0.25, pointed: 0.12, pointedJogs: 0.2,
   square: 0.6, joins: 0.28, clears: 0.015, sink: 0.035, sinkJogs: 0.061, walkTop: 2, runFrom: 2.6, setsOff: 0.125, setsOffOn: 0.11, setsOffAhead: 0.05, pushLean: 0.08,
-  curveMost: 0.14, curveSpeed: 6, curveRate: 12, curveAt: 4.8, curveTrack: 0.085,
+  curveMost: 0.14, curveSpeed: 6, curveRate: 12, curveAt: 4.8, curveTrack: 0.125,
   swerves: 0.3, swervesFrom: 0.35, swervesOver: 0.45, plants: 0.1,
   quickens: 0.5, trunkStays: 0.35, asideLeans: 0.35,
   backPace: 1.2, backLands: 0.4, backApart: 0, aimsLow: 0,
