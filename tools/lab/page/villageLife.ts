@@ -621,8 +621,8 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       return await wildlife(lab, options.film, options.canary, options.things);
     }
     const cottageFilm = options.film && options.only.includes('farmRoutes');
-    const farm = wants('farm') || options.only.includes('farmTalk') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk',
-      'waterStep'].includes(id)) || (options.film && options.things.includes('farm'));
+    const farm = wants('farm') || options.only.some(id => ['farm', 'farmTalk', 'supper', 'benches',
+      'eveningWalk', 'waterStep'].includes(id)) || (options.film && options.things.includes('farm'));
     if (farm || options.only.includes('pets') || (options.film && !cottageFilm) || options.only.includes('views')
       || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals')
         || wants('scuffle') || wants('shadows') || wants('weights')) {

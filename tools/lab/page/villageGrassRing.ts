@@ -356,7 +356,8 @@ export async function grassAtCrossings(lab: Lab, canary: boolean): Promise<Light
         .filter(([d]) => d >= 2 && d <= 11);
       if (bands.length < 3) throw Error('Too little visible grass to test ' + id);
       const worst = Math.max(...bands.map(b => b[1]));
-      const line = id + ' across ' + bands.length + ' grassy bands, peak light change ' + (100 * worst).toFixed(2) + '%';
+      const line = id + ' across ' + bands.length + ' grassy bands, peak light change '
+        + (100 * worst).toFixed(2) + '%';
       lines.push(line);
       if (worst > MOST_CHANGED) problems.push(line);
     }
