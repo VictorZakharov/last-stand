@@ -109,13 +109,21 @@ export class LightStride {
   }
 
   /** After the ground pass and before the final fit of the hands and cloth. */
-  plant(dt: number): void {
+  plant(dt: number, fitBow = false): void {
     if (this.stairs) {
       stairContacts(this.j, this.legs, this.landing, dt, this.pass);
     } else if (this.carry) {
       this.recovery?.apply(this.here, this.yaw, dt, this.moving);
-      this.carry.follow(dt, this.still < 0.45);
-      this.landing.update(this.j, dt, false);
+      this.carry.followFeet(dt, this.still < 0.45);
+      if (!fitBow) this.settle(dt);
+      const down = this.legs.contacts.map(foot => foot.state === 'plant');
+      this.landing.update(this.j, dt, true, down);
+      if (this.recovery && down.some(Boolean)) this.legs.settleSupport();
     }
+  }
+
+  /** The bow pass fits the free arm again after the legs have moved. */
+  settle(dt: number): void {
+    this.carry?.followUpper(dt, this.still < 0.45);
   }
 }

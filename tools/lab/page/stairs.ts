@@ -92,7 +92,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     let knee = -Infinity, ankle = -Infinity, rear = -Infinity, closest = Infinity, f = 0;
     let settled = 0, extension = 0;
     let depth = 0, air = 0, flight = 0, gap = 0, bump = 0, velocity = 0, previous = 0;
-    let worst = '', bumpAt = '';
+    let worst = '', bumpAt = '', extendedAt = '';
     let kneeSpeed = 0, kneeFrame = 0, angleL = 0, angleR = 0;
     const steps: string[] = [];
     let stood = false;
@@ -142,7 +142,11 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       velocity = pelvis - previous;
       previous = pelvis;
       let clearance = Infinity;
-      extension = Math.min(extension, angles['hipL.flexion'], angles['hipR.flexion']);
+      const angle = Math.min(angles['hipL.flexion'], angles['hipR.flexion']);
+      if (angle < extension) {
+        extension = angle;
+        extendedAt = `${f} (${phase}, ${past.toFixed(2)} m past edge, weight ${pass?.weight ?? '-'})`;
+      }
       for (const side of ['L', 'R'] as const) {
         const hip = j[`thigh${side}`].getWorldPosition(new Vec3());
         const k = j[`knee${side}`].getWorldPosition(new Vec3());
@@ -179,7 +183,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       air = clearance > 0.02 ? air + 1 : 0;
       // On the extended section of flat road a full run at 6 m/s has
       // about 0.15 s of flight between contacts (ik.ts, RUN_CONTACT).
-      if (through && past > 1.4) flatAir = Math.max(flatAir, air);
+      if (crossed && past > 0.5 && !j.root.userData.onStairs) flatAir = Math.max(flatAir, air);
       else if (air > flight) {
         slow = f;
         flight = air;
@@ -210,7 +214,9 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       + `ankle ${(-ankle).toFixed(2)}, trailing ankle ${(-rear).toFixed(2)}, shortest leg ${closest.toFixed(2)}`);
     if (!(Math.abs(rise - (reverse ? 0 : height)) < 0.1 && settled === 30)) problems.push(label + ' missed landing');
     if (![knee, ankle, rear, closest, extension].every(Number.isFinite)) problems.push(label + ' incomplete stride');
-    if (extension < ROM['hip.flexion'][0] - 5) problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees`);
+    if (extension < ROM['hip.flexion'][0] - 5) {
+      problems.push(`${label} hip flexion ${extension.toFixed(1)} degrees at ${extendedAt}`);
+    }
     if (!options.canary) {
       lines.push(`${label} landing: last stair pose ${lastPose.toFixed(2)} m, stair mode ${lastStair.toFixed(2)} m, `
         + `speed after 0.1 s ${speedOut.toFixed(2)} m/s` + (through ? `, run-out ${speedFar.toFixed(2)} m/s` : ''));
@@ -218,8 +224,8 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       if (through) {
         lines.push(`${label} flat run airborne ${flatAir} frames`);
         if (speedFar < 5 || speedOut < tread * (down ? 4.8 : 8) + 0.5) problems.push(label + ' slow on landing');
-        if (flatAir > 11) problems.push(label + ' excessive flight on flat ground');
       }
+      if (flatAir > 11) problems.push(label + ' excessive flight on flat ground');
       lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
         + ` at ${slippedAt.toFixed(2)}, return ${back}`);
       if (reverse && back < 10) problems.push(label + ' never ran back');

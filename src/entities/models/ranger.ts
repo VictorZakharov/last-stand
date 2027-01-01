@@ -1386,7 +1386,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1);
       if (!fp) standTall(smooth(clamp(1 - st.move * 2, 0, 1)) * (1 - aim) * legW * (1 - leapOwn));
       groundFeet(j, 0.07);
-      stride.plant(dt);
+      stride.plant(dt, !cross);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (drinking && a?.ale ? drinkOut : 0));
@@ -1710,6 +1710,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     relaxHand(handR, resting * (1 - onW) * (1 - pinch), undressed);
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
+    if (onW === 0 && !shooting && stowT < 0) stride.settle(dt);
     finishPose(st, drinkOut, drinking);
   }
 

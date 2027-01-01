@@ -48,16 +48,17 @@ export class CarryThrough {
       .map(node => ({ node, previous: node.quaternion.clone(), velocity: new Quat() }));
   }
   follow(dt: number, moving: boolean) {
+    this.followUpper(dt, moving);
+    this.followFeet(dt, moving);
+  }
+
+  followUpper(dt: number, moving: boolean) {
     if (dt <= 0) return;
     if (!moving) {
       for (const { node, previous, velocity } of this.chain) {
         this.step.copy(previous).invert().multiply(node.quaternion);
         velocity.identity().rotateTowards(this.step, 7.5 * dt);
         previous.copy(node.quaternion);
-      }
-      for (const foot of this.ankles) {
-        foot.previous.copy(foot.node.quaternion);
-        foot.bend = foot.knee.rotation.x;
       }
       return;
     }
@@ -73,6 +74,17 @@ export class CarryThrough {
         q.copy(previous).multiply(velocity).normalize();
       } else velocity.copy(this.step);
       previous.copy(q);
+    }
+  }
+
+  followFeet(dt: number, moving: boolean) {
+    if (dt <= 0) return;
+    if (!moving) {
+      for (const foot of this.ankles) {
+        foot.previous.copy(foot.node.quaternion);
+        foot.bend = foot.knee.rotation.x;
+      }
+      return;
     }
     for (const [i, leg] of this.ankles.entries()) {
       const { node, knee, previous } = leg;

@@ -165,6 +165,17 @@ class ArmJumps {
 
 /** `lab runfilm`: the run filmed at 60 frames a second, a line for each part. */
 export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
+  // Run the open-ground checks before a course which ends in the village.
+  // Each sets up its own equipment and start. No extra game boots for them.
+  const courses = (['taps', 'corners', 'views', 'approach', 'stairs'] as const).filter(k => take[k]);
+  if (take.measure && courses.length > 1) {
+    const reports: Report[] = [];
+    for (const key of courses) {
+      const one = { ...take, taps: false, corners: false, views: false, approach: false, stairs: false, [key]: true };
+      reports.push(await runShowcase(lab, one));
+    }
+    return { text: reports.map(r => r.text).join('\n'), problems: reports.flatMap(r => r.problems) };
+  }
   if (take.views) return (await import('./runApproach')).runViews(lab, take);
   if (take.approach) return (await import('./runApproach')).runApproach(lab, take);
   if (take.corners) return (await import('./runCorners')).runCorners(lab, take);

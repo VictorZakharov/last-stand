@@ -3534,6 +3534,14 @@ export class LegIK {
     this.legOverPose(f, this.legs[i], f.own, g.dt);
   }
 
+  /** As the recovery hands back to a full stride, the filtered pelvis can
+   * still be a little above the height used to solve the stance leg. */
+  settleSupport(): void {
+    if (!this.shape) return;
+    const gap = Math.min(this.soleGap(0), this.soleGap(1));
+    if (gap > 0.002) this.j.body.position.y -= Math.min(0.018, gap - 0.002) / this.frame.scale;
+  }
+
   /** The surface can fall away from both soles as the heel rolls over an
    * edge. Keep the lower boot bearing weight until the other takes it. */
   stairSupport(): void {
