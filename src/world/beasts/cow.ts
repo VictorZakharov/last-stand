@@ -193,7 +193,7 @@ const STAND: Hold = {
   yaw: even(0), rise: [-0.95, -1.42, -1.54, -1.56, -1.57, -1.57, -1.57, -1.57],
 };
 // (on her knees, her haunches as high as they stand)
-const KNELT: Hold = { ...STAND, y: 1.03, pelvis: 0.37, loin: 0.42, ribs: 0.44, neck: 0.5, head: 0.22, front: 0.44, wrist: -1.38, hind: -0.66, lids: 0.25 };
+const KNELT: Hold = { ...STAND, y: 1.03, pelvis: 0.37, loin: 0.42, ribs: 0.44, neck: 0.5, head: 0.22, front: 0.44, wrist: -1.52, hind: -0.66, lids: 0.25 };
 
 /** What she does of herself: sweeps her tongue round the grass and tears it with a swing of her head; grinds the cud
  *  slowly, wide to one side, and stops to swallow; flaps an ear; and throws her tail up over one flank and the other. */
@@ -224,11 +224,11 @@ function lives(now: Pose, t: number, { lie, feed, walk }: { lie: number; feed: n
 
 export const COW: Kind = {
   rig: RIG, size: 1, head: 1, unit: 4.2, stride: 1.42, pace: 0.62, planted: 0.68, lift: 0.085, supple: 0.72, lids: 1.45, flop: 0.16,
-  gait: { nods: 0.13, surge: 0.014, barrel: 0.024, folds: 0.62, flicks: 0, level: 1, heels: 0.25 },
+  gait: { nods: 0.13, surge: 0.014, barrel: 0.024, folds: 0.62, flicks: 0, level: 1, heels: 0.25, tucks: 0.92 },
   holds: {
     stand: STAND, sit: STAND, stretch: { ...STAND, y: 1.1, pelvis: 0.1, loin: 0.13, ribs: 0.06, neck: -0.12, head: -0.25, front: 0.52, wrist: 0.1, hind: -0.84, lids: 0.6 },
     walk: { ...STAND, y: 1.08, neck: 0.36, head: 0.2 },
-    lie: { y: 0.5, z: -0.55, pelvis: -0.05, loin: -0.05, ribs: 0, neck: 0.12, head: 0.1, front: 0.56, wrist: -1.42, hind: -0.16, hock: 1.34, spread: 0.07, lids: 0.42, yaw: [0.1, 0.2, 0.3, 0.6, 0.95, 1.3, 1.55, 1.7], rise: [-1.05, -1.42, -1.45, -1.3, -0.6, -0.15, 0, 0] },
+    lie: { y: 0.5, z: -0.55, pelvis: -0.05, loin: -0.05, ribs: 0, neck: 0.12, head: 0.1, front: 0.56, wrist: -1.57, hind: -0.16, hock: 1.5, spread: 0.07, lids: 0.42, yaw: [0.1, 0.2, 0.3, 0.6, 0.95, 1.3, 1.55, 1.7], rise: [-1.05, -1.42, -1.45, -1.3, -0.6, -0.15, 0, 0] },
     feed: { ...STAND, y: 1.06, z: -0.57, pelvis: 0.11, loin: 0.19, ribs: 0.32, neck: 1.92, head: 0.98, front: 0.47, wrist: 0.12, hind: -0.7, lids: 0.34 },
   },
   waves: { tip: 0.2, root: 0.1, lags: 1.3, laid: 0.3 }, lives,

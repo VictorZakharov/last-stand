@@ -50,8 +50,10 @@ export interface Kind {
   /** how deep its head nods as each fore foot takes its weight (rad; a cat's is nearly still), how far its trunk goes
    *  forward and back over its feet and its barrel swings to its sides at each stride (m), how high the knee of a foreleg
    *  is folded as it's carried on (rad), and how often its tail's flicked (a goat's); `level`, its back tips by its own length and no cat's (1 or none),
-   *  and how much of a paw's give there is in a hoof as a planted leg goes back under it (`heels`: 1 all of it) */
-  gait?: { nods: number; surge: number; barrel: number; folds: number; flicks: number; level?: number; heels?: number };
+   *  and how much of a paw's give there is in a hoof as a planted leg goes back under it (`heels`: 1 all of it),
+   *  and how far its hooves are turned in with the shins folded under it as it kneels and lies (`tucks`: flat as they
+   *  stood, they stood up under it) */
+  gait?: { nods: number; surge: number; barrel: number; folds: number; flicks: number; level?: number; heels?: number; tucks?: number };
 }
 
 /** (a slow walk: left hind, left fore, right hind, right fore) */
@@ -279,7 +281,8 @@ export class Quadruped {
       bones[2].rotation.x = lean - t2;
       // (the paw flat on the ground, but hanging as it's carried and folded in to be licked)
       const hangs = Math.sin(swing * Math.PI) ** 2 * 0.45 * full;
-      bones[3].rotation.x = -lean * (1 - washes) + hangs + (front ? now.lie * -0.1 : 0);
+      const tucked = (this.kind.gait?.tucks ?? 0) * Math.min(1, Math.abs(front ? h.wrist : h.hock) / 1.35) ** 2;
+      bones[3].rotation.x = -lean * (1 - washes) * (1 - tucked) + hangs + (front ? now.lie * -0.1 : 0);
       if (washes > 0.01) this.swivel(bones[0], bones[3], washes * 1.2);
       if (up > 0.01 && (now.going || walk > 0.01)) this.onto(bones[0], bones[3], ballX, ballY, ballZ);
     }

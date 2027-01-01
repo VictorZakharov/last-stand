@@ -192,7 +192,7 @@ const STAND: Hold = {
   yaw: even(0), rise: [-1.0, -1.38, -1.5, -1.54],
 };
 // (on its knees: its shins folded under it, its haunches as high as it stands; half of it's the stand it comes from)
-const KNELT: Hold = { ...STAND, y: 0.47, pelvis: 0.42, loin: 0.48, ribs: 0.5, neck: 0.42, head: 0.2, front: 0.2, wrist: -1.38, hind: -0.3, lids: 0.2 };
+const KNELT: Hold = { ...STAND, y: 0.47, pelvis: 0.42, loin: 0.48, ribs: 0.5, neck: 0.42, head: 0.2, front: 0.2, wrist: -1.52, hind: -0.3, lids: 0.2 };
 
 /** What she does of herself: crops fast and close with a tug at each bite, her nose going from side to side; chews with
  *  her jaw thrown out to one side; flicks an ear at a time, quick; and wags her tail in short bursts. */
@@ -217,11 +217,11 @@ function lives(now: Pose, t: number, { lie, feed, walk }: { lie: number; feed: n
 
 export const SHEEP: Kind = {
   rig: RIG, size: 1.17, head: 1, unit: 2.1, stride: 0.56, pace: 1.12, planted: 0.64, lift: 0.046, supple: 0.9, lids: 1.5, flop: 0.34,
-  gait: { nods: 0.085, surge: 0.007, barrel: 0.011, folds: 0.5, flicks: 0, level: 1, heels: 0.3 },
+  gait: { nods: 0.085, surge: 0.007, barrel: 0.011, folds: 0.5, flicks: 0, level: 1, heels: 0.3, tucks: 0.92 },
   holds: {
     stand: STAND, sit: STAND, stretch: { ...STAND, y: 0.5, pelvis: 0.16, loin: 0.2, ribs: 0.1, neck: -0.2, head: -0.25, front: 0.29, wrist: 0.2, hind: -0.41, lids: 0.6 },
     walk: { ...STAND, y: 0.487, neck: 0.3, head: 0.12 },
-    lie: { y: 0.215, z: -0.25, pelvis: -0.05, loin: -0.04, ribs: 0, neck: 0.1, head: 0.08, front: 0.25, wrist: -1.42, hind: -0.07, hock: 1.34, spread: 0.025, lids: 0.4, yaw: [0.2, 0.3, 0.5, 0.7], rise: [-1.15, -1.3, -0.75, -0.25] },
+    lie: { y: 0.215, z: -0.25, pelvis: -0.05, loin: -0.04, ribs: 0, neck: 0.1, head: 0.08, front: 0.25, wrist: -1.57, hind: -0.07, hock: 1.5, spread: 0.025, lids: 0.4, yaw: [0.2, 0.3, 0.5, 0.7], rise: [-1.15, -1.3, -0.75, -0.25] },
     feed: { ...STAND, y: 0.482, z: -0.262, pelvis: 0.13, loin: 0.24, ribs: 0.36, neck: 2.36, head: 1.06, front: 0.22, wrist: 0.1, hind: -0.325, lids: 0.3 },
   },
   waves: { tip: 0.3, root: 0.1, lags: 0.9, laid: 0.3 }, lives,
