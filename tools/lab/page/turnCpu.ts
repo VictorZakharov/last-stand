@@ -1,6 +1,8 @@
 // Optional substeps of a measured village frame. Keep this on the lab side so both commits use
 // exactly the same boundaries. The engine is nested in the bridge, and the bridge can draw more than once.
 import { overFrame } from '../../../src/core/renderer';
+import { Skirt } from '../../../src/entities/models/armor';
+import { LegIK } from '../../../src/entities/models/ik';
 import { Player } from '../../../src/entities/player';
 import { PoseApart } from '../../../src/entities/poseApart';
 import { RUST } from '../../../src/engine';
@@ -52,6 +54,9 @@ export function watchTurnCpu(crowd = false): () => void {
   watch(Player.prototype, 'reset', 'reset hero');
   watch(Player.prototype, 'readyFeet', 'plant feet');
   if (crowd) {
+    watch(G.player.model, 'animate', 'hero solve', undefined, 'player');
+    watch(Skirt.prototype, 'update', 'hero cloth', undefined, 'hero solve');
+    watch(LegIK.prototype, 'update', 'hero legs', undefined, 'hero solve');
     watch(PoseApart.prototype, 'applyReady', 'pose apply', undefined, 'display pose');
     watch(PoseApart.prototype, 'pose', 'pose send', undefined, 'display pose');
   }
@@ -70,7 +75,12 @@ export function watchTurnCpu(crowd = false): () => void {
   watch(G.arena, 'update', 'arena');
   watch(overFrame, 'panels', 'panels');
   if (RUST.bridge) {
-    if (crowd) watch(RUST.bridge.ahead, 'walk', 'prepare');
+    if (crowd) {
+      watch(RUST.bridge.ahead, 'walk', 'prepare');
+      watch(RUST.bridge.stage, 'place', 'place', undefined, 'bridge');
+      watch(RUST.bridge.draws, 'frame', 'draws', undefined, 'bridge');
+      watch(RUST.bridge.bodies, 'sync', 'bodies', undefined, 'bridge');
+    }
     watch(RUST.bridge, 'draw', 'bridge');
     watch(RUST.bridge.handle, 'render', 'engine');
   }

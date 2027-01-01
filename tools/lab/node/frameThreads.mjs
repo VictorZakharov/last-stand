@@ -20,14 +20,17 @@ export function threadTimes(marks, tasks, all = false) {
     const start = opened.get(id);
     if (!start || !(ts > start.ts)) throw new Error('incomplete Chrome frame ' + label);
     opened.delete(id);
-    const cpu = tts - start.tts;
-    rows.push({ label, pid, tid, from: start.ts, to: ts, elapsed: ts - start.ts,
-      cpu: Number.isFinite(cpu) && cpu >= 0 ? cpu : null });
+    // Chrome samples these clocks separately. A single thread cannot run longer than
+    // its own interval. Keep elapsed intact and distinguish bad pairs from absent clocks.
+    const cpu = tts - start.tts, elapsed = ts - start.ts;
+    const overrun = Number.isFinite(cpu) && cpu > elapsed;
+    rows.push({ label, pid, tid, from: start.ts, to: ts, elapsed, overrun,
+      cpu: Number.isFinite(cpu) && cpu >= 0 && !overrun ? cpu : null });
   }
   if (opened.size || !rows.length) throw new Error('missing Chrome frame marks');
   if (all) return rows;
   return rows.sort((a, b) => b.elapsed - a.elapsed).slice(0, 10).map(row => {
-    if (row.cpu !== null) return row;
+    if (row.cpu !== null || row.overrun) return row;
     const task = tasks.filter(t => t.pid === row.pid && t.tid === row.tid && t.ts <= row.from
       && t.ts + t.dur >= row.to && Number.isFinite(t.tdur)).sort((a, b) => a.dur - b.dur)[0];
     return { ...row, bound: task?.tdur };
@@ -55,6 +58,9 @@ export function imageWork(marks, measured, worker) {
     const render = worker && renders.get(label), present = worker && presents.get(label);
     if (worker && (!render || !present || sameThread(page, render) || !sameThread(page, present)
       || present.from < page.to)) throw new Error('unmatched or overlapping picture ' + label);
+    if (page.overrun || render?.overrun || present?.overrun) {
+      throw new Error('Chrome thread clock exceeds elapsed time for ' + label);
+    }
     if (page.cpu === null || (worker && (render.cpu === null || present.cpu === null))) {
       throw new Error('missing Chrome thread clock for ' + label);
     }

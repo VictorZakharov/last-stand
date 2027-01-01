@@ -63,6 +63,10 @@ test('a stalled host frame reports its elapsed peak separately from the busiest 
   assert.throws(() => hostCost({ ...trace, sections: sections.slice(0, -2) }, 2), /partner pose/);
   assert.throws(() => hostCost(trace, 3));
   assert.throws(() => hostCost({ ...trace, sections: [] }, 2));
+  const over = hostCost({ ...trace, marks: [...marks.slice(0, 3), at('lab-frame/1/end', 19000, 13000)] }, 2);
+  assert.match(over, /thread 4.00\/4.00\/4.00\/4.00, invalid CPU clocks 1/);
+  assert.match(over, /host #1 elapsed 7.00, thread unavailable/);
+  assert.match(over, /partner CPU 1.00\/1.00/);
   marks[1].tts = undefined;
   assert.throws(() => hostCost(trace, 2));
 });
