@@ -34,6 +34,9 @@ export const POSE_APART = tunable('poseApart', {
 export const POSE_APART_CHECK = {
   compared: 0, worst: 0, where: '', firstApart: -1, errors: [] as string[], unfit: 0,
   workerMs: 0, pageMs: 0, laid: 0, sent: 0,
+  /** Optional lab observer. Match the worker's frame, even across skipped draws. */
+  watch: undefined as undefined | ((hero: ApartHero, event: 'sent' | 'ready' | 'laid', frame: number,
+    state?: ApartState, work?: number) => void),
   /** the poses compared that had his grown body stood with them */
   bodies: 0,
   /** how far what hangs of its clothes was apart in each, at the most (mm) */
@@ -225,6 +228,7 @@ export class PoseApart {
         // where a hand or a joint is this frame read them, and laid alone he was drawn standing in his bind pose)
         this.hero.model.root.updateMatrixWorld(true);
         POSE_APART_CHECK.laid++;
+        POSE_APART_CHECK.watch?.(this.hero, 'laid', this.latest.frame);
       } else {
         POSE_APART_CHECK.unfit++;
       }
@@ -234,6 +238,7 @@ export class PoseApart {
     this.frame++;
     this.inFlight++;
     POSE_APART_CHECK.sent++;
+    POSE_APART_CHECK.watch?.(this.hero, 'sent', this.frame, state);
     this.send({ state: this.resumed(state), ...this.bodyNow() });
   }
 
@@ -278,6 +283,7 @@ export class PoseApart {
     if (!this.twin) {
       if (reply.names) this.namesHeld(reply.names);
       this.latest = reply;
+      POSE_APART_CHECK.watch?.(this.hero, 'ready', reply.frame, undefined, reply.took);
       return;
     }
     const mine = this.twinPoses.get(reply.frame);
