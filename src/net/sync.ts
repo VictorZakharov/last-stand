@@ -235,6 +235,8 @@ export function reportsLetGo(): { bossCame: boolean; uncounted: Enemy[] } {
   tracks.clear();
   pending.clear();
   outgoing = [];
+  // Seeing an id in a snapshot does not confirm its spawn. Retry unanswered requests with the new host.
+  for (const id of asked.keys()) lastSnapshot.delete(id);
   asked.clear();
   unseen.clear();
   return { bossCame: came, uncounted };
