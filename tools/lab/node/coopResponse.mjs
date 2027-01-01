@@ -35,13 +35,17 @@ export function describeResponse(host, guest, frameMs) {
     for (const [own, other] of [[host, guest], [guest, host]]) {
       for (let i = 1; i < own.length; i++) {
         if (!own[i].response.pressed || own[i - 1].response.pressed) continue;
-        const moving = s => s.acts.partner?.applied?.move > 0.05;
+        const moving = s => s.acts.partner?.applied?.move > 0.10;
         if (moving(other[i - 1])) continue;
         const start = other.slice(i, i + Math.ceil(500 / frameMs)).findIndex(moving);
         if (start >= 0) gait.push((start + 1) * frameMs);
       }
     }
-    if (gait.length !== 2 * PRESSES) throw new Error('incomplete partner gait: ' + gait.length);
+    if (gait.length !== 2 * PRESSES) {
+      const detail = [host, guest].map(samples => samples.slice(0, 84)
+        .filter((_, i) => i % 3 === 0).map(s => s.acts.partner?.applied?.move.toFixed(2) ?? '-').join(' '));
+      throw new Error(`incomplete partner gait: ${gait.length}, ${detail.join(' / ')}`);
+    }
     gait.sort((x, y) => x - y);
   }
   const a = responses(host, guest, frameMs), b = responses(guest, host, frameMs);
@@ -63,7 +67,7 @@ export function describeResponse(host, guest, frameMs) {
     return p && q ? Math.max(max, Math.hypot(p[0] - q[0], p[1] - q[1])) : max;
   }, 0);
   return {
-    line: line + (gait.length ? `\n  worker gait applied: ${Math.round(gait[19])} / ${Math.round(gait[37])} ms (median / p95)` : '') +
+    line: line + (gait.length ? `\n  gait applied: ${Math.round(gait[19])} / ${Math.round(gait[37])} ms (median / p95)` : '') +
       `\n  combat position: ${positions.length} starts, ${median} ms median, ` +
       `max visual offset ${Math.round(split * 100)} cm\n` +
       `  input to local draw: ${local.length} starts, ${Math.round(local[Math.ceil(local.length / 2) - 1])} ms median`,
@@ -132,7 +136,7 @@ export function reactions(role, own, other, frameMs) {
   if (dodge < 0) problems.push(`${role} never moved to dodge`);
   return {
     line: `${role}: input to partner pose / replay / fire ${medians.join(' / ')} ms (median of three), ` +
-      (actual.length ? `worker applied ${Math.round(actual.sort((a, b) => a - b)[1])} ms, ` : '') +
+      (actual.length ? `model applied ${Math.round(actual.sort((a, b) => a - b)[1])} ms, ` : '') +
       blinkPose + `${blink ? 'blink' : 'sidestep'} to remote movement ${Math.round((dodge + 1) * frameMs)} ms`,
     problems,
   };

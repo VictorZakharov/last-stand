@@ -16,6 +16,10 @@ const directions = {
     const angle = Math.floor(i / 12) * Math.PI / 4;
     return [6 * Math.cos(angle), 6 * Math.sin(angle)];
   },
+  analog(i) {
+    const angle = i / 30;
+    return [6 * Math.cos(angle), 6 * Math.sin(angle)];
+  },
   turns(i) {
     const j = i % 80;
     return j < 30 ? [-4, 4] : j < 60 ? [4, 4] : [0, 0];
@@ -25,9 +29,11 @@ const directions = {
   },
 };
 
-function replay(path, ping, jitter, seed, fps) {
+function replay(path, ping, jitter, seed, fps, relay) {
   const frame = 1000 / fps, reports = new ReportClock(60);
-  const way = new Way({ delay: ping / 2, jitter, random: seededRandom(seed) });
+  const random = seededRandom(seed);
+  const way = new Way({ delay: ping / 2, jitter, random });
+  const down = relay && new Way({ delay: ping / 2, jitter, random });
   const track = new Track(), clock = new Timeline(50), smooth = new Smoother();
   const motion = new HeroMotion(), sender = new Steering();
   const v = { x: 0, z: 0 }, pending = [], source = [], body = [], visible = [];
@@ -42,7 +48,8 @@ function replay(path, ping, jitter, seed, fps) {
     z += v.z * frame / 1000;
     if (reports.due(1 / fps) || sender.changed(goal)) {
       const data = { t, x: round(x), z: round(z), vx: round(v.x), vz: round(v.z), f: 0, mv: sender.sent(goal, false) };
-      pending.push(...way.carry([{ at: t, data }]));
+      const [packet] = way.carry([{ at: t, data }]);
+      pending.push(down ? down.carry([{ at: packet.due, data }])[0] : packet);
     }
     while (pending[0]?.due <= t) {
       const { data: state, due } = pending.shift();
@@ -77,10 +84,11 @@ function replay(path, ping, jitter, seed, fps) {
   return result;
 }
 
-const links = [[60, 80, 20], [60, 300, 60], [60, 80, 0], [144, 80, 20], [144, 300, 60], [144, 80, 0]];
-for (const [name, path] of Object.entries(directions)) for (const [fps, ping, jitter] of links) {
-  test(`${name} at ${fps} Hz, ${ping} ms RTT, ${jitter} ms jitter`, t => {
-    const results = [1, 27, 155, 723].map(seed => replay(path, ping, jitter, seed, fps));
+const links = [[60, 80, 20], [60, 300, 60], [60, 80, 0], [144, 80, 20], [144, 300, 60], [144, 80, 0],
+  [60, 80, 10, true], [144, 80, 10, true]];
+for (const [name, path] of Object.entries(directions)) for (const [fps, ping, jitter, relay] of links) {
+  test(`${name} at ${fps} Hz, ${ping} ms RTT${relay ? ' per player' : ''}, ${jitter} ms jitter`, t => {
+    const results = [1, 27, 155, 723].map(seed => replay(path, ping, jitter, seed, fps, relay));
     const summary = key => {
       const samples = results.map(r => r[key]);
       const mean = k => samples.reduce((total, s) => total + s[k], 0) / samples.length;

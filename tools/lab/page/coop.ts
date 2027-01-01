@@ -2295,6 +2295,17 @@ function actOf(hero: Player): Act {
 
 /** `hero`'s pose and landings watched into `seen`: the action each pose is given, and each skill's `fire`. */
 function watch(hero: Player, seen: Watched): void {
+  // Some actions require the page's own joints. Count those only after animate returns.
+  if (!hero.local) {
+    const animate = hero.model.animate.bind(hero.model);
+    hero.model.animate = anim => {
+      animate(anim);
+      if (checkPose) {
+        seen.pending = undefined;
+        seen.applied = { action: anim.action?.name ?? null, move: anim.move };
+      }
+    };
+  }
   const pose = hero.pose.bind(hero);
   hero.pose = (dt, t, move, dir, lean, action, draw) => {
     seen.shown = action;
