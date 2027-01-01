@@ -3534,6 +3534,16 @@ export class LegIK {
     this.legOverPose(f, this.legs[i], f.own, g.dt);
   }
 
+  /** A trailing foot can be left behind as the step shortens on release.
+   * Flex the knee to bring it under the hip, retaining the ankle pitch. */
+  gatherHeel(i: number): void {
+    const past = HIP_BACK - this.hipFlexion(i);
+    if (past <= 0) return;
+    const { thigh, knee } = this.legs[i];
+    thigh.quaternion.premultiply(_q.setFromAxisAngle(_tipAxis.set(1, 0, 0), -past));
+    knee.rotation.x += past;
+  }
+
   /** As the recovery hands back to a full stride, the filtered pelvis can
    * still be a little above the height used to solve the stance leg. */
   settleSupport(): void {

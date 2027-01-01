@@ -16,7 +16,7 @@ export class LightStride {
   private readonly last = new Vec3();
   private readonly goal = new Vec3();
   private readonly velocity = new Vec3();
-  private readonly landing = new LegEase();
+  private readonly landing = new LegEase(16);
   private recovery?: StrideRecovery;
   private carry?: CarryThrough;
   private pass?: StairPass;
@@ -117,8 +117,12 @@ export class LightStride {
       this.carry.followFeet(dt, this.still < 0.45);
       if (!fitBow) this.settle(dt);
       const down = this.legs.contacts.map(foot => foot.state === 'plant');
-      this.landing.update(this.j, dt, true, down);
-      if (this.recovery && down.some(Boolean)) this.legs.settleSupport();
+      if (this.recovery) {
+        if (!down[0]) this.legs.gatherHeel(0);
+        if (!down[1]) this.legs.gatherHeel(1);
+      }
+      this.landing.update(this.j, dt, false, down);
+      if (this.recovery && (down[0] || down[1])) this.legs.settleSupport();
     }
   }
 
