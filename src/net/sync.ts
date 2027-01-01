@@ -347,7 +347,8 @@ function snap(): Snapshot {
   const r = G.run!;
   // The outgoing rows belong to their packet. Do not recycle them while a transport can still hold it.
   const rows: FoeRow[] = [];
-  for (const e of G.enemies) {
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i];
     if (!(e.deadT < 0) || e.standIn) continue;
     rows.push([
       e.id, r2(e.pos.x), r2(e.pos.z), r2(e.facing), Math.round(e.life),
@@ -461,7 +462,9 @@ export function onWorld(m: WorldMessage): void {
   if (m.x) for (const ev of m.x) {
     if (ev.k === 'spawn') trackOf(ev.id).position(m.t, ev.x, ev.z, ev.f, undefined);
   }
-  if (m.s) for (const row of m.s.e as FoeRow[]) {
+  const rows = m.s?.e as FoeRow[] | undefined;
+  if (rows) for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
     trackOf(row[0]).position(m.t, row[1], row[2], row[3], undefined);
   }
   world.push(m.t, m);
@@ -491,9 +494,11 @@ export function playWorld(at: number, dt: number): void {
   }
   readyWorld.length = 0;
   if (!G.run) return;
-  for (const e of G.enemies) {
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i];
+    if (!e.net || !e.alive) continue;
     const track = tracks.get(e.id);
-    if (!e.net || !e.alive || !track?.at(at, _pose)) continue;
+    if (!track?.at(at, _pose)) continue;
     const smoother = track.smoother;
     // (a copy its own hero's charge carried, let go where its own game had it: eased from there onto its track)
     if (e.handOff) smoother.easeFrom(e.pos.x, e.pos.z);
@@ -603,7 +608,8 @@ function dropGhost(e: Enemy): void {
 
 /** Drop a copy after a full second missing from the sender's snapshots. */
 function dropGhosts(at: number): void {
-  for (const e of G.enemies) {
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i];
     if (!e.net || !e.alive) continue;
     if (lastSnapshot.get(e.id) === snapshotNumber) { unseen.delete(e.id); continue; }
     const since = unseen.get(e.id);
@@ -654,9 +660,11 @@ function applySnapshot(s: Snapshot, at: number): void {
   snapshotNumber++;
   const now = performance.now();
   let unknown: number[] | undefined;
-  for (const row of s.e as FoeRow[]) {
-    // Read the packet in place. Destructuring a row can create an iterator for every foe.
-    const id = row[0], life = row[4], act = row[5], t = row[6], dur = row[7], flags = row[8];
+  // Read the packet in place. Row iterators showed up in the guest's allocation samples.
+  const rows = s.e as FoeRow[];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i], id = row[0];
+    const life = row[4], act = row[5], t = row[6], dur = row[7], flags = row[8];
     // After a server restart even a surviving copy needs a fresh spawn confirmation.
     if (!lastSnapshot.has(id) || asked.size && asked.has(id)) {
       if (now - (asked.get(id) ?? -Infinity) > ASK_AGAIN_MS) {
