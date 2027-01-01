@@ -8,6 +8,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import { Vec3 } from './sceneApi';
 import { runKit } from './runGear';
+import { undrawn } from './unposed';
 
 /** One part of the run: the keys held and for how many frames (60 a second). */
 interface Part {
@@ -175,6 +176,12 @@ export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
       reports.push(await runShowcase(lab, one));
     }
     return { text: reports.map(r => r.text).join('\n'), problems: reports.flatMap(r => r.problems) };
+  }
+  // These courses read the animated joints every tick. They need no GPU
+  // draws between measurements. Room loads and camera transitions do.
+  if (take.measure && (take.corners || take.taps)) {
+    const run = take.taps ? (await import('./runTaps')).runTaps : (await import('./runCorners')).runCorners;
+    return undrawn(() => run(lab, take));
   }
   if (take.views) return (await import('./runApproach')).runViews(lab, take);
   if (take.approach) return (await import('./runApproach')).runApproach(lab, take);
