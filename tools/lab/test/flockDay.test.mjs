@@ -14,7 +14,9 @@ test('the sheep and the cows keep to their day, their ground and out of each oth
   // (a paddock with a hut in the middle of it)
   const open = (x, z) => Math.hypot(x, z) < 11 && Math.hypot(x - 2, z) > 2;
   for (const [kind, apart, fastest] of [['sheep', 0.7, 0.8], ['cow', 1.3, 0.95]]) {
-    const flock = Array.from({ length: 5 }, (_, k) => ({ x: Math.sin(k * 1.3) * 6, z: Math.cos(k * 1.3) * 6, facing: k }));
+    const flock = Array.from({ length: 5 }, (_, k) => ({
+      x: Math.sin(k * 1.3) * 6, z: Math.cos(k * 1.3) * 6, facing: k,
+    }));
     const day = flockDay(kind, flock, open, 42);
     assert.deepEqual(flockDay(kind, flock, open, 42), day, `${kind}: two games make two days of one seed`);
     assert.ok(comesRound(day), `${kind}: not all are back by the end of the day`);
@@ -30,12 +32,24 @@ test('the sheep and the cows keep to their day, their ground and out of each oth
       now.forEach((one, k) => {
         seen.add(one.does);
         assert.ok(open(one.x, one.z), `${kind} ${k} is off its ground at ${at.toFixed(1)} s`);
-        for (const other of now.slice(0, k)) assert.ok(Math.hypot(one.x - other.x, one.z - other.z) > apart, `two ${kind} in one place at ${at.toFixed(1)} s`);
-        if (before) assert.ok(Math.hypot(one.x - before[k].x, one.z - before[k].z) < fastest * step, `${kind} ${k} leaps at ${at.toFixed(1)} s`);
-        for (const key of ['feed', 'lie', 'chew', 'hark', 'shake']) assert.ok(one[key] >= 0 && one[key] <= 1, `${kind} ${k}: ${key} is ${one[key]}`);
+        for (const other of now.slice(0, k)) {
+          assert.ok(Math.hypot(one.x - other.x, one.z - other.z) > apart,
+            `two ${kind} in one place at ${at.toFixed(1)} s`);
+        }
+        if (before) {
+          assert.ok(Math.hypot(one.x - before[k].x, one.z - before[k].z) < fastest * step,
+            `${kind} ${k} leaps at ${at.toFixed(1)} s`);
+        }
+        for (const key of ['feed', 'lie', 'chew', 'hark', 'shake']) {
+          assert.ok(one[key] >= 0 && one[key] <= 1,
+            `${kind} ${k}: ${key} is ${one[key]}`);
+        }
       });
       before = now;
     }
-    for (const does of ['graze', 'creep', 'walk', 'look', 'lie', 'chew']) assert.ok(seen.has(does), `no ${kind} ever does ${does}`);
+    for (const does of ['graze', 'creep', 'walk', 'look', 'lie', 'chew']) {
+      assert.ok(seen.has(does),
+        `no ${kind} ever does ${does}`);
+    }
   }
 });

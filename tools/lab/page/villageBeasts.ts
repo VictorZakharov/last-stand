@@ -1,4 +1,4 @@
-// `lab villagelife --only cat,cow,dog,goat,hen,rooster,sheep`: an animal held in each way it holds itself and seen from its side,
+// `lab villagelife --only cat,cow,dog,goat,hen,rooster,sheep`: each animal in its poses from the side,
 // its front, its back and close to its face, on the yard's bare earth by the hour asked for; and its walk read for a
 // planted foot that slides or one that goes under the ground.
 import { Mesh, Node, Vec3 } from './sceneApi.ts';
@@ -26,7 +26,8 @@ const HELD: Record<AnimalKind, [string, Partial<Pose>][]> = {
     ['stands', {}], ...WALKS, ['sits', { sit: 1, wag: 13 }], ['sniffs', { feed: 1 }], ['stretches', { stretch: 1 }],
     ['lies', { lie: 1 }],
   ],
-  cow: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['chews', { chew: 1 }], ['kneels', { lie: 0.5 }], ['lies', { lie: 1, chew: 1 }]],
+  cow: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['chews', { chew: 1 }],
+    ['kneels', { lie: 0.5 }], ['lies', { lie: 1, chew: 1 }]],
   goat: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['looks round', { look: 0.9 }], ['lies', { lie: 1 }]],
   // (its times: scratching the earth, shaking its feathers up)
   hen: [['stands', {}], ...WALKS, ['pecks', { feed: 1 }], ['scratches', { dig: 1, t: 0.5 }], ['shakes', { t: 7.9 }]],
@@ -38,7 +39,8 @@ const HELD: Record<AnimalKind, [string, Partial<Pose>][]> = {
     ['stands', {}], ...WALKS, ['pecks', { feed: 1 }], ['crows', { crow: 1 }], ['faces another', { ruff: 1, low: 1 }],
     ['leaps', { ruff: 1, air: 1, kick: 1, flap: 1, t: 0.35 }],
   ],
-  sheep: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['looks up', { look: 0.9, hark: 1 }], ['kneels', { lie: 0.5 }], ['lies', { lie: 1, chew: 1 }]],
+  sheep: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['looks up', { look: 0.9, hark: 1 }],
+    ['kneels', { lie: 0.5 }], ['lies', { lie: 1, chew: 1 }]],
 };
 /** where it's looked at from: the turn round from its nose (rad), how far off, how high and how high it looks (m, for a
  *  cat: each kind's by its size) */

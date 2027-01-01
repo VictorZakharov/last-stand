@@ -37,7 +37,9 @@ const SIZE = { width: 1280, height: 720, quality: 0.9 };
 /** how long each scene is (frames of the game's sixty a second) */
 const LONG = { climb: 420, animal: 270, garden: 330, scuffle: 700 };
 /** how far off each kind is filmed from (m) */
-const OFF: Record<AnimalKind, number> = { cat: 1.25, cow: 4.6, dog: 2.6, goat: 2.5, hen: 1.5, rabbit: 1.2, rooster: 1.9, sheep: 2.7 };
+const OFF: Record<AnimalKind, number> = {
+  cat: 1.25, cow: 4.6, dog: 2.6, goat: 2.5, hen: 1.5, rabbit: 1.2, rooster: 1.9, sheep: 2.7,
+};
 
 const KINDS = ['cat', 'cow', 'dog', 'goat', 'hen', 'rabbit', 'rooster', 'sheep'] as const;
 
@@ -228,7 +230,8 @@ const SHOWN: Record<AnimalKind, { coat: number; speed: number; size: number; doe
   },
   cow: {
     coat: 0, speed: 0.84, size: 4.6,
-    does: [[4.4, { walk: 1 }], [2, {}], [5, { feed: 1 }], [2, { look: 0.6, hark: 1 }], [5, { lie: 1 }], [4, { lie: 1, chew: 1 }], [5, {}]],
+    does: [[4.4, { walk: 1 }], [2, {}], [5, { feed: 1 }], [2, { look: 0.6, hark: 1 }],
+      [5, { lie: 1 }], [4, { lie: 1, chew: 1 }], [5, {}]],
   },
   goat: {
     coat: 1, speed: 0.7, size: 2.4,
@@ -245,7 +248,8 @@ const SHOWN: Record<AnimalKind, { coat: number; speed: number; size: number; doe
   },
   sheep: {
     coat: 0, speed: 0.72, size: 2.5,
-    does: [[3.6, { walk: 1 }], [1.4, {}], [4, { feed: 1 }], [1.8, { look: 0.7, hark: 1 }], [3, { lie: 1 }], [3, { lie: 1, chew: 1 }], [3, {}]],
+    does: [[3.6, { walk: 1 }], [1.4, {}], [4, { feed: 1 }], [1.8, { look: 0.7, hark: 1 }],
+      [3, { lie: 1 }], [3, { lie: 1, chew: 1 }], [3, {}]],
   },
   rooster: {
     coat: 0, speed: 0.42, size: 1.35,

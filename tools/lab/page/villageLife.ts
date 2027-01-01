@@ -335,7 +335,9 @@ async function animals(lab: Lab, problems: string[], lines: string[], moments: P
     done.add(label);
     G.player.place(new Vec3(a.x + 6, 0, a.z + 3), 0);
     await lab.step(12);
-    const size = a.animal.kind === 'cow' ? 4.4 : a.animal.kind === 'goat' || a.animal.kind === 'sheep' ? 2.3 : a.animal.kind === 'dog' ? 2 : 1, side = a.facing + 1.05;
+    const size = a.animal.kind === 'cow' ? 4.4 :
+      a.animal.kind === 'goat' || a.animal.kind === 'sheep' ? 2.3 : a.animal.kind === 'dog' ? 2 : 1;
+    const side = a.facing + 1.05;
     const { moment, line } = seen(lab, label, new Vec3(a.x + Math.sin(side) * size, 0.42 * size,
       a.z + Math.cos(side) * size), new Vec3(a.x, 0.18 * size, a.z));
     moments.push(moment);
