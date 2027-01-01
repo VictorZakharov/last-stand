@@ -3,6 +3,7 @@
 // (world/chairsRoom.ts) takes it without the village's page modules: the room builders load in a worker
 // (world/roomBuild.worker.ts, `npm run check:worker-imports`).
 import { Color, Maths, Vec3 } from '../engine/api/index.ts';
+import { showers } from '../data/showers';
 import { tunable } from '../core/tuning';
 import { SKY_LIGHT_FAR, skyLightDir, sunHeight } from './skyClock';
 import type { BiomeLook, EnvColours, RGB } from './props';
@@ -43,7 +44,8 @@ export function lookAt(hour: number): Omit<BiomeLook, 'env'> {
   const toDay = villageDaylight(hour);
   const low = s < 0.02;
   const [from, to, k] = low ? [NIGHT, TWILIGHT, toTwilight] as const : [TWILIGHT, NOON, toDay] as const;
-  const fog = mixHex(from.fog, to.fog, k);
+  const { cloud } = showers(hour);
+  const fog = mixHex(mixHex(from.fog, to.fog, k), mixHex(0x293142, 0x86929b, toDay), cloud * 0.7);
   const dir = skyLightDir(hour, new Vec3());
   // At grazing angles the sky still lights the village as direct light dies away behind the treeline.
   const direct = Maths.smoothstep(dir.y, 0, 0.28);
@@ -52,9 +54,10 @@ export function lookAt(hour: number): Omit<BiomeLook, 'env'> {
   dir.multiplyScalar(SKY_LIGHT_FAR);
   return {
     background: fog,
-    fog: { color: fog, near: 26 + 10 * toDay, far: 135 },
+    fog: { color: fog, near: 26 + 10 * toDay - cloud * 10, far: 135 - cloud * 56 },
     hemi: { sky: mixHex(from.hemi, to.hemi, k), ground: mixHex(from.ground, to.ground, k), intensity: fill },
-    moon: { color: mixHex(from.light, to.light, k), intensity: light * direct, pos: [dir.x, dir.y, dir.z] },
+    moon: { color: mixHex(from.light, to.light, k), intensity: light * direct * (1 - 0.63 * cloud),
+      pos: [dir.x, dir.y, dir.z] },
     envIntensity: Maths.lerp(from.env, to.env, k),
     adapt: Maths.lerp(from.adapt, to.adapt, k),
     eyes: Maths.lerp(from.eyes, to.eyes, k),

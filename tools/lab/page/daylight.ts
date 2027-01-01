@@ -13,6 +13,7 @@ import { checkTwilight, twilightFrames } from './villageTwilight';
 /** Which extra frames to draw at each spot. */
 export interface DaylightOptions {
   palettes: boolean;
+  showers?: boolean;
   twilight: boolean;
   canary: boolean;
 }
@@ -69,6 +70,26 @@ const brighter = (mean: number, before: number) => mean > before * 1.02;
 /** Measure each palette on the same frame, keeping the canary out of the pictures. */
 export async function compareDaylight(lab: Lab, options: DaylightOptions): Promise<Report> {
   if (options.twilight) return twilightFrames(lab);
+  if (options.showers) {
+    const saved = heldHour(), spot = START_SPOTS[0], moments: Pictured[] = [], problems: string[] = [];
+    await lab.setup({ view: 'third' });
+    try {
+      await standAt(lab, ...spot.at, spot.facing, 17);
+      for (const [label, minute, wet] of [['before', -22, false], ['rain', 0, true],
+        ['after', 22, false]] as const) {
+        const hour = 17 + (17 + minute) / 60;
+        holdHour(hour);
+        G.arena.setHour(hour);
+        await lab.step(12);
+        const rain = G.arena.shownGroup().getObjectByName('passing shower');
+        if (!rain || rain.visible !== wet) problems.push(label + ' precipitation disagrees with the clock');
+        moments.push({ label, tiles: [tileOf(label, drawFrame(lab))], notes: [] });
+      }
+      return { text: 'Square at 16:55, 17:17 and 17:39', problems, moments };
+    } finally {
+      holdHour(saved);
+    }
+  }
   const game = { ...NOON };
   const hour = heldHour();
   const palettes = { before: BEFORE, game, ...(options.palettes ? ALTERNATIVES : {}) };

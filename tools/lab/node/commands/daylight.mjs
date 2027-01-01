@@ -11,6 +11,7 @@ export default {
     'and dusk, --canary checks a dim noon and a time jump.',
   options: {
     palettes: { kind: 'switch', help: 'picture the alternative daylight palettes as well' },
+    showers: { kind: 'switch', help: 'compare the same spot before, during and after a passing shower' },
     twilight: { kind: 'switch', help: 'record matching sun and moon sequences at 16 frames per village hour' },
     canary: { kind: 'switch', help: 'check that a dim noon and a jump at the horizon are detected' },
     ...COMMON_OPTIONS,
@@ -18,6 +19,7 @@ export default {
   each(side, options) {
     return side.command('daylight', {
       palettes: Boolean(options.palettes), canary: Boolean(options.canary), twilight: Boolean(options.twilight),
+      showers: Boolean(options.showers),
     });
   },
   finish(results, options, session) {

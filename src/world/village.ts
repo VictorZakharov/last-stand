@@ -38,6 +38,7 @@ import { YARD_DRESSING } from '../data/yardDressing';
 import { sunHeight } from './skyClock';
 import { VILLAGE_ENV, lookAt } from './villageLook';
 import { buildHourSky, dayness } from './villageSky';
+import { passingRain } from './showers';
 import { forgeToWorld, FRAME } from '../data/forge';
 export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -618,7 +619,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   const lights: PointLight[] = [];
 
   const sky = buildHourSky();
-  scene.add(sky.mesh);
+  const shower = passingRain();
+  scene.add(sky.mesh, shower.mesh);
   // (where the trees stand first: the meadow's mask leaves their feet bare; prebuilt off-thread when booted in browser)
   const prebuiltGround = takePrebuiltVillageGround();
   const trees = prebuiltGround ? prebuiltGround.trees : villageTreeSpots(rng);
@@ -758,7 +760,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   updaters.push(contactShadows(scene, obstacles));
   // (Hollis's lost pages, issue #929: one glowing page at each outdoor spot, hidden until the hunt shows it)
   buildVillageParchments(scene);
-  updaters.push(sky.update);
+  updaters.push(sky.update, shower.update);
   updaters.push(chimneySmoke());
   updaters.push(portalMotes());
 
@@ -825,6 +827,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     daylight(hour, look) {
       Object.assign(look, lookAt(hour));
       sky.set(hour, look);
+      shower.set(hour, dayness(hour));
       // On the western side the near crowns still catch direct sun as the square falls into shadow.
       leaves.color.copy(eveningLeaves).lerp(dayLeaves, dayness(hour));
       pools.night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
