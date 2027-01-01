@@ -30,13 +30,17 @@ async function orbit(lab: Lab, root: Node, side: 'L' | 'R') {
     root.updateWorldMatrix(true, true);
     root.traverseVisible(node => {
       if (!(node instanceof Mesh)) return;
-      if (node instanceof SkinnedMesh && node.name.endsWith(' dressed 9') && !(asked.canary && side === 'R')) {
-        const { original, hand } = piece(node, side);
+      if (node instanceof SkinnedMesh && / dressed [29]$/.test(node.name)) {
+        const { original, hand } = piece(node, side, !(asked.canary && side === 'R'));
         if (hand.length) {
           const only = new Geometry();
           Object.assign(only.attributes, original.attributes);
-          for (const i of new Set(hand)) {
-            box.expandByPoint(node.getVertexPosition(i, point).applyMatrix4(node.matrixWorld));
+          if (node.name.endsWith(' dressed 9')) {
+            const palm = piece(node, side).hand;
+            if (palm.length && hand.length <= palm.length) problems.push(missing.name);
+            for (const i of new Set(palm)) {
+              box.expandByPoint(node.getVertexPosition(i, point).applyMatrix4(node.matrixWorld));
+            }
           }
           only.setIndex(Uint32Array.from(hand));
           node.geometry = only;
@@ -80,7 +84,7 @@ async function orbit(lab: Lab, root: Node, side: 'L' | 'R') {
       // One level revolution followed by a high and low sweep.
       const t = i * 4 * Math.PI / count;
       handle.visible = i < count / 2;
-      const tilt = t < 2 * Math.PI ? 0 : 1.16 * Math.sin(t) ** 3;
+      const tilt = t < 2 * Math.PI ? 0 : 0.72 * Math.sin(t) ** 3;
       camera.position.set(Math.sin(t) * Math.cos(tilt), Math.sin(tilt), Math.cos(t) * Math.cos(tilt))
         .multiplyScalar(radius).add(centre);
       camera.lookAt(centre);

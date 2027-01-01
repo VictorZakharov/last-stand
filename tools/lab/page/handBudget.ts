@@ -32,13 +32,16 @@ function plates(small: boolean): Uint32Array {
   return Uint32Array.from(out);
 }
 
-/** Collect hand triangles by bone influence, excluding those that cross the wrist. */
-export function piece(mesh: SkinnedMesh, side?: 'L' | 'R') {
+/** Count just the hand for budgets. Include the wrist and sleeve for the orbit film. */
+export function piece(mesh: SkinnedMesh, side?: 'L' | 'R', forearm = false) {
   const original = mesh.geometry;
   const { position, normal, skinIndex, skinWeight, uv } = original.attributes;
   const channels = new Map<number, number>();
   mesh.skeleton.bones.forEach(({ name }, i) => {
-    if (!side || (name.endsWith('.' + side) && /^dressed (hand|finger)/.test(name))) channels.set(i, channels.size);
+    const arm = forearm && /^dressed (forearm|twist)/.test(name);
+    if (!side || (name.endsWith('.' + side) && (arm || /^dressed (hand|finger)/.test(name)))) {
+      channels.set(i, channels.size);
+    }
   });
   const inside = new Uint8Array(position.count);
   const stride = 3 + channels.size + (uv && !side ? 2 : 0);

@@ -172,7 +172,7 @@ async function grow({ who, fineness, told }: Asked): Promise<void> {
   for (const part of parts) if (part.kind === HAIR) part.meshes = pieces(part.meshes[0]);
   const marks = person_marks(him, LEVEL[fineness]), body = made && bodyOf(made);
   if (body && isHeroWho(who)) {
-    if (modelOf(who) === 'ranger') shadeFingers(body);
+    if (modelOf(who) === 'ranger') shadeFingers(body, body.names.length + CELLS);
     body.parts = cuffsApart(body, body.names.length + CELLS);
   }
   const forLevels = body && [...body.parts, ...parts.filter(({ follow }) => follow).map(headSkin)].map(copied);
