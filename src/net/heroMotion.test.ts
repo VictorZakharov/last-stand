@@ -187,7 +187,7 @@ test('a predicted partner leaves a prop from the corrected footfall, keeping the
   assert.ok(shown.x > 0.07);
   shown.point.x = 0;
   shown.vx = shown.goal.x = 0;
-  const row = { x: 0, z: 0, vx: -1, vz: 0, mv: [-600, 0] as Intent, t: 130 };
+  const row = { x: 0, z: 0, vx: -1, vz: 0, f: 0, mv: [-600, 0] as Intent, t: 130 };
   track.add(row.t, row, row);
   const away = model.sample(track, row.t - lead, combat, 40, true)!;
   assert.ok(away.x < 0 && away.vx < 0);

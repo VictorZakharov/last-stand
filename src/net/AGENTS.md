@@ -102,7 +102,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   its round trip to the relay), the first in the party's order whose round trip is within 15 ms of the least, the
   relay's rule for a room's heir (`server/relay/heirs.mjs`); nobody measured, the party as it came, its lowest
   slot first. Before, the lowest slot led, a phone among them. `npm run net:test`.
-- `heroMotion.ts`: only the model leads. Test with `lab coop --relay --ping 80 --scenarios response,walk,reactions`.
+- `heroMotion.ts`: slide the model before posing. Keep combat on its track. Check `lab coop --relay --ping 80 --scenarios walk`.
 - `homeVisits.ts`: each player grants access directly to peer ids on ctl. Only the display boards, trophies, placements, rewards and guest list travel. On pl an indoor hero names the owner when visiting and indicates whether they are using the War Table. `sharesHome` checks the owner and invitation even across the two rooms of one house. Never infer access from a player slot, room index or host status. Exercise with `lab training --visits` and `--visits --party 4`.
 - `hostHandover.ts`: the room's host leaving hands the room on (the protocol's part `host-handover-1`): the relay
   names the heir with the host's leave (`heir`, `Link.onLeave`; `Link.handsOn`: a relay of v4), and every game takes
