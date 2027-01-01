@@ -186,6 +186,8 @@
 // including four counters within one percent of the limit that crossed it on a second tree.
 // Use the full readings facing the hall at High. A boot with six fewer meshes gave 230,838
 // fewer triangles. The second sweep and --census 4,5 agree on the higher counts at noon.
+// Returning from the Crypt from above, keep the higher draw counts from #1962 and use main's
+// 580,428 and 580,756 triangles. The moving tools reached 317 and 322 draws on the 4080 too.
 
 /** draws, triangles, materials switched, programs switched */
 export type Budget = [number, number, number, number];
@@ -301,8 +303,8 @@ export const BUDGETS: Readonly<Record<string, Budget>> = {
   'high top before cottage 7 12:00': [296, 589720, 0, 0],
   'high top before cottage 8 0:00': [209, 355657, 0, 0],
   'high top before cottage 8 12:00': [208, 355961, 0, 0],
-  'high top come back from the crypt 0:00': [314, 563132, 0, 0],
-  'high top come back from the crypt 12:00': [319, 561435, 0, 0],
+  'high top come back from the crypt 0:00': [314, 580428, 0, 0],
+  'high top come back from the crypt 12:00': [319, 580756, 0, 0],
   'high top come back from the forest 0:00': [190, 364274, 0, 0],
   'high top come back from the forest 12:00': [195, 366524, 0, 0],
   'high top in the castle facing in 0:00': [577, 977903, 0, 0],
