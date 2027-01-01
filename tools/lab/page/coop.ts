@@ -9,7 +9,9 @@ import { Mesh, Node, Vec3 } from './sceneApi.ts';
 import { filmFrame } from './decorShots';
 import { G } from '../../../src/state';
 import { POSE_APART_CHECK } from '../../../src/entities/poseApart';
-import { connect, disconnect as stopSocket, viaSocket } from './coopSocket';
+import { RUST } from '../../../src/engine';
+import { visualLead } from '../../../src/net/heroMotion';
+import { connect, disconnect as stopSocket, drainRelay, viaSocket } from './coopSocket';
 export { takePackets } from './coopSocket';
 import { BRANCHES } from '../../../src/entities/rootmother';
 import { input } from '../../../src/core/input';
@@ -2107,6 +2109,52 @@ export function coopDrawing(lab: Lab, { on, film, relay, frame, hz }: {
   if (frame) window.__labClock.frame = frame;
   lab.drawing = on;
   filmingResponses = on && !!film;
+}
+
+/** After the seeded walk, run the two games independently on wall time. No node round trips,
+ *  simulated delay or waiting on poses between the receiving worker and a drawn partner. */
+export async function coopDelivery(lab: Lab, { arriving }: { arriving: Arriving[] }) {
+  const peer = [...session.peers.values()][0];
+  if (!peer?.player || !relaying || !lab.drawing) throw new Error('live walk needs a visible relay partner');
+  const { realNow } = window.__labClock;
+  const stamps = new Map<number, { workerAt: number; pageMs: number }>();
+  const samples = [];
+  wire.inbox.push(...arriving);
+  // Drain the end of the synthetic link before timing the direct socket.
+  for (const message of wire.inbox) message.due = wireTime();
+  const start = realNow();
+  let last = start;
+  for (let i = 0; i < 160; i++) {
+    await new Promise(resolve => setTimeout(resolve, Math.max(1, last + 1000 / 60 - realNow())));
+    const began = realNow();
+    window.__labClock.frame = Math.min(50, began - last);
+    last = began;
+    const busy = (i % 80) >= 40;
+    const until = began + (busy ? 8 : 0);
+    while (realNow() < until) { /* hold the page as a long game task would */ }
+    for (const packet of drainRelay()) {
+      const { name, data } = packet;
+      const m = data as { ch?: string; data?: { t: number } };
+      if (m.ch === 'pl' && m.data) stamps.set(m.data.t, packet);
+      wire.inbox.push({ name, data, due: wireTime() });
+    }
+    const before = RUST.frames;
+    noteInput();
+    await lab.step(1, () => ({ keys: roundAt(Math.floor((began - start) * 0.06), 12) }));
+    const end = performance.timeOrigin + realNow();
+    play.frame++;
+    wire.outbox.length = 0;
+    const player = peer.player, display = player.displayMotion;
+    if (RUST.frames === before || !player.obj.visible || !display) continue;
+    const report = peer.track.dataAt(peer.shownAt + visualLead(peer.clock.behind));
+    const stamp = report && stamps.get(report.t);
+    if (!report || !stamp) continue;
+    stamps.delete(report.t);
+    // Exclude the first six frames of each block while the previous load leaves the playout buffer.
+    if (i % 40 < 6 || stamp.workerAt < performance.timeOrigin + start) continue;
+    samples.push({ busy, page: stamp.pageMs, draw: end - stamp.workerAt, task: end - performance.timeOrigin - began });
+  }
+  return samples;
 }
 
 /** What this game recorded of the scenario. */

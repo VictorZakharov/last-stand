@@ -1438,6 +1438,17 @@ export async function runCoop(side, options) {
     }
     if (socket) {
       lines.push(socket.summary());
+      if (scenarios?.includes('walk')) {
+        await Promise.all(pair.pages.map(page => callPage(page, 'coopScenario', { name: 'walk' })));
+        const draw = on => Promise.all(pair.pages.map(page => callPage(page, 'coopDrawing',
+          { on, relay: true, frame: frameMs })));
+        await draw(true);
+        try {
+          lines.push(...await socket.delivery(pair.inboxes));
+        } finally {
+          await draw(false);
+        }
+      }
       await socket.close();
       socket = pair.socket = undefined;
     }
