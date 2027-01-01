@@ -19,6 +19,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - A talk is opened and then written, blank from the boot before it, as the game does it: written first, the stage
   showed banners the game hid for good (a `:empty` rule, read once: the kit matches again only on a class's change).
 - `stage.ts` loads `ui/overlay/glyphs` first: its imports come round to themselves, and entered another way they fail.
+  Load the lab's `boxOf` before `ui/modalSheet` too. In the opposite order the Trials sheet reads `finger`
+  before the modal has defined it and even a single `--say` recording fails to start.
 - The faces the canvas paints in are loaded by name before anything is laid out: no text of the page asks for them, and
   words measured in another face were drawn spaced wide apart.
 - The canvas holds a frame only in the task that drew it, so a frame is drawn right before it's read (one came back

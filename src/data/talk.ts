@@ -198,19 +198,20 @@ export const HOLLIS: Speaker = {
     // --- the lost pages (his hunt, #929) ---
     pages: {
       label: 'The pages',
-      says: [`{worried}Quest: ${HOLLIS_QUEST.title}. Bring me all 10 pages of my chronicle, scattered by one gust and one careless novice.`,
+      says: ['{worried}Bring me all ten pages of my chronicle, scattered by one gust and one careless novice.',
         '{thoughtful}They are somewhere round the village and its houses. {wistful}I would like them back.'],
+      fact: HOLLIS_QUEST.title,
       replies: [ask('Where might they be?', 'pagesWhere'), ask('What do I get?', 'pagesReward'), TAKE_HUNT, MORE],
     },
     pagesWhere: {
       label: 'The pages',
-      says: [(c) => `${c.questStarted ? `${c.questCount} of ${c.questNeed} found. ` : ''}By water, board, fire, fence, `
-        + '{thoughtful}both roads, the stair, and four indoors. {cross}Novices are thorough in their carelessness.'],
+      says: ['By water, board, fire, fence, {thoughtful}both roads, the stair, and three indoors. {cross}Novices are thorough in their carelessness.'],
+      fact: c => c.questStarted ? `${c.questCount} of ${c.questNeed} found.` : '',
       replies: [ask('What do I get?', 'pagesReward'), TAKE_HUNT, MORE],
     },
     pagesReward: {
       label: 'The pages',
-      says: ['{proud}Hollis’s Circlet. Set it in your homestead: {calm}+2% movement speed for every hero of yours. Forever.'],
+      says: ['{proud}Hollis’s Circlet. Set it in your homestead. {calm}2% more movement speed for every hero of yours. Forever.'],
       replies: [{ ...ask('Where might they be?', 'pagesWhere'), when: (c) => !c.questDone }, TAKE_HUNT, MORE],
     },
     // --- the ruins and the way down (the Trials' quest) ---
@@ -223,7 +224,8 @@ export const HOLLIS: Speaker = {
     },
     below: {
       label: 'The ruins',
-      says: [`{grave}The charters call it the way down to the Waking Stone. {worried}Its guardians test whoever comes. Quest: ${TRIALS_QUEST.title}.`],
+      says: ['{grave}The charters call it the way down to the Waking Stone. {worried}Its guardians test whoever comes.'],
+      fact: TRIALS_QUEST.title,
       replies: [ask('Who sealed it?', 'sealer'), { ...ask('And the key?', 'key'), when: trialsOffered },
         { ...ask('Can I go down?', 'notYet'), when: (c) => !c.trialsAvailable }, MORE],
     },
@@ -240,7 +242,8 @@ export const HOLLIS: Speaker = {
     },
     keyGiven: {
       label: 'The ruins',
-      says: [`{grave}Take it, then: the ${RUINS_KEY.name}. Taken up: ${TRIALS_QUEST.title}.`],
+      says: [`{grave}Take it, then. The ${RUINS_KEY.name}.`],
+      fact: `Taken up: ${TRIALS_QUEST.title}`,
       replies: [ask('What will I find?', 'ruinsOn'), MORE],
     },
     ruinsOn: {
