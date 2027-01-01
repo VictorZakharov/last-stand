@@ -111,7 +111,7 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   `paceToStop` in `movement.ts`), and for a spot that moves on with him only for what he gains on it (`walkAfter`): read
   `docs/agents/village.md`'s bullet on it before changing either. Eased over the last metre alone, the armed Warrior ran
   1 m past a click on the square (`lab village --only leftClickWalks`).
-- `poseApart.ts`: a co-op partner posed in a worker, on his mirror built there, on by default (`?poseApart=0` off); read `docs/agents/pose-worker.md` before changing how a hero is posed, built or dressed.
+- `poseApart.ts` poses partners in workers (`?poseApart=0` off). Read `docs/agents/pose-worker.md` before changes to hero poses, builds or gear. Keep a check twin until its last reply is compared.
 - `posePace.ts`: a co-op partner's copy is posed one frame in two while he's drawn coarse (past 11 m from the camera,
   every partner from above) and one in four off the screen, each pose given the time owed, the copies taking turns by
   their place in the party; where he stands and faces is set every frame. By what is seen of him, never by how many

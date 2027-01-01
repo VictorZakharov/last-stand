@@ -44,11 +44,22 @@ export function hostCost({ marks, sections, events }, expected) {
     desc('snapshot CPU', sent, r => time(r, 'snapshot')),
     desc('send CPU', sent, r => time(r, 'send')),
   ];
+  // splitCpu subtracts nested work. Count the whole pose once and show which path did it.
+  const phases = ['display pose', 'pose local', 'pose apply', 'pose matrices', 'pose send'];
+  const cost = row => phases.reduce((sum, part) => sum + (time(row, part) ?? 0), 0);
+  const posed = frames.filter(row => time(row, 'display pose') !== undefined);
+  if (posed.length !== expected) throw new Error('missing partner pose clocks');
+  lines.push(desc('partner CPU', posed, cost));
+  for (const name of phases.slice(1)) {
+    const active = posed.filter(row => time(row, name) !== undefined);
+    if (active.length) lines.push(desc(name + ' x' + active.length, active, row => time(row, name)));
+  }
   const prep = frames.filter(r => time(r, 'prepare') >= 250);
   lines.push('scene preparation CPU >= 0.25 ms ' + (prep.map(r =>
     '#' + r.label + ' ' + (time(r, 'prepare') / 1000).toFixed(2)).join(', ') || 'none'));
   const peaks = key => [...frames].sort((a, b) => b[key] - a[key]).slice(0, 3);
-  const text = [...new Set([...peaks('elapsed'), ...peaks('cpu')])].map(frame =>
+  const slowPose = posed.reduce((a, b) => cost(a) >= cost(b) ? a : b);
+  const text = [...new Set([...peaks('elapsed'), ...peaks('cpu'), slowPose])].map(frame =>
     '  host #' + frame.label + ' elapsed ' + (frame.elapsed / 1000).toFixed(2) + ', thread ' +
     (frame.cpu / 1000).toFixed(2) + ' ms, ' + cpuParts(parts.get(frame.label), events));
   return [lines.join(', '), ...text].join('\n');

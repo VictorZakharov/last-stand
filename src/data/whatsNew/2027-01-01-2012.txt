@@ -1,0 +1,1 @@
+Co-op fights run more smoothly when a partner is in view.

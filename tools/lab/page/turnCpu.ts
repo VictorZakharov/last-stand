@@ -2,6 +2,7 @@
 // exactly the same boundaries. The engine is nested in the bridge, and the bridge can draw more than once.
 import { overFrame } from '../../../src/core/renderer';
 import { Player } from '../../../src/entities/player';
+import { PoseApart } from '../../../src/entities/poseApart';
 import { RUST } from '../../../src/engine';
 import { G } from '../../../src/state';
 
@@ -18,20 +19,24 @@ export function mark(part: string, edge: string): void {
 }
 
 /** Watch the real methods, including any interposed by the lab. Restore inherited methods by removing the override. */
-export function watchTurnCpu(preparation = false): () => void {
+export function watchTurnCpu(crowd = false): () => void {
   const restore: (() => void)[] = [];
+  let parent: string | undefined;
   function watch<T extends object, K extends keyof T>(target: T, key: K, part: string,
-      enter?: (self: T) => void): void {
+      enter?: (self: T) => void, inside?: string): void {
     const method = target[key];
     if (typeof method !== 'function') return;
     const own = Object.hasOwn(target, key);
     target[key] = function (this: T, ...args: unknown[]) {
-      if (frame === undefined) return Reflect.apply(method, this, args);
+      if (frame === undefined || (inside && inside !== parent)) return Reflect.apply(method, this, args);
       enter?.(this);
+      const outer = parent;
+      parent = part;
       mark(part, 'start');
       try {
         return Reflect.apply(method, this, args);
       } finally {
+        parent = outer;
         mark(part, 'end');
       }
     } as T[K];
@@ -46,18 +51,26 @@ export function watchTurnCpu(preparation = false): () => void {
   // first pose and detail selection otherwise look like a stall in the preceding mesh upload.
   watch(Player.prototype, 'reset', 'reset hero');
   watch(Player.prototype, 'readyFeet', 'plant feet');
+  if (crowd) {
+    watch(PoseApart.prototype, 'applyReady', 'pose apply', undefined, 'display pose');
+    watch(PoseApart.prototype, 'pose', 'pose send', undefined, 'display pose');
+  }
   const watched = new WeakSet<Player>();
   watch(Player.prototype, 'update', 'other hero', hero => {
     if (watched.has(hero)) return;
     watched.add(hero);
     watch(hero.farDetail, 'update', 'display detail');
     watch(hero, 'pose', 'display pose');
+    if (crowd) {
+      watch(hero.model, 'animate', 'pose local', undefined, 'display pose');
+      watch(hero.model.root, 'updateMatrixWorld', 'pose matrices', undefined, 'pose apply');
+    }
   });
   watch(Player.prototype, 'place', 'place hero');
   watch(G.arena, 'update', 'arena');
   watch(overFrame, 'panels', 'panels');
   if (RUST.bridge) {
-    if (preparation) watch(RUST.bridge.ahead, 'walk', 'prepare');
+    if (crowd) watch(RUST.bridge.ahead, 'walk', 'prepare');
     watch(RUST.bridge, 'draw', 'bridge');
     watch(RUST.bridge.handle, 'render', 'engine');
   }

@@ -2383,12 +2383,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_2124: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2124_499: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2124_500: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3630: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3647: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2128: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_2143: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2143_499: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2143_500: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3649: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3666: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2147: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
@@ -2629,4 +2629,4 @@ export interface WorkerShapes {
 export declare function threaded(canvas:HTMLCanvasElement,front:Front,memory:WebAssembly.Memory,clock?:()=>number,gpu?:boolean):Promise<Engine&WorkerShapes>;
 export declare function workerFactory(factory:(webgl:boolean,kind:'mesh'|'render')=>Worker):void;
 export declare function serveBrowser(backend:{default:()=>Promise<unknown>;Engine:unknown;SkinBatch:unknown;pack_mesh:unknown},webgl:boolean,kind:string):void;
-// Generated binding SHA256 0be5d280843bb1f310de64385e2e6d2ce67eb7b796ae683d8558f8ade77c8d30
+// Generated binding SHA256 7d9931876899229916e59d54be277d18544cd167931b3ac3224d68a77b484e8b
