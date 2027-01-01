@@ -406,8 +406,9 @@ export function armOffThigh(space: Node, shoulder: Node, side: number, thigh: Sk
     // (each pass after the shoulder's turn: its arm's matrices made again)
     freshPass();
     const local = freshLocal(space);
-    for (const [[o, p], r] of pts) {
-      _sp.copy(p).applyMatrix4(freshWorld(o)).applyMatrix4(local);
+    for (let i = 0; i < pts.length; i++) {
+      const point = pts[i][0], r = pts[i][1];
+      _sp.copy(point[1]).applyMatrix4(freshWorld(point[0])).applyMatrix4(local);
       const u = clamp(_sq.subVectors(_sp, thigh.a).dot(_sab) / L2, 0, 1);
       const d = thigh.ra + (thigh.rb - thigh.ra) * u + cloth + r - _sp.distanceTo(_sq.copy(thigh.a).addScaledVector(_sab, u));
       if (d > deep) { deep = d; at = _sp.distanceTo(_sn.setFromMatrixPosition(freshWorld(shoulder)).applyMatrix4(local)); }
@@ -569,6 +570,8 @@ export class Skirt {
     // leg contact and before normals and interpolation, even on a skipped frame.
     const belt = o.belt;
     if (belt && settle < 1) {
+      // Every point under the same belt sees the same two limbs.
+      const raised = legs && legs.length >= 4 && loadThighs(legs);
       for (let i = 0; i < this.cols; i++) {
         const edge = belt.bottom(this.ang[i]);
         for (let j = i + this.cols; j < p.count; j += this.cols) {
@@ -587,7 +590,7 @@ export class Skirt {
           // Radial clamping alone squeezed the coat back through the leg.
           const lip = Math.max(restY, edge - 0.022);
           const lift = Math.max(0, y - lip) * (1 - settle);
-          const out = legs && legs.length >= 4 ? this.offThighs(legs, x, y - lift, z, k) : k;
+          const out = raised ? this.offThighs(legs, x, y - lift, z, k) : k;
           p.setXYZ(j, x * out, y - lift, z * out);
         }
       }
@@ -617,16 +620,15 @@ export class Skirt {
    *  hanging straight is left as it was: its hip is wider than the belt, and would stand the cloth out all round. */
   private offThighs(legs: SkirtBody[], x: number, y: number, z: number, k: number): number {
     let out = k;
-    for (const thigh of [legs[0], legs[2]]) {
-      _sab.subVectors(thigh.b, thigh.a);
-      const along2 = Math.max(1e-9, _sab.lengthSq());
-      const raised = smoothstep(RAISED.from, RAISED.whole, _sab.z / Math.sqrt(along2));
+    for (let i = 0; i < 2; i++) {
+      const thigh = legs[i * 2];
+      const { axis, along2, raised } = beltThighs[i];
       if (raised <= 0) continue;
       let clear = k;
       for (let step = 0; step < RAISED.steps; step++) {
         _sp.set(x * clear, y, z * clear);
-        const u = clamp(_sq.subVectors(_sp, thigh.a).dot(_sab) / along2, 0, 1);
-        const deep = thigh.ra + (thigh.rb - thigh.ra) * u - _sp.distanceTo(_sq.copy(thigh.a).addScaledVector(_sab, u));
+        const u = clamp(_sq.subVectors(_sp, thigh.a).dot(axis) / along2, 0, 1);
+        const deep = thigh.ra + (thigh.rb - thigh.ra) * u - _sp.distanceTo(_sq.copy(thigh.a).addScaledVector(axis, u));
         if (deep <= 0.0005) break;
         clear += deep / Math.max(0.05, Math.hypot(x, z));
       }
@@ -1000,10 +1002,11 @@ const DRAPE = tunable('drape', { passes: 3, far: 1 });
 const RAISED_HIGH = 0.6;
 /** and its lean out to its side: strafing, his thigh stood 5 cm through the coat from above */
 const RAISED_WIDE = 0.35;
-const thighRaised = (legs: SkirtBody[]): boolean => legs.length >= 4 && [legs[0], legs[2]].some((thigh) => {
+const isRaised = (thigh: SkirtBody): boolean => {
   const long = thigh.a.distanceTo(thigh.b);
   return thigh.b.z - thigh.a.z > RAISED_HIGH * long || Math.abs(thigh.b.x) - Math.abs(thigh.a.x) > RAISED_WIDE * long;
-});
+};
+const thighRaised = (legs: SkirtBody[]): boolean => legs.length >= 4 && (isRaised(legs[0]) || isRaised(legs[2]));
 /** a thigh's forward lean (the sine of it) from which the cloth's lines are put off it, in how many rounds, how far into
  *  the drape's gap a line may dip (m), the columns at his back it leaves alone (the cosine of their angle) but for his seat,
  *  that much of the thigh from the hip */
@@ -1021,6 +1024,16 @@ const LIES_OUT = 0.35;
 /** a thigh's forward lean (the sine of it) the belt's hold on the cloth gives way to it from, and wholly by; the steps
  *  a point is moved out in */
 const RAISED = { from: 0.05, whole: 0.3, steps: 8 };
+const beltThighs = Array.from({ length: 2 }, () => ({ axis: new Vec3(), along2: 0, raised: 0 }));
+function loadThighs(legs: SkirtBody[]): boolean {
+  for (let i = 0; i < 2; i++) {
+    const leg = legs[2 * i], t = beltThighs[i];
+    t.axis.subVectors(leg.b, leg.a);
+    t.along2 = Math.max(1e-9, t.axis.lengthSq());
+    t.raised = smoothstep(RAISED.from, RAISED.whole, t.axis.z / Math.sqrt(t.along2));
+  }
+  return beltThighs[0].raised > 0 || beltThighs[1].raised > 0;
+}
 /** how long a sat hero's skirt takes to ease to where it's draped (s): `Skirt.ease` */
 const SETTLE = 0.4;
 /** how far a skirt's front swings with his thighs once he's sat (a share of their turn): less than level, so it comes
