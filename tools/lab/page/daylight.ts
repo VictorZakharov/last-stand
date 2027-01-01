@@ -1,6 +1,7 @@
 // The same village frame with different daylight. Like photo mode, refresh the light without advancing the clock.
 import { DAY, START_SPOTS } from '../../../src/data/village';
 import { heldVoices } from '../../../src/core/audio';
+import { showOverlays, showPanels } from '../../../src/core/renderer';
 import { RUST } from '../../../src/engine';
 import { frameDrawn } from './clipFrame';
 import { RAIN_PREVIEW, rainCamera, rainContacts } from './rainPreview';
@@ -25,9 +26,6 @@ export interface DaylightOptions {
 }
 
 type Daylight = typeof NOON;
-
-const banner = Object.values(import.meta.glob<{ BANNER_HOLD: { share: number | null } }>(
-  '../../../src/ui/bannerPanel.ts', { eager: true }))[0]?.BANNER_HOLD;
 
 // The village before the daylight lift. Keep the reference independent of the game's tuning.
 const BEFORE: Daylight = {
@@ -93,11 +91,12 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
       slider.valueAsNumber = index;
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     };
-    const held = banner?.share;
     try {
-      if (banner) banner.share = 1;
       choose(0);
       await standAt(lab, ...spot.at, spot.facing, 17);
+      // The trip back from the arena uses the pause panel. Hide it only once we are in the village.
+      showOverlays(false);
+      showPanels(false);
       await lab.settle(42);
       if (options.film) {
         for (const [i, stop] of RAIN_PREVIEW.entries()) {
@@ -182,7 +181,8 @@ export async function compareDaylight(lab: Lab, options: DaylightOptions): Promi
       lines.push('Square at 16:55, 17:17 and 17:39. All six weather settings on ' + RUST.backend);
       return { text: lines.join('\n'), problems, moments };
     } finally {
-      if (banner) banner.share = held ?? null;
+      showOverlays(true);
+      showPanels(true);
       choose(previous);
       holdHour(saved);
     }
