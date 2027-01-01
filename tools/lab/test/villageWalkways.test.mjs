@@ -80,17 +80,22 @@ test('the palisade opens where the ways out stand, and the yard\'s shields hang 
   const { COTTAGES } = await server.ssrLoadModule('/src/data/village.ts');
   const logs = palisadePolygon(720);
   for (const [id, { gap, out, portalOut }] of Object.entries(ENTRANCES)) {
-    const inFrame = ([x, z]) => [(z - gap[1]) * out[0] - (x - gap[0]) * out[1], (x - gap[0]) * out[0] + (z - gap[1]) * out[1]];
+    const inFrame = ([x, z]) => [
+      (z - gap[1]) * out[0] - (x - gap[0]) * out[1],
+      (x - gap[0]) * out[0] + (z - gap[1]) * out[1],
+    ];
     const near = logs.map(inFrame).filter(([across, along]) => Math.hypot(across, along) < portalOut + GAP_HALF);
     const middle = Math.min(...near.map(([across, along]) => Math.hypot(across, along)));
     assert.ok(middle < 0.3, id + ': the palisade passes ' + middle.toFixed(2) + ' m from its gap');
     // (no log left standing on the walk from the gap to the portal, as wide as the gate)
-    const standing = near.filter(([across, along]) => Math.hypot(across, along) >= GAP_HALF && along > -1 && Math.abs(across) < 3.6);
+    const standing = near.filter(([across, along]) =>
+      Math.hypot(across, along) >= GAP_HALF && along > -1 && Math.abs(across) < 3.6);
     assert.deepEqual(standing, [], id + ': logs stand before its portal');
     for (let along = -0.8; along < portalOut; along += 0.5) {
       for (const across of [-GAP_HALF, GAP_HALF]) {
         const x = gap[0] + out[0] * along - out[1] * across, z = gap[1] + out[1] * along + out[0] * across;
-        const met = COTTAGES.findIndex(c => inBox(x, z, c.x, c.z, COTTAGE.w / 2 * c.size, COTTAGE.d / 2 * c.size, c.facing, 0.5));
+        const met = COTTAGES.findIndex(c =>
+          inBox(x, z, c.x, c.z, COTTAGE.w / 2 * c.size, COTTAGE.d / 2 * c.size, c.facing, 0.5));
         assert.equal(met, -1, id + ': cottage ' + met + ' stands in its walk');
       }
     }
