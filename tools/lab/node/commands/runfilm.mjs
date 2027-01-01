@@ -15,7 +15,7 @@ export default {
     tune: SETUP_OPTIONS.tune,
     approach: { kind: 'switch', help: 'check the final step at the fountain and hall wall, the free palm and S-turns' },
     corners: { kind: 'switch', help: 'turn directly left and right at four points in the stride' },
-    sample: { kind: 'switch', help: 'one stride phase for --corners, or running only for --approach' },
+    sample: { kind: 'switch', help: 'one corner phase, running approaches or the restart after taps' },
     stairs: { kind: 'switch', help: 'film the Sunken Stair, hall and loft, up and down, at 30 fps' },
     stops: { kind: 'switch', help: 'film the Warrior braking in each weapon style at 30 fps' },
     taps: { kind: 'switch', help: 'check posture and boot contact at 2 to 5 presses a second, including reversals' },
@@ -31,7 +31,9 @@ export default {
     },
   },
   check(options) {
-    if (options.sample && !options.corners && !options.approach) throw Error('--sample needs --corners or --approach');
+    if (options.sample && !options.corners && !options.approach && !options.taps) {
+      throw Error('--sample needs --corners, --taps or --approach');
+    }
     if (options.stairs) options.cold ??= 'rooms:records,home';
   },
   each(side, options) {

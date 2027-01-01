@@ -1483,8 +1483,9 @@ export class Player {
         this.sitting.relaxed ?? heroReading.relaxed(this));
       // A held key is still intent to run, but the pose needs to know that
       // the world is taking away the forward stride before actual contact.
-      this.brakingForObstacle = this.goal.lengthSq() < 0.98 * (tx * tx + tz * tz)
-        && Math.abs(tx * this.goal.z - tz * this.goal.x) < 0.45 * Math.hypot(tx, tz);
+      // A glancing collision still loads the support. Dropping the brace
+      // as the tangent grew snapped the torso back on the last running step.
+      this.brakingForObstacle = this.goal.lengthSq() < 0.98 * (tx * tx + tz * tz);
     }
     stepVelocity(this.vel, this.goal, dt, this.footing);
     this.steered = true;

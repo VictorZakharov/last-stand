@@ -63,13 +63,14 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
   const lane = clearLane([-14, 14], 0, { long: 19, wide: 6 });
   const { forward } = waysOf(lane.facing);
   for (const [gear, weapon] of equipment) {
-    if (take.trace && gear !== 'twoHanded') break;
+    if (take.trace && !take.sample && gear !== 'twoHanded') break;
     lab.wield({ gear, weapon, wear: [] });
     if (hero.gear.weapon !== (weapon ?? null) || hero.gear.shield !== (gear === 'shield')) throw Error('wrong gear');
     const j = hero.model.joints!;
     const ik = j.root.userData.legs as LegIK;
     const boots = [j.ankleL, j.ankleR].map(ankle => bootOf(ankle, j.root));
     for (const pattern of patterns) {
+      if (take.sample && !pattern.hold) continue;
       const { first, other, run, on, gap, count } = pattern;
       const title = `${weapon ?? 'Bare'} ${pattern.name}`;
       hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
@@ -156,7 +157,10 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
           foot.was = at;
         }
         air = planted ? 0 : air + 1;
-        course.push(`${i} ${key || '-'} ${fmt(speed)} hip ${fmt(hips.y * 100)} ${trace.join(' / ')}`);
+        const data = j.root.userData;
+        const stride = data.brakingForObstacle ? 'braking' : data.onStairs ? 'stairs' : 'clear';
+        course.push(`${i} ${key || '-'} ${fmt(speed)} ${stride} to ${fmt(data.headed?.length() ?? 0)} `
+          + `hip ${fmt(hips.y * 100)} ${trace.join(' / ')}`);
         up.read(air, i);
         if (!take.measure && gear === 'twoHanded' && i % 2 === 0) {
           controls.read(i + 2, input, lab, false);
@@ -167,6 +171,8 @@ export async function runTaps(lab: Lab, take: RunTake): Promise<Report> {
       const top = Object.fromEntries(upper.map(key => [key, turns[key]]));
       const pop = snapsIn(lower, 18)[0], joint = jerksIn(top)[0];
       if (pop) lines.push(...course.slice(Math.max(0, pop.frame - 2), pop.frame + 3));
+      if (slide.amount > 3) lines.push(...course.slice(Math.max(0, slide.at - 4), slide.at + 6));
+      if (up.amount > 12) lines.push(...course.slice(Math.max(0, up.at - up.amount), up.at + 4));
       if (recoil.amount > 4) lines.push(...course.slice(Math.max(0, recoil.at - 4), recoil.at + 6));
       lines.push(`${title} ${fmt(travel)}m: neck jerk ${recoil.text()} cm, rise ${bounce.text()} cm, `
         + `back ${back.text()}°, behind ${behind.text()} cm, `

@@ -109,9 +109,10 @@ export class CarryThrough {
         }
       }
       if (foot.state !== 'plant') node.quaternion.copy(previous.rotateTowards(node.quaternion, 17 * dt));
-      // A bank puts the outer corner of the toe below its centre. Check it
-      // after limiting ankle speed, before the leg swings past the support.
-      if (foot.state === 'swing' && foot.t < 0.25 && Math.abs(this.legs.leansAside) > 0.04) {
+      // Check both corners after limiting ankle speed. The edge can still
+      // scuff the ground on the first toe-off after several short presses,
+      // even going straight.
+      if (foot.state === 'swing' && foot.t < 0.25) {
         this.legs.clearSole(i, 0.016 * this.scale * (1 - ease(foot.t, 0.12, 0.25)), leg.bend + 16 * dt);
       }
       leg.bend = knee.rotation.x;
