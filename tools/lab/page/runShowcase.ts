@@ -29,6 +29,7 @@ const FROM_THE_SIDE: Record<string, string> = { w: 'd', d: 's', a: 'w' };
 
 /** A take of him running. */
 export interface RunTake {
+  sample?: boolean;
   views?: boolean;
   approach?: boolean;
   corners?: boolean;

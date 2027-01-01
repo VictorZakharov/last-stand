@@ -109,7 +109,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   const runner = lab.player;
   const pace = runner.stats.moveSpeed;
   try {
-    for (const speed of [pace / 2, pace]) {
+    for (const speed of take.sample ? [pace] : [pace / 2, pace]) {
       course = 'S at ' + fmt(speed);
       runner.stats.moveSpeed = speed;
       runner.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
@@ -150,7 +150,7 @@ export async function runApproach(lab: Lab, take: RunTake): Promise<Report> {
   if (!Number.isFinite(fountain) || hero.gear.weapon !== 'Greataxe') throw Error('missed fountain or Greataxe');
   const full = hero.stats.moveSpeed;
   try {
-    for (const name of ['walk', 'run', 'wall']) {
+    for (const name of take.sample ? ['run', 'wall'] : ['walk', 'run', 'wall']) {
       const walking = name === 'walk', wall = name === 'wall';
       const wallZ = (HALL.columnZ[0] + HALL.columnZ[1]) / 2;
       const clearance = () => wall ? TERRACE.x + HALL.inHalf - hero.radius - hero.pos.x

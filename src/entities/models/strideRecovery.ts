@@ -14,6 +14,19 @@ type Side = typeof sides[number];
 const ease = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));
 const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
+/** Let the heel rise about the planted toe if the supporting leg would
+ * otherwise straighten too fast, including the last frame of a corner. */
+function finishPush(j: Joints, side: Side, shape: FootShape, least: number, rotation: Quat, front: Vec3) {
+  const knee = j[`knee${side}`], ankle = j[`ankle${side}`];
+  const a = j.P.thighL, b = j.P.shinL;
+  const length = (bend: number) => Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(bend));
+  const rise = length(knee.rotation.x) - length(least);
+  front.set(0, 0, 1).applyQuaternion(ankle.getWorldQuaternion(rotation));
+  const pitch = Math.asin(clamp(-front.y, -1, 1));
+  rollOntoToe(j, side, pitch + Math.min(0.18, rise / shape.toe), shape);
+  clampAnkle(ankle.quaternion, side === 'L', true);
+}
+
 /** Remember angular velocity even across a held weapon switching from carry to idle.
  * Approach a big correction at a rate that leaves time to brake before reaching it. */
 export class CarryThrough {
@@ -64,6 +77,13 @@ export class CarryThrough {
     for (const [i, leg] of this.ankles.entries()) {
       const { node, knee, previous } = leg;
       const foot = this.legs.contacts[i];
+      const least = leg.bend - 16 * dt;
+      if (foot.state === 'plant' && knee.rotation.x < least && Math.abs(this.legs.leansAside) > 0.04) {
+        const thigh = i ? this.j.thighR : this.j.thighL;
+        if (this.j.hips.worldToLocal(node.getWorldPosition(this.toe)).z < thigh.position.z) {
+          finishPush(this.j, sides[i], this.legs.measureFeet()[i], least, this.step, this.toe);
+        }
+      }
       if (foot.state === 'swing' && foot.t < 0.2) {
         // Carry the knee's bend into the gait's first airborne frames too.
         if (knee.rotation.x > leg.bend + 16 * dt) knee.rotation.x = leg.bend + 16 * dt;
@@ -380,13 +400,7 @@ export class StrideRecovery {
         // turning around the planted toe instead of pulling the sole back.
         const least = boot.bend - 16 * dt;
         if (legs.feet[i].state === 'plant' && knee.rotation.x < least) {
-          const a = j.P.thighL, b = j.P.shinL;
-          const length = (bend: number) => Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(bend));
-          const rise = length(knee.rotation.x) - length(least);
-          const front = new Vec3(0, 0, 1).applyQuaternion(ankle.getWorldQuaternion(angle));
-          const pitch = Math.asin(clamp(-front.y, -1, 1));
-          rollOntoToe(j, side, pitch + Math.min(0.18, rise / boot.shape.toe), boot.shape);
-          clampAnkle(ankle.quaternion, side === 'L', true);
+          finishPush(j, side, boot.shape, least, angle, new Vec3());
         }
       }
       const contact = contacts[i];

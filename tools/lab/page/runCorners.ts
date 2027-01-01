@@ -39,7 +39,8 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
     lab.wield({ gear, weapon, wear: [] });
     const controls = new CleaveInputs(gear === 'twoHanded' ? weapon : 'Sheathed sword', false, true);
     const feet = [j.ankleL, j.ankleR].map(ankle => bootOf(ankle, j.root));
-    for (const key of ['a', 'd']) for (const run of [68, 76, 84, 92]) {
+    const strides = take.sample ? [76] : [68, 76, 84, 92];
+    for (const key of ['a', 'd']) for (const run of strides) {
       const sign = key === 'a' ? 1 : -1;
       const lane = course(sign, run), { forward } = lane;
       hero.place(new Vec3(lane.x, 0, lane.z), lane.facing);
