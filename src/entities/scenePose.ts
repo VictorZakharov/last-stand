@@ -74,6 +74,20 @@ export const POSES = {
   dogBack: stroke(false, true),
   catCrown: stroke(true, false),
   catBack: stroke(true, true),
+  // Follow the run, then lean to meet the returning dog. Keep the soles
+  // planted by sharing the knee bend between hip and ankle.
+  watchFetch: { drop: 0, curl: 0.38, joints: {
+    spine: { x: 0.07 }, chest: { x: 0.045, y: -0.065, z: 0.025 },
+    shoulderL: { x: 0.04, z: 0.14 }, elbowL: { x: -0.44 },
+    shoulderR: { x: 0.09, z: -0.17 }, elbowR: { x: -0.58 },
+  } },
+  welcomeDog: { drop: 0.046, curl: 0.24, joints: {
+    thighL: { x: -0.31 }, kneeL: { x: 0.62 }, ankleL: { x: -0.31 },
+    thighR: { x: -0.31 }, kneeR: { x: 0.62 }, ankleR: { x: -0.31 },
+    spine: { x: 0.29 }, chest: { x: 0.16, y: 0.12 },
+    shoulderL: { x: -0.22, z: 0.19 }, elbowL: { x: -0.52 },
+    shoulderR: { x: -0.51, z: -0.2 }, elbowR: { x: -0.63 }, handR: { x: 0.12, y: -0.72 },
+  } },
   cradle: { drop: 0, curl: 0.77, joints: {
     shoulderR: { x: -0.13, z: -0.32 }, elbowR: { x: -1.15 }, handR: { x: -0.12, y: -0.8 },
   } },

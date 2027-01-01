@@ -52,6 +52,9 @@ const smooth = (t: number): number => {
 
 /** One scene's camera. */
 export class SceneCamera {
+  // A short interaction can start and finish before a long travel shot has settled.
+  constructor(private readonly closeUp = false) {}
+
   /** Every shot shows the whole hero, including direct cuts under black that never call begin. */
   readonly staged: Shot = { pos: new Vec3(), look: new Vec3(), fov: 50, glide: Infinity, worldArms: true };
   private readonly place = new Follower();
@@ -72,11 +75,14 @@ export class SceneCamera {
   begin(glide = false): void {
     this.began = G.time;
     // Cut straight to the first shot from the eyes. Gliding out would start inside the hero's head.
-    if (viewMode() === 'first' || eyesInGlide()) return;
+    if (viewMode() === 'first' || eyesInGlide()) {
+      if (this.closeUp && glide) this.staged.glide = 9;
+      return;
+    }
     this.glideIn = glide;
     this.inFor = glide ? FOLLOW.inForFar : FOLLOW.inFor;
     const cam = G.camera;
-    const ahead = new Vec3(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(8).add(cam.position);
+    const ahead = new Vec3(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(this.closeUp ? 2.4 : 8).add(cam.position);
     this.place.set(cam.position);
     this.look.set(ahead);
     this.lens = cam.fov;
@@ -94,6 +100,13 @@ export class SceneCamera {
         return;
       }
       this.shot = k;
+    }
+    if (this.closeUp) {
+      this.place.step(pos, 13, dt);
+      this.look.step(look, 14, dt);
+      this.lensStep(fov, 2.7 * dt);
+      this.publish(under);
+      return;
     }
     const settled = smooth((G.time - this.began) / this.inFor);
     this.place.step(pos, FOLLOW.inPlace + (FOLLOW.place - FOLLOW.inPlace) * settled, dt);

@@ -213,6 +213,14 @@ export function neighbourhood(pause: () => Promise<void>) {
       if (!body) { request(e.id); continue; }
       if (e.task === 'stir') cook = e;
       const root = body.j.root;
+      // Point-shadow texels are larger than facial detail at arm's length.
+      // Let the hair and headwear cast indoors, without projecting bands
+      // from the skin back across its own cheeks and neck.
+      if (body.head.face.castShadow === !!room) {
+        body.head.face.castShadow = !room;
+        body.j.neck.traverse(n => { if (n.name === 'neck') n.castShadow = !room; });
+        for (const eye of body.head.eyes) eye.castShadow = !room;
+      }
       if (e.visitDog !== undefined) {
         invitation.who = e.id;
         invitation.time = e.visitDog;
@@ -243,14 +251,14 @@ export function neighbourhood(pause: () => Promise<void>) {
       const tool = e.task === 'printCloth' ? bench?.work
         : e.task === 'water' || e.task === 'trim' ? plants?.update(time, e, root.scale.x < 0.8) : undefined;
       if (tool && e.task !== 'printCloth') tending = true;
-      // Keep simulation, thresholds, gaze and prop changes at full rate. Only thin
-      // repeated skeletal solves on a distant, uninterrupted stretch of road.
+      // Keep schedules, props and sounds live. Only skip repeat solves of an
+      // uninterrupted action, never its start, end, partner or a camera close-up.
       const elapsed = dt + (poseDelay.get(e.id) ?? 0);
-      const far = !room && distance > 13 && old?.task === e.task && !e.door && !e.partner
-        && !body.attention && (e.task === 'walk' || e.task === 'deliver' || e.task === 'carry')
-        && e.speed > 0.2 && Math.abs(e.at - old.at - dt) < 0.08;
-      const range = far ? Math.min(distance, G.camera.position.distanceTo(root.position)) : 0;
-      if (range > 13 && elapsed < (offStreetView(root) ? 0.12 : range > 26 ? 1 / 12 : 1 / 24)) {
+      const steady = !room && distance > 8 && old?.task === e.task && !e.door && !e.partner
+        && !body.attention && !e.bed && !e.petHead && !tool && Math.abs(e.at - old.at - dt) < 0.08;
+      const range = steady ? Math.min(distance, G.camera.position.distanceTo(root.position)) : 0;
+      const interval = range > 8 && offStreetView(root) ? 0.125 : range > 26 ? 1 / 12 : range > 13 ? 1 / 24 : 0;
+      if (dt > 0 && elapsed < interval) {
         root.position.set(e.x, groundHeight(e.x, e.z) + (e.lift ?? 0), e.z);
         root.rotation.y = e.facing;
         body.last.copy(root.position);

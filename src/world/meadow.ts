@@ -456,10 +456,12 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
   // (a tile with no grass in it is never drawn: over the square, the roads and what's built, every blade of it was
   // drawn as nothing, its vertices shaded all the same)
   const grown = mask.grassCells(GRASS_GRID.cell, GRASS_GRID.margin);
+  const indexOfCell = (v: number) => Math.max(0, Math.min(grown.n - 1, Math.floor((v + mask.half) / grown.cell)));
   const anyGrass = (x0: number, z0: number, x1: number, z1: number): boolean => {
-    const at = (v: number): number => Math.max(0, Math.min(grown.n - 1, Math.floor((v + mask.half) / grown.cell)));
-    for (let cz = at(z0); cz <= at(z1); cz++) {
-      for (let cx = at(x0); cx <= at(x1); cx++) if (grown.has[cz * grown.n + cx]) return true;
+    const x = indexOfCell(x0), right = indexOfCell(x1), bottom = indexOfCell(z1);
+    for (let z = indexOfCell(z0); z <= bottom; z++) {
+      const end = z * grown.n + right;
+      for (let i = z * grown.n + x; i <= end; i++) if (grown.has[i]) return true;
     }
     return false;
   };
@@ -563,7 +565,10 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       oneNow.wind = windWild.value;
       if (one) {
         u.uBand.value.set(one.from, one.from, one.to, one.to);
-        u.uS.value = Math.ceil((Math.ceil((one.to * 2) / u.uCell.value) + 1) / TILES);
+        // A root may lie inside this band with its source cell outside. Include
+        // the warp on both edges and the fractional cell lost to floor below.
+        const cover = one.to + ROOT_STRAYS;
+        u.uS.value = Math.ceil((Math.ceil(2 * cover / u.uCell.value) + 1) / TILES);
       }
       const reach = whole ? wholeReach() : one ? one.to : near ? ABOVE_NEAR.radius : ring.radius;
       if (above) {
@@ -583,20 +588,25 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       const ox = Math.floor(focus.x / cell) - (N >> 1), oz = Math.floor(focus.y / cell) - (N >> 1);
       u.uOrigin.value.set(ox, oz);
       _viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      _frustum.setFromProjectionMatrix(_viewProj, camera.coordinateSystem);
+      _frustum.setFromProjectionMatrix(_viewProj, camera.coordinateSystem, camera.reversedDepth);
       const w = S * cell;
       const byWalls = !above && !fromAbove && !occlusionHeld;
       if (byWalls) walls.from(camera.position, eyeWithinHeld);
       let listed = 0;
       // whether a square of `tiles` tiles a side from tile (tx, ty) may show grass: in the ring's band and the view
       // (its box left in `_box`)
+      const outer2 = (reach + ROOT_STRAYS) ** 2;
+      const inner2 = Math.max(0, u.uBand.value.x - ROOT_STRAYS) ** 2;
       const mayShow = (tx: number, ty: number, tiles: number): boolean => {
         const side = w * tiles;
         const x0 = (ox + tx * S) * cell, z0 = (oz + ty * S) * cell;
-        const nearest = Math.hypot(Math.max(x0 - focus.x, 0, focus.x - x0 - side), Math.max(z0 - focus.y, 0, focus.y - z0 - side));
-        if (nearest - ROOT_STRAYS >= reach) return false;
-        const far = Math.hypot(Math.max(focus.x - x0, x0 + side - focus.x), Math.max(focus.y - z0, z0 + side - focus.y));
-        if (far + ROOT_STRAYS <= u.uBand.value.x) return false;
+        const dx = x0 - focus.x, dz = z0 - focus.y;
+        const nx = Math.max(dx, 0, -dx - side), nz = Math.max(dz, 0, -dz - side);
+        if (nx * nx + nz * nz >= outer2) return false;
+        if (inner2 > 0) {
+          const fx = Math.max(-dx, dx + side), fz = Math.max(-dz, dz + side);
+          if (fx * fx + fz * fz <= inner2) return false;
+        }
         // (and leans and bends up to half a metre past its root)
         const spare = ROOT_STRAYS + 0.85;
         _box.min.set(x0 - spare, RIVER.bed - 0.12, z0 - spare);

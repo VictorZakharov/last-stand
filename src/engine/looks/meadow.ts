@@ -265,6 +265,10 @@ fn place_hook(instance: u32, list: u32, p: ptr<function, Placed>) -> bool {
       let least = select(most * 0.25, 0.0, level == 3u);
       let rank = mix(least, most, fract(h.z * 3.17));
       ring_on = smoothstep(rank, rank * 1.3, kept);
+      // Rise into the full overhead meadow continuously on a ladder or a sloping bank.
+      if (tufted > 0.5 && m.c[7].y >= 0.45) {
+        ring_on = mix(ring_on, 1.0, smoothstep(5.5, 7.0, m.c[7].x));
+      }
     }
   }
   let shown = smoothstep(h.z * 0.85, h.z * 0.85 + 0.15, chance) * ring_on;

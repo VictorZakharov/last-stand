@@ -1095,14 +1095,26 @@ function buildWell(scene: Node, M: Mats, obstacles: Obstacle[]): void {
   const brass = new LitMaterial({ color: 0xa0743d, metalness: 0.72, roughness: 0.37 });
   const pipes: Geometry[] = [];
   const pipe = (geo: Geometry, z: number, y: number) => pipes.push(geo.translate(TAP.x - WELL.x, y, z));
-  pipe(shapes.cylinder(0.069, 0.097, 0.074, 16), 0.856, 0.75);
-  pipe(shapes.cylinder(0.042, 0.045, 0.26, 16), 0.856, 0.884);
-  pipe(shapes.cylinder(0.033, 0.033, 0.498, 16).rotateX(Math.PI / 2), 1.084, 0.954);
-  for (const z of [0.906, 1.016, 1.256]) pipe(shapes.torus(0.039, 0.008, 6, 16), z, 0.954);
+  // Seat the entire flange on one coping stone. Turn the pipe towards the
+  // established fill point so that even the smallest bucket stays centred.
+  const x = -0.115, z = 0.74, dx = TAP.x - WELL.x - x, dz = TAP.z - WELL.z - z;
+  const length = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
+  const mount = (geo: Geometry, y: number) => pipes.push(geo.translate(x, y, z));
+  mount(shapes.cylinder(0.069, 0.097, 0.074, 16), 0.775);
+  mount(shapes.cylinder(0.042, 0.045, 0.229, 16), 0.9);
+  mount(shapes.cylinder(0.017, 0.021, 0.1, 10), 1.038);
+  mount(shapes.torus(0.061, 0.012, 7, 14).rotateX(Math.PI / 2), 1.094);
+  for (const a of [0, 2.094, 4.189]) {
+    pipes.push(shapes.cylinder(0.009, 0.009, 0.017, 6)
+      .translate(x + 0.077 * Math.sin(a), 0.79, z + 0.077 * Math.cos(a)));
+  }
+  pipes.push(shapes.cylinder(0.033, 0.033, length, 16).rotateX(Math.PI / 2)
+    .rotateY(yaw).translate(x + dx / 2, 0.954, z + dz / 2));
+  for (const u of [0.09, 0.38, 0.88]) {
+    pipes.push(shapes.torus(0.039, 0.008, 6, 16).rotateY(yaw).translate(x + u * dx, 0.954, z + u * dz));
+  }
   pipe(shapes.sphere(0.046, 12, 8), TAP.z - WELL.z, 0.954);
-  pipe(shapes.cylinder(0.03, 0.041, 0.077, 14), TAP.z - WELL.z, 0.901);
-  pipe(shapes.cylinder(0.017, 0.021, 0.1, 10), 0.856, 1.038);
-  pipe(shapes.torus(0.061, 0.012, 7, 14).rotateX(Math.PI / 2), 0.856, 1.094);
+  pipe(shapes.cylinder(0.03, 0.041, 0.077, 14), TAP.z - WELL.z, TAP.y + 0.0385);
   const tap = new Mesh(mergeGeometries(pipes), brass);
   tap.name = 'well spout';
   tap.castShadow = tap.receiveShadow = true;

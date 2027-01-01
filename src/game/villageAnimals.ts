@@ -661,19 +661,21 @@ function goes(a: Roaming, dt: number, t: number): void {
     const pivot = a.animal.kind === 'cat' || a.animal.kind === 'dog';
     const tunnel = a.bout === 'bolt' && a.way.length === 1;
     const startled = hurries && (a.animal.kind === 'hen' || a.animal.kind === 'rooster');
-    const up = a.manner.up(pose) || (hurries && !pivot), most = habits.turn * (startled ? 3.1 : hurries ? (pivot ? 1.4 : 2.4) : rubs ? 1.8 : 1);
-    const yaw = turn * (startled ? 9.5 : hurries ? 6 : rubs ? 5 : 3.2);
-    a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, yaw)) : 0, startled ? 0.073 : hurries ? 0.1 : TURNS, dt) * dt;
+    const eager = a.bout === 'visit' && a.animal.kind === 'dog' && !hurries;
+    const up = a.manner.up(pose) || (hurries && !pivot);
+    const most = habits.turn * (startled ? 3.1 : eager ? 2 : hurries ? (pivot ? 1.4 : 2.4) : rubs ? 1.8 : 1);
+    const yaw = turn * (startled ? 9.5 : hurries || eager ? 6 : rubs ? 5 : 3.2);
+    a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, yaw)) : 0, startled ? 0.073 : hurries || eager ? 0.1 : TURNS, dt) * dt;
     // (with some way to go it trots, and drops back to a walk before it gets there)
     a.trots = a.pace === 1 && !!habits.trot && left > (a.trots ? 0.9 : 2.4);
     const own = hurries ? habits.runs : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk * (a.bout === 'come' ? COMING : rubs ? RUBBING : 1);
     // (at no one pace: each wanders by its own, the same in every game of a party's)
     const wanders = hurries ? 1 : 1 + 0.1 * Math.sin(t * 0.61 + a.animal.x) + 0.06 * Math.sin(t * 1.43 + a.animal.z);
-    const desired = (tunnel ? Math.min(own, 1.65) : own) * wanders;
+    const desired = (tunnel ? Math.min(own, 1.65) : eager ? Math.min(1.85, own + left * 0.72) : own) * wanders;
     const pace = desired * (1 + Math.max(-0.35, Math.min(0.5, a.lag * 0.6)));
     a.lag -= (pace - desired) * Math.min(1, a.speed / Math.max(pace, 0.01)) * dt;
-    const wants = up ? pace * Math.max(0, Math.cos(turn)) ** (hurries ? 2 : 6) * Math.min(1, 0.1 + left * 1.9) : 0;
-    a.speed = a.pressing.to(wants, startled ? 0.1 : hurries ? 0.15 : a.speed > own * 1.35 ? EASES_OFF : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
+    const wants = up ? pace * Math.max(0, Math.cos(turn)) ** (hurries || eager ? 2 : 6) * Math.min(1, 0.1 + left * 1.9) : 0;
+    a.speed = a.pressing.to(wants, startled ? 0.1 : hurries ? 0.15 : eager ? 0.2 : a.speed > own * 1.35 ? EASES_OFF : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
     // Plant the paws and turn first. Residual speed must not drag them backwards.
     const go = Math.min(next, a.speed * dt * (pivot || tunnel ? Math.max(0, Math.min(1, 2 * Math.cos(turn))) : 1));
     // (never sideways: along the way it faces, nudged onto its line by the turn above)
@@ -794,11 +796,11 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   // Sample distant skinning at a lower cadence. A local interaction, fetch
   // or a closer camera always gets the current pose on this frame.
   const distance = G.camera.position.distanceTo(root.position);
-  const rate = offStreetView(root) ? 8 : distance > 32 ? 9 : distance > 17 ? 18 : 0;
-  if (!fetchPose(a, pose) && (!rate || dt <= 0 || dt > 0.1 || Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z) < 10
+  const listener = Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z);
+  const rate = offStreetView(root) ? 6 : distance > 32 ? 9 : distance > 17 ? 18 : 0;
+  if (!fetchPose(a, pose) && (!rate || dt <= 0 || dt > 0.1 || listener < 10
     || Math.floor(pose.t * rate) !== Math.floor((pose.t - dt) * rate))) a.beast.pose(pose);
   const period = fowl ? 8 : kind === 'dog' ? 16 : 21;
-  const listener = Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z);
   const startled = a.pace === 2 && !still;
   if (dt > 0 && dt < 0.25 && listener < 16 && root.visible && !pose.crow && !scuffle?.holds(a)) {
     const first = startled && !running.has(a);

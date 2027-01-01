@@ -78,9 +78,10 @@ export function toPolyline(x: number, z: number, points: readonly Spot[], closed
     const [ax, az] = points[i], [bx, bz] = points[(i + 1) % points.length];
     const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
     const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / len2));
-    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    const sx = x - ax - dx * t, sz = z - az - dz * t;
+    best = Math.min(best, sx * sx + sz * sz);
   }
-  return best;
+  return Math.sqrt(best);
 }
 
 export { windingLine };
@@ -164,10 +165,21 @@ export function inWay(x: number, z: number, pad = 0): boolean {
   });
 }
 
+// Footing is sampled by every animal and bird. Discard whole streets before
+// checking their segments, retaining the same round ends and exact boundary.
+const paving = roadLines.map(({ line, width }) => {
+  const xs = line.map(p => p[0]), zs = line.map(p => p[1]), r = width / 2;
+  return { line, r, left: Math.min(...xs) - r, right: Math.max(...xs) + r,
+    top: Math.min(...zs) - r, bottom: Math.max(...zs) + r };
+});
+
 /** Whether (x, z) is paved: the square's cobbles or a road's. */
 export function pavedAt(x: number, z: number): boolean {
   if (Math.hypot(x, z) < SQUARE_EDGE) return true;
-  return roadLines.some((road) => toPolyline(x, z, road.line) < road.width / 2);
+  for (const p of paving) {
+    if (x >= p.left && x <= p.right && z >= p.top && z <= p.bottom && toPolyline(x, z, p.line) < p.r) return true;
+  }
+  return false;
 }
 
 /** Whether something's built or trodden at (x, z), `pad` m round it: no tree stands there. */

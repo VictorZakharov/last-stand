@@ -5,7 +5,7 @@ import { LitMaterial, Mesh, Vec3 } from '../engine/api';
 import { sphere } from '../engine/api/shapes/index';
 import { ThrowControl, makeBall, mark, RADIUS } from './fetchToy';
 import { input, isDown, spendPress, wasPressed } from '../core/input';
-import { cameraStaged, stagedOn } from '../core/renderer';
+import { cameraStaged, faceCamera, stagedOn, viewMode } from '../core/renderer';
 import { reducedMotion } from '../core/reducedMotion';
 import { SceneCamera } from './sceneCamera';
 import { offerUseWhen, takeKeyWhen } from './keyTakers';
@@ -109,7 +109,7 @@ function ask(v: Visit): void {
   const touch = v.stage === 'pet' || v.stage === 'treat';
   tellOutdoors({ t: 'petVisit', pet: id, x: goal?.[0] ?? null, z: goal?.[1] ?? null, run, fetch,
     ...(touch ? { action: v.stage, began: villageClock() - (G.time - v.start) } : {}) });
-  again = G.time + (v.stage === 'aim' ? 0.12 : 0.55);
+  again = G.time + (v.stage === 'aim' ? 0.1 : 0.55);
 }
 
 /** Only one nearby hero may call an animal at a time. Never take a partner's word for a clear route. */
@@ -150,7 +150,12 @@ function leave(): void {
   visiting.delete(v.hero);
   tellOutdoors({ t: 'petVisit', pet: '' });
   if (leadsVillage()) paths.release(v.a);
-  if (v.stage !== 'menu' && v.hero.inScene) {
+  if (v.hero.inScene) {
+    // Hand first-person control back facing the animal. Reapplying the yaw from
+    // before the throw made both feet scramble to catch a stationary turn.
+    if (v.hero === G.player && viewMode() === 'first' && stagedOn(v.camera.staged)) faceCamera(v.hero.facing);
+    // Aiming on the ground must not leave an auto-walk queued for the first free frame.
+    v.hero.walkTo = null;
     v.hero.scenePose = null;
     v.hero.inScene = false;
     v.hero.seizedUntil = -1;
@@ -169,19 +174,21 @@ export function choose(action: PetChoice): void {
   if (action === 'leave') { leave(); return; }
   const hero = G.player;
   if (action === 'meet' && invitation && !visit) {
+    if (!hero.seize(16)) return;
+    hero.inScene = true;
     const a = invitation, yaw = angle(a, hero);
     const contact = beside(hero, a);
     visit = { a, hero, stage: 'menu', start: G.time, yaw, contact, landing: throwTo(a, hero),
-      camera: new SceneCamera(), back: hero.facing, saved: false };
+      camera: new SceneCamera(true), back: hero.facing, saved: false };
     hero.walkTo = null;
+    closeView(visit, 0);
     ask(visit);
     return;
   }
   const v = visit;
   if (!v || v.stage !== 'menu' || (action !== 'pet' && action !== 'treat' && action !== 'fetch')) return;
   if (action === 'fetch' && !v.landing) return;
-  if (!hero.seize(12)) { leave(); return; }
-  hero.inScene = true;
+  hero.seizedUntil = G.time + 12;
   hero.walkTo = null;
   if (action === 'pet' || action === 'treat') {
     v.feeding = action === 'treat';
@@ -195,10 +202,7 @@ export function choose(action: PetChoice): void {
     advance(v, 'walk');
   } else if (v.landing) {
     v.yaw = Math.atan2(v.landing[0] - hero.pos.x, v.landing[1] - hero.pos.z);
-    // Leave the dog in view, beside the arm rather than hidden behind the hero.
-    v.heel = [-1.2, 1.2, -0.86, 0.86].map(yaw => spot(hero, Math.PI + yaw, 1.43))
-      .find(end => paths.open(v.a.x, v.a.z, ...end, v.a.habits.body)
-        && paths.open(hero.pos.x, hero.pos.z, ...end, v.a.habits.body));
+    v.heel = atHand(hero, v.a, v.yaw);
     v.control = new ThrowControl(v.yaw);
     advance(v, 'aim');
   }
@@ -224,7 +228,10 @@ offerUseWhen(() => invitation && !visit ? { verb: 'Meet', use: () => choose('mee
 function closeView(v: Visit, dt: number): void {
   const { hero, a, camera } = v, pos = hero.pos, yaw = angle(a, hero);
   const look = new Vec3((a.x + pos.x) / 2, pos.y + (a.animal.kind === 'dog' ? 0.74 : 0.66), (a.z + pos.z) / 2);
-  const radius = Math.max(2.21, 1.46 / Math.max(0.3, G.camera.aspect));
+  const meeting = v.stage === 'menu' || v.stage === 'walk';
+  const width = G.camera.aspect;
+  const radius = Math.max(meeting ? 3.05 : 2.21,
+    (meeting ? dist(a, hero) + 1.2 : 1.46) / Math.max(0.36, width * 0.78));
   if (camera.showing < 0) {
     for (const side of [-1.32, 1.32, -0.86, 0.86]) {
       v.back = yaw + side;
@@ -233,7 +240,12 @@ function closeView(v: Visit, dt: number): void {
     camera.begin(!reducedMotion());
   }
   const eye = look.clone().add(new Vec3(Math.sin(v.back) * radius, 0.51, Math.cos(v.back) * radius));
-  camera.follow(0, eye, look, 45, dt);
+  if (meeting && width > 1.12) {
+    const side = Math.min(0.51, 0.105 * radius * width);
+    look.x += side * Math.cos(v.back);
+    look.z -= side * Math.sin(v.back);
+  }
+  camera.follow(0, eye, look, meeting ? 49 : 45, dt);
 }
 
 /** Follow the animated skull, including a cat's much smaller brow. Lift off on the
@@ -290,7 +302,7 @@ function contact(v: Pick<Visit, 'a' | 'hero' | 'stage'>, t: number, dt: number):
   const weight = smooth(t / 0.88) * smooth((4.36 - t) / 0.88);
   const yaw = angle(v.a, v.hero) + (feeding ? 0.24 : 0);
   const { wrist, mix, pitch } = feeding ? offer(v, t, yaw, cat) : pat(v, t, yaw, cat);
-  v.hero.scenePose = { from: cat ? 'catCrown' : 'dogCrown', to: cat ? 'catBack' : 'dogBack',
+  v.hero.scenePose = { arms: smooth((4.36 - t) / 0.65), from: cat ? 'catCrown' : 'dogCrown', to: cat ? 'catBack' : 'dogBack',
     weight, mix, dt, stroke: { wrist, yaw, pitch, feeding },
     look: v.a.beast.root.getObjectByName('head')!.getWorldPosition(new Vec3()) };
 }
@@ -399,8 +411,16 @@ function arm(hero: Player, f: Fetch, t: number, dt: number) {
   } else if (stage === 'chase' && t < 0.89) {
     hero.scenePose = t < 0.21
       ? { from: 'releaseBall', to: 'toss', mix: 1 - (1 - t / 0.21) ** 3, weight: 1, dt }
-      : { from: 'toss', to: 'stand', mix: smooth((t - 0.21) / 0.68), weight: 1, dt };
-  } else hero.scenePose = { from: 'stand', to: 'stand', mix: 0, weight: 1, dt };
+      : { from: 'toss', to: 'watchFetch', mix: smooth((t - 0.21) / 0.68), weight: 1, dt };
+  } else {
+    const dog = game.get(hero)!.a;
+    const welcome = stage === 'return' ? smooth(t / 0.44) * smooth((3.6 - dist(dog, hero)) / 2.55)
+      : stage === 'drop' ? smooth((1.02 - t) / 0.51) : 0;
+    const breath = 0.035 * (1 + Math.sin(3.3 * villageClock()));
+    const rest = stage === 'drop' ? smooth((t - 0.78) / 0.38) : 0;
+    hero.scenePose = { from: 'watchFetch', to: 'welcomeDog', mix: welcome + (1 - welcome) * breath,
+      weight: 1 - rest, dt, look: dog.beast.root.getObjectByName('head')!.getWorldPosition(new Vec3()) };
+  }
 }
 
 /** Apply the dog's fetch pose before sampling its moving jaw, including on a guest's page. */
@@ -418,14 +438,16 @@ export function fetchPose(a: Roaming, pose: Roaming['pose']): boolean {
     const root = a.beast.root;
     root.position.y += eager * 0.084;
     root.rotation.x -= eager * 0.21;
-    a.beast.pose({ ...pose, look: 0, feed: 0.96 * dip, wag: stage === 'aim' ? 18 : 13,
-      fetch: carry ? 1 : pick ? smooth(t / 0.32) : drop ? smooth((0.73 - t) / 0.22) : 0, eager });
     const at = ball.position;
     if (stage === 'aim' || stage === 'throw') {
-      const hand = hero.model.joints?.handR;
-      if (hand) hand.localToWorld(at.set(0, -0.093, -0.044));
+      hero.model.joints?.handR.localToWorld(at.set(0, -0.093, -0.044));
       ball.rotation.set(0, hero.facing, 0);
-    } else if (stage === 'chase' && launch) {
+    }
+    const watch = stage === 'aim' || stage === 'throw' ? turn(Math.atan2(at.x - a.x, at.z - a.z) - a.facing) : 0;
+    a.beast.pose({ ...pose, look: Math.max(-0.92, Math.min(0.92, watch)), feed: 0.96 * dip, wag: stage === 'aim' ? 18 : 13,
+      fetch: carry ? 1 : pick ? smooth(t / 0.32) : drop ? smooth((0.73 - t) / 0.22) : 0, eager });
+    if (stage === 'aim' || stage === 'throw') return true;
+    if (stage === 'chase' && launch) {
       const flight = 0.56 + power * 0.36, u = Math.min(1, t / flight);
       const bounce = Math.min(1, Math.max(0, (t - flight) / 0.32));
       const along = u * 0.93 + bounce * 0.07;
@@ -448,13 +470,39 @@ export function fetchPose(a: Roaming, pose: Roaming['pose']): boolean {
   return false;
 }
 
+/** Circle towards the ball hand one clear chord at a time, never across the boots. */
+function atHand(hero: Player, dog: Roaming, yaw: number): Point | undefined {
+  const start = angle(dog, hero), r = dog.habits.body;
+  for (const side of [-1.04, -0.68, -1.37, 1.04]) {
+    const short = turn(yaw + side - start);
+    // Test the entire arc. The short way can run into a bench or signpost,
+    // leaving the animal trying the same blocked step on every update.
+    for (const delta of [short, short - Math.sign(short) * Math.PI * 2]) {
+      const steps = Math.max(1, Math.ceil(Math.abs(delta) / 1.08));
+      for (const radius of [1.45, 1.12]) {
+        let x = dog.x, z = dog.z, first: Point | undefined;
+        for (let i = 1; i <= steps; i++) {
+          const at = spot(hero, start + delta * i / steps, radius);
+          if (!paths.open(x, z, ...at, r)) break;
+          first ??= at;
+          if (i === steps) return first;
+          [x, z] = at;
+        }
+      }
+    }
+  }
+}
+
 function aim(v: Visit) {
   const { hero, a, control } = v;
   if (!control || control.cancelled) return leave();
-  if (dist(a, hero) > 2.18 || v.heel && Math.hypot(v.heel[0] - hero.pos.x, v.heel[1] - hero.pos.z) < 0.92)
-    v.heel = beside(hero, a);
   const release = control.update(hero.pos);
   v.yaw = control.yaw;
+  if (G.time >= again) {
+    const next = atHand(hero, a, v.yaw);
+    if (!next || !v.heel || Math.hypot(next[0] - v.heel[0], next[1] - v.heel[1]) > 0.2) v.heel = next;
+    ask(v);
+  }
   const x = Number(isDown('d') || isDown('arrowright')) - Number(isDown('a') || isDown('arrowleft')) || input.stick.x;
   const z = Number(isDown('s') || isDown('arrowdown')) - Number(isDown('w') || isDown('arrowup')) || input.stick.y;
   const walk = hero.sceneStep ??= new Vec3();
@@ -520,6 +568,12 @@ function fetchBall(v: Visit, t: number, dt: number): void {
   }
   const offset = stage === 'aim' ? new Vec3(0, 7.5, 4.6)
     : close ? new Vec3(0, 1.26, 3.25) : new Vec3(0, 2.7, 4.6);
+  if (stage === 'drop') {
+    const widen = smooth(t / 0.85);
+    center.lerp(hero.pos, 0.42 * widen);
+    center.y += 0.44 * widen;
+    offset.y += 0.72 * widen;
+  }
   const eye = center.clone().add(offset.multiplyScalar(scale));
   camera.follow(0, eye, center, 54, dt);
   const toy = play(hero, a, f);
@@ -548,15 +602,19 @@ export function petFrame(dt: number, active: boolean, pets: Roaming[], still: nu
   if (G.mode === 'menu' && !G.arena.room) shareTrust();
   const hero = G.player, v = visit;
   const allowed = active && !G.arena.room && hero.active && !hero.ladder && !hero.sitting.placed
-    && (!hero.inScene && !hero.seized || v && v.hero === hero && v.stage !== 'menu')
+    && (!hero.inScene && !hero.seized || v && v.hero === hero && hero.inScene)
     && (!cameraStaged() || v && stagedOn(v.camera.staged));
   invitation = null;
   if (v) {
     const t = G.time - v.start;
     if (!allowed || hero !== v.hero || !pets.includes(v.a) || wary(hero, v.a.animal)
         || (v.stage === 'menu' && (dist(v.a, hero) > 3.65 || still < 0.1 || t > 15))) return leave();
-    if (G.time >= again) ask(v);
+    if (G.time >= again && v.stage !== 'aim') ask(v);
     if (v.stage === 'menu') {
+      hero.facing += turn(v.yaw - hero.facing) * Math.min(dt * 4.2, 1);
+      hero.scenePose = { from: 'watchFetch', to: 'watchFetch', weight: smooth(t / 0.32), mix: 0, dt,
+        look: v.a.beast.root.getObjectByName('head')!.getWorldPosition(new Vec3()) };
+      closeView(v, dt);
       const who = v.a.animal.kind === 'dog' ? 'Sheepdog' : v.a.animal.coat ? 'Ginger cat' : 'Grey cat';
       petPrompt({ pet: 'Pet', treat: 'Give treat', ...(v.landing ? { fetch: 'Fetch' } : {}), leave: 'Leave' },
         choose, undefined, who + (familiar(hero, v.a.animal) ? '  ·  Friend' : ''));
@@ -565,6 +623,9 @@ export function petFrame(dt: number, active: boolean, pets: Roaming[], still: nu
     if (v.stage !== 'aim') petPrompt({ leave: 'Leave' }, choose);
     hero.facing += turn(v.yaw - hero.facing) * (1 - Math.exp(-dt * 10));
     if (v.stage === 'walk') {
+      closeView(v, dt);
+      hero.scenePose = { from: 'watchFetch', to: 'watchFetch', weight: 0, arms: smooth(t / 0.28),
+        mix: 0, dt, gazeWeight: smooth(t / 0.32), look: v.a.beast.root.getObjectByName('head')!.getWorldPosition(new Vec3()) };
       if (Math.hypot(v.a.x - v.contact[0], v.a.z - v.contact[1]) < 0.052 &&
           Math.abs(turn(angle(v.a, hero) + Math.PI - v.a.facing)) < 0.38) advance(v, v.feeding ? 'treat' : 'pet');
       else if (t > 5) leave();

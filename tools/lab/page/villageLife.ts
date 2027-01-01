@@ -437,6 +437,62 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
+    if (options.only.includes('faces')) {
+      const { goInto, placeAt } = await import('./roomsEntered');
+      const { householdStudy } = await import('../../../src/world/neighbourDay');
+      const { STREETS } = await import('../../../src/data/households');
+      holdHour(11);
+      householdStudy.hour = 11;
+      try {
+        for (const [id, who] of [['pottery', 'nessa'], ['dyehouse', 'mara'], ['apiary', 'ena']] as const) {
+          householdStudy.at = 152 - [0, 11, 81, 92][STREETS.indexOf(id)];
+          await goInto(lab, id);
+          placeAt([0, 0.4], Math.PI);
+          await lab.step(20);
+          const group = G.arena.shownGroup(), actor = () => group.getObjectByName('resident ' + who);
+          const start = window.__labClock.realNow();
+          while (!actor()?.visible) {
+            if (window.__labClock.realNow() - start > 25000) throw Error(who + ' missing in ' + id);
+            await window.__labClock.realFrame();
+            await lab.step(4);
+          }
+          const face = actor()!.getObjectByName('face')!;
+          const aim = face.getWorldPosition(new Vec3()).add(new Vec3(0, 0.055, 0));
+          const eye = actor()!.localToWorld(new Vec3(0.22, 0, 1.12));
+          eye.y = aim.y + 0.13;
+          if (face.castShadow) problems.push(who + ' face projects onto itself');
+          lines.push(who + ' in ' + id + ', ' + actor()!.userData.chore);
+          moments.push(seen(lab, who + ' indoors', eye, aim).moment);
+          await goInto(lab, undefined);
+        }
+      } finally {
+        householdStudy.hour = householdStudy.at = undefined;
+      }
+    }
+    if (options.only.includes('well')) {
+      const { WELL } = await import('../../../src/data/village');
+      const { TAP } = await import('../../../src/world/fountainTap');
+      const pipe = G.scene.getObjectByName('well spout');
+      if (!pipe) throw Error('Missing pump');
+      G.player.place(new Vec3(WELL.x, 0, WELL.z + 3.3), Math.PI);
+      await lab.step(167);
+      const pos = (pipe as Mesh).geometry.attributes.position;
+      let outer = 0, inner = Infinity, seat = 0, lip = Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        if (y < 0.74) {
+          const r = Math.hypot(x, z);
+          outer = Math.max(outer, r);
+          inner = Math.min(inner, r);
+          seat++;
+        }
+        if (z > 1.25) lip = Math.min(lip, y);
+      }
+      lines.push('Pump foot radii ' + inner.toFixed(3) + '–' + outer.toFixed(3) + ' m, lip ' + lip.toFixed(3));
+      if (seat < 16 || inner < 0.59 || outer > 0.90 || Math.abs(lip - TAP.y) > 0.002) problems.push('Pump overhang');
+      const at = new Vec3(WELL.x - 0.17, 0.83, WELL.z + 0.86);
+      moments.push(seen(lab, 'Well pump', at.clone().add(new Vec3(1.22, 0.54, 0.86)), at).moment);
+    }
     if (options.only.includes('orders')) {
       const { forgeDelivery, watchLead } = await import('./villageForge');
       const { pickupNow } = await import('../../../src/game/swordPickup');
@@ -450,8 +506,10 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
           const arch = Math.max(0, Math.min(1, (z + 4) / 4));
           // Hold the lens on the village side of the arch as the cart rounds the corner.
           // Rise above the contributors' awning on the outbound bend, while keeping the full cart in view.
-          const lift = label === runs[0] ? Math.exp(-(((z + 7.2) / 3.3) ** 2)) : 0;
-          eye.set(x - 3.55 - arch + lift, 2.85 + 1.25 * arch + lift * 2.65, z + 2.55 - 3 * arch);
+          const lift = Math.exp(-(((z + 7.2) / 3.3) ** 2));
+          // For a study of the wheel tracks, keep the sight line inside the lane.
+          if (options.things.includes('turns')) eye.set(x - 1.45, 5.55, z + 1.15);
+          else eye.set(x - 3.55 - arch + lift, 2.85 + 1.25 * arch + lift * 2.65, z + 2.55 - 3 * arch);
         }
         if (label === 'lead-grip' || label === 'armoury-return' || label === 'armoury-out') {
           const man = driver()!, close = label === 'lead-grip';
@@ -502,7 +560,9 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         problems.push('Sword chest latch inside the tailboard');
       }
       if (options.film && runs.some(name => options.things.includes(name))) {
-        // Match the castle studio's threefold playback without skipping a step of the gait.
+        // The complete trip matches the castle studio's threefold playback.
+        // For wheel contact show both bends in real time at 30 fps.
+        const turns = options.things.includes('turns');
         for (const [from, until, name] of [[-90, -54, runs[0]], [425, 464, runs[1]]] as const) {
           const outbound = name === runs[0];
           for (let step = outbound ? -60 : 0; step < (until - from) * 60; step++) {
@@ -514,7 +574,10 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
               throw Error('Missing team or wrong load on ' + name + ' at ' + t);
             }
             if (t >= -76 && t < 460) lead.read(carrier, line);
-            if (step % 6 === 0) picture(name, team.x, team.z, 0, 0);
+            const show = !turns || (outbound ? t >= -71 && t < -55 : t >= 434 && t < 453);
+            if (show && step % (turns ? 2 : 6) === 0) {
+              picture(name, team.x - 0.42 * Math.sin(team.yaw), team.z - 0.42 * Math.cos(team.yaw), 0, 0);
+            }
           }
         }
         lead.report(lines, problems);
@@ -558,7 +621,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       return await wildlife(lab, options.film, options.canary, options.things);
     }
     const cottageFilm = options.film && options.only.includes('farmRoutes');
-    const farm = wants('farm') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk',
+    const farm = wants('farm') || options.only.includes('farmTalk') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk',
       'waterStep'].includes(id)) || (options.film && options.things.includes('farm'));
     if (farm || options.only.includes('pets') || (options.film && !cottageFilm) || options.only.includes('views')
       || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals')
@@ -580,6 +643,34 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       if (stood() < TOWERS.length) {
         problems.push(`villagelife: the archers were never built (queued: ${queuedBehind().join('; ') || 'nothing'}; `
           + `stood: ${posts().map((node) => node.name).join(', ')})`);
+      }
+    }
+    if (options.only.includes('farmTalk')) {
+      holdHour(11);
+      for (const id of WORKERS) {
+        let time = 0;
+        while (time < 150 && whereabouts(id, 11, time, false).chore !== 'fill') time += 0.05;
+        farmStudy.seconds = time + 1.62;
+        await lab.step(40);
+        const o = villageObject(id)!, body = farmGuestBody(id)!;
+        G.player.place(new Vec3(o.at[0] + 0.95, 0, o.at[1]), -Math.PI / 2);
+        await lab.step(8);
+        const face = () => body.joints.head.getWorldPosition(new Vec3()).add(new Vec3(0, 0.09, 0));
+        const low = face().y;
+        goUse(o);
+        try {
+          await lab.step(55);
+          const at = face(), up = at.y - low;
+          const ndc = at.project(G.camera);
+          lines.push(id + ' rose ' + up.toFixed(2) + ' m, face at ' + [ndc.x, ndc.y].map(n => n.toFixed(2)));
+          if (!talkOpen() || up < 0.12 || Math.abs(ndc.x) > 0.8 || ndc.y < -0.5 || ndc.y > 0.74) {
+            problems.push(id + ' lost the face after filling a bucket');
+          }
+          moments.push(await lab.screen(id + ' from the water', []));
+        } finally {
+          closeTalk();
+          await lab.step(8);
+        }
       }
     }
     if (wants('farm') || wants('farmRoutes') || cottageFilm) {

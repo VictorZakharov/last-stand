@@ -226,8 +226,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     }
     if (run?.phase === 'street') {
       const p = run.team;
-      const angle = p.yaw - team.yaw;
-      team.follow(p, p.speed, p.travel, Math.atan2(Math.sin(angle), Math.cos(angle)));
+      team.follow(p);
       team.draw(dt, shown);
     }
     pickup.castleRun = !!(moving || away);

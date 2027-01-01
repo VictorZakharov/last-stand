@@ -69,6 +69,45 @@ test('only the two sword orders use the village donkey and the inspected armoury
   }
 });
 
+test('the forge team rolls on both tyres through the arch, the yard turn and backing up', t => {
+  const { team } = crew();
+  team.cart.wheels = [new Node(), new Node()];
+  const at = sec => swordRun(caravanRound(13.5 + sec / 3600)).team;
+  const hz = 60;
+  for (const [start, end] of [[-77, -54], [425, 459]]) {
+    let last, drift = 0, error = 0, pace = 0, spin = 0, travel = 0, reverse = 0;
+    const blocked = [];
+    for (let k = start * hz; k < end * hz; k++) {
+      const p = at(k / hz);
+      team.follow(p);
+      const wheels = [-1, 1].map((side, i) => {
+        const { x, z } = team.spot(side * CART.track, CART.axle.z);
+        if (!(k % 6) && solidAt(x, z)) blocked.push([k / hz, x, z]);
+        return { x, z, roll: team.cart.wheels[i].rotation.x * CART.wheel };
+      });
+      if (last) {
+        const delta = p.yaw - last.p.yaw;
+        const yaw = last.p.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) / 2;
+        const step = Math.hypot(p.x - last.p.x, p.z - last.p.z);
+        travel += step;
+        if (p.speed < 0) reverse += step;
+        pace = Math.max(pace, step * hz);
+        spin = Math.max(spin, 2 * Math.abs(yaw - last.p.yaw) * hz);
+        for (const [i, w] of wheels.entries()) {
+          const old = last.wheels[i], dx = w.x - old.x, dz = w.z - old.z;
+          drift = Math.max(drift, Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) * hz);
+          error = Math.max(error, Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw) - w.roll + old.roll) * hz);
+        }
+      }
+      last = { p, wheels };
+    }
+    t.diagnostic(JSON.stringify({ start, drift, error, pace, spin, travel, reverse, blocked: blocked[0] }));
+    assert.ok(travel > 16 && (start < 0 || reverse > 2));
+    assert.ok(drift < 0.025 && error < 0.006 && spin < 0.95 && pace < 1.65);
+    assert.equal(blocked.length, 0);
+  }
+});
+
 function crew(trips = 0) {
   const actor = () => ({ root: new Node(), placed() {} });
   const donkey = { ...actor(), bone: () => donkey.root, saddle: () => 0, pose() {} };

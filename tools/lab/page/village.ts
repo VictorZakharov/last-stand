@@ -38,7 +38,7 @@ import { TRAINING } from '../../../src/data/training';
 import { minimapOut } from './villageMinimap';
 import { portalAtNight } from './villagePortalNight';
 import { heroPickedNear } from './villageHeroNear';
-import { grassStillFromAbove } from './villageGrassRing';
+import { grassAtCrossings, grassStillFromAbove } from './villageGrassRing';
 import { campfireBurns, heroBesideFire } from './villageFire';
 import { campfireStonesApart } from './villageCampfireStones';
 import { sightBlacksOut } from './villageSight';
@@ -268,6 +268,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     hallFreesPointer: () => hallFreesPointer(lab, options.canary),
     summaryFreesPointer: () => summaryFreesPointer(lab, options.canary),
     grassSteady: () => grassSteady(lab, options.canary),
+    grassAtCrossings: () => grassAtCrossings(lab, options.canary),
     grassRingsUnseen: () => grassRingsUnseen(lab, options.canary),
     grassRingsGentle: () => grassRingsGentle(lab, options.canary),
     grassStillAcrossZoom: async () => (await import('./villageGrassZoom')).grassStillAcrossZoom(lab, options.canary),

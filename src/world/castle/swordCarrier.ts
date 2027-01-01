@@ -58,7 +58,7 @@ export function* carrierSteps(scene: Node, pickup: SwordPickup, index: number) {
   root.visible = cargo.visible = false;
   scene.add(root);
   onTheMove(root);
-  const right = new Vec3(), target = new Vec3();
+  const right = new Vec3(), ring = new Vec3(), target = new Vec3();
   const goal = { x: 0, z: 0 };
   let last = -Infinity;
   return (run: Visit, dt: number, shown: boolean) => {
@@ -76,7 +76,10 @@ export function* carrierSteps(scene: Node, pickup: SwordPickup, index: number) {
     goal.x = !fresh && dt ? (stand.x - previous.x) / dt : 0;
     goal.z = !fresh && dt ? (stand.z - previous.z) / dt : 0;
     root.position.set(stand.x, groundHeight(stand.x, stand.z), stand.z);
-    const yaw = handler?.yaw ?? team.yaw;
+    // The man ahead of the axle travels a wider arc. Keep facing the lane
+    // when taking short backward steps to park.
+    const yaw = handler?.yaw ?? (team.speed > 0.04 && goal.x ** 2 + goal.z ** 2 > 0.001
+      ? Math.atan2(goal.x, goal.z) : team.yaw);
     root.rotation.y += Math.atan2(Math.sin(yaw - root.rotation.y), Math.cos(yaw - root.rotation.y))
       * (fresh ? 1 : 1 - Math.exp(-8 * dt));
     if (fresh) body.gait.place();
@@ -84,8 +87,20 @@ export function* carrierSteps(scene: Node, pickup: SwordPickup, index: number) {
     const look = check ? team.spot(0, team.cart.bed.z, target).setY(1) : null;
     // He walks on the donkey's left. Let the near elbow hang beside the ribs and
     // keep the fist just forward of the swinging knee, clear of the coat.
+    if (!handler) {
+      // Follow the halter through the bend. His feet turn before the cart,
+      // so a wrist locked to his chest pulls the slack through his fingers.
+      team.donkey.bone('head').localToWorld(ring.copy(team.donkey.lead)).sub(root.position);
+      const c = Math.cos(root.rotation.y), s = Math.sin(root.rotation.y);
+      const side = c * ring.x - s * ring.z, ahead = s * ring.x + c * ring.z;
+      right.set(-0.32, 1.115, 0.28);
+      const dx = side - right.x, dz = ahead - right.z, span = Math.hypot(dx, dz);
+      const reach = Math.min(0.23, Math.max(0, (span - 0.58) * 0.58)) / Math.max(0.58, span);
+      right.x += dx * reach;
+      right.z += dz * reach;
+    }
     body.pose(dt, t, { speed, goal: speed ? goal : null, look, left: null,
-      right: handler ? null : right.set(-0.32, 1.115, 0.28), gripped: !handler,
+      right: handler ? null : right, gripped: !handler,
       lean: check ? 0.24 : 0.045, turn: check ? -0.14 : 0, nod: check ? 0.09 * Math.sin(3 * t) : 0 });
     if (!handler) grip(t, 0, 0);
     else if (body.hands.R.holds) poseHand(body.hands.R, 0.45, 0.1);

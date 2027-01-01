@@ -157,12 +157,22 @@ function viewNow(at: Vec3): View {
 }
 
 /** how far off his shot's place he's followed to now (m, his room's floor) */
-const strayed = { x: 0, z: 0 };
+const strayed = new Vec3(), faceAt = new Vec3();
 
 /** `strayed` brought on toward where he is (`dt` null: there at once); whether it moved. */
 function follow(dt: number | null): boolean {
   const root = framed && (farmer(framed.him)?.root ?? walkerOf(framed.him));
-  const [x, , z] = framed?.shot.face ?? [0, 0, 0];
+  const [x, y, z] = framed?.shot.face ?? [0, 0, 0];
+  // A field hand may meet us bent over a bucket, then rise to answer.
+  // Only a shot built from the live joint has this vertical reference.
+  const joint = framed && !framed.shot.within && root
+    ? farmer(framed.him)?.joints.head ?? headOf(framed.him) : undefined;
+  const group = joint && framed && roomOf(framed.him);
+  const dy = group && joint ? group.worldToLocal(joint.getWorldPosition(faceAt)).y + AWAY.face - y : 0;
+  const gap = dy - strayed.y;
+  // Leave room for a nod without moving the entire background.
+  const my = dt === null ? gap : Math.sign(gap) * Math.max(0, Math.abs(gap) - 0.026) * (1 - Math.exp(-12 * dt));
+  strayed.y += my;
   const dx = root ? root.position.x - x : 0, dz = root ? root.position.z - z : 0;
   // (less of it the nearer he's brought: up close it put his hat under the questions)
   const off = Math.hypot(dx, dz), slack = (innerWidth < innerHeight ? FOLLOW.close : FOLLOW.slack) * (1 - talkNearer());
@@ -171,11 +181,11 @@ function follow(dt: number | null): boolean {
   const mx = (dx * share - strayed.x) * by, mz = (dz * share - strayed.z) * by;
   strayed.x += mx;
   strayed.z += mz;
-  return Math.abs(mx) + Math.abs(mz) > 1e-5;
+  return Math.abs(mx) + Math.abs(my) + Math.abs(mz) > 1e-5;
 }
 
 /** `place` as far off as he has strayed. */
-const after = ([x, y, z]: Place): Place => [x + strayed.x, y, z + strayed.z];
+const after = ([x, y, z]: Place): Place => [x + strayed.x, y + strayed.y, z + strayed.z];
 
 /** how many times nearer than his shot he's brought by the wheel or a pinch, now and as asked, and the most he may be */
 const closer = { now: 1, to: 1, most: 1 };
@@ -211,7 +221,8 @@ function landing(): View | null {
   framed.w = innerWidth;
   framed.h = innerHeight;
   const { shot } = framed, upright = innerWidth < innerHeight;
-  const seen = { ...shot, at: after(shot.at), face: after(shot.face), eye: upright ? after(shot.eye) : shot.eye };
+  const eyeAt: Place = upright ? after(shot.eye) : [shot.eye[0], shot.eye[1] + strayed.y, shot.eye[2]];
+  const seen = { ...shot, at: after(shot.at), face: after(shot.face), eye: eyeAt };
   const aspect = innerWidth / innerHeight, whole = fitted(seen, aspect), face = new Vec3(...seen.face);
   closer.most = nearest(whole, face, seen.reach, aspect);
   closer.to = Math.min(closer.to, closer.most);

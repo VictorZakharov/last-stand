@@ -20,6 +20,7 @@ export const VILLAGE_COSTS: Readonly<Record<string, number>> = {
   hallFreesPointer: 1,
   summaryFreesPointer: 1,
   grassSteady: 1,
+  grassAtCrossings: 1,
   grassRingsUnseen: 4,
   grassRingsGentle: 1,
   roundCottages: 2,

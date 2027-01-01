@@ -13,7 +13,7 @@ import { householdStudy } from '../../../src/world/neighbourDay';
 import { petButton } from '../../../src/ui/petPrompt';
 import { mouseBack, touchMode } from './uiTouch';
 import { tileOf } from './hallGlow';
-import { countedFrame } from './villageHallCull';
+import { countedFrame, viewBy } from './villageHallCull';
 import { skirtsOf } from './coat';
 import type { Lab, Pictured } from './lab';
 
@@ -33,9 +33,30 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
     if (!G.scene.getObjectByName('Fetch aim')) throw Error('No valid initial fetch lane');
     return cursor;
   };
+  const capture = (label: string) => {
+    const name = label + '-' + pictures.length;
+    pictures.push({ label: name, tiles: [tileOf(name, countedFrame(lab).canvas, 0.85)], notes: [] });
+  };
+  const invitationFilm = async (label: string) => {
+    lab.drawing = true;
+    for (let i = 0; i < 38; i++) {
+      if (i === 7) await lab.press('KeyE');
+      await lab.step(2);
+      capture(label);
+    }
+    lab.drawing = false;
+  };
   const motion = async (label: string, atBite?: () => void) => {
     lab.drawing = true;
     let checked = false;
+    if (label === 'dogFetch') {
+      const turn = p.pos.clone().add(new Vec3(2.8, 0, 0.6));
+      for (let i = 0; i < 150; i++) {
+        if (i === 75) turn.copy(p.pos).add(new Vec3(-4, 0, -2.2));
+        await lab.step(2, () => ({ aim: turn }));
+        capture(label);
+      }
+    }
     const cursor = label === 'dogFetch' ? await aim() : null;
     const frames = label === 'dogFetch' ? 380 : 132;
     let sawBall = false;
@@ -46,8 +67,11 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         atBite();
         checked = true;
       }
-      const name = label + '-' + frame;
-      pictures.push({ label: name, tiles: [tileOf(name, countedFrame(lab).canvas, 0.85)], notes: [] });
+      capture(label);
+    }
+    for (let i = 0; i < 25; i++) {
+      await lab.step(2);
+      capture(label);
     }
     if (atBite && !checked) problems.push(label + ' ended before the bite');
     if (label === 'dogFetch' && (!sawBall || petBusy())) problems.push('Fetch film missed the throw or return');
@@ -80,6 +104,8 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
     writeSeen(key, saveSlot(), '[]');
     for (const a of pets.slice(0, 2)) {
       const kind = a.animal.kind;
+      if (kind === 'dog') await viewBy(lab, 'first');
+      else await viewBy(lab, 'third');
       const checkBite = () => {
         const treat = G.scene.getObjectByName('Pet treat');
         const head = a.beast.root.getObjectByName('head')!;
@@ -115,7 +141,12 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       lines.push(kind + ' before visit ' + a.bout + ' wary ' + wary(p, a.animal) + ' at ' + [a.x, a.z]);
       if (a.bout !== 'day' || familiar(p, a.animal)) problems.push(kind + ' greets a stranger');
       await picture(kind + ' invitation');
-      await lab.press('KeyE');
+      if (film && !fetchOnly) await invitationFilm(kind + 'Pet');
+      else {
+        await lab.press('KeyE');
+        await lab.step(34);
+      }
+      if (!cameraStaged()) problems.push('Menu never framed ' + kind);
       await picture(kind + ' menu');
       if (!petBusy()) {
         problems.push(kind + ' did not offer a visit');
@@ -132,14 +163,13 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         break;
       }
       await lab.press('Digit1');
-      for (let i = 0; i < 330 && petBusy() && !cameraStaged(); i++) await lab.step(1);
+      for (let i = 0; i < 330 && petBusy() && !p.scenePose?.stroke; i++) await lab.step(1);
       if (film) {
         await motion(kind + 'Pet');
         await lab.step(55);
-        await lab.press('KeyE');
-        await lab.step(4);
+        await invitationFilm(kind + 'Treat');
         await lab.press(kind === 'dog' ? 'Digit3' : 'Digit2');
-        for (let i = 0; i < 300 && petBusy() && !cameraStaged(); i++) await lab.step(1);
+        for (let i = 0; i < 300 && petBusy() && !p.scenePose?.stroke; i++) await lab.step(1);
         await motion(kind + 'Treat', checkBite);
         await lab.step(55);
         if (kind === 'dog') {
@@ -206,6 +236,7 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       await lab.step(4);
       if (!petBusy()) throw new Error('Second invitation did not open for ' + state());
       await touchMode(lab);
+      await lab.step(32);
       await picture(kind + ' touch');
       const button = petButton('treat');
       if (!button || button.h < 43 || button.x < 0 || button.x + button.w > innerWidth
@@ -214,7 +245,7 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       await lab.tap({ x: button.x + button.w / 2, y: button.y + button.h / 2 });
       await lab.step(3);
       await mouseBack(lab);
-      for (let i = 0; i < 300 && petBusy() && !cameraStaged(); i++) await lab.step(1);
+      for (let i = 0; i < 300 && petBusy() && !p.scenePose?.stroke; i++) await lab.step(1);
       await lab.step(96);
       checkBite();
       await picture(kind + ' treat');
@@ -228,7 +259,19 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         await lab.step(3);
         if (!petBusy()) problems.push('The dog left before the second visit');
         await lab.press('Digit2');
+        const turn = p.pos.clone().add(new Vec3(2.8, 0, 0.6));
+        await lab.step(150, () => ({ aim: turn }));
+        const start = new Vec3(a.x, 0, a.z);
+        lines.push('First aim ' + p.facing.toFixed(2) + ' dog ' + [a.x, a.z].map(n => n.toFixed(2)) + ' to ' + a.way);
         const cursor = await aim();
+        await lab.step(128, () => ({ aim: cursor }));
+        const circled = start.distanceTo(new Vec3(a.x, 0, a.z));
+        lines.push('Second aim ' + p.facing.toFixed(2) + ' dog ' + [a.x, a.z].map(n => n.toFixed(2)) + ' to ' + a.way);
+        const heading = Math.atan2(cursor.x - p.pos.x, cursor.z - p.pos.z);
+        const toDog = Math.atan2(a.x - p.pos.x, a.z - p.pos.z);
+        if (Math.cos(heading - 1.04 - toDog) < 0.3) problems.push('Dog missed the ball side');
+        lines.push('Followed a change of aim by ' + circled.toFixed(2) + ' m');
+        if (circled < 0.35) problems.push('Stayed behind when the ball turned');
         const short = G.scene.getObjectByName('Fetch aim')!.position.distanceTo(p.pos);
         lab.drawing = true;
         await lab.step(70, () => ({ aim: cursor, m0: true }));
@@ -242,8 +285,10 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         if (!G.scene.getObjectByName('Fetch ball')) problems.push('No fetch ball');
         let brought = false, carried = 0, worst = 0;
         const skull = a.beast.root.getObjectByName('head')!;
+        let lastFacing = p.facing;
         for (let frame = 0; frame < 680 && petBusy(); frame++) {
           await lab.step(1);
+          lastFacing = p.facing;
           const toy = G.scene.getObjectByName('Fetch ball');
           if (toy && frame > 75 && a.speed > 0.5 && toy.position.y > footing(a.x, a.z) + 0.32
               && toy.position.distanceTo(skull.getWorldPosition(new Vec3())) < 0.32) {
@@ -258,6 +303,15 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         if (carried < 8 || worst > 0.035) problems.push('Fetch lost the jaw during return');
         if (!brought) problems.push('The dog never brought the ball back');
         if (petBusy() || G.scene.getObjectByName('Fetch ball')) problems.push('Fetch did not finish');
+        const returned = p.pos.clone();
+        let drift = 0;
+        for (let i = 0; i < 36; i++) {
+          await lab.step(1);
+          if (Math.cos(lastFacing - p.facing) < 0.99) throw Error('Hero spun on release');
+          drift = Math.max(drift, returned.distanceTo(p.pos));
+        }
+        lines.push('After the return, hero moved ' + drift.toFixed(3) + ' m');
+        if (drift > 0.025 || p.walkTo || p.sceneStep || p.inScene) problems.push('Hero ran after the drop');
         choose('leave');
       }
       holdAnimalsHome(true);

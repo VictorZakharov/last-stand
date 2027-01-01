@@ -88,6 +88,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   (`emissiveMap`, shared). Glowing even over the stone, as the lathed ones did at 0.28, is what read as sweets. One
   material a tint (`GemMaterials`), 80 to 96 triangles a stone where a lathe's was 64. `lab odogems` reads each.
 - `destructible.ts`, `risenGraves.ts`: the breakable props (what tramples them, the yard's fence) and the Ossuary Cantor's risen gravestones: read [`docs/agents/props.md`](../../docs/agents/props.md) before changing one.
+- `donkeyTeam.ts` follows the saddle on a live walk. For a delivery sampled at an arbitrary clock time, `castle/freightRoute.ts` places the axle first, with the saddle a shaft length ahead on its tangent. The inside and outside wheels cover different distances. Check both tyres at 60 Hz with `node --test tools/lab/test/swordPickup.test.mjs`. Film the bends at real speed with `lab villagelife --only orders --film --things forge-departure,forge-homecoming,turns`.
 - `door.ts`, `doorFaces.ts`, `doorGlow.ts`, `doorIron.ts`, `doorKit.ts`, `doorLook.ts`: the houses' doors, both faces, each house's style, their own look and their glow near the hero: read [`docs/agents/doors.md`](../../docs/agents/doors.md) before changing a door (what shone through or off it, what each part costs, `lab doors`).
 - `drawnNear.ts`: the first thing drawn between two points (`gatherNear`, `firstBetween`): a box's triangles gathered once, then met by many rays.
   Rays at all of Highwarden, merged as wide as the ward, made a talk's shot a stall of 350 ms; it's 17 now.
@@ -147,6 +148,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `knownLands.ts`: the chart of the Known Lands over the library's mantel, Kenneth's map (`pictures/`):
   [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's pictures. `lab knownlands`.
 - `lanternPools.ts` in `engine/looks` projects the lamp wash onto earth and paving from one shared map. Place it after the posts find clear ground, before the first draw. Its strength follows the same dusk curve as the panes and the street lights. The actual lamps still cast the shadows (`lab village --only everyLampCasts,lampsAlike`).
+- `meadow.ts` must include the maximum root displacement both in its band bounds and in its source grid. `lab village --only grassAtCrossings` holds the picture still and advances the grass grid half a metre at four towers and three riverbanks.
 - `meadow.ts`: both the hard mask and its blurred copy need `readCtx2d`. The engine reads the blurred one back
   for `bakeSwardMap` and `maskWithSolids`. Waiting behind Chrome's GPU work there held the loading screen for
   562 ms on one first visit and 16.7 s on another (`npm run stalls -- --scenario boot --js`).

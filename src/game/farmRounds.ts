@@ -21,6 +21,7 @@ import { atHeroDetail, heroDetail } from '../entities/models/detail';
 import { G } from '../state';
 import { villageClock } from '../net/villageLink';
 import { groundHeight } from '../world/ground';
+import { streetActor } from '../world/streetActors';
 import { onTheMove } from '../world/behindWalls';
 import { FOOTBRIDGE } from '../world/villageLand';
 import { villageRoute } from '../world/villageRoutes';
@@ -45,6 +46,7 @@ export function queueWorkers(): void {
     for (const id of WORKERS) {
       void prepareWorker(id, detail).then(() => buildLater(id, atHeroDetail(farmBody(id), detail), (body) => {
         onTheMove(body.root);
+        streetActor(id, body.root);
         body.root.visible = false;
         workers.set(id, body);
       }));

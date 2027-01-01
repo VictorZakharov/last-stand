@@ -1,14 +1,13 @@
 // The village side of an armoury receipt. Use the same round, including any
 // delays at the gate, for the team that walks back through the arch empty.
 import { VILLAGE_ARCH } from '../../data/castle';
-import { ARCH_LANE as lane, ARCH_RETURN, WAITS } from '../../data/swordPickup';
+import { ARCH_LANE as lane, WAITS } from '../../data/swordPickup';
 import { clamp, smooth } from '../../util';
-import { alongWay, type Spot, wayThrough } from '../donkeyTeam';
+import { alongWay, DRAWS, type Spot, wayThrough } from '../donkeyTeam';
 import { armouryLoad, ROUND, RUNS } from './dayBook';
-import { DELIVERY } from './freightRoute';
+import { axleRoad, DELIVERY, progress } from './freightRoute';
 
 const { x, z } = VILLAGE_ARCH;
-const stable: Spot = [WAITS.x, WAITS.z];
 const arch: Spot = [x, z];
 const step = 0.05;
 
@@ -29,8 +28,21 @@ function route(points: Spot[]) {
 
 const call = route([arch, ...lane.slice().reverse(), [13.85, -13.3], [14, -14.95]]);
 const hitch = route([[14, -14.95], [13.98, -13.65], [13.56, -12.81], [13.28, -12.56]]);
-const out = route([stable, ...lane, arch]);
-const home = route([arch, ...lane.slice(2).reverse(), ...ARCH_RETURN]);
+// Track the rolling axle. The saddle leads it around each bend by the length of the shafts.
+const backBy = 2.52;
+const yard = (d: number): Spot =>
+  [WAITS.x + (d - DRAWS) * Math.sin(WAITS.yaw), WAITS.z + (d - DRAWS) * Math.cos(WAITS.yaw)];
+const out = axleRoad([yard(0), yard(1.55), ...lane.slice(0, -1), [x - DRAWS, z]], WAITS.yaw, DRAWS, false);
+const home = axleRoad([[x + DRAWS, z], ...lane.slice(1).reverse(), [15.15, -11.5], [15.05, -13.72],
+  [14.18, -14.65], [12.9, -14.58], yard(backBy - 0.8), yard(backBy)], -Math.PI / 2, DRAWS, false);
+
+function roll(road: typeof out, time: number, duration: number) {
+  const run = progress(time, duration, road.cost);
+  const p = road.at(run.distance);
+  const bend = Math.atan(p.curve * DRAWS);
+  return { x: p.x, z: p.z, yaw: p.yaw, travel: p.d, speed: run.speed / (p.drag * Math.cos(bend)), bend };
+}
+
 const { begins, gone } = DELIVERY;
 const start = begins - 53, back = gone + 26, leave = back + 9;
 
@@ -42,15 +54,14 @@ export function swordRun(round: { index: number; time: number }) {
   if (t < start) return { phase: 'prepare', index, t } as const;
   if (t >= begins && t < gone) return { phase: 'castle', index, t } as const;
   const outgoing = t < begins;
-  const team = outgoing ? out(t - begins + 22, 22) : home(t - gone, 26);
-  if (outgoing && t < begins - 22) team.yaw = WAITS.yaw;
+  const team = outgoing ? roll(out, t - begins + 22, 22) : roll(home, t - gone, 26);
   if (!outgoing && t >= back) {
-    const end = home(26, 26), f = clamp((t - back) / 6, 0, 1);
-    team.x += (WAITS.x - end.x) * smooth(f);
-    team.z += (WAITS.z - end.z) * smooth(f);
-    team.yaw += (WAITS.yaw - end.yaw) * smooth(f);
-    team.travel -= 2.52 * smooth(f);
-    team.speed = -2.52 * f * (1 - f);
+    const f = clamp((t - back) / 6, 0, 1);
+    const reverse = backBy * smooth(f);
+    team.x -= Math.sin(WAITS.yaw) * reverse;
+    team.z -= Math.cos(WAITS.yaw) * reverse;
+    team.travel -= reverse;
+    team.speed = -backBy * f * (1 - f);
   }
   const check = outgoing && t < begins - 26;
   const walking = t < start + 21 || t >= leave + 3;
