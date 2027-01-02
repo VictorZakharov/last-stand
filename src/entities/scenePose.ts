@@ -221,6 +221,9 @@ export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
   if (now.shoulderTurn) j.chest.rotation.y += now.shoulderTurn * now.weight;
   // Lower the offering shoulder rather than hinging the hand up at the wrist.
   if (now.stroke?.feeding) j.chest.rotation.z += 0.2 * now.weight;
+  // Carry the shoulder over the planted knee so the elbow can stay bent
+  // from crown to scruff, even under the Warrior's broad shoulder plates.
+  else if (now.stroke && now.from === 'dogCrown') j.spine.rotation.x += 0.12 * now.weight;
   if (!SCENE_LOOK.off) lookHead(j, now.look ?? null, now.gazeWeight ?? now.weight, now.dt ?? 1 / 60);
   // (the model made its world matrices as it posed: laid over after, the pose is drawn only once they're made again;
   // round 21's were read by the lab, whose reads make them, and drawn half, an arm at his side)
