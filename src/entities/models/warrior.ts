@@ -5150,10 +5150,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     };
     const pairCuts = pairKeyed && !!a?.cleave && pairNow !== undefined && st.dead < 0;
     const tap = !fp && !axeStep && !!a?.cleave && !a.cleave.brace && !a.cleave.move.strike
-      && (pairCuts || a.cleave.chained || a.cleave.move.fromDraw);
+      && (lone || pairCuts || a.cleave.chained);
     const firstTap = !cutTail;
     cutTail = fp || st.dead >= 0 || st.sit || st.over || st.puts || st.flinch || st.guard ? 0
-      : tap ? 1 : raw ? 0 : Math.max(0, cutTail - dt);
+      : tap ? 1 : raw && !(lone && raw.cleave) ? 0 : Math.max(0, cutTail - dt);
     if (!cutTail) { cutArmR.reset(); cutArmL.reset(); }
     // The last contact can hold both arms off their keyed poses. Leave the actual
     // contact together when the gap allowed for a buffered tap expires.
@@ -5523,7 +5523,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       const stairs = j.root.userData.onStairs && !a && !st.sit && !st.over && !st.puts;
       // A tap takes its own approach step. It still carries the hips during the
       // handoff to planted feet, even as the approach speed goes through zero.
-      const drives = cutTail > 0 && (tap || !onHisWay) && !flight && !j.root.userData.onStairs;
+      const drives = cutTail > 0 && (tap || (lone && !!a?.cleave) || !onHisWay) && !flight && !j.root.userData.onStairs;
       if (!stairs) legEase.update(j, dt, !fp && (!!st.chairStep || recover && !drives), down);
       if (cutTail) cutBody.step(j, dt, firstTap, drives);
       // (eased between two poses an ankle bent past what either asks)
@@ -5987,7 +5987,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     }
     else if (punching && shoulderForward(false)) punchArm(false, body);
     else if (held && carry.reaching) {
-      slantR = carry.reach(handR, held.r, body, move);
+      slantR = carry.reach(handR, held.r, body, move, dt);
     }
     else if (!fp && st.dead < 0) {
       // (sat, kept near the slant he stood with: free, the weapon went 10 cm along his fist; held to it, the wrist went
@@ -6026,7 +6026,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
         // Let go of over a quarter of a second: at once, the blade turned 50 degrees in a frame.
         hewFirm = Math.max(a?.cleave?.stroke?.hew ? 1 : 0, hewFirm - dt * (hewHome < 0.5 ? 0.8 : 4));
         const loose = 1 - 0.9 * hewFirm;
-        const elbowMoves = a?.cleave?.move.fromDraw ? HEW_ELBOW.drawn : HEW_ELBOW.moves;
+        const elbowMoves = a?.cleave?.move.fromDraw && !cutTail ? HEW_ELBOW.drawn : HEW_ELBOW.moves;
         slantR = solveArm(j, false, {
           wrist, hand: j.handR.getWorldQuaternion(_fq).multiply(vis), vis,
           pole: j.elbowR.getWorldPosition(_pw).sub(j.shoulderR.getWorldPosition(_hw1)),
@@ -6046,9 +6046,9 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       turnArm(hewing, a?.cleave?.stroke?.beat ?? 0, !!a?.cleave?.brace, dt, lone);
       if (!lone) leaveCut(letGo, hewing, dt);
       if (offHeld && !st.sit) rolls.R.settle(t, dt);
-      if (cutTail) cutArmR.follow(_hewJoints, dt, !two);
-      if (leavePair) _hewJoints.forEach((joint, i) => joint.quaternion.slerp(lastPairR[i], leavePair));
       if (ROM_ON && (cutTail || axeStep && !axeStep.travelling || (!a && axeGrip.active))) lowerElbow(j);
+      if (cutTail) cutArmR.follow(_hewJoints, dt, lone && !a?.cleave?.move.fromDraw);
+      if (leavePair) _hewJoints.forEach((joint, i) => joint.quaternion.slerp(lastPairR[i], leavePair));
       if (lone && !st.action) carry.rememberLow(handR, slantR);
       if (lone && !a && !fp && st.swordDraw === 1 && move < 0.05 && hewHome === 1 && !hewEase) {
         restArm = remembered(j.shoulderR);
