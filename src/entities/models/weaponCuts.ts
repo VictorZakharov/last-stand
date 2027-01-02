@@ -122,8 +122,8 @@ export function loadCut(j: Joints, weapon: string, kind: number, beat: number, p
   // A lone chop has to counter the right shoulder turning through the target.
   const down = kind === CUT.drive && weapon !== 'Greatsword'
     ? smooth(clamp((beat - 0.46) / 0.48, 0, 1)) * smooth(clamp((1.72 - beat) / 0.42, 0, 1)) : 0;
-  const narrow = down * (paired ? side * 21 : weapon === 'Sword' ? -7 : -4);
-  const yawIn = down * (paired ? side * 9 : weapon === 'Sword' ? -20 : -13);
+  const narrow = down * (paired ? side * 21 : -4);
+  const yawIn = down * (paired ? side * 9 : -13);
   return { lift, draw, plane: plane * side, pitch, weight, narrow, yawIn };
 }
 

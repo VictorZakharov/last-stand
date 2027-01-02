@@ -3,10 +3,10 @@
 import type { Player } from '../../../src/entities/player';
 import type { Enemy } from '../../../src/entities/enemy';
 import { partsOf } from '../../../src/combat/cleaveProfile';
-import { Vec3 } from '../../../src/engine/api';
-import { syncCrowdUnder } from '../../../src/engine/crowd';
+import { Vec3 } from '../../../src/engine/api/index.ts';
+import { syncCrowdUnder } from '../../../src/entities/models/crowdSync';
 import { nearestLink } from '../../../src/entities/models/cleaveBody';
-import { dummyLinks } from '../../../src/combat/bladeContact';
+import { dummyLinks } from '../../../src/combat/edgeTouch';
 
 export interface ContactReading { hand: string; gap: number; at: string }
 
@@ -21,10 +21,12 @@ export function atDamage(hero: Player, foe: Enemy, form: number): ContactReading
     const mesh = hero.model.swung?.[i]?.to.parent?.children.find(c => c.visible && c.name === name);
     if (!mesh || !name) return { hand, gap: Infinity, at: 'missing' };
     let gap = Infinity, at = '';
-    const edge = new Vec3(), body = new Vec3(), scale = mesh.getWorldScale(new Vec3()).x;
+    // The left grip is reflected in X. Lengths stay positive in either hand.
+    const edge = new Vec3(), body = new Vec3(), scale = Math.abs(mesh.getWorldScale(new Vec3()).x);
     for (const part of partsOf(name)) {
       if (part.kind === 'solid' || name === 'Axe' && part.kind !== 'slice') continue;
-      const a = mesh.localToWorld(new Vec3().copy(part.a)), b = mesh.localToWorld(new Vec3().copy(part.b));
+      const a = mesh.localToWorld(new Vec3(part.a.x, part.a.y, part.a.z));
+      const b = mesh.localToWorld(new Vec3(part.b.x, part.b.y, part.b.z));
       for (const link of links) {
         nearestLink(a, b, link, edge, body);
         const distance = body.distanceTo(edge) - link.r - part.radius * scale;

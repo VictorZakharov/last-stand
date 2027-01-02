@@ -20,8 +20,39 @@ const { downBy } = await import('../../../src/entities/models/swordChain.ts');
 const { pairArm } = await import('../../../src/entities/models/pairEyes.ts');
 const { pairHeld, PairLink } = await import('../../../src/entities/models/pairChain.ts');
 const { READY, heldOver, struckHeld } = await import('../../../src/entities/models/swordReadyPose.ts');
-const { Quat } = await import('../../../src/engine/api/index.ts');
+const { Node, Quat } = await import('../../../src/engine/api/index.ts');
+const { atDamage } = await import('../page/strikeContact.ts');
+const { edgeTouch } = await import('../../../src/combat/edgeTouch.ts');
 const { BIG_FOE_REELS, Recoil } = await import('../../../src/entities/impact.ts');
+
+test('a later pass of the off-hand mace cannot cover its miss on the damage frame', () => {
+  const root = new Node(), sway = new Node(), head = new Node();
+  root.add(sway);
+  sway.position.y = 0.16;
+  sway.add(head);
+  head.position.y = 1.66;
+  const foe = { model: { root, head }, def: { dummy: true }, worldY: 0 };
+  const swung = [-0.1, 0.72].map(x => {
+    const hand = new Node(), mace = new Node(), to = new Node();
+    hand.position.set(x, 1.2, 0);
+    if (x > 0) hand.scale.x = -1;
+    mace.name = 'Mace';
+    hand.add(to, mace);
+    return { to };
+  });
+  const hero = { gear: { weapon: 'Mace', offWeapon: 'Mace' }, model: { swung }, facing: 0 };
+  const hit = atDamage(hero, foe, 2);
+  assert.ok(hit[0].gap < 0);
+  assert.ok(hit[1].gap > 0.4);
+  assert.ok(atDamage(hero, foe, 1)[0].gap > 0.4);
+  assert.ok(edgeTouch(foe, swung[1]).gap > 0.4);
+  swung[1].to.parent.position.x = 0.1;
+  assert.equal(atDamage(hero, foe, 2)[1].gap, hit[0].gap);
+  assert.ok(atDamage(hero, foe, 2)[1].gap < 0);
+  assert.ok(hit[1].gap > 0.4);
+  sway.rotation.z = -0.44;
+  assert.ok(edgeTouch(foe, swung[1]).gap > 0.2);
+});
 
 /** a step of the beat: about half a frame of a cut */
 const STEP = 0.02;

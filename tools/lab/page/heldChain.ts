@@ -30,6 +30,7 @@ interface Swung {
   /** the frame of it that landed */
   landedAt?: number;
   contact?: ContactReading[];
+  gaps?: number[][];
   /** how far the edge was off its way as it landed (degrees) */
   led?: number;
   /** it struck a foe beside the first */
@@ -100,10 +101,13 @@ export class HeldChain {
       now.nearAt = now.rises.length;
     }
     now.rises.push(bladeAsked(this.hero));
+    if (this.foe.def.dummy && !this.hero.eyes && !this.hero.gear.twoHanded &&
+        (now.landedAt === undefined || now.rises.length - now.landedAt <= 3)) {
+      const edges = atDamage(this.hero, this.foe, now.form);
+      (now.gaps ??= []).push(edges.map(({ gap }) => Math.round(gap * 100)));
+      if (now.landed && !now.contact) now.contact = edges;
+    }
     if (now.landed) {
-      if (!now.landedAt && this.foe.def.dummy && !this.hero.eyes && !this.hero.gear.twoHanded) {
-        now.contact = atDamage(this.hero, this.foe, now.form);
-      }
       now.landedAt ??= now.rises.length;
       // (among several, a cut meant for one brushes another first: its best over the next frames, as it goes through)
       const going = this.beside.length && now.rises.length - now.landedAt <= GOES_THROUGH;
@@ -163,9 +167,10 @@ export class HeldChain {
         + `edge ${led.toFixed(0)} degrees off its way (${most.toFixed(0)} at most in the swing) `
       + `(the beat, the blade's rise as drawn and as asked: `
       + `${rises.slice(Math.max(0, landedAt - 5), landedAt + 1).join(', ')})`)
-      .join('; ') + this.swings.map(({ form, contact }) => !contact ? '' :
+      .join('; ') + this.swings.map(({ form, contact, gaps, landedAt = 0 }) => !contact ? '' :
         '\nAt damage ' + CUTS[form] + ' (gap, left/up/past in cm): ' +
-          contact.map(c => c.hand + ' ' + (100 * c.gap).toFixed(1) + ' ' + c.at).join(', ')).join('');
+          contact.map(c => c.hand + ' ' + (100 * c.gap).toFixed(1) + ' ' + c.at).join(', ') +
+          ' | ' + gaps?.slice(Math.max(0, landedAt - 4)).map(g => g.join('/')).join(' ')).join('');
   }
 
   /** What is wrong with it: a cut out of turn, or one that hit nothing (the last may still be on its way). */
