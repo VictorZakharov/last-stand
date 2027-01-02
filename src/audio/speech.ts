@@ -46,7 +46,7 @@ interface Speech {
 }
 let current: Speech | null = null;
 /** Who the talk's stage has speaking, by its own clock and with nothing played (tools/talk). */
-export const STAGED: { speaker: Speaker | null } = { speaker: null };
+export const STAGED: { speaker: Speaker | null; line?: { of: Said; at: number; long: number } } = { speaker: null };
 let space: VoiceRoom | null = null;
 
 // A new room may already have started its greeting in another listener.
@@ -154,7 +154,8 @@ export const moodOf = (who: Speaker): Mood | null => (looks.who === who && looks
 function feel(dt: number): void {
   looks.left -= dt;
   const sound = current?.sound, clock = sound?.source.context;
-  const heard = current && sound && clock?.state === 'running' ? { at: clock.currentTime - sound.at, long: sound.long, of: current.line.said } : null;
+  const heard = STAGED.line ?? (current && sound && clock?.state === 'running'
+    ? { at: clock.currentTime - sound.at, long: sound.long, of: current.line.said } : null);
   if (telling && (!current || (current.scene === 'talk' && current.speaker === telling.who))) {
     if (heard) telling.t = Math.max(0, heard.at / heard.long) * telling.long;
     else if (!current || sound) telling.t += dt;
@@ -176,6 +177,7 @@ function moodHeard(told: NonNullable<typeof telling>, of: Said, seconds: number)
 }
 
 export function speechPose(who: Speaker = 'scholar'): SpeechPose {
+  if (STAGED.speaker === who && STAGED.line) return STAGED.line.of.pose(STAGED.line.at);
   const s = current?.speaker === who && current.sound;
   if (s) return current!.line.said.pose(s.source.context.currentTime - s.at);
   return who === 'odo' ? dialogueReader.counterPose() ?? rest : rest;

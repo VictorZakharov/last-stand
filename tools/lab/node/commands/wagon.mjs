@@ -52,7 +52,7 @@ export default {
       approach: !!options.approach, elder: !!options.elder, bow: !!options.bow,
     };
     const result = await side.command('wagon', { ...args, departure: !!options.departure }, {
-      ms: options.elder ? 240_000 : options.departure && options.film ? 330_000 : options.film ? 540_000
+      ms: options.elder ? 240_000 : options.departure && options.film ? 470_000 : options.film ? 540_000
         : options.bow ? 330_000 : 215_000,
       at: 'Highwarden road', setBy: 'wagon.mjs',
     });
@@ -77,11 +77,12 @@ export default {
         mix.push('[1:a]apad[v0]');
       }
       for (const { take, frame, end } of voices) {
-        if (!/^(enter2|leave2|friend|cargo|warning|ask|easy|home|bandits|archers|please|hold|lost)$/.test(take)) {
+        if (!/^(offer|enter2|leave2|friend|cargo|warning|ask|easy|home|bandits|archers|please|hold|lost)$/.test(take)) {
           throw Error('Unknown wagon voice');
         }
         const folder = take === 'enter2' || take === 'leave2' ? 'odo/' : 'castle/rowan-';
-        audio.push('-i', 'src/audio/' + folder + take + '.mp3');
+        const path = take === 'offer' ? 'street/odo-ngy5hg' : folder + take;
+        audio.push('-i', 'src/audio/' + path + '.webm');
         const trim = 'atrim=duration=' + ((end - frame) / 30).toFixed(4) + ',';
         mix.push('[' + (mix.length + 1) + ':a]' + trim + 'adelay=' + Math.round(frame * 1000 / 30) +
           ',' + format + 'apad[v' + mix.length + ']');

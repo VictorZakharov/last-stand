@@ -124,7 +124,7 @@ export function answer(node: string, left: number): void {
   quiet = 0;
   switch (node) {
     case 'start': playVoice('odo', 'talk', recording(left ? 'start' : 'sold')); break;
-    case 'ask': case 'self': case 'village': case 'wares': case 'chess':
+    case 'ask': case 'self': case 'village': case 'wagon': case 'wares': case 'chess':
       playVoice('odo', 'talk', recording(node)); break;
     default: hush('talk');
   }

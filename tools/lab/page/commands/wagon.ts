@@ -47,11 +47,11 @@ export async function wagon(lab: Lab,
   const send = (window as Window & { __wagonFrame?: (jpeg: string, take?: string) => Promise<void> }).__wagonFrame;
   const area = { left: 0, top: 0, width: innerWidth, height: innerHeight };
   let frames = 0, effects: Awaited<ReturnType<typeof import('../wagonTrack').wagonTrack>> | undefined;
-  const capture = async () => {
+  const capture = async (shop?: 'offer') => {
     if (!send) return;
     effects?.frame(frames);
     frames++;
-    await send(canvasOf(readOpaque(area)).toDataURL('image/jpeg', 0.95).split(',')[1], activeWagonTake());
+    await send(canvasOf(readOpaque(area)).toDataURL('image/jpeg', 0.95).split(',')[1], shop ?? activeWagonTake());
   };
   const { holdHour, heldHour } = await import('../../../../src/game/clock');
   const hour = heldHour();
@@ -87,6 +87,8 @@ export async function wagon(lab: Lab,
     const { sinceLanding } = await import('../../../../src/game/talkCam');
     await lab.until(() => sinceLanding() > 0.4, 240, 'Odo camera never landed');
     moments.push(await lab.screenNow('Ask Odo'));
+    const { hush, STAGED, speechPose } = await import('../../../../src/audio/speech');
+    if (film && departure) hush();
     if (film && departure) for (let i = 0; i < 30; i++) {
       await lab.step(2);
       await capture();
@@ -96,9 +98,30 @@ export async function wagon(lab: Lab,
       return { text: JSON.stringify(talkShown()), problems: ['Expected Odo’s offer before accepting'], moments };
     }
     moments.push(await lab.screenNow('Odo offers the escort'));
-    if (film && departure) for (let i = 0; i < 90; i++) {
-      await lab.step(2);
-      await capture();
+    if (film && departure) {
+      // The encoder advances in exact frames. Never let real-time audio run ahead of a slow capture.
+      hush();
+      const { recording } = await import('../../../../src/audio/odo/poses');
+      const { decode } = await import('../../../../src/audio/recording');
+      const offer = recording('wagon');
+      const { duration } = await decode(new OfflineAudioContext(1, 1, 48000), offer);
+      const clock = { of: offer.said, at: 0, long: duration };
+      STAGED.speaker = 'odo';
+      STAGED.line = clock;
+      let spoken = 0;
+      try {
+        for (let i = 0; i < Math.ceil(duration * 30) + 6; i++) {
+          clock.at = i / 30;
+          await lab.step(2);
+          if (speechPose('odo').open > 0.08) spoken++;
+          await capture('offer');
+        }
+      } finally {
+        STAGED.speaker = null;
+        STAGED.line = undefined;
+      }
+      if (spoken < 25) throw Error('Missing speech at the counter');
+      lines.push('Odo offer ' + duration.toFixed(2) + ' s, mouth open in ' + spoken + ' frames');
     }
     if (!await pickReply(lab, 'Escort Rowan') || !wagonPending() || G.arena.room || wagonTrip()) {
       throw Error('Expected the walk to Rowan ' + JSON.stringify([talkShown(), wagonPending(), G.arena.room]));

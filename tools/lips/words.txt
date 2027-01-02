@@ -131,6 +131,7 @@ careless K EH1 AH L AH S
 carelessness K EH1 AH L AH S N AH S
 carried K AE1 R IY D
 carry K AE1 R IY
+carrying K AE1 R IY IH NG
 cart K AA1 T
 carved K AA1 V D
 castellan K AE1 S T AH L AH N
@@ -227,6 +228,7 @@ dynasty D IH1 N AH S T IY | D AY1 N AH S T IY
 each IY1 CH
 early ER1 L IY
 earned ER1 N D
+east IY1 S T
 easy IY1 Z IY
 eaten IY1 T AH N
 eh EY1
@@ -337,6 +339,7 @@ gravel G R AE1 V AH L
 great G R EY1 T
 grey G R EY1
 ground G R AW1 N D
+guard G AA1 D
 guardians G AA1 D IY AH N Z
 gun G AH1 N
 gust G AH1 S T
@@ -498,6 +501,8 @@ me M IY1
 mean M IY1 N
 meant M EH1 N T
 medallion M AH D AE1 L IY AH N
+medicine M EH1 D IH S IH N | M EH1 D S AH N
+meet M IY1 T
 mend M EH1 N D
 mended M EH1 N D IH D
 mends M EH1 N D Z
@@ -535,6 +540,7 @@ nearer N IH1 R AH
 nearest N IH1 R IH S T
 neatly N IY1 T L IY
 needle N IY1 D AH L
+needs N IY1 D Z
 nell N EH1 L
 never N EH1 V AH
 new N Y UW1
@@ -669,6 +675,7 @@ rooks R UH1 K S
 room R UW1 M
 roses R OW1 Z IH Z
 round R AW1 N D
+rowan R OW1 AH N
 royal R OY1 AH L
 rub R AH1 B
 ruins R UW1 IH N Z

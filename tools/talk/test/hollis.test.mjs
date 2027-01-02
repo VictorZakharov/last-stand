@@ -1,5 +1,6 @@
 // Check the recordings against the words on every library card, including branches of the same question.
 import assert from 'node:assert/strict';
+import { basename, dirname } from 'node:path';
 import { test } from 'node:test';
 import { createServer } from 'vite';
 import { wordsOf as caption } from '../../../src/data/moods.ts';
@@ -38,9 +39,9 @@ test('every Hollis reply has a recording of the displayed words', async () => {
       const path = who === 'hollis' || who === 'castle' ? who : who + '/poses';
       const audio = await vite.ssrLoadModule('/src/audio/' + path + '.ts');
       const recording = who === 'castle' ? audio.castleRecording : audio.recording;
-      for (const { id } of scriptOf(who)) {
+      for (const { id, path: source } of scriptOf(who)) {
         const { url, fallback } = recording(id);
-        const stem = `/${who}/${id}`;
+        const stem = `/${basename(dirname(source))}/${basename(source, '.webm')}`;
         assert.ok(url?.split('?')[0].endsWith(stem + '.webm'), stem);
         assert.ok(fallback?.split('?')[0].endsWith(stem + '.mp3'), stem);
       }

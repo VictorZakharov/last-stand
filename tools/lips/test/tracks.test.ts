@@ -101,6 +101,17 @@ test('his lips shut on every m, b and p, push out on every oo, and he opens his 
   }
 });
 
+test('Odo pauses and resumes with the recording when he offers the wagon escort', () => {
+  const track = readTracks('odo').wagon;
+  const open = curveOf(track, 'open'), starts = spokenBy(track).words();
+  // Gaps in odo-ngy5hg.webm measured at -36 dB, independent of the fitted track.
+  // Odo starts shaping "needs", "he's" and "can" just before the sound returns.
+  for (const [from, to, word] of [[1.10, 1.62, 3], [3.76, 4.61, 11], [6.31, 7.40, 17]]) {
+    assert.ok(open((from + to) / 2) <= AT_REST, `still talking after ${from}s`);
+    assert.ok(Math.abs(starts[word] - to) < 0.08, `word ${word} at ${starts[word]}s, expected near ${to}s`);
+  }
+});
+
 test('his mouth is at rest in the middle of a pause', () => {
   for (const line of LINES) {
     const track = trackOf(line);

@@ -13,7 +13,7 @@ import { streetStories } from '../../../src/data/streetStories.ts';
 import { main } from '../cli.ts';
 import { fromGame } from '../cast.ts';
 import { recordingScript } from '../lines.ts';
-import { folderOf } from '../script.ts';
+import { folderOf, scriptOf } from '../script.ts';
 
 const { rows, speakers } = await recordingScript();
 const has = (id: string, text: string) => rows.some(row => row.id === id && row.text === text);
@@ -68,6 +68,9 @@ test('Odo has distinct curio, furniture and imminent delivery lines and one wago
   const counter = rows.filter(row => row.id === 'shopCounter');
   assert.equal(counter.filter(row => row.kind === 'order').length, 5);
   assert.equal(counter.filter(row => row.kind === 'wagon').length, 1);
+  const offer = counter.find(row => row.kind === 'wagon')!;
+  const timed = scriptOf('odo').find(line => line.id === 'wagon');
+  assert.equal(timed?.path, join(folderOf('odo'), '../street', lineName('odo', offer.text) + '.webm'));
   assert.ok(counter.every(row => row.role === 'odo'));
 });
 

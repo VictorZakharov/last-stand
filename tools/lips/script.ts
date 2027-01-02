@@ -63,7 +63,10 @@ export function scriptOf(speaker: Speaker): Line[] {
   return readFileSync(join(folder, 'AGENTS.md'), 'utf8').split(/\r?\n/).flatMap((entry) => {
     const [, id, text] = ENTRY.exec(entry) ?? [];
     if (!id) return [];
-    const stem = join(folder, id);
+    // The dispatch stays in the street dialogue index. Fit the shopkeeper's
+    // real phonemes against that same take, including the two long pauses.
+    const stem = speaker === 'odo' && id === 'wagon'
+      ? join(folder, '../street', lineName(speaker, text)) : join(folder, id);
     return [{ speaker, id, path: stem + '.webm', fallback: stem + '.mp3', ...wordsOf(text) }];
   });
 }
