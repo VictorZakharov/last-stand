@@ -69,6 +69,7 @@ interface Swing {
   crossing?: SwingPath;
   /** Clearance on the previous tick of a paired side cut, in metres. */
   edgeGap?: number;
+  pairTarget?: Vec3;
   confirmed?: boolean;
   /** how much of its lunge there is room for, as it landed */
   room?: number;
@@ -1510,6 +1511,18 @@ const skill: InstantSkill = {
           action.cleave.resistance = Math.min(1, hold / 0.045) * Math.sin(Math.PI * Math.min(1, age / yieldTime));
         }
         const e = swing?.foe;
+        if (e && !player.eyes && !chained && c.motion.style === 'dual' && c.form !== DRIVE && !e.boss) {
+          // Hold the line through recoil. Following the knocked-back target
+          // with the hand would turn the edge back into it a second time.
+          if (!swing.landed && e.alive) {
+            const centre = swing.pairTarget ??= new Vec3();
+            const trunk = e.model.joints?.chest, head = e.model.head;
+            if (trunk) trunk.getWorldPosition(centre);
+            else if (head) head.getWorldPosition(centre).lerp(e.obj.position, 0.25);
+            else centre.set(e.pos.x, e.worldY + e.height * 0.67, e.pos.z);
+          }
+          action.cleave.pairTarget = swing.pairTarget;
+        }
         if (e && chained && player.eyes && !swing.landed) swing.aside = delta(Math.atan2(e.pos.x - G.camera.position.x, e.pos.z - G.camera.position.z), lookingTo());
         action.cleave.aside = swing?.aside;
         if (swing) swing.seen = action.cleave.stroke?.beat ?? action.cleave.beat;

@@ -7,6 +7,7 @@ import type { PowerSweep } from './powerSweep.ts';
 import { CUT, greatCut } from './chainLinks.ts';
 import type { StrokeFrame } from './swordStroke';
 import type { Joints } from '../entities/models/rig';
+import type { Vec3 } from '../engine/api/index.ts';
 import { PUSH, BRAKE } from '../entities/movement';
 import { clamp, smooth } from '../util';
 
@@ -54,6 +55,8 @@ export interface CleaveBeat {
   /** The strike he holds ready, its clock stopped. */
   brace?: Brace;
   partner?: Joints;
+  /** Centre of the ribs the active arm is sweeping through. */
+  pairTarget?: Vec3;
   pivot?: CleavePivot;
   /** Close paired turn, from leaving the old foe through the next hit at 1. */
   sweep?: { side: number; t: number; tight?: boolean };

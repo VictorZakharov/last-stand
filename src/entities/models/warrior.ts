@@ -38,7 +38,7 @@ import { spinBody, spinHeld } from './spinPose';
 import { bothStrike, PAIR_HOME, PairLink, pairBody, pairFeet, pairHeld, pairHome, pairLink, pairStruck, pairWay, lunged, SQUARED_UP, squareUp } from './pairChain';
 import { chainBody, chainFeet, chainHeld, comesRound, READIED } from './swordChain';
 import { handsFor, heaved, ownBody, hungLow, ownWay } from './greatOwn';
-import { CutBodyEase, CutTurns, driveBody, loadCut, pairBeat, weightedGrip } from './weaponCuts';
+import { CutBodyEase, CutTurns, driveBody, loadCut, pairBeat, sweepThrough, weightedGrip } from './weaponCuts';
 import { liftFrom, lifting, swingOf } from './greataxe';
 import { AxeGrip, carriedBy, lowerElbow, stepUnder, type GreatStep } from './greatStep';
 import { inItsPlane } from './greatPlane';
@@ -6619,6 +6619,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
         const waitsL = pairKeyed && pairNow === PairLink.Right;
         if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold, undefined, waitsL);
         if (!two) finishPose(true);
+        if (held && offHeld && a.cleave.pairTarget && pairNow !== PairLink.Both) {
+          const left = pairNow === PairLink.Left;
+          sweepThrough(j, left ? offHeld.group : held.group, left, a.cleave.pairTarget, a.cleave.beat);
+        }
       }
     }
     if (held && (wielded === 'Greataxe' || wielded === 'Maul')) {

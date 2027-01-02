@@ -1,7 +1,8 @@
 // Additions to the common contact poses, in the Warrior's axes. The hips can turn under
 // a shoulder that is still winding up. The hand can come in for the lift independently
 // of the body's advance. Continuous beats keep that transfer alive across both joins.
-import { Quat, Vec3 } from '../../engine/api/index.ts';
+import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
+import { shoulderExcess } from './anatomy';
 import type { Held } from '../../combat/swordHew';
 import { CUT } from '../../combat/chainLinks';
 import { smooth, clamp } from '../../util';
@@ -162,6 +163,34 @@ export function pairBeat(beat: number, kind: number, left: boolean, name: string
 }
 
 const up = new Vec3(0, 1, 0);
+
+/** Guide a paired cut through the foe's ribs with the whole arm. The aim
+ *  crosses the body at speed. A stationary aim pins the head like a thrust.
+ *  Turn in shoulder space so grip, elbow bend and wrist angles stay intact. */
+export function sweepThrough(j: Joints, prop: Node, left: boolean, at: Vec3, beat: number): void {
+  const k = smooth(clamp((beat - 0.48) / 0.46, 0, 1)) * smooth(clamp((1.55 - beat) / 0.46, 0, 1));
+  if (!k) return;
+  const shoulder = left ? j.shoulderL : j.shoulderR, parent = shoulder.parent!;
+  const aim = at.clone().addScaledVector(new Vec3(1, 0, 0).transformDirection(j.root.matrixWorld),
+    (left ? -1 : 1) * (beat - 1) * 2.5);
+  aim.y += 0.05 - (beat - 1) * 0.65;
+  const head = prop.localToWorld(prop.name === 'Axe' ? new Vec3(0.21, 0.61, 0) : new Vec3(0, 0.63, 0));
+  const from = parent.worldToLocal(head).sub(shoulder.position).normalize();
+  const to = parent.worldToLocal(aim).sub(shoulder.position).normalize();
+  const angle = from.angleTo(to);
+  if (angle < 1e-5 || angle > Math.PI / 2) return;
+  const target = new Quat().setFromUnitVectors(from, to).multiply(shoulder.quaternion);
+  const fitted = new Quat();
+  let turn = Math.min(1, 0.36 / angle) * k;
+  while (turn > 0.01) {
+    fitted.copy(shoulder.quaternion).slerp(target, turn);
+    if (shoulderExcess(fitted, left) <= 0) {
+      shoulder.quaternion.copy(fitted);
+      return;
+    }
+    turn *= 0.5;
+  }
+}
 
 /** Move the grip and the weapon together. Pitch about the hand, never about the tip. */
 export function weightedGrip(held: Held, offset?: HeldOffset): Held {
