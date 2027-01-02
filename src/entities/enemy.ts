@@ -2012,7 +2012,8 @@ export function updateEnemies(dt: number): void {
   deathBurstsThisFrame = 0;
   swarmFrameNum++;
   beginFoeGridBatch(list);
-  beginRigPoolFrame();
+  if (!import.meta.env?.FIGHT_SERVER && liveCorpses) Corpse.advance(dt);
+  beginRigPoolFrame(liveCorpses);
   beginSwarmFrame();
   // A room still creates the first template (including its rolls), but
   // only the page steps the GPU crowd or asks the camera whom to feature.

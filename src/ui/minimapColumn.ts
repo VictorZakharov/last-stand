@@ -98,9 +98,9 @@ interface Column {
   objText: Panel;
   objBox: Panel;
   spoils: Panel;
-  spCount: Panel;
+  spCount: Counter;
   spList: Panel;
-  chips: Panel[];
+  chips: Counter[];
   /** the panel the training's tracker stands in, under the spoils */
   below: Panel;
   /** how far in from the window's right edge it stands now (px of the HUD), beside the bag's panel or not */
@@ -163,7 +163,7 @@ function build(fit: Fit): Column {
   }, { fill: 'rgba(0,0,0,.45)', border: FRAME });
   const spTitle = new Panel(spoils, { direction: 'row', alignItems: 'baseline' });
   new Panel(spTitle).say('Unbanked spoils ', zoomed(SP_TITLE, z));
-  const spCount = new Panel(spTitle);
+  const spCount = new Counter(spTitle);
   const spList = new Panel(spoils, {
     direction: 'row', wrap: true, gap: [10 * z, 2 * z], maxHeight: 170 * z, overflow: 'hidden',
   });
@@ -213,6 +213,29 @@ export function zoomed(style: TextStyle, zoom: number): TextStyle {
   return { ...style, size: style.size * zoom, spacing: (style.spacing ?? 0) * zoom, shadows };
 }
 
+/** Reuse each digit's pooled atlas slot. A rarity name stays painted when its count changes. */
+class Counter {
+  readonly root: Panel;
+  private readonly parts: Panel[] = [];
+  private text = '';
+  private color = '';
+
+  constructor(parent: Panel) {
+    this.root = new Panel(parent, { direction: 'row', alignItems: 'baseline', shrink: 0 });
+  }
+
+  say(text: string, style: TextStyle): void {
+    if (text === this.text && this.color === style.color) return;
+    this.text = text;
+    this.color = style.color;
+    const space = text.indexOf(' ');
+    const count = space < 0 ? text.length : space + 1;
+    while (this.parts.length > count) this.parts.pop()!.remove();
+    while (this.parts.length < count) this.parts.push(new Panel(this.root, { shrink: 0 }));
+    for (let i = 0; i < count; i++) this.parts[i].say(i === space ? text.slice(i) : text[i], style);
+  }
+}
+
 /** The spoils' list as the page has it: each rarity's count and colour. */
 function chipsOf(list: HTMLElement): { text: string; color: string }[] {
   // (read again only after a write in the list, #1568)
@@ -227,8 +250,8 @@ function followChips(c: Column): void {
   if (childrenKept(list).length === 0 && c.chips.length === 0) return;
   const chips = chipsOf(list);
   const z = c.fit.zoom;
-  while (c.chips.length > chips.length) c.chips.pop()!.remove();
-  while (c.chips.length < chips.length) c.chips.push(new Panel(c.spList, { shrink: 0 }));
+  while (c.chips.length > chips.length) c.chips.pop()!.root.remove();
+  while (c.chips.length < chips.length) c.chips.push(new Counter(c.spList));
   chips.forEach((chip, at) => c.chips[at].say(chip.text, zoomed({ ...SP_CHIP, color: chip.color }, z)));
 }
 

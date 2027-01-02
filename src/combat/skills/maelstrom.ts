@@ -15,13 +15,15 @@ import { addField } from '../../entities/corpse';
 import { GRAVITY, type Field } from '../../entities/ragdoll';
 import { groundHeight } from '../../world/ground';
 import { queryFoeRadius } from '../../world/foeGrid';
+import { radialPulse } from '../../engine/crowd';
 import { swingWay } from '../fling';
 import { yardBinds, yardHarmAt, yardFadeAt } from '../../game/yardBounds';
 import { yardClamp } from '../../data/village';
 import type { Enemy } from '../../entities/enemy';
 
 const _pullFoes: Enemy[] = [];
-const _hitFoes: Enemy[] = [];
+let rows = new Float64Array();
+const directions: { x: number; z: number }[] = [];
 const _inside: Enemy[] = [];
 
 const FIRE = 0xff8a3c, LASH = 0xffc070;
@@ -116,37 +118,52 @@ const skill: InstantSkill = {
             strength: 0.52, glow: 0.52, life: 2.3, fade: 1.9 });
         }
 
-        // pull
-        queryFoeRadius(pos.x, pos.z, def.radius * 1.6, _pullFoes);
-        for (let i = 0; i < _pullFoes.length; i++) {
+        // One ordered candidate list for both the moving pull and the damage pulse.
+        tick += dt;
+        lash += dt;
+        const hit = tick >= TICK && t < def.duration - 0.2;
+        const reach = def.radius * 1.6, yard = yardBinds();
+        const n = queryFoeRadius(pos.x, pos.z, reach, _pullFoes);
+        if (rows.length < n * 6) rows = new Float64Array(Math.max(n * 6, rows.length * 2));
+        for (let i = 0, k = 0; i < n; i++, k += 6) {
           const e = _pullFoes[i];
-          if (!e.alive || e.boss) continue;
-          if (yardBinds() && !yardHarmAt(e.pos.x, e.pos.z)) continue;
-          const dx = pos.x - e.pos.x, dz = pos.z - e.pos.z, d = Math.hypot(dx, dz);
-          if (d < def.radius * 1.6 && d > 0.3) {
-            e.knock.x += (dx / d) * def.pull * dt * 4 * (1 - (e.def.knockbackResist || 0));
-            e.knock.z += (dz / d) * def.pull * dt * 4 * (1 - (e.def.knockbackResist || 0));
+          rows[k] = e.pos.x - pos.x;
+          rows[k + 1] = e.pos.z - pos.z;
+          rows[k + 2] = e.radius;
+          rows[k + 3] = !e.alive || e.boss || (yard && !yardHarmAt(e.pos.x, e.pos.z)) ? 0 : 1 - (e.def.knockbackResist || 0);
+        }
+        if (import.meta.env?.FIGHT_SERVER) {
+          // Headless fights only load navigation. Keep their existing scalar combat math.
+          for (let i = 0, k = 0; i < n; i++, k += 6) {
+            const e = _pullFoes[i], dx = rows[k], dz = rows[k + 1], d = Math.hypot(dx, dz);
+            if (d < reach && d > 0.3) {
+              e.knock.x -= (dx / d) * def.pull * dt * 4 * rows[k + 3];
+              e.knock.z -= (dz / d) * def.pull * dt * 4 * rows[k + 3];
+            }
+            if (hit && e.alive && d < def.radius + e.radius) _inside.push(e);
+          }
+        } else if (n) {
+          radialPulse(rows.subarray(0, n * 6), hit ? def.radius : -1, 0.3, reach, def.pull * dt * 4, 1, -0.3);
+          for (let i = 0, k = 0; i < n; i++, k += 6) {
+            const e = _pullFoes[i];
+            e.knock.x += rows[k];
+            e.knock.z += rows[k + 1];
+            if (rows[k + 2] && e.alive) {
+              const dir = directions[_inside.length] ??= { x: 0, z: 0 };
+              dir.x = rows[k + 3]; dir.z = rows[k + 4];
+              _inside.push(e);
+            }
           }
         }
         _pullFoes.length = 0;
-
-        // damage ticks, and now and then a lash of lightning from its wall at the foes in it
-        tick += dt;
-        lash += dt;
-        if (tick >= TICK && t < def.duration - 0.2) {
+        if (hit) {
           tick -= TICK;
-          _inside.length = 0;
-          queryFoeRadius(pos.x, pos.z, def.radius, _hitFoes);
-          for (let i = 0; i < _hitFoes.length; i++) {
-            const e = _hitFoes[i];
-            if (e.alive && Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < def.radius + e.radius) _inside.push(e);
-          }
-          _hitFoes.length = 0;
           hurtPropsIn(player, pos.x, pos.z, def.radius, PROP_DAMAGE.zone * TICK);
           // (what it kills burns, and goes round with it)
           for (let i = 0; i < _inside.length; i++) {
             const e = _inside[i];
-            const blow = { dir: swingWay(pos, e.pos, 1, 1, -0.3), lift: 0.6, style: 'burn' as const };
+            const dir = import.meta.env?.FIGHT_SERVER ? swingWay(pos, e.pos, 1, 1, -0.3) : directions[i];
+            const blow = { dir, lift: 0.6, style: 'burn' as const };
             hitEnemy(e, def.damage * TICK, { by: player, skill: def, tags: def.tags, type: 'lightning', silent: true,
               from: pos, blow });
           }

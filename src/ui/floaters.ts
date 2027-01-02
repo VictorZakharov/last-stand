@@ -4,10 +4,11 @@ import { Color, Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { Label, ORDER, layoutLabels } from './overlay/layer';
 import {
-  isNumericFloater, labelledFloatParts, numericFloatParts, readyDigits, readyLabelled,
+  captionParts, isNumericFloater, labelledFloatParts, numericFloatParts, readyDigits, readyLabelled,
 } from './overlay/glyphs';
 import { drawText, measure, roundRect, type Shadow, type TextStyle } from './overlay/paint';
 import { uiScales } from './scale';
+import { RARITIES } from '../data/items';
 import { groundHeight } from '../world/ground';
 import { hiddenSamples } from './overlay/sight';
 export { OWN_PROP } from './overlay/sight';
@@ -252,7 +253,9 @@ export function floatText(x: number, y: number, z: number, text: string | number
   }
 
   const labelled = LABELLED[kind];
-  if (isNumericFloater(formatted)) {
+  if (kind === 'info' && RARITIES.some(r => formatted === '+1 ' + r.name && col === hexOf(r.color))) {
+    slot.label.showParts(captionParts(formatted, style));
+  } else if (isNumericFloater(formatted)) {
     slot.label.showParts(labelled
       ? labelledFloatParts(labelled[0], formatted, style, labelled[1], CAPS, HEADSHOT_GAP)
       : numericFloatParts(formatted, style));

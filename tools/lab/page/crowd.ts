@@ -86,6 +86,7 @@ interface Timed {
 interface BodyTimings {
   deaths: Timing;
   bodies: Timing;
+  batch?: Timing;
   steps: Timing;
   poses: Timing;
 }
@@ -95,7 +96,9 @@ function timeBodies(): BodyTimings {
   return {
     deaths: timeCalls(Enemy.prototype, 'die'),
     bodies: timeCalls(Corpse.prototype, 'update'),
-    steps: timeCalls(Ragdoll.prototype, 'step'),
+    // The lab also runs against revisions that stepped every body inside update.
+    batch: typeof Corpse.advance === 'function' ? timeCalls(Corpse, 'advance') : undefined,
+    steps: typeof Ragdoll.advance === 'function' ? timeCalls(Ragdoll, 'advance') : timeCalls(Ragdoll.prototype, 'step'),
     poses: timeCalls(Ragdoll.prototype, 'pose'),
   };
 }
@@ -103,13 +106,15 @@ function timeBodies(): BodyTimings {
 /** What the bodies took since the last lap, by part (ms). */
 function lapBodies(timings: BodyTimings): { deaths: number; bodies: number; steps: number; poses: number } {
   const deaths = timings.deaths.lap();
-  return { deaths, bodies: timings.bodies.lap(), steps: timings.steps.lap(), poses: timings.poses.lap() };
+  const bodies = timings.bodies.lap() + (timings.batch?.lap() ?? 0);
+  return { deaths, bodies, steps: timings.steps.lap(), poses: timings.poses.lap() };
 }
 
 /** The bodies' timings stopped, each method put back. */
 function stopBodies(timings: BodyTimings): void {
   timings.deaths.stop();
   timings.bodies.stop();
+  timings.batch?.stop();
   timings.steps.stop();
   timings.poses.stop();
 }

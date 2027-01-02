@@ -4,7 +4,8 @@
 // training dummy is built on the shared rig (models/rig.ts), so one body serves them all.
 import { Mat4, Quat, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { groundHeight, groundUnder } from '../world/ground';
+import { constraintGround, stepChains } from '../engine/crowd';
+import { groundHeight, GROUND_EDGES, GROUND_LEVELS, reliefNow, reliefStamp } from '../world/ground';
 import type { Joints } from './models/rig';
 import type { Obstacle } from '../types';
 
@@ -93,7 +94,13 @@ const HINGE_STEP = 0.01;
 /** a hip folds the thigh up to the trunk no closer than this angle between them (rad) */
 const HIP_FOLD = 0.9;
 
-interface Join { a: number; b: number; min: number; max: number }
+const LEGS = [[I.thighL, I.kneeL, I.ankleL], [I.thighR, I.kneeR, I.ankleR]] as const;
+const HEADER = 9, FORCES = HEADER + N * 8, LINKS = FORCES + N * 3;
+const links = BONES.length + BRACES.length + FOLDS.length + 1 + LEGS.length;
+const tuning = new Float64Array([STEP, DRAG, LIMP, PASSES, FLYING_PASSES, CLEAR, GRAVITY, GRIP, ROLL, BOUNCE, RISER, 0]);
+const levels = new Float64Array(GROUND_EDGES.flatMap((edge, i) => [edge, GROUND_LEVELS[i]]));
+const noLevels = new Float64Array(), flat = new Float32Array();
+let floorStamp = -1, packet = new Float64Array();
 
 /** The bones' points by name, for what measures the body (tools/lab `death`: how far each is stretched). */
 export const RAGDOLL_BONES: readonly (readonly [Point, Point])[] = BONES;
@@ -101,37 +108,11 @@ export const RAGDOLL_BONES: readonly (readonly [Point, Point])[] = BONES;
 const _a = new Vec3(), _b = new Vec3(), _c = new Vec3(), _d = new Vec3();
 const _v = new Vec3(), _acc = new Vec3(), _p = new Vec3();
 const _m = new Mat4(), _q = new Quat(), _s = new Quat();
-const _x = new Vec3(), _y = new Vec3(), _z = new Vec3(), _f = new Vec3();
+const _x = new Vec3(), _y = new Vec3(), _z = new Vec3();
 
 /** Lengths, as `Math.hypot` gives them, for what runs for every point every pass (hypot is several times slower). */
-const length2 = (x: number, z: number): number => Math.sqrt(x * x + z * z);
 const length3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 
-/** the way out of a prop's side a point is put (`sideMet`'s answer, across the floor) */
-const SIDE = { x: 0, z: 0 };
-
-/**
- * The way out of a prop's side for a point that has come into it (into `SIDE`): where its way since a step ago (from
- * `wx`, `wz` to `dx`, `dz`, both from the prop's middle) crossed the prop's edge `min` from its middle, or the side
- * nearest it if it was in already. Out of the side nearest it, a storm-whirled brute's head was put through a post
- * to its far side pass after pass, its neck held 25 cm off its bones and its arms drawn 14 cm off their shoulders;
- * out of the side it was a step ago, its head was pushed back against its way and its neck stretched 9% (`lab death
- * --foe brute --combo 3,1 --awake`).
- */
-function sideMet(wx: number, wz: number, dx: number, dz: number, min: number): void {
-  const mx = dx - wx, mz = dz - wz, a = mx * mx + mz * mz;
-  const half = wx * mx + wz * mz, c = wx * wx + wz * wz - min * min;
-  let x = dx, z = dz;
-  if (c > 0 && a > 1e-12) {
-    // (the first of the two places its way is `min` from the middle)
-    const t = Math.min(1, Math.max(0, (-half - Math.sqrt(Math.max(0, half * half - a * c))) / a));
-    x = wx + mx * t;
-    z = wz + mz * t;
-  }
-  const d = length2(x, z) || 1e-3;
-  SIDE.x = x / d;
-  SIDE.z = z / d;
-}
 
 /** The rotation of a frame whose up is `up` and whose left (+x, the rig's) is `left` as near as square to it. */
 function frameOf(up: Vec3, left: Vec3, out: Quat): Quat {
@@ -170,23 +151,20 @@ const posing = {
 /** A fallen body's points, joins and pose. */
 export class Ragdoll {
   /** the points: where each is and where it was a step ago (verlet), its inverse mass and size (m) */
-  private readonly p = new Float64Array(N * 3);
-  private readonly q = new Float64Array(N * 3);
-  /** where each was at the last frame's end */
+  private readonly row: Float64Array;
+  private readonly p: Float64Array;
+  private readonly q: Float64Array;
+  private readonly w: Float64Array;
+  private readonly r: Float64Array;
   private readonly framed = new Float64Array(N * 3);
-  private readonly w = new Float64Array(N);
-  private readonly r = new Float64Array(N);
+  private steps = 0;
+  private offset = 0;
   /** each point's height on the body as it fell, the feet 0 and the top 1 (where a blow lands), the feet's height and
    *  the body's then (m), and the rig's size against a man's */
   readonly heights = new Float64Array(N);
   private low = 0;
   private tall = 1;
   private readonly size: number;
-  private readonly joins: Join[] = [];
-  /** the hinges' least reach, each limb's whole length (FOLDS) */
-  private readonly folds: { a: number; mid: number; b: number; min: number }[] = [];
-  private kneesApart = 0;
-  private hipFold: { thigh: number; min: number }[] = [];
   /** the joints' turn in the world as it fell, the trunk's frames then and each limb's way then */
   private readonly q0 = new Map<Posed, Quat>();
   private readonly hips0Inv = new Quat();
@@ -205,8 +183,6 @@ export class Ragdoll {
   private readonly armLengths: [number, number][] = [];
   private left = 0;
   private stillFor = 0;
-  /** whether its trunk struck something this step (it lies, and its limbs go limp) */
-  private lying = false;
   /** whether it has been posed since it fell asleep */
   private posedAsleep = false;
   /** asleep: still, and stepped no more until something moves it */
@@ -221,6 +197,11 @@ export class Ragdoll {
   private near: Obstacle[] = [];
 
   constructor(private readonly j: Joints, opts: RagdollOpts = {}) {
+    const row = this.row = new Float64Array(LINKS + (opts.stiff ? N * (N - 1) * 2 : links * 4 + LEGS.length * 8));
+    this.p = row.subarray(HEADER, HEADER + N * 3);
+    this.q = row.subarray(HEADER + N * 3, HEADER + N * 6);
+    this.w = row.subarray(HEADER + N * 6, HEADER + N * 7);
+    this.r = row.subarray(HEADER + N * 7, FORCES);
     j.root.updateWorldMatrix(true, true);
     const P = j.P, scale = j.hips.getWorldScale(_p).x;
     this.size = scale;
@@ -240,7 +221,6 @@ export class Ragdoll {
       const at = j[name].getWorldPosition(_p);
       if (name === 'head') at.add(_a.set(0, P.headR * j.head.getWorldScale(_b).x, 0).applyQuaternion(j.head.getWorldQuaternion(_q)));
       this.set(i, at);
-      this.q.set(this.p.subarray(i * 3, i * 3 + 3), i * 3);
       this.w[i] = weight[name];
       this.r[i] = Math.max(0.03, size[name] * scale);
     }
@@ -266,6 +246,7 @@ export class Ragdoll {
       ['elbowL', 'elbowL', 'handL'], ['shoulderR', 'shoulderR', 'elbowR'], ['elbowR', 'elbowR', 'handR'],
     ];
     for (const [joint, from, to] of ways) this.way0.set(joint, this.between(I[from], I[to], new Vec3()));
+    this.q.set(this.p);
     this.joinUp(opts.stiff ?? false);
     this.framed.set(this.p);
     let low = Infinity, high = -Infinity;
@@ -275,28 +256,37 @@ export class Ragdoll {
     for (let i = 0; i < N; i++) this.heights[i] = (this.p[i * 3 + 1] - low) / this.tall;
   }
 
-  /** The joins: the bones, the braces, the limbs' folds; frozen stiff, every point to every other. */
+  /** Static distances and one-sided folds, built once at the pose of the fall. */
   private joinUp(stiff: boolean): void {
     const length = (a: number, b: number) => this.between(a, b, _a).length();
-    const fixed = (a: number, b: number) => { const d = length(a, b); this.joins.push({ a, b, min: d, max: d }); };
+    const row = this.row;
+    let at = LINKS;
+    const add = (a: number, b: number, min: number, max = min) => {
+      row[at++] = a; row[at++] = b; row[at++] = min; row[at++] = max;
+    };
     if (stiff) {
-      for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) fixed(a, b);
-      return;
+      for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) add(a, b, length(a, b));
+    } else {
+      for (const [a, b] of BONES) add(I[a], I[b], length(I[a], I[b]));
+      for (const [a, b, lo, hi] of BRACES) {
+        const d = length(I[a], I[b]);
+        add(I[a], I[b], d * lo, d * hi);
+      }
+      for (const [a, mid, b, share] of FOLDS) {
+        add(I[a], I[b], (length(I[a], I[mid]) + length(I[mid], I[b])) * share, Infinity);
+      }
+      add(I.kneeL, I.kneeR, length(I.thighL, I.thighR) * KNEES_APART, Infinity);
+      for (const [thigh, knee] of LEGS) {
+        const trunk = length(thigh, I.chest), leg = length(thigh, knee);
+        add(I.chest, knee, Math.sqrt(trunk * trunk + leg * leg - 2 * trunk * leg * Math.cos(HIP_FOLD)), Infinity);
+      }
     }
-    for (const [a, b] of BONES) fixed(I[a], I[b]);
-    for (const [a, b, lo, hi] of BRACES) {
-      const d = length(I[a], I[b]);
-      this.joins.push({ a: I[a], b: I[b], min: d * lo, max: d * hi });
+    row.set([N, (at - LINKS) / 4, BONES.length, stiff ? 0 : LEGS.length, 0, 0, 0, I.spine, I.chest]);
+    if (!stiff) for (const [hip, knee, ankle] of LEGS) {
+      row.set([hip, knee, ankle, I.thighL, I.thighR, I.spine, HINGE_SLACK, HINGE_STEP], at);
+      at += 8;
     }
-    for (const [a, mid, b, share] of FOLDS) {
-      const whole = length(I[a], I[mid]) + length(I[mid], I[b]);
-      this.folds.push({ a: I[a], mid: I[mid], b: I[b], min: whole * share });
-    }
-    this.kneesApart = length(I.thighL, I.thighR) * KNEES_APART;
-    for (const [thigh, knee] of [['thighL', 'kneeL'], ['thighR', 'kneeR']] as const) {
-      const trunk = length(I[thigh], I.chest), leg = length(I[thigh], I[knee]);
-      this.hipFold.push({ thigh: I[knee], min: Math.sqrt(trunk * trunk + leg * leg - 2 * trunk * leg * Math.cos(HIP_FOLD)) });
-    }
+    for (let i = 0; i < N; i++) row[FORCES + i * 3 + 1] = -GRAVITY;
   }
 
   private set(i: number, v: Vec3): void { this.p[i * 3] = v.x; this.p[i * 3 + 1] = v.y; this.p[i * 3 + 2] = v.z; }
@@ -394,55 +384,79 @@ export class Ragdoll {
     for (let i = 0; i < N; i++) this.push(i, vx * (share[i] - back), vy * (share[i] - back), vz * (share[i] - back));
   }
 
-  /** The body moved on by `dt` s, under gravity and `fields`. */
-  step(dt: number, fields: readonly Field[]): void {
-    if (this.asleep) {
-      // (woken by a field reaching its hips)
-      for (const f of fields) if (f.accel(this.hips(_a), _b.set(0, 0, 0), _c.set(0, 0, 0))) { this.asleep = false; break; }
-      if (this.asleep) return;
-    }
-    this.nearProps(dt);
-    this.held = false;
-    this.left = Math.min(this.left + dt, STEP * MOST_STEPS);
-    while (this.left >= STEP) {
-      this.left -= STEP;
-      this.move(fields);
-      this.lying = false;
-      const passes = this.inFlight() ? FLYING_PASSES : PASSES;
-      for (let pass = 0; pass < passes; pass++) {
-        this.keepJoins();
-        for (let i = 0; i < N; i++) this.collide(i);
-      }
-      if (this.lying) this.limp();
-    }
-    // (held up by a field, it isn't lying still however slowly it moves: hovering in a storm's eye, a body slept 0.8 m
-    // up)
-    this.stillFor = this.fastestSince(dt).speed < STILL && !this.held ? this.stillFor + dt : 0;
-    if (this.stillFor >= STILL_FOR) this.asleep = true;
-  }
+  /** A body that just rose out of the ground, or a caller outside the enemy loop. */
+  step(dt: number, fields: readonly Field[]): void { Ragdoll.advance([this], dt, fields); }
 
-  /** Whether it's clear of anything it could strike this step: every point over the floor by `CLEAR`, in the arena by
-   *  as much, and no prop near. */
-  private inFlight(): boolean {
-    if (this.near.length) return false;
-    const p = this.p, r = this.r, wall = G.arena.radius - CLEAR;
-    for (let i = 0, k = 0; i < N; i++, k += 3) {
-      if (p[k + 1] < groundUnder(p[k], p[k + 2], r[i]) + r[i] + CLEAR) return false;
-      if (length2(p[k], p[k + 2]) > wall - r[i]) return false;
-    }
-    return true;
-  }
-
-  /** The bones' ends slowed against each other by `LIMP`, as much as they move apart (the body's own momentum kept). */
-  private limp(): void {
-    const p = this.p, q = this.q, w = this.w, k = LIMP * STEP;
-    for (let n = 0; n < BONES.length; n++) {
-      const { a, b } = this.joins[n], ka = a * 3, kb = b * 3, wa = w[a] / (w[a] + w[b]), wb = w[b] / (w[a] + w[b]);
-      for (let c = 0; c < 3; c++) {
-        const apart = (p[ka + c] - q[ka + c] - (p[kb + c] - q[kb + c])) * k;
-        q[ka + c] += apart * wa;
-        q[kb + c] -= apart * wb;
+  /** One packet for the whole group. Without a changing force the engine can take every substep in one call. */
+  static advance(bodies: readonly Ragdoll[], dt: number, fields: readonly Field[]): void {
+    let max = 0, size = 0;
+    for (const rd of bodies) {
+      rd.steps = -1;
+      if (rd.asleep) {
+        for (const f of fields) if (f.accel(rd.hips(_a), _b.set(0, 0, 0), _c.set(0, 0, 0))) { rd.asleep = false; break; }
+        if (rd.asleep) continue;
       }
+      rd.held = false;
+      rd.left = Math.min(rd.left + dt, STEP * MOST_STEPS);
+      rd.steps = 0;
+      while (rd.left >= STEP) { rd.left -= STEP; rd.steps++; }
+      if (!rd.steps) continue;
+      max = Math.max(max, rd.steps);
+      rd.nearProps(dt);
+      rd.offset = size;
+      size += rd.row.length + rd.near.length * 4;
+    }
+    if (size) {
+      if (floorStamp !== reliefStamp()) {
+        const map = reliefNow();
+        if (!constraintGround(map?.dais === false ? noLevels : levels, map?.half ?? 0, map?.cell ?? 1,
+          map?.n ?? 0, map?.heights ?? flat)) throw Error('Invalid ragdoll floor');
+        floorStamp = reliefStamp();
+      }
+      if (size > packet.length) packet = new Float64Array(Math.max(size, packet.length * 2));
+      tuning[11] = G.arena.radius;
+      const data = packet.subarray(0, size);
+      let count = 0;
+      for (const rd of bodies) {
+        if (rd.steps < 1) continue;
+        count++;
+        const start = rd.offset;
+        data.set(rd.row, start);
+        data[start + 4] = rd.near.length;
+        data[start + 5] = rd.impact;
+        let k = start + rd.row.length;
+        for (const o of rd.near) {
+          data[k++] = o.x; data[k++] = o.z; data[k++] = o.r; data[k++] = groundHeight(o.x, o.z) + o.h;
+        }
+      }
+      for (let pass = 0; pass < (fields.length ? max : 1); pass++) {
+        for (const rd of bodies) {
+          if (rd.steps < 1) continue;
+          const start = rd.offset;
+          data[start + 6] = fields.length ? Number(rd.steps > pass) : rd.steps;
+          if (!fields.length || rd.steps <= pass) continue;
+          let k = start + FORCES;
+          for (let i = 0; i < N; i++) {
+            const j = start + HEADER + 3 * i, old = j + 3 * N;
+            _p.set(data[j], data[j + 1], data[j + 2]);
+            _v.set(_p.x - data[old], _p.y - data[old + 1], _p.z - data[old + 2]).divideScalar(STEP);
+            _acc.set(0, -GRAVITY, 0);
+            for (const f of fields) if (f.accel(_p, _v, _acc)) rd.held = true;
+            data[k++] = _acc.x; data[k++] = _acc.y; data[k++] = _acc.z;
+          }
+        }
+        if (stepChains(data, tuning) !== count) throw Error('Invalid ragdoll batch');
+      }
+    }
+    for (const rd of bodies) {
+      if (rd.steps < 0) continue;
+      if (rd.steps) {
+        rd.impact = packet[rd.offset + 5];
+        const start = rd.offset + HEADER;
+        for (let i = 0; i < 6 * N; i++) rd.row[HEADER + i] = packet[start + i];
+      }
+      rd.stillFor = rd.fastestSince(dt).speed < STILL && !rd.held ? rd.stillFor + dt : 0;
+      if (rd.stillFor >= STILL_FOR) rd.asleep = true;
     }
   }
 
@@ -468,83 +482,6 @@ export class Ragdoll {
     return out.add(this.point(I.thighR, _p)).multiplyScalar(0.5);
   }
 
-  /** Each point moved on by its velocity, gravity and the fields. */
-  private move(fields: readonly Field[]): void {
-    const p = this.p, q = this.q, keep = 1 - DRAG * STEP;
-    for (let i = 0; i < N; i++) {
-      const k = i * 3;
-      _acc.set(0, -GRAVITY, 0);
-      if (fields.length) {
-        this.point(i, _p);
-        this.velocity(i, _v);
-        for (const f of fields) if (f.accel(_p, _v, _acc)) this.held = true;
-      } else {
-        _v.set(p[k] - q[k], p[k + 1] - q[k + 1], p[k + 2] - q[k + 2]).divideScalar(STEP);
-      }
-      _acc.multiplyScalar(STEP * STEP);
-      q[k] = p[k]; q[k + 1] = p[k + 1]; q[k + 2] = p[k + 2];
-      p[k] += _v.x * STEP * keep + _acc.x;
-      p[k + 1] += _v.y * STEP * keep + _acc.y;
-      p[k + 2] += _v.z * STEP * keep + _acc.z;
-    }
-  }
-
-  /** The joins kept: each pair within its lengths, the limbs folding no further than a body's, the knees apart and
-   *  bending forward only. */
-  private keepJoins(): void {
-    for (const jn of this.joins) this.within(jn.a, jn.b, jn.min, jn.max);
-    for (const f of this.folds) this.within(f.a, f.b, f.min, Infinity);
-    if (!this.folds.length) return;
-    this.within(I.kneeL, I.kneeR, this.kneesApart, Infinity);
-    for (const h of this.hipFold) this.within(I.chest, h.thigh, h.min, Infinity);
-    // (forward, the pelvis's, from its points)
-    this.between(I.thighR, I.thighL, _a);
-    this.point(I.spine, _b).sub(this.middleOfHips(_d));
-    const forward = _f.crossVectors(_a, _b).normalize();
-    this.hinge(I.thighL, I.kneeL, I.ankleL, forward);
-    this.hinge(I.thighR, I.kneeR, I.ankleR, forward);
-  }
-
-  /** Points `a` and `b` moved apart or together, by their weights, to within `min` and `max` of each other. */
-  private within(a: number, b: number, min: number, max: number): void {
-    const p = this.p, ka = a * 3, kb = b * 3;
-    const dx = p[kb] - p[ka], dy = p[kb + 1] - p[ka + 1], dz = p[kb + 2] - p[ka + 2];
-    // (squared first: most joins hold, and their root was a third of the solver's time, `lab crowd --profile`)
-    const d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 < 1e-12 || (d2 >= min * min && d2 <= max * max)) return;
-    const d = Math.sqrt(d2);
-    const goal = d < min ? min : max, wa = this.w[a], wb = this.w[b], share = (d - goal) / (d * (wa + wb));
-    p[ka] += dx * share * wa; p[ka + 1] += dy * share * wa; p[ka + 2] += dz * share * wa;
-    p[kb] -= dx * share * wb; p[kb + 1] -= dy * share * wb; p[kb + 2] -= dz * share * wb;
-  }
-
-  /** A knee bends forward only (`forward`, the pelvis's): put back in front of the line from its hip to its ankle when
-   *  it has gone behind it. */
-  private hinge(hip: number, knee: number, ankle: number, forward: Vec3): void {
-    this.between(hip, ankle, _a);
-    const len = _a.length();
-    if (len < 1e-4) return;
-    _a.divideScalar(len);
-    this.between(hip, knee, _b);
-    const off = _d.copy(_b).addScaledVector(_a, -_b.dot(_a));
-    const behind = -off.dot(forward);
-    if (behind <= HINGE_SLACK) return;
-    // (the knee put forward and its hip and ankle back by their weights, each where it was a step ago too: a push of
-    // its own is a speed in verlet, and a knee lying on the floor, pulled down by gravity and pushed back up, rocked
-    // a centimetre a frame for good)
-    const fix = Math.min(behind - HINGE_SLACK, HINGE_STEP), wk = this.w[knee], wEnds = (this.w[hip] + this.w[ankle]) / 2;
-    const share = fix / (wk + wEnds);
-    this.shift(knee, forward, share * wk);
-    this.shift(hip, forward, -share * this.w[hip] / 2);
-    this.shift(ankle, forward, -share * this.w[ankle] / 2);
-  }
-
-  /** Point `i` moved `by` along `way`, where it was a step ago too (so the move gives it no speed). */
-  private shift(i: number, way: Vec3, by: number): void {
-    const p = this.p, q = this.q, k = i * 3, x = way.x * by, y = way.y * by, z = way.z * by;
-    p[k] += x; p[k + 1] += y; p[k + 2] += z;
-    q[k] += x; q[k + 1] += y; q[k + 2] += z;
-  }
 
   /** The props near enough to the body to be met this frame. */
   private nearProps(dt: number): void {
@@ -560,80 +497,6 @@ export class Ragdoll {
     }
   }
 
-  /** Point `i` kept out of the floor (bouncing and sliding on it), out of the props standing above it and in the arena. */
-  private collide(i: number): void {
-    const p = this.p, q = this.q, k = i * 3, r = this.r[i];
-    // (the floor under any part of it: by its middle alone, a ball over a step's edge sank into the step)
-    const floor = groundUnder(p[k], p[k + 2], r);
-    if (p[k + 1] < floor + r) {
-      const was = groundUnder(q[k], q[k + 2], r);
-      // (into a step's riser from the level below: held back by it, not lifted up the step, and set on the level below
-      // if under it: held back alone, a hand the joins drew to the dais's step each pass sank 25 cm through the floor
-      // as its body lay still, `lab death --foe brute --combo 3,1 --awake`)
-      if (floor > was + 1e-3 && p[k + 1] < floor + r - RISER) {
-        p[k] = q[k];
-        p[k + 2] = q[k + 2];
-        if (p[k + 1] < was + r) this.land(i, was + r);
-      } else this.land(i, floor + r);
-    }
-    for (const o of this.near) {
-      const dx = p[k] - o.x, dz = p[k + 2] - o.z, min = o.r + r, d2 = dx * dx + dz * dz;
-      if (d2 >= min * min) continue;
-      const top = groundHeight(o.x, o.z) + o.h;
-      if (p[k + 1] - r >= top) continue;
-      // (coming down onto it: it lies on top; else it's pushed out of its side, held by it as it's pressed to it)
-      if (q[k + 1] - r >= top - 0.05) { this.land(i, top + r); continue; }
-      sideMet(q[k] - o.x, q[k + 2] - o.z, dx, dz, min);
-      this.offSide(i, o, SIDE.x, SIDE.z, min);
-    }
-    // (the wall: its squared distance first, the root only for a point past it)
-    const R = G.arena.radius - r, out2 = p[k] * p[k] + p[k + 2] * p[k + 2];
-    if (out2 > R * R) { const out = Math.sqrt(out2); p[k] *= R / out; p[k + 2] *= R / out; }
-  }
-
-  /** Point `i` set on the side of prop `o` (`at` from its middle, out along (`nx`, 0, `nz`)), bouncing off it as off the
-   *  floor and slowed along it by its grip, as hard as it struck the side (Coulomb's). (Pushed out alone, a point lying
-   *  against a rock left it as fast as it was pressed to it, and buzzing there, a body leaning on a rock never lay
-   *  still; with nothing holding it, it slid down the rock's side.) */
-  private offSide(i: number, o: Obstacle, nx: number, nz: number, at: number): void {
-    const p = this.p, q = this.q, k = i * 3;
-    const into = Math.min(0, (p[k] - q[k]) * nx + (p[k + 2] - q[k + 2]) * nz);
-    this.struck(i);
-    p[k] = o.x + nx * at;
-    p[k + 2] = o.z + nz * at;
-    // (where it was a step ago set so it leaves the side as a bounce of how it came at it)
-    const was = (q[k] - o.x) * nx + (q[k + 2] - o.z) * nz, back = at + into * BOUNCE - was;
-    q[k] += nx * back;
-    q[k + 2] += nz * back;
-    let mx = p[k] - q[k], mz = p[k + 2] - q[k + 2];
-    const my = p[k + 1] - q[k + 1], out = mx * nx + mz * nz;
-    mx -= out * nx;
-    mz -= out * nz;
-    const slide = length3(mx, my, mz);
-    if (slide < 1e-9) return;
-    const stop = Math.min(1, (GRIP * -into * (1 + BOUNCE)) / slide);
-    q[k] += mx * stop;
-    q[k + 1] += my * stop;
-    q[k + 2] += mz * stop;
-  }
-
-  /** Point `i` has struck something: the trunk lying on it, the body goes limp. */
-  private struck(i: number): void { if (i === I.spine || i === I.chest) this.lying = true; }
-
-  /** Point `i` set on a surface at `y`: bouncing off it a little and sliding on it, slowed by its grip. */
-  private land(i: number, y: number): void {
-    const p = this.p, q = this.q, k = i * 3;
-    const down = p[k + 1] - q[k + 1];
-    this.impact = Math.max(this.impact, -down / STEP);
-    this.struck(i);
-    p[k + 1] = y;
-    q[k + 1] = y + Math.min(0, down) * BOUNCE;
-    const dx = p[k] - q[k], dz = p[k + 2] - q[k + 2], slide = length2(dx, dz);
-    if (slide < 1e-9) return;
-    const left = Math.max(0, slide - GRIP * GRAVITY * STEP * STEP) * (1 - ROLL * STEP);
-    q[k] = p[k] - dx * (left / slide);
-    q[k + 2] = p[k + 2] - dz * (left / slide);
-  }
 
   /** The pelvis's frame (left across its thighs, up to its spine) and the chest's (up its neck, left across its
    *  shoulders), from the points. (Up first, with its left squared to it, the hips tilted off the line between the

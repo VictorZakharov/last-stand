@@ -4,14 +4,17 @@
 // an outline/ragdoll/toss) borrow a pre-built rig from the pool in O(1) and return it without ever calling dispose().
 import { type Color, type Mesh, Node, type SkinnedMesh } from '../../engine/api/index.ts';
 import { G } from '../../state';
+import { refillPool } from '../../engine/crowd';
+import { perfClock } from '../../core/perfClock';
 import { modelSteps } from './index';
 import { built, OpenBuild } from './steps';
 import { readyHulls, reachOf, type Reach } from './hulls';
 import { applyShadowDetail } from '../../core/quality';
-import { joinCrowd, mergeAhead, type CrowdBody } from './crowd';
+import { prepareAsOne } from './bodyAsOne';
+import { mergeAhead, type CrowdBody } from './crowd';
 import { legLength, type LegIK } from './ik';
 import { SWARM_AHEAD } from './swarmAhead';
-import { ensureSwarmKind } from './swarmBank';
+import { ensureSwarmKind, MAX_LIVE_RIGS } from './swarmBank';
 import type { CrowdBody as EngineCrowdBody } from '../../engine/crowd';
 import type { EnemyId } from '../../data/enemies';
 import type { Model } from '../../types';
@@ -23,9 +26,49 @@ const MAX_CREATES_PER_FRAME = 1;
 const MAX_URGENT_CREATES_PER_FRAME = 2;
 let createsThisFrame = 0;
 
-/** Resets the per-frame `createRig()` pacing budget at the start of each enemy update tick. */
-export function beginRigPoolFrame(): void {
+/** A spare keeps the next live promotion off the synchronous build path. Don't
+ *  offer it for a new death until it's been used for a live promotion. */
+const reserves: { type: EnemyId; modelId: string; list: PooledRig[] }[] = [];
+let demand = new Uint32Array();
+const spares = new Map<EnemyId, PooledRig[]>();
+let buildingSpare: Generator<void, PooledRig, undefined> | undefined;
+let spareFor = -1;
+
+export function beginRigPoolFrame(falling = 0): void {
   createsThisFrame = 0;
+  if (import.meta.env?.FIGHT_SERVER || falling || G.enemies.length < 60 || !reserves.length) return;
+  let total = 0, inactive: PooledRig[] | undefined;
+  for (let i = 0; i < reserves.length; i++) {
+    const { type, list } = reserves[i], queue = spares.get(type)!;
+    total += queue.length;
+    let used = 0;
+    for (const rig of list) if (rig.inUse) used++;
+    if (!used && queue.length) inactive = queue;
+    demand[i * 4] = used;
+    demand[i * 4 + 1] = used ? list.length - used + queue.length : 0;
+    demand[i * 4 + 2] = MAX_RIGS_PER_KIND - list.length - queue.length;
+    demand[i * 4 + 3] = Number(i === spareFor);
+  }
+  const next = refillPool(demand, MAX_LIVE_RIGS, MAX_LIVE_RIGS) - 1;
+  if (next < 0) return;
+  // Different waves may use different kinds. Keep just one reserve across them all.
+  if (!buildingSpare && total >= MAX_LIVE_RIGS) {
+    if (!inactive) return;
+    inactive.pop();
+  }
+  const { type, modelId } = reserves[next];
+  spareFor = next;
+  buildingSpare ??= rigSteps(type, modelId);
+  const start = perfClock.now();
+  do {
+    const step = buildingSpare.next();
+    if (step.done) {
+      spares.get(type)!.push(step.value);
+      buildingSpare = undefined;
+      spareFor = -1;
+      break;
+    }
+  } while (perfClock.now() - start < 0.35);
 }
 
 interface RestTransform {
@@ -40,6 +83,7 @@ interface RestTransform {
 }
 
 export interface PooledRig {
+  attach?: () => void;
   readonly type: EnemyId;
   readonly model: Model;
   readonly obj: Node;
@@ -102,17 +146,21 @@ function* rigSteps(type: EnemyId, modelId: string): Generator<void, PooledRig, u
   yield;
   yield* mergeAhead(crowdBody);
   yield;
-  joinCrowd(crowdBody);
+  const attach = prepareAsOne(crowdBody);
   readyHulls(model.root);
-
-  model.root.visible = false;
-  obj.visible = false;
-  G.scene.add(obj);
-
   return {
-    type, model, obj, baseScale, baseEdge, restTransforms, shadowMeshes, skinnedMeshes,
+    type, model, obj, baseScale, baseEdge, restTransforms, shadowMeshes, skinnedMeshes, attach,
     crowdBody, posedBy: undefined, inUse: false,
   };
+}
+
+/** Crowd slots live outside obj. Registering a spare would draw it even with obj hidden. */
+function registerRig(rig: PooledRig): void {
+  rig.attach?.();
+  rig.attach = undefined;
+  rig.model.root.visible = false;
+  rig.obj.visible = false;
+  G.scene.add(rig.obj);
 }
 
 function resetRigState(rig: PooledRig): void {
@@ -144,6 +192,7 @@ const building = new Map<EnemyId, OpenBuild<KindTemplate>>();
 /** A kind's template built (its first rig, its pose bank), a piece a step. */
 function* templateSteps(type: EnemyId, modelId: string): Generator<void, KindTemplate, undefined> {
   const first = yield* rigSteps(type, modelId);
+  registerRig(first);
   yield;
   if (SWARM_AHEAD.steps) yield* SWARM_AHEAD.steps(type, first.crowdBody);
   const swarmReady = ensureSwarmKind(type, first.crowdBody);
@@ -158,7 +207,11 @@ function* templateSteps(type: EnemyId, modelId: string): Generator<void, KindTem
     swarmReady,
   };
   templates.set(type, tpl);
-  pools.set(type, [first]);
+  const list = [first];
+  pools.set(type, list);
+  reserves.push({ type, modelId, list });
+  spares.set(type, []);
+  demand = new Uint32Array(reserves.length * 4);
   building.delete(type);
   return tpl;
 }
@@ -219,14 +272,22 @@ export function borrowRig(
     }
   }
   if (!rig) {
-    if (mode === 'idle') return null;
-    if (list.length >= MAX_RIGS_PER_KIND) return null;
+    if (mode === 'idle' || list.length >= MAX_RIGS_PER_KIND) return null;
     if (mode !== 'unbounded') {
       const budget = mode === 'urgent' ? MAX_URGENT_CREATES_PER_FRAME : MAX_CREATES_PER_FRAME;
       if (createsThisFrame >= budget) return null;
       createsThisFrame++;
     }
-    rig = createRig(type, modelId);
+    // Preserve the order and rate of live promotions, including which rigs
+    // a simultaneous death can borrow. Only construction happens early.
+    rig = spares.get(type)!.shift() ?? null;
+    if (!rig && buildingSpare && reserves[spareFor].list === list) {
+      rig = built(buildingSpare);
+      buildingSpare = undefined;
+      spareFor = -1;
+    }
+    rig ??= createRig(type, modelId);
+    registerRig(rig);
     list.push(rig);
   }
   if (rig.obj.parent !== G.scene) G.scene.add(rig.obj);
