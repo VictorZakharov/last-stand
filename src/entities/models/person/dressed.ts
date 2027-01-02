@@ -5,6 +5,7 @@
 // Drawn by bodyDrawn.ts: this much is a worker's too, where a partner's body is stood off the page (bodyApart.ts).
 import { Bone, Mat4, Maths, Node, Quat, Skeleton, Vec3 } from '../../../engine/api/index.ts';
 import { loadPeople } from '../../../engine/people';
+import { rigidLocals } from '../../../engine/pkg/bulwark.js';
 import { tunable } from '../../../core/tuning';
 import type { HandJoints } from '../hands';
 import { fitHandle, type HandleFit } from './handleFit';
@@ -84,6 +85,7 @@ const SKIN_APART = 0.004;
 const SIDES = [{ side: 'L', s: 1 }, { side: 'R', s: -1 }] as const;
 /** a bone's place, turn and size */
 const BONE = 10;
+const cellLocals = new Float64Array(CELLS * BONE);
 
 /** A finger of his: its three joints' numbers, the rig's own three, and each joint's turn from its rest to the rig's (straight
  *  down the hand, its nail to the hand's back). */
@@ -490,12 +492,10 @@ export class DressedBody {
       hung = cloth.bones(this.time, this.stands, carried, near);
       hanging.gone += '__labClock' in globalThis ? 1 : performance.now() - began;
     }
-    for (let cell = 0; cell < CELLS && 16 * cell < hung.length; cell++) {
-      into.fromArray(hung, 16 * cell);
-      const bone = bones[joints + cell];
-      bone.position.setFromMatrixPosition(into);
-      bone.quaternion.setFromRotationMatrix(into);
-    }
+    // Keep the page's joints current for lap reads and worker snapshots. placeBy copies each
+    // transform, so the next character can use the same buffer.
+    const cells = Math.min(CELLS, rigidLocals(hung, cellLocals));
+    for (let cell = 0; cell < cells; cell++) bones[joints + cell].placeBy(cellLocals, BONE * cell);
   }
 }
 

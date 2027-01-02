@@ -139,6 +139,8 @@ Ten dressed rangers in the village drew 7.0M triangles a frame, and posing nine 
   take the gums' red, both in Bulwark (`BARED` in its `people/acting.rs`, `ASIDE` in `mouth.rs`): shaded dark instead
   they were a black hole beside his tongue. Look with
   `npm run talk -- --faces --sound aa` and `--say`, and in the engine with `lab people --acting` (`-vowels`).
+- **The hanging cells' matrices are consumed by Bulwark's `rigidLocals`** in `dressed.ts`. It replaces
+  per-cell conversions with one batch of double-precision locals. Keep them for lap reads and pose copies.
 - **What hangs on him swings at any distance in his room** (`HANGS.near` in `dressed.ts`): his module goes between its two
   shapes in one frame, 14 cm at the median and 29 at most on Bertram's walk to his board, so nothing may switch it as he
   walks. It costs some 0.2 ms of the page's time a frame while he's in the room.
