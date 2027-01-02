@@ -128,8 +128,11 @@ export function loadCut(j: Joints, weapon: string, kind: number, beat: number, p
   // protruding bit clears the crown on the way in and bites at shoulder height.
   const hook = paired && kind === CUT.back && weapon === 'Axe'
     ? smooth(clamp((beat - 0.24) / 0.55, 0, 1)) * smooth(clamp((1.54 - beat) / 0.54, 0, 1)) : 0;
-  return { lift: lift - 24 * hook, draw: draw - 5 * hook, plane: plane * side,
-    pitch: pitch + 14 * hook, weight, narrow: narrow + 16 * hook, yawIn: yawIn + 11 * hook };
+  // The trailing fist comes from across his chest. Keep the short head
+  // over the ribs instead of reaching around the far side of the body.
+  const trail = paired && side < 0 && weapon === 'Mace' ? down : 0;
+  return { lift: lift - 24 * hook, draw: draw - 5 * hook + 9 * trail, plane: plane * side,
+    pitch: pitch + 14 * hook - 6 * trail, weight, narrow: narrow + 9 * hook, yawIn: yawIn + 8 * hook };
 }
 
 interface HeldOffset { lift: number; draw: number; plane: number; pitch: number; weight: number; narrow: number; yawIn: number }
@@ -154,7 +157,8 @@ export function driveBody(beat: number, kind: number, name: string, shield: bool
 export function pairBeat(beat: number, kind: number, left: boolean, name: string): number {
   if (kind === CUT.drive) return driveBeat(beat, left ? 0.125 : 0.015);
   if (kind !== (left ? CUT.back : CUT.open)) return beat;
-  return driveBeat(beat, left ? 0.19 : name === 'Axe' ? 0.035 : 0.1);
+  if (name === 'Axe') return driveBeat(beat, left ? 0.16 : 0.035);
+  return driveBeat(beat, left ? 0.19 : 0.1);
 }
 
 const up = new Vec3(0, 1, 0);
