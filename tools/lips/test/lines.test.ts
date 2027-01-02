@@ -87,7 +87,8 @@ test('every guard can play all four topics, both handovers and their next-visit 
       const clip = streetClip(id, female, text);
       assert.ok(clip, id + ' missing recording: ' + text);
       const stem = lineName('guard', text);
-      assert.ok(clip.url.includes(stem + '.webm') && clip.fallback.includes(stem + '.mp3'), id + ' wrong voice: ' + text);
+      assert.ok(clip.url.includes(stem + '.webm'), id + ' wrong voice: ' + text);
+      assert.ok(clip.fallback.includes(stem + '.mp3'), id + ' wrong fallback: ' + text);
     }
   }
 });

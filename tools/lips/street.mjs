@@ -66,7 +66,9 @@ for (const path of process.argv.slice(2)) {
       const stem = lineName(row.role ?? role, row.text);
       const file = resolve(output, stem + '.mp3'), opus = resolve(output, stem + '.webm');
       if (existsSync(file) && existsSync(opus)) continue;
-      if (existsSync(file) || existsSync(opus)) throw Error('Incomplete pair for ' + stem + '. Export both to a clean STREET_OUT.');
+      if (existsSync(file) || existsSync(opus)) {
+        throw Error('Incomplete pair for ' + stem + '. Export both to a clean STREET_OUT.');
+      }
       while (a < b && peaks[a] < 0.008) a++;
       while (a < b && peaks[b - 1] < 0.008) b--;
       if (b - a < Math.max(12, row.text.length * 1.7)) {

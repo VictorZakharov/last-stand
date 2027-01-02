@@ -168,6 +168,13 @@ The road shares a gate with Wardenhollow and a bridge with Highwarden. The team,
   keep individual replies in the visitor's profile. Check the release at bad weather, a
   parting and a change of leader with `villageTalk.test.ts`.
 
+## Road combat
+
+In `highwaymen.ts` the cleaver trail follows the bevel during the downstroke in the wagon room.
+The arrowhead glints when aim locks, 0.18 seconds before each shot.
+`lab wagon --class ranger --bandits` checks the sweep and both arrow trails.
+Throw wood chips only on a confirmed cargo hit.
+
 ## Measuring the road
 
 `lab rust --village --realtime` counts draws over five seconds of real frames with GPU fences.

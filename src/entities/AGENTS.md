@@ -86,9 +86,7 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   `rootCage.ts`), set by that module as it loads and asked by the HUD's status row (`ui/statusRow.ts`): the HUD
   importing `rootCage.ts` would have pulled her code into the page's first chunk. `Player.vines` counts the vines
   holding him (each `root` a hold of its own, all let go by `letGo` or a dash), for the row's ×N.
-- `highwaymen.ts`: the cleaver's warm trail follows the bevel only during the downstroke in the wagon room.
-  The bow's glint marks the instant aim locks, 0.18 s before each shot. `lab wagon --class ranger --bandits`
-  checks the rush leaves a visible sweep and both shafts have trails. Throw chips only on a confirmed cargo hit.
+- `highwaymen.ts`: [combat](../../docs/agents/highwarden-road.md#road-combat).
 - `impact.ts`: `docs/agents/cleave.md`.
 - `movement.ts` pairs `roomForSolid` and `paceAtSolid` at walls, rims and circles. Keep tangent speed.
   `runfilm --approach` checks the last step at the fountain and hall wall. Even at rest a boot fell 12 cm in one frame.

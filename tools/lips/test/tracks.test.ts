@@ -55,7 +55,10 @@ test('every recording is in its script, and has a track made from both as they a
       // Rowan's escort is a cutscene. Eight retired road and keep captions have no active dialogue.
       const retired = ['castellan-s8ed3n', 'castellan-ujgmzj', 'gateSergeant-1hqtobt', 'gateSergeant-36eu1v',
         'gateSergeant-g0a5yk', 'housekeeper-7d2mp', 'housekeeper-9yc8s4', 'stablehand-1ccv0dh'];
-      for (const id of retired) { written.add(id + '.mp3'); written.add(id + '.webm'); }
+      for (const id of retired) {
+        written.add(id + '.mp3');
+        written.add(id + '.webm');
+      }
     }
     const unwritten = readdirSync(folderOf(speaker)).filter((file) => /\.(mp3|webm)$/.test(file)
       && !(speaker === 'castle' && file.startsWith('rowan-')) && !written.has(file));

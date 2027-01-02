@@ -35,8 +35,9 @@ test('every Hollis reply has a recording of the displayed words', async () => {
       }
     }
     for (const who of SPEAKERS) {
-      const path = who === 'hollis' ? 'hollis' : who + '/poses';
-      const { recording } = await vite.ssrLoadModule('/src/audio/' + path + '.ts');
+      const path = who === 'hollis' || who === 'castle' ? who : who + '/poses';
+      const audio = await vite.ssrLoadModule('/src/audio/' + path + '.ts');
+      const recording = who === 'castle' ? audio.castleRecording : audio.recording;
       for (const { id } of scriptOf(who)) {
         const { url, fallback } = recording(id);
         const stem = `/${who}/${id}`;
