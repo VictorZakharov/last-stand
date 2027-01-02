@@ -334,6 +334,49 @@ export async function grassStillFromAbove(lab: Lab, canary: boolean): Promise<Li
   return { lines: [line], problems: seen ? [`${line}: the grass redraws`] : [], caught: null, moments: [] };
 }
 
+/** The same near-bank and ladder patches through a step, including the 9 m detail boundary. */
+export async function grassAtCrossings(lab: Lab, canary: boolean): Promise<LightsChecked> {
+  const kept = viewMode(), lines: string[] = [], problems: string[] = [];
+  // The perf lab imports this module on main too, before there is a river.
+  type Watch = typeof import('../../../src/data/watchtowers');
+  type Land = typeof import('../../../src/world/villageLand');
+  const towers = Object.values(import.meta.glob<Watch>('../../../src/data/watchtowers.ts'))[0];
+  const land = Object.values(import.meta.glob<Land>('../../../src/world/villageLand.ts'))[0];
+  if (!towers || !land) throw Error('grassAtCrossings needs the village river and towers');
+  const { TOWERS } = await towers();
+  const { RIVER } = await land();
+  const patches = [...TOWERS, ...[4, 7, 10].map(i => ({
+    id: 'bank ' + i, x: RIVER.points[i][0] + 2.5, z: RIVER.points[i][1],
+  }))];
+  holdHour(HOUR);
+  const { camera } = G, place = camera.position.clone(), direction = camera.quaternion.clone();
+  try {
+    await viewBy(lab, 'third');
+    for (const { id, x, z } of patches) {
+      const cam = G.camera;
+      cam.position.set(x + 1, 2.2, z + 5);
+      cam.lookAt(new Vec3(x, 0.25, z));
+      cam.updateMatrixWorld(true);
+      const pair = bladesAlone(lab, new Vec2(-0.11, -0.48), canary);
+      const bands = pixelsChanged(...pair, new Vec2(x + 1, z + 5), 40, 0.08)
+        .filter(([d]) => d >= 2 && d <= 11);
+      if (bands.length < 3) throw Error('Too little visible grass to test ' + id);
+      const worst = Math.max(...bands.map(b => b[1]));
+      const line = id + ' across ' + bands.length + ' grassy bands, peak light change '
+        + (100 * worst).toFixed(2) + '%';
+      lines.push(line);
+      if (worst > MOST_CHANGED) problems.push(line);
+    }
+  } finally {
+    holdHour(null);
+    camera.position.copy(place);
+    camera.quaternion.copy(direction);
+    camera.updateMatrixWorld(true);
+    await viewBy(lab, kept);
+  }
+  return { lines, problems: canary ? [] : problems, caught: canary ? !!problems.length : null, moments: [] };
+}
+
 /** The grass as its rings follow the hero: no band's grain changing past `MOST_GRAIN`. */
 export async function grassRingsUnseen(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const bands = await grassAsRingsMove(lab, canary);

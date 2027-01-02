@@ -34,7 +34,7 @@ const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleCell
 
 /** A room made ready as its first visit makes it: built, its folk seated and its pipelines come, the
  *  lab's frames run meanwhile (its steps are tasks of the browser's, let go between them). */
-async function readyForVisit(lab: Lab, room: RoomId): Promise<void> {
+export async function readyForVisit(lab: Lab, room: RoomId): Promise<void> {
   if (everyRoomReady([room])) return;
   const until = window.__labClock.realNow() + READIED_BY;
   // (the keep with the ward he comes to it through, its other floors with the keep)
@@ -93,7 +93,11 @@ export async function goInto(lab: Lab, room: RoomId | undefined): Promise<void> 
   // the Homestead's shared scene. Let the workers finish before timing the door itself.
   await readyForVisit(lab, room);
   enterRoom(room);
-  for (let frame = 0; frame < DOOR_FRAMES && roomHere() !== room; frame++) await lab.step(1);
+  for (let frame = 0; frame < DOOR_FRAMES && roomHere() !== room; frame++) {
+    await lab.step(1);
+    // A cold tavern still has people to seat. Simulated frames alone never run the browser's loading tasks.
+    if (roomHere() !== room) await window.__labClock.realFrame();
+  }
   if (roomHere() !== room) throw new Error(`lab: the ${room}'s door never opened`);
 }
 

@@ -59,7 +59,7 @@ import { keepNearOff } from '../core/nearPosts';
 import { sortAsOne } from './sortAsOne';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { BONFIRE_LIGHT, buildBonfire } from './forest';
-import { mergeChildren } from './stillMerge';
+import { mergeChildren, mergeStill } from './stillMerge';
 import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type Portal, type Updater } from './props';
 import { buildMeadow, meadowGround, setMeadowOccluders, type MaskUniforms } from './meadow';
 import {
@@ -76,20 +76,34 @@ import {
 } from './villagePrebuild';
 import { buildVillageMaterialMaps, GLASS, LANTERN_PANE } from './villageTextures';
 import { growTree, type TreeKind, thinnedLeaves } from './ezTrees';
+import { growLimb, trunkMiddle, type LimbGrown, type PerchLimb } from './perchLimbs';
+import { FLOCKS } from '../data/villageBirds';
 import { TREE_KINDS } from './forest';
 import { simpleTree } from './simpleTrees';
 import { leafClusterTexture } from './foliage';
 import { cullInCells, eachInstance, gridCell } from './culling';
+import { windlass } from './windlass';
+import { well } from './stoneProps';
+import { ARCH_LANE, ARCH_RETURN } from '../data/swordPickup';
+import { WELL } from '../data/village';
 import { buildFountain, type FountainLight } from './fountain';
 import { squareBenches } from './squareBenches';
 import { campSeats } from './campSeats';
 import { porticoShaft, terraceStep } from './portico';
 import { verge } from './verge';
 import { cottageTrim } from './cottageTrim';
-import { Blocks, doorstep, houseMats, paneGlow, type HouseMats } from './houseKit';
-import { libraryHouse, TOWER as LIBRARY_TOWER } from './libraryHouse';
+import { Blocks, doorstep, houseMats, paneGlow, type HouseMats, type Outside } from './houseKit';
 import { tavernHouse } from './tavernHouse';
+import { TAVERN_WORN } from '../data/tavernYard';
 import { tavernYard } from './tavernYard';
+import { homesteadHouse, homesteadWing } from './homesteadHouse';
+import { HOMESTEAD_WORN, homesteadYard } from './homesteadYard';
+import { libraryHouse, TOWER as LIBRARY_TOWER } from './libraryHouse';
+import { LIBRARY_WORN, libraryYard } from './libraryYard';
+import { merchantHouse } from './merchantHouse';
+import { MERCHANT_WORN, merchantYard } from './merchantYard';
+import { clearFenceWood, keepFenceWood } from './yardFence';
+import { wornCircles, type Worn } from './yardKit';
 import { fireSeat, type Seat } from './seats';
 import { circlesOver, extentOf, seatOver } from './footprint';
 import {
@@ -100,9 +114,12 @@ import { buildCryptWay, buildForestWay } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
 import type { PlaceKit } from './placeKit';
 import { buildPlacesSteps } from './places';
+
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
+import { LAND_CUT, landGround } from './landGround';
+import { landHeight, onWaterGate, wayHeight } from './villageLand';
 import { buildDoor, doorSign } from './door';
 import { shopDoorBuilt } from './shopDoor';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
@@ -120,9 +137,9 @@ import type { Obstacle } from '../types';
 
 
 /** the relief's grid: a 10 cm cell over the whole village, so a step's edge is sharp under a foot */
-// (to the grown village's crypt court, 41 m east, and its palisade round the hall's back, 46 m north: data/village.ts
-// `GROWN`)
-const RELIEF = { cell: 0.1, half: 47 };
+// (to the grown village's crypt court, 45 m east, and its palisade round the hall's back, 46 m north: data/village.ts
+// `GROWN`; its farm over the river, 56 m west)
+const RELIEF = { cell: 0.1, half: 57 };
 /** a step's run (m): with `STEP_RISE`, a stair a man climbs a step a stride */
 const STEP_RUN = 0.32;
 /** the stair's granite's roughness: worn as the paving round it is (the granite's own map, 0.34 to 0.58, polished) */
@@ -182,8 +199,8 @@ export const LAMPS = VILLAGE_LAMPS;
  *  its side (`builtAt` keeps 0.8 m by a road), how clear of any obstacle, of another lamp and of a curb's middle (its
  *  circle, the curb's width and a hand: in the grown village one stood with its circle over the square's curb, blades
  *  standing at its foot), how far along the road a lamp is tried where its spot isn't clear (m, in turn), and how many
- *  round the square */
-const STREET = { every: 6, first: 3, off: 1.1, clear: 0.9, apart: 4.5, curb: 0.7, shifts: [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 2, -2], square: 8 };
+ *  round the square; how far inside the palisade one stands (m) */
+const STREET = { every: 6.8, first: 3, off: 1.1, clear: 0.9, fence: 4.6, apart: 4.5, curb: 0.7, shifts: [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 2, -2, 3, -3], square: 8 };
 /** the motes drawn into a portal (`portalMotes`): how many a second, the vortex's middle's height, the rim they
  *  start round (m out from the middle) and how far before the gate's face at most */
 const MOTES = { rate: 70, high: 2.2, rim: 1.0, ahead: 2.8 };
@@ -235,6 +252,8 @@ export interface Village extends Biome {
   setHallChest(open: boolean, near: boolean): void;
   /** its trees as they stand (the map draws them) */
   trees: readonly { x: number; z: number; height: number }[];
+  /** the bare limbs its birds perch on, as grown (world/perchLimbs.ts) */
+  limbs: ReadonlyMap<PerchLimb, LimbGrown>;
   /** what stops his sight from above (core/sight.ts), the walls and the hall, which may be shut to him */
   sight: { walls: SightWall[]; hall: Vec4; roofs: SightRoof[]; doors: SightDoor[] };
   /** the signposts' arms as built (world/signposts.ts; tools/lab `houses` reads them) */
@@ -339,6 +358,12 @@ class Levels {
   readonly n = Math.ceil((2 * RELIEF.half) / RELIEF.cell) + 1;
   readonly heights = new Float32Array(this.n * this.n);
 
+  /** The land's own heights first (`villageLand.ts`): the hill, the river's bed, the bridges' decks. */
+  constructor() {
+    const { cell, half } = RELIEF, n = this.n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.heights[j * n + i] = wayHeight(i * cell - half, j * cell - half);
+  }
+
   /** Keep the highest surface, except where the village ground itself is cut away. */
   paint(x0: number, z0: number, x1: number, z1: number, height: (x: number, z: number) => number, cut = false): void {
     const { cell, half } = RELIEF, n = this.n;
@@ -354,7 +379,7 @@ class Levels {
     }
   }
 
-  get relief(): Relief { return { half: RELIEF.half, cell: RELIEF.cell, n: this.n, heights: this.heights, dais: false }; }
+  get relief(): Relief { return { half: RELIEF.half, cell: RELIEF.cell, n: this.n, heights: this.heights, dais: false, uneven: true }; }
 }
 
 /** The height of a stair's step `along` m from its foot: a whole number of rises, up to `top`. */
@@ -615,6 +640,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
   const wall = new Wall('village');
+  wall.groundAt = landHeight;
   const levels = new Levels();
   // A slope through the worn tread centres, flat from the last step to the portal.
   levels.paint(...stairHole(), (_x, z) =>
@@ -632,7 +658,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   const trees = prebuiltGround ? prebuiltGround.trees : villageTreeSpots(rng);
   if (prebuiltGround) rng = mulberry(prebuiltGround.rngAfterTrees);
   seeVillageTrees(trees);
-  const mask = prebuiltGround ? prebuiltGround.mask : buildVillageMeadowMask(trees);
+  const mask = prebuiltGround ? prebuiltGround.mask : buildVillageMeadowMask(trees, cottageWear);
   const maskTexture = prebuiltGround ? prebuiltGround.maskTexture : mask.texture();
   const maskUniforms: MaskUniforms = { uMeadow: { value: maskTexture }, uMeadowHalf: { value: mask.half } };
   yield;
@@ -647,7 +673,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   setMeadowOccluders([
     ...COTTAGES.filter((c) => !c.open).map((c) => ({
       x: c.x, z: c.z, turn: c.facing,
-      halfW: (COTTAGE.w / 2 - 0.1) * c.size, halfD: (COTTAGE.d / 2 - 0.1) * c.size, high: (COTTAGE.h - 0.1) * c.size,
+      halfW: (COTTAGE.w / 2 - 0.1) * c.size, halfD: (COTTAGE.d / 2 - 0.1) * c.size, high: (COTTAGE.h - 0.1) * c.size + landHeight(c.x, c.z),
     })),
     {
       x: TERRACE.x, z: (TERRACE.front + TERRACE.back) / 2, turn: 0,
@@ -689,7 +715,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   yield;
   const candle = candleFlame(scene, torchLook(), lights);
   stillBuilt(scene, () => buildPalisade(scene, wall, M, rng));
-  const portals: Portal[] = stillBuilt(scene, () => [buildCryptWay(scene, wall, M, updaters), buildForestWay(scene, wall, updaters)]);
+  const hours: PlaceKit['hours'] = [];
+  const portals: Portal[] = stillBuilt(scene, () => [buildCryptWay(scene, wall, M, updaters), buildForestWay(scene, wall, updaters, hours)]);
   yield;
   const exits = {} as Village['exits'];
   for (const id of BIOME_IDS) {
@@ -708,7 +735,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     r: out * LIBRARY.size / Math.cos(Math.PI / 8), h: high * LIBRARY.size,
   });
   const leavesFrom = scene.children.length;
-  const leaves = yield* buildTreesSteps(scene, wall, obstacles, trees);
+  const limbs = new Map<PerchLimb, LimbGrown>();
+  const leaves = yield* buildTreesSteps(scene, wall, obstacles, trees, limbs);
   markStill(scene, leavesFrom);
   const eveningLeaves = new Color(0x9192ab), dayLeaves = new Color(0xfff9eb);
   yield;
@@ -731,12 +759,13 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   seats.push(...stillBuilt(scene, () => buildBenches(scene, obstacles)));
   // These meshes stay separate from the static merge for pointing, outlining and finding the seat top.
   seats.push(...squareBenches(scene, M.rackPlanks, obstacles));
-  seats.push(...stillBuilt(scene, () => tavernYard(scene, TAVERN, M, obstacles)));
-  yield;
+  for (const { c, yard } of DRESSED) {
+    seats.push(...stillBuilt(scene, () => yard(scene, c, M, obstacles)));
+    yield;
+  }
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
-  const hours: PlaceKit['hours'] = [];
   yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, chimneys, hours, raise: (...box) => levels.paint(...box) });
   markStill(scene, placesFrom);
   // (the second's light is the forge's fire's, world/places/forge.ts: the village has 10, and every lit program is made for that)
@@ -768,7 +797,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   yield;
   const meadow = buildMeadow(mask, maskTexture, updaters, solids);
   scene.add(meadow);
-  updaters.push(contactShadows(scene, obstacles));
+  updaters.push(contactShadows(scene, obstacles, landHeight));
   // (Hollis's lost pages, issue #929: one glowing page at each outdoor spot, hidden until the hunt shows it)
   buildVillageParchments(scene);
   updaters.push(sky.update);
@@ -821,6 +850,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     relief: levels.relief,
     exits,
     trees,
+    limbs,
     lanterns,
     lampPosts,
     signArms,
@@ -909,12 +939,21 @@ const CAMPFIRE_LIGHT = { soft: 40, webglSoft: 58, by: 1.5 };
 
 /** The ground: a meadow's sward out past the fog (bare earth where the mask has no grass), the cobbled square round the
  *  fountain, its edge wandering, and the cobbled roads winding from it. */
+/** the ground's radius (m) */
+const GROUND_R = 220;
 function buildGround(scene: Node, M: Mats, mask: MaskUniforms, pools: LanternPools): void {
   const earth = meadowGround(new LitMaterial({ ...pbrMaterialMaps(soil(), 90, 1.1), color: 0xe0c8a4 }), mask, pools);
   // (cut where the ruins' sunken stair goes down: world/places/ruins.ts builds it in the hole)
-  const ground = new Mesh(groundDisk(220, 96, [stairHole()]), earth);
+  const ground = new Mesh(groundDisk(GROUND_R, 96, [stairHole()], [LAND_CUT]), earth);
   ground.receiveShadow = true;
   scene.add(ground);
+  // (and where the land isn't level: the library's hill, the river's bed)
+  for (const g of landGround(GROUND_R)) {
+    const land = new Mesh(g, earth);
+    land.name = 'uneven ground';
+    land.receiveShadow = true;
+    scene.add(land);
+  }
   // The square and roads share both scales of stone, even across intersections.
   scene.add(flatPatch(squareOutline(), M.cobbles, 0.012));
   roadLines.forEach((road, k) => scene.add(roadStrip(road.line, road.width, M.cobbles, k)));
@@ -962,7 +1001,8 @@ export function curbGeometry(): Geometry {
     // (each point's inner foot and top, outer top and foot)
     const ring = (i: number): number[][] => {
       const [x, z] = line[i], [ox, oz] = off[i];
-      return [[x, 0, z], [x, h, z], [x + ox, h, z + oz], [x + ox, 0, z + oz]];
+      const y = wayHeight(x, z);
+      return [[x, y, z], [x, y + h, z], [x + ox, y + h, z + oz], [x + ox, y, z + oz]];
     };
     let along = 0;
     for (let i = 1; i < line.length; i++) {
@@ -1025,7 +1065,8 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
   const positions: number[] = [], index: number[] = [];
   const [left, right] = roadEdges(line, width);
   line.forEach((_, i) => {
-    positions.push(left[i][0], 0, left[i][1], right[i][0], 0, right[i][1]);
+    const [lx, lz] = left[i], [rx, rz] = right[i];
+    positions.push(lx, wayHeight(lx, lz), lz, rx, wayHeight(rx, rz), rz);
     if (i > 0) {
       const a = (i - 1) * 2;
       index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -1042,8 +1083,30 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
   return mesh;
 }
 
-/** The fountain in the middle of the square (world/fountain.ts). */
+/** Keep the windlass moving independently of the merged stone ring and roof. */
+function buildWell(scene: Node, M: Mats, obstacles: Obstacle[]): void {
+  const g = new Node();
+  g.name = 'village well';
+  g.position.set(WELL.x, 0, WELL.z);
+  scene.add(g);
+  const fixed = new Blocks(g).at(0, 0, 0);
+  const moving = new Blocks(g).at(0, 0, 0);
+  well(fixed, M.house, 1693);
+  windlass(scene, fixed, moving, M.house);
+  standStill(fixed.g);
+  mergeStill(fixed.g);
+  const stone: Mesh[] = [];
+  fixed.g.traverse(n => {
+    if (n instanceof Mesh) {
+      n.userData.noMerge = true;
+      stone.push(n);
+    }
+  });
+  obstacles.push({ x: WELL.x, z: WELL.z, r: 1.02, h: 0.75, drawn: stone });
+}
+
 function buildSquare(scene: Node, M: Mats, obstacles: Obstacle[], updaters: Updater[]): FountainLight {
+  buildWell(scene, M, obstacles);
   return buildFountain(scene, M.freeCoping, obstacles, updaters);
 }
 
@@ -2108,6 +2171,9 @@ const PALISADE_CELL = 8;
  *  dip, a sixth shows in a gap of 6 cm: the rest is in the logs. */
 const PALISADE_BACKING = { under: 0.05, sunk: 0.1, open: 0.06, step: 0.05, dip: 0.5 };
 
+/** What a log of the palisade stands on at (x, z) (m): the ground, or a water gate's wall over the river. */
+const logFoot = (x: number, z: number): number => onWaterGate(x, z) ?? landHeight(x, z);
+
 /** The palisade's backing: a strip from each log's axis to its neighbour's, both ways faced, up to where the gap
  *  between the two opens to `PALISADE_BACKING.open` (the shorter one's top, where it never does), leaning as the two
  *  lean, its top dipping to a point in its middle where it stops short. Round logs side by side leave slits between
@@ -2140,7 +2206,7 @@ function palisadeBacking(spots: [Vec3, number, number, number][], quats: Quat[],
     for (const facing of [1, -1]) {
       const first = positions.length / 3;
       for (const [along, rise] of outline) {
-        corner.set(p.x, 0, p.z).addScaledVector(across, along).addScaledVector(up, rise);
+        corner.set(p.x, logFoot(p.x, p.z), p.z).addScaledVector(across, along).addScaledVector(up, rise);
         positions.push(corner.x, corner.y, corner.z);
         normals.push(out.x * facing, out.y * facing, out.z * facing);
         uvs.push(along * across.length(), rise);
@@ -2181,7 +2247,8 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
   const feet = palisadeLogFeet();
   const n = feet[0]?.count ?? 0;
   const spots: [Vec3, number, number, number][] = [];
-  for (const { foot, at } of feet) spots.push([foot, PALISADE.low + rng() * (PALISADE.high - PALISADE.low), rng(), at]);
+  // (each log's top where it would be: over the river it's cut short, stood on the water gate's wall)
+  for (const { foot, at } of feet) spots.push([foot, PALISADE.low + rng() * (PALISADE.high - PALISADE.low) - (onWaterGate(foot.x, foot.z) ?? 0), rng(), at]);
   const shaft = shapes.cylinder(PALISADE.radius, PALISADE.radius * 1.08, 1, 7).translate(0, 0.5, 0);
   const tip = shapes.cone(PALISADE.radius, 0.55, 7).translate(0, 0.275, 0);
   const logs = new InstancedMesh(shaft, M.palisadeLogs, spots.length);
@@ -2193,9 +2260,11 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
     e.set((k - 0.5) * 0.04, k * TAU, (k - 0.5) * 0.05);
     const q = new Quat().setFromEuler(e);
     quats.push(q);
-    m.compose(at.set(p.x, 0, p.z), q, s.set(1, h, 1));
+    const y = logFoot(p.x, p.z);
+    m.compose(at.set(p.x, y, p.z), q, s.set(1, h, 1));
     logs.setMatrixAt(i, m);
-    m.compose(at.set(p.x, h, p.z), q, s.set(1, 1, 1));
+    // (at the top of the log as it leans: straight over its foot, a tip stood half off it)
+    m.compose(at.set(0, h, 0).applyQuaternion(q).add(p).setY(at.y + y - p.y), q, s.set(1, 1, 1));
     tips.setMatrixAt(i, m);
   }
   wall.add(logs, false, 'wall', 'ray');
@@ -2213,39 +2282,59 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
   }
 }
 
-/** Cottages with their own walls and roof. */
-const TAVERN = COTTAGES[HOUSES.tavern.cottage!];
 const LIBRARY = COTTAGES[HOUSES.library.cottage!];
+/** A house of a look of its own: its cottage, its outside, what stands before it and the ground worn there. */
+interface Dressed {
+  id: RoomId; c: Cottage; worn: readonly Worn[];
+  house(g: Node, M: Mats, h: number, rise: number): Outside;
+  yard(scene: Node, c: Cottage, M: Mats, obstacles: Obstacle[]): Seat[];
+  /** its door is inside, in the house it's built onto: none out here */
+  inside?: boolean;
+}
+/** the houses of a look of their own (`docs/agents/house-exteriors.md`) */
+const DRESSED: readonly Dressed[] = [
+  // sorted
+  { id: 'home', c: COTTAGES[HOUSES.home.cottage!], house: homesteadWing, yard: () => [], worn: [], inside: true },
+  { id: 'library', c: COTTAGES[HOUSES.library.cottage!], house: libraryHouse, yard: libraryYard, worn: LIBRARY_WORN },
+  { id: 'merchant', c: COTTAGES[HOUSES.merchant.cottage!], house: merchantHouse, yard: merchantYard, worn: MERCHANT_WORN },
+  { id: 'records', c: COTTAGES[HOUSES.records.cottage!], house: homesteadHouse, yard: homesteadYard, worn: HOMESTEAD_WORN },
+  { id: 'tavern', c: COTTAGES[HOUSES.tavern.cottage!], house: tavernHouse, yard: tavernYard, worn: TAVERN_WORN },
+];
 
-/** Register a custom shell with the same door, steps, wall and camera rules as a cottage. */
-function buildHouse(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
-  const g = new Node(), { h, rise } = cottageHigh(c), face = COTTAGE.d / 2;
-  g.position.set(c.x, 0, c.z);
+/** Send only ground circles to the worker, leaving the house builders on the page. */
+export const cottageWear = DRESSED.flatMap(({ c, worn }) => wornCircles(c, worn));
+
+/** A house of a look of its own where its cottage says: its walls, roof and chimney met as a cottage's are, its door a
+ *  house's. */
+function buildDressed(scene: Node, wall: Wall, M: Mats, { id, c, house, inside }: Dressed): void {
+  const g = new Node(), { h, rise } = cottageHigh(c);
+  g.position.set(c.x, landHeight(c.x, c.z), c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
-  const id = c === LIBRARY ? 'library' : 'tavern';
-  const { walls, roof, smoke, sign, steps } = (id === 'library' ? libraryHouse : tavernHouse)(g, M, h, rise);
-  houseDoor(g, M, id, face, sign, steps);
+  const { walls, roof, smoke, sign, steps: stone } = house(g, M, h, rise);
+  const flue = smoke ? null : chimneyStack(g, M, h, rise);
+  if (!inside) houseDoor(g, M, id, COTTAGE.d / 2, sign, stone);
   scene.add(g);
   g.updateMatrixWorld(true);
-  if (smoke) chimneys.push(smoke.applyMatrix4(g.matrixWorld));
+  chimneys.push((smoke ?? flue!.smoke).applyMatrix4(g.matrixWorld));
   for (const steps of g.children) if (steps.userData.climbed) walkedPast(steps, scene);
   for (const part of walls) wall.add(part, true, 'wall', true);
-  for (const part of roof) wall.add(part, true, 'beyond');
+  for (const part of [...roof, ...(flue?.parts ?? [])]) wall.add(part, true, 'beyond');
 }
 
 /** A cottage where `c` says, its door the way it faces, `size` its scale: a stone footing, lime walls
  *  framed in dark timber, a door and shuttered windows (lit by night), a slate roof and its chimney. Its walls are a
  *  part of the wall a body is kept off; its roof is flown into. */
 function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => number): void {
-  if (c === TAVERN || c === LIBRARY) {
+  const dressed = DRESSED.find((one) => one.c === c);
+  if (dressed) {
     // (its shutters' numbers drawn all the same, or everything placed after it would move)
     for (let k = 0; k < 4; k++) rng();
-    buildHouse(scene, wall, M, c);
+    buildDressed(scene, wall, M, dressed);
     return;
   }
   const g = new Node();
-  g.position.set(c.x, 0, c.z);
+  g.position.set(c.x, landHeight(c.x, c.z), c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
   const { w, d, eave, slate } = COTTAGE, { h, rise } = cottageHigh(c), loft = c.loft ?? 0;
@@ -2267,7 +2356,7 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   for (const sx of [-1, 1]) {
     const endX = sx * (w / 2 + 0.02);
     for (const z of [-(d / 2 - 0.09), 0, d / 2 - 0.09]) block(g, 0.06, h - 0.51, 0.18, endX, 0.5, z, M.timber);
-    for (const y of [0.5, h - 0.18]) block(g, 0.08, 0.16, d, endX, y, 0, M.timber);
+    for (const y of [0.5, h - 0.18]) block(g, 0.08, 0.16, d + 0.024, endX, y, 0, M.timber);
   }
   // (a loft's floor: a rail round the house at its height, the walls over it a storey's; and a window up in each
   // gable end, toward the back where the loft is, lit within by night as the others are)
@@ -2459,6 +2548,10 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
     frame: true,
   }, HOUSES[id].cottage! + 11);
   door.group.position.set(0, HOUSE_DOOR.sill, face);
+  if (door.leaf && ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'tavern'].includes(id)) {
+    door.leaf.name = 'cottage hinge ' + id;
+    door.leaf.traverse(n => { n.userData.noMerge = true; });
+  }
   g.add(door.group);
   if (id === 'merchant') shopDoorBuilt(door.group, door.leaf!, HOUSE_DOOR.wide, HOUSE_DOOR.high);
   // (the steps out from the footing, 0.1 m past the wall's face; the upper one narrower, on the lower, and its top a
@@ -2587,14 +2680,16 @@ function buildYard(parent: Node, wall: Wall, M: Mats): void {
     // (one slab the rails' height for bodies to be kept off: the rails as drawn have a man's gap under them)
     const keep = block(scene, len, 1.1, 0.12, mx, 0, mz, M.freePlanks, 0.4, turn);
     keep.visible = false;
-    wall.add(keep, false, 'wall', true);
+    // (what flies meets the fence as drawn, yardFence.ts: its gaps let an arrow by)
+    wall.add(keep, false, 'keep', true);
   };
   const n0 = z - halfZ, n1 = z + halfZ, w0 = x - halfX, w1 = x + halfX;
   const { gateAt } = YARD;
   side(w0, n0, gateAt - gate, n0);
   side(gateAt + gate, n0, w1, n0);
   side(w1, n0, w1, n1);
-  side(w1, n1, w0, n1);
+  side(w1, n1, YARD.backGate + gate, n1);
+  side(YARD.backGate - gate, n1, w0, n1);
   side(w0, n1, w0, n0);
   for (const s of [-1, 1]) {
     const px = gateAt + s * gate;
@@ -2604,6 +2699,8 @@ function buildYard(parent: Node, wall: Wall, M: Mats): void {
     scene.add(light);
   }
   // (what it's dressed with, its bales among it: world/places/yard.ts)
+  clearFenceWood();
+  keepFenceWood(scene);
   // (each post, its two caps and each rail a box of its own: drawn so, the fence was 95 draws of the square's frame,
   // 143 meshes no batch could join; one a material now)
   mergeChildren(scene);
@@ -2818,7 +2915,8 @@ function stripUVs(g: Geometry): Geometry {
 
 function lampPost(scene: Node, x: number, z: number, turn: number, M: Mats, obstacles: Obstacle[]): Vec3 {
   const g = new Node();
-  g.position.set(x, 0, z);
+  const floor = wayHeight(x, z);
+  g.position.set(x, floor, z);
   g.rotation.y = -turn;
   scene.add(g);
   // (a stepped stone plinth)
@@ -2837,7 +2935,7 @@ function lampPost(scene: Node, x: number, z: number, turn: number, M: Mats, obst
   }
   g.name = 'street lamp';
   g.updateMatrixWorld(true);
-  standing(g, scene, obstacles, { one: true, h: LAMPS.high });
+  standing(g, scene, obstacles, { one: true, h: LAMPS.high, floor });
   // (its light at the middle of its glass: 0.25 m out from it, it lit the iron and the glass from a hand's breadth)
   return g.localToWorld(new Vec3(LANTERN.out, LAMPS.high + LANTERN.y, 0));
 }
@@ -2860,8 +2958,12 @@ function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lanter
     curbs.every((run) => toPolyline(x, z, run.line, run.closed) > STREET.curb);
   const clearButCurbs = (x: number, z: number): boolean => !builtAt(x, z) && insidePalisade(x, z, 1)
     && obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + STREET.clear)
+    && toPolyline(x, z, ARCH_LANE) > 2 && toPolyline(x, z, ARCH_RETURN) > 2
     && lamps.every(([lx, lz]) => Math.hypot(lx - x, lz - z) > STREET.apart);
-  const clear = (x: number, z: number): boolean => clearButCurbs(x, z) && offCurbs(x, z);
+  // (nor hard by the palisade: one just inside the Crypt's gate stood in the fence's end's shade, and by it the hero had no
+  // moon shadow, `lab village --only heroShadowByLamp`)
+  const offFence = (x: number, z: number): boolean => insidePalisade(x, z, STREET.fence);
+  const clear = (x: number, z: number): boolean => clearButCurbs(x, z) && offCurbs(x, z) && offFence(x, z);
   const place = (x: number, z: number, turn: number): boolean => {
     if (!clear(x, z)) return false;
     spots.push({ x, z, turn });
@@ -2915,7 +3017,8 @@ function buildYardLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lantern:
 /** The trees, a pair of instanced meshes a kind (bark, leaves), each culled tree by tree; each in the village is an
  *  obstacle round its trunk's foot, and every trunk is met by what flies. Yielded per kind so growing procedural trees
  *  and thinning leaves never stalls boot's "Raising the walls". */
-function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots: readonly TreeSpot[]): Generator<void, LitMaterial, undefined> {
+function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots: readonly TreeSpot[], limbs: Map<PerchLimb, LimbGrown>): Generator<void, LitMaterial, undefined> {
+  const perches = FLOCKS.flatMap((flock) => flock.perches.flatMap(({ limb }) => limb ?? []));
   const kinds: TreeKind[] = [];
   for (const k of VILLAGE_KINDS) {
     kinds.push(growTree(TREE_KINDS[k]));
@@ -2943,7 +3046,7 @@ function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots:
     });
     mine.forEach((s, i) => {
       // (sunk a little: a trunk is an open tube at its foot)
-      setInstance(barks, i, s.x, -0.25, s.z, 0, s.turn, 0, s.height, s.height, s.height);
+      setInstance(barks, i, s.x, landHeight(s.x, s.z) - 0.25, s.z, 0, s.turn, 0, s.height, s.height, s.height);
       barks.getMatrixAt(i, mx);
       const crown = crowns[withinVillage(s.x, s.z) ? 0 : 1];
       crown.mesh.setMatrixAt(crown.at, mx);
@@ -2958,6 +3061,20 @@ function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots:
     barks.name = `village trees' bark: ${TREE_KINDS[VILLAGE_KINDS[k]].preset}`;
     // (its trees stand still: drawn as clusters where the engine can, engine/clustered.ts)
     drawAsClusters(barks);
+    // (the birds' limbs, on the trees of this kind that have one)
+    const own = perches.flatMap((limb) => {
+      const s = mine.find((tree) => Math.hypot(tree.x - limb.x, tree.z - limb.z) < 0.3);
+      if (!s) return [];
+      const y = landHeight(s.x, s.z), grown = growLimb(limb, trunkMiddle(kind, { x: s.x, y: y - 0.25, z: s.z, tall: s.height, turn: s.turn }, y + limb.high));
+      limbs.set(limb, grown);
+      return grown.geometry;
+    });
+    if (own.length) {
+      const bare = new Mesh(mergeGeometries(own), barkMat);
+      bare.castShadow = bare.receiveShadow = true;
+      bare.name = `the birds' limbs: ${TREE_KINDS[VILLAGE_KINDS[k]].preset}`;
+      scene.add(bare);
+    }
     const drawnBark = cullInCells(barks, eachInstance), drawnCrowns: Mesh[][] = [];
     scene.add(...asTree(...drawnBark));
     for (const { mesh, name } of crowns) {

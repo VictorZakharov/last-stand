@@ -14,7 +14,7 @@ export interface Stood { x: number; z: number; yaw: number }
 /** its walk (m/s) and its pace backing, how fast it gets to it (m/s²), and how much it slows for a bend */
 const PACE = { walks: 1.1, backs: 0.42, gets: 0.75, bends: 0.55 };
 /** from the saddle back to the axle (m) */
-const DRAWS = TUGS.z - CART.axle.z;
+export const DRAWS = TUGS.z - CART.axle.z;
 
 /** A way as points a step apart, so it's walked at an even pace: a smooth line through `through`. */
 export function wayThrough(through: readonly Spot[], step = 0.12): Spot[] {
@@ -42,11 +42,50 @@ export function wayThrough(through: readonly Spot[], step = 0.12): Spot[] {
   return out;
 }
 
+/** Continuous position and heading between the equal-distance samples. A carrier offset from
+ *  the centre moves with the tangent too, so rounding just the heading to a sample kicks him
+ *  sideways. Reflect the first and last neighbours to keep both end positions exact. */
+export function alongWay(way: readonly Spot[], distance: number, reach: number): Stood {
+  const last = way.length - 1;
+  function point(k: number): Spot {
+    const u = clamp(k, 0, last), i = Math.min(last - 1, Math.floor(u)), f = u - i;
+    const b = way[i], c = way[i + 1], a = way[i - 1], d = way[i + 2];
+    const left = (1 - f) ** 3 / 6, right = f ** 3 / 6;
+    function value(n: number) {
+      const start = b[n], end = c[n];
+      return start + f * (end - start)
+        + (a ? left * (a[n] - 2 * start + end) : 0)
+        + (d ? right * (d[n] - 2 * end + start) : 0);
+    }
+    return [value(0), value(1)];
+  }
+  const [x, z] = point(distance);
+  const [bx, bz] = point(distance - reach), [fx, fz] = point(distance + reach);
+  return { x, z, yaw: Math.atan2(fx - bx, fz - bz) };
+}
+
 export class DonkeyTeam {
   /** where its saddle is over the ground, and the way it faces (rad about y: 0 faces +z) */
   x = 0;
   z = 0;
   yaw = 0;
+  /** The castle journey is sampled from the shared delivery clock, including late arrivals. */
+  follow(at: Stood & { bend: number; travel: number; speed: number }): void {
+    this.x = at.x;
+    this.z = at.z;
+    this.yaw = at.yaw;
+    this.speed = at.speed;
+    this.bend = at.bend;
+    // Absolute distance and continuous yaw let a late guest see the same spokes on a hairpin.
+    this.rolled = at.travel;
+    this.cart.wheels.forEach((wheel, i) => {
+      wheel.rotation.x = (at.travel + (i ? -1 : 1) * at.yaw * CART.track) / CART.wheel;
+    });
+    this.mood.led = 1;
+    this.mood.graze = 0;
+    this.mood.look = null;
+  }
+
   /** how fast it goes (m/s, back under 0) */
   speed = 0;
   /** somebody stands in its way: it stops for them */
@@ -135,7 +174,6 @@ export class DonkeyTeam {
       this.bend = damp(this.bend, clamp(turn * 1.15, -0.75, 0.75), 3.5, dt);
       const most = this.blocked ? 0 : Math.min(PACE.walks * (1 - PACE.bends * Math.min(1, Math.abs(turn))), Math.sqrt(2 * 0.45 * Math.max(0, left)) + 0.03);
       this.speed += clamp(most - this.speed, -(this.blocked ? 2.2 : 1.1) * dt, PACE.gets * dt);
-      const from = this.gone;
       this.gone = Math.min(whole, this.gone + Math.max(0, this.speed) * dt);
       const axleX = this.x - Math.sin(this.yaw) * DRAWS, axleZ = this.z - Math.cos(this.yaw) * DRAWS, was = this.yaw;
       const [onX, onZ] = this.on(this.gone), astray = Math.max(0, 1 - this.gone / 2);
@@ -144,7 +182,7 @@ export class DonkeyTeam {
       // (the axle is only ever drawn along: it never slides aside)
       this.yaw = Math.atan2(this.x - axleX, this.z - axleZ);
       const turned = Math.atan2(Math.sin(this.yaw - was), Math.cos(this.yaw - was));
-      this.roll((this.gone - from) * Math.cos(turn * 0.6), turned);
+      this.roll(Math.hypot(this.x - axleX, this.z - axleZ) - DRAWS, turned);
       if (whole - this.gone < 0.004) { this.way = []; this.gone = 0; this.speed = 0; }
     } else {
       this.speed = 0;
@@ -194,7 +232,7 @@ export class DonkeyTeam {
     this.unseen = !seen;
     const { donkey, cart, yaw } = this, at = this.spot(0, 0), foot = at.y;
     donkey.root.position.copy(at);
-    donkey.root.rotation.set(0, yaw, 0);
+    donkey.root.rotation.set(0, yaw + this.bend * 0.18, 0);
     if (fresh) donkey.placed();
     // (over stones and ruts, a wheel at a time, the more the faster; and down on its springless axle as it stops)
     const pace = Math.min(1, Math.abs(this.speed) / PACE.walks), r = this.rolled;

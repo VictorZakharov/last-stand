@@ -41,7 +41,8 @@ export const SQUARE: [number, number] = [0, 4.5];
 /** frames he's left to settle, the most he's given to walk there, and how near counts as there (m) */
 const SETTLE = 20;
 const WALK_MOST = 300;
-const ARRIVED = 0.6;
+/** Distance in metres from the click within which a walk counts as arrived, including a bridge or hill. */
+export const ARRIVED = 0.6;
 /** how far past a spot he may go before he stands on it (m), and the frames he's watched for it once he's there */
 const PAST_MOST = 0.15;
 const REST = 60;
@@ -63,7 +64,7 @@ interface Checked { lines: string[]; problems: string[]; caught: boolean | null;
 
 /** One click's outcome: how far from where it pointed he ended, the most he went past it, the notes of the yard it
  *  brought, and the left button's skill cast meanwhile. */
-interface Clicked { left: number; past: number; said: number; cast: number; how: string }
+interface Clicked { left: number; past: number; said: number; cast: number; sent: Vec3 | null; how: string }
 
 /** What a case goes by: whose walk it is, and where its lines and problems are said. */
 interface Case { lab: Lab; who: string; lines: string[]; problems: string[] }
@@ -109,8 +110,8 @@ interface Dragged { fromEnd: number; past: number; fromStart: number; turns: num
 
 /** The left button pressed on the ground at one spot, dragged to another over `DRAG` frames and held there while he
  *  walks, then let go: where he ended. */
-async function dragGround(lab: Lab): Promise<Dragged> {
-  const [from, to] = dragSpots();
+export async function dragGround(lab: Lab, spots = dragSpots()): Promise<Dragged> {
+  const [from, to] = spots;
   const aimAt = new Vec3();
   const routing = timeCalls(Player.prototype as unknown as Record<string, unknown>, 'routeStep');
   let walk = G.player.walkTo;
@@ -197,24 +198,27 @@ async function heldAheadCase({ lab, who, lines, problems }: Case): Promise<boole
 const placeSaid = (at: Vec3): string => `${at.x.toFixed(1)},${at.z.toFixed(1)}`;
 
 /** The ground at `spot` clicked by the mouse's left button, and he let walk: where he ended against it. */
-async function clickGround(lab: Lab, spot: Vec3): Promise<Clicked> {
+export async function clickGround(lab: Lab, spot: Vec3): Promise<Clicked> {
   const said = G.player.unarmedSaid;
   const casts = castsOfLeftButton();
   const from = G.player.pos.clone();
   await lab.click(onPage(spot));
-  const sent = G.player.walkTo?.clone() ?? null;
-  const how = `from ${placeSaid(from)} to ${placeSaid(spot)} in the ${viewMode()} view, `
-    + `sent ${sent ? `to ${placeSaid(sent)}` : 'nowhere'}`;
+  let sent: Vec3 | null = null;
   const flat = (): number => Math.hypot(G.player.pos.x - spot.x, G.player.pos.z - spot.z);
   const gone = new PastSpot(spot);
   const walk = (frames: number): Promise<unknown> => lab.step(frames, () => ({ aim: spot }), () => gone.read());
-  for (let frame = 0; frame < WALK_MOST && flat() > ARRIVED; frame++) await walk(1);
+  for (let frame = 0; frame < WALK_MOST && flat() > ARRIVED; frame++) {
+    sent ??= G.player.walkTo?.clone() ?? null;
+    await walk(1);
+  }
+  const how = `from ${placeSaid(from)} to ${placeSaid(spot)} in the ${viewMode()} view, `
+    + `sent ${sent ? `to ${placeSaid(sent)}` : 'nowhere'}`;
   await walk(SETTLE);
   const left = flat();
   const ended = `${how}, ended at ${placeSaid(G.player.pos)}`;
   await walk(REST);
   casts.stop();
-  return { left, past: gone.most, said: G.player.unarmedSaid - said, cast: casts.count(), how: ended };
+  return { left, sent, past: gone.most, said: G.player.unarmedSaid - said, cast: casts.count(), how: ended };
 }
 
 /** A count of the left button's skill cast from now (`skillUsed`), and its stop. */

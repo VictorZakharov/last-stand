@@ -124,6 +124,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   resume on a different foot because the film ran at 24 Hz and the seek at 30.
   Draw all angles before the next step. Advancing once per view used to start a second
   film a whole take late. Decode and count every frame before replacing the previous clip.
+  For a time lapse, skip only draws. `swordround` follows the same consignment through the gate,
+  lift and receipt on `caravanRound`, 54 seconds before the order to just before the team leaves.
 - `sampling.ts` selects 24, 30 or 60 Hz. Compare speeds per second and distances in metres.
   Run `delivery 24hz cellar` as well as 30 and 60. At 24 the returning porter crossed his feet
   turning out of the stair. A remainder test with a fractional frame interval skipped the racks.

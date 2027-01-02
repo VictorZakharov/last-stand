@@ -6,6 +6,11 @@ One of the village's folk talked to: `src/game/talkCam.ts` (the flight and the s
 - **The shot.** The camera flies to him and back. What can be picked fades in once it lands (`sinceLanding`). The hero
   is left out with his staff, a partner in the way too (`inTalkShot`); the one talked to looks into it (`G.talkEye`). A
   narrower screen opens the shot up, an upright one stands before his face.
+- **The watchtowers.** A flight to an archer would pass through the roof. Cut straight to the platform and back.
+  The shot shares the post's turn and uses the village scene while the hero is aboard. Check all four conversations
+  with `villagelife --only climb`. Inspect the eyes under the tilted kettle helm in the talk pictures too. The lab
+  checks the camera height and the head's place on screen, which alone can't catch a low brim. Outdoors the minimap
+  needs the same talk check as indoors (`villageOut` in `main.ts`). It covered the close button in portrait.
 - **Met away from his place** (`TalkShot.met`), he stays there and is seen from the hero's side, past what stands
   between; E and his name go with him (`folkPlaces.ts`). `pinnedAt` is where what he offers is on the screen.
 - **Nothing stands before his face** (`clearTo`): of the sides he can be seen from, the one with nothing drawn between the eye and

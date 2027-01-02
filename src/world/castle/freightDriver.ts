@@ -1,9 +1,10 @@
 // The drover keeps the lead in one fist even when the donkey stops. His
 // other hand tests the leather keeper from the terret to the near shaft.
-import { Node, Quat, Vec3, type SkinnedMesh } from '../../engine/api/index.ts';
+import { Node, Quat, Vec3, type Material, type SkinnedMesh } from '../../engine/api/index.ts';
 import { cylinder, sphere } from '../../engine/api/shapes/index.ts';
 import { jointAt, type Donkey } from '../../entities/models/donkey';
 import { fistAxisLocal, fistReach, hold, poseHand } from '../../entities/models/hands';
+import { closeOnStick } from '../../entities/models/stickGrip';
 import { reachArm } from '../../entities/models/rig';
 import { clamp, smooth } from '../../util';
 import { groundHeight } from '../ground';
@@ -18,11 +19,12 @@ import type { CastleMats } from './mats';
 const ease = (n: number) => smooth(clamp(n, 0, 1));
 const UP = new Vec3(0, 1, 0);
 export const LEAD_LENGTH = 1.29;
-const LEAD = 0.011, KEEPER = 0.013;
+export const LEAD_RADIUS = 0.011;
+const KEEPER = 0.013;
 const V = () => new Vec3();
 
-function segment(root: Node, m: CastleMats, r: number, leather = true) {
-  const part = add(root, cylinder(r, r, 1, 7), leather ? m.leather : m.sack);
+function segment(root: Node, material: Material, r: number) {
+  const part = add(root, cylinder(r, r, 1, 7), material);
   const along = V();
   return {
     part,
@@ -61,28 +63,31 @@ function leadSag(from: Vec3, to: Vec3, links: number) {
   return (lo + hi) / 2;
 }
 
-function rein(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
-  const spans = Array.from({ length: 8 }, () => segment(root, m, LEAD, false));
-  const grip = segment(root, m, LEAD, false), end = segment(root, m, LEAD, false);
+/** The village and castle use the same lead through the fist, with a stopper on the slack end. */
+export function droverLead(root: Node, material: Material, donkey: Donkey, body: Body, side: 'L' | 'R') {
+  const spans = Array.from({ length: 8 }, () => segment(root, material, LEAD_RADIUS));
+  const grip = segment(root, material, LEAD_RADIUS), end = segment(root, material, LEAD_RADIUS);
   grip.part.name = 'drover grip';
   for (const { part } of spans) part.name = 'halter lead';
   end.part.name = 'lead end';
-  const knot = add(root, sphere(0.018, 8, 5), m.sack);
+  const knot = add(root, sphere(0.018, 8, 5), material);
   knot.name = 'halter knot';
-  const finish = add(root, sphere(0.015, 8, 5), m.sack);
+  const finish = add(root, sphere(0.015, 8, 5), material);
   finish.name = 'lead stopper';
-  const hand = body.hands.L;
+  const hand = body.hands[side];
+  const { j } = body, elbow = side === 'R' ? j.elbowR : j.elbowL, joint = side === 'R' ? j.handR : j.handL;
   const axis = V(), wrist = V(), palm = V(), front = V(), back = V(), from = V(), to = V();
   return (t: number, stop: number, paper: number) => {
     // Pick the axis across the forearm, not across the world. The rope can
     // follow his wrist around the corner without forcing it sideways.
-    const { j } = body;
-    j.elbowL.getWorldPosition(wrist).sub(j.handL.getWorldPosition(palm)).normalize();
-    axis.set(-0.92 + 0.8 * stop + 0.46 * paper, 0.37 + 0.55 * stop, 0.12)
-      .transformDirection(body.root.matrixWorld);
+    elbow.getWorldPosition(wrist).sub(joint.getWorldPosition(palm)).normalize();
+    if (side === 'R') axis.set(-0.84, 0.52, -0.16);
+    else axis.set(-0.92 + 0.8 * stop + 0.46 * paper, 0.37 + 0.55 * stop, 0.12);
+    axis.transformDirection(body.root.matrixWorld);
     axis.addScaledVector(wrist, -axis.dot(wrist)).normalize();
-    hold(hand, axis, LEAD / body.root.scale.x, wrist);
-    hand.vis.localToWorld(fistAxisLocal(hand, LEAD / body.root.scale.x, palm));
+    hold(hand, axis, LEAD_RADIUS / body.root.scale.x, wrist);
+    if (side === 'R') closeOnStick(hand, LEAD_RADIUS / body.root.scale.x, 0);
+    hand.vis.localToWorld(fistAxisLocal(hand, LEAD_RADIUS / body.root.scale.x, palm));
     root.worldToLocal(palm);
     front.copy(palm).addScaledVector(axis, 0.058);
     back.copy(palm).addScaledVector(axis, -0.058);
@@ -116,7 +121,7 @@ function strap(root: Node, m: CastleMats, donkey: Donkey, front: boolean) {
   const full = keeperEnd(V(), front, 1).add(origin);
   // His last few millimetres go into taking up the shoulder's movement.
   const shape = keeperArc(bind.distanceTo(full) + 0.006);
-  const links = Array.from({ length: 4 }, () => segment(root, m, 0.009));
+  const links = Array.from({ length: 4 }, () => segment(root, m.leather, 0.009));
   for (const { part } of links) part.name = front ? 'keeper to tug' : 'keeper to ring';
   const way = V(), tip = V();
   return (bar: Vec3) => {
@@ -130,7 +135,7 @@ function strap(root: Node, m: CastleMats, donkey: Donkey, front: boolean) {
 
 function keeper(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
   const top = strap(root, m, donkey, false), low = strap(root, m, donkey, true);
-  const bar = segment(root, m, KEEPER);
+  const bar = segment(root, m.leather, KEEPER);
   bar.part.name = 'rolled keeper';
   const { j } = body, hand = body.hands.R;
   const axis = V(), up = V(), target = V(), off = V(), wrist = V(), a = V(), b = V();
@@ -179,7 +184,7 @@ function keeper(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
 
 /** One check when the donkey has drunk and another before setting out. */
 export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
-  const lead = rein(root, m, donkey, body), check = keeper(root, m, donkey, body);
+  const lead = droverLead(root, m.sack, donkey, body, 'L'), check = keeper(root, m, donkey, body);
   const left = V(), right = V(), eye = V(), sole = V();
   const boots = [body.j.ankleL, body.j.ankleR];
   const ends = [-CASTLE_BOOT.heel, CASTLE_BOOT.toe];
@@ -230,16 +235,15 @@ export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: B
       glance: 0.052 * Math.sin(t * 0.7) - 0.96 * checkBack + 0.58 * admire });
     // When the next foot lands downhill the eased leg can still be
     // settling as his other heel rises. Let his weight follow it down.
-    if (speed > 0) {
-      let floor = Infinity;
-      for (const ankle of boots) {
-        for (const end of ends) {
-          ankle.localToWorld(sole.set(0, -CASTLE_BOOT.sole, end));
-          floor = Math.min(floor, sole.y - groundHeight(sole.x, sole.z));
-        }
+    // The last heel still settles after the cart stops at the gate.
+    let floor = Infinity;
+    for (const ankle of boots) {
+      for (const end of ends) {
+        ankle.localToWorld(sole.set(0, -CASTLE_BOOT.sole, end));
+        floor = Math.min(floor, sole.y - groundHeight(sole.x, sole.z));
       }
-      body.j.body.position.y -= (Math.max(0, floor - 0.007) + Math.min(0, floor)) / driver.scale.y;
     }
+    body.j.body.position.y -= (Math.max(0, floor - 0.007) + Math.min(0, floor)) / driver.scale.y;
     lead(t, stop, paper);
     check(phase);
     if (point || reply) {

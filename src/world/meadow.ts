@@ -27,6 +27,7 @@ import { wholeView } from '../core/wholeView';
 import { sceneSize } from '../core/renderer';
 import { G } from '../state';
 import { BLADE_ROOM } from './meadowSolids';
+import { HILL, RIVER } from './villageLand';
 
 /** The rings: each cell's size (m), how far out it's drawn (m) and the segments along each blade. */
 const RINGS = [
@@ -61,6 +62,8 @@ const TUFT_SPREAD = 2;
 
 /** the tallest a blade stands over the ground (m), for a tile's box */
 const BLADES_TOP = 1.3;
+/** the ground the library's hill may stand on (its blades higher by as much) */
+const HILL_BOX = { x0: -30, x1: 2, z0: 4, z1: 38 };
 /** how far from its cell a blade's root may stand (m): pulled to its tuft's middle through the warp. A tile is tried
  *  against the ring's band and the view with that to spare: tried by its cells alone, tiles half a metre wide at a
  *  band's edge were left out with blades of theirs inside it, a strip of thin grass round the view that moved with it
@@ -453,10 +456,12 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
   // (a tile with no grass in it is never drawn: over the square, the roads and what's built, every blade of it was
   // drawn as nothing, its vertices shaded all the same)
   const grown = mask.grassCells(GRASS_GRID.cell, GRASS_GRID.margin);
+  const indexOfCell = (v: number) => Math.max(0, Math.min(grown.n - 1, Math.floor((v + mask.half) / grown.cell)));
   const anyGrass = (x0: number, z0: number, x1: number, z1: number): boolean => {
-    const at = (v: number): number => Math.max(0, Math.min(grown.n - 1, Math.floor((v + mask.half) / grown.cell)));
-    for (let cz = at(z0); cz <= at(z1); cz++) {
-      for (let cx = at(x0); cx <= at(x1); cx++) if (grown.has[cz * grown.n + cx]) return true;
+    const x = indexOfCell(x0), right = indexOfCell(x1), bottom = indexOfCell(z1);
+    for (let z = indexOfCell(z0); z <= bottom; z++) {
+      const end = z * grown.n + right;
+      for (let i = z * grown.n + x; i <= end; i++) if (grown.has[i]) return true;
     }
     return false;
   };
@@ -560,7 +565,10 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       oneNow.wind = windWild.value;
       if (one) {
         u.uBand.value.set(one.from, one.from, one.to, one.to);
-        u.uS.value = Math.ceil((Math.ceil((one.to * 2) / u.uCell.value) + 1) / TILES);
+        // A root may lie inside this band with its source cell outside. Include
+        // the warp on both edges and the fractional cell lost to floor below.
+        const cover = one.to + ROOT_STRAYS;
+        u.uS.value = Math.ceil((Math.ceil(2 * cover / u.uCell.value) + 1) / TILES);
       }
       const reach = whole ? wholeReach() : one ? one.to : near ? ABOVE_NEAR.radius : ring.radius;
       if (above) {
@@ -580,24 +588,30 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       const ox = Math.floor(focus.x / cell) - (N >> 1), oz = Math.floor(focus.y / cell) - (N >> 1);
       u.uOrigin.value.set(ox, oz);
       _viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      _frustum.setFromProjectionMatrix(_viewProj, camera.coordinateSystem);
+      _frustum.setFromProjectionMatrix(_viewProj, camera.coordinateSystem, camera.reversedDepth);
       const w = S * cell;
       const byWalls = !above && !fromAbove && !occlusionHeld;
       if (byWalls) walls.from(camera.position, eyeWithinHeld);
       let listed = 0;
       // whether a square of `tiles` tiles a side from tile (tx, ty) may show grass: in the ring's band and the view
       // (its box left in `_box`)
+      const outer2 = (reach + ROOT_STRAYS) ** 2;
+      const inner2 = Math.max(0, u.uBand.value.x - ROOT_STRAYS) ** 2;
       const mayShow = (tx: number, ty: number, tiles: number): boolean => {
         const side = w * tiles;
         const x0 = (ox + tx * S) * cell, z0 = (oz + ty * S) * cell;
-        const nearest = Math.hypot(Math.max(x0 - focus.x, 0, focus.x - x0 - side), Math.max(z0 - focus.y, 0, focus.y - z0 - side));
-        if (nearest - ROOT_STRAYS >= reach) return false;
-        const far = Math.hypot(Math.max(focus.x - x0, x0 + side - focus.x), Math.max(focus.y - z0, z0 + side - focus.y));
-        if (far + ROOT_STRAYS <= u.uBand.value.x) return false;
+        const dx = x0 - focus.x, dz = z0 - focus.y;
+        const nx = Math.max(dx, 0, -dx - side), nz = Math.max(dz, 0, -dz - side);
+        if (nx * nx + nz * nz >= outer2) return false;
+        if (inner2 > 0) {
+          const fx = Math.max(-dx, dx + side), fz = Math.max(-dz, dz + side);
+          if (fx * fx + fz * fz <= inner2) return false;
+        }
         // (and leans and bends up to half a metre past its root)
-        const spare = ROOT_STRAYS + 0.5;
-        _box.min.set(x0 - spare, -0.1, z0 - spare);
-        _box.max.set(x0 + side + spare, BLADES_TOP, z0 + side + spare);
+        const spare = ROOT_STRAYS + 0.85;
+        _box.min.set(x0 - spare, RIVER.bed - 0.12, z0 - spare);
+        const high = x0 < HILL_BOX.x1 && x0 + side > HILL_BOX.x0 && z0 < HILL_BOX.z1 && z0 + side > HILL_BOX.z0 ? HILL.high : 0;
+        _box.max.set(x0 + side + spare, high + BLADES_TOP, z0 + side + spare);
         return _frustum.intersectsBox(_box);
       };
       const block = TILES > TILE_BLOCK * 2 ? TILE_BLOCK : 1;
@@ -611,7 +625,10 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
               // (from inside the hall of heroes, only what its doorway shows)
               if (hiddenByDoorway(_box)) continue;
               // (nor behind a cottage: over the shoulder and through the eyes, where what's built never thins)
-              if (behind && walls.hiddenBehind(_box, camera.position)) continue;
+              // A tower on stilts and a river crossing are open beneath the deck.
+              // Keep nearby tiles even when a pole briefly fills the occlusion sample.
+              if (behind && _box.distanceToPoint(camera.position) > 11
+                && walls.hiddenBehind(_box, camera.position)) continue;
               const x0 = (ox + tx * S) * cell, z0 = (oz + ty * S) * cell;
               if (!anyGrass(x0, z0, x0 + w, z0 + w)) continue;
               map[listed * 2] = tx * S;

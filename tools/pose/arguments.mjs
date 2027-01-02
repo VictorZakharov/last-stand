@@ -22,7 +22,7 @@ const TAKES = {
   '--tries': ['tries', readTries],
 };
 /** the room's folk who are played at a task of theirs, each by a switch of his name */
-export const FOLK = ['keeper', 'merchant', 'scholar', 'walker'];
+export const FOLK = ['farm', 'keeper', 'merchant', 'scholar', 'walker'];
 /** and the ones for a task of theirs alone */
 const FOLK_TAKES = {
   '--from': ['from', String],
@@ -58,7 +58,7 @@ export function readArguments(words) {
   const asked = {
     files: [], views: null, moments: null, film: false, watch: false, keep: false, stop: false,
     join: false, where: false, bake: false, check: false, quick: false, told: false,
-    name: null, sets: [], tries: null, keeper: null, merchant: null, scholar: null, walker: null,
+    name: null, sets: [], tries: null, farm: null, keeper: null, merchant: null, scholar: null, walker: null,
     room: null, as: 'third',
   };
   const folk = { task: '', from: 'walk', after: 0, seconds: 3 };

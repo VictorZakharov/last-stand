@@ -32,7 +32,7 @@ import { POSE_APART, PoseApart, keepWorn, wornBy } from './poseApart';
 import type { ApartState } from './models/poseApartKit';
 import type { AnimState } from '../types';
 import { handsEmptied, mapPoseOf } from './heldMap';
-import { watchBody } from './models/anatomy';
+import { clampWrist, watchBody } from './models/anatomy';
 import { G } from '../state';
 import { challengeRules } from '../game/warTable';
 import { CLASSES } from '../data/classes/index';
@@ -74,6 +74,7 @@ import { dialogOpen } from '../ui/dialogs';
 import { FLOAT_COLOR, floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
 import { LAND, landLimbs } from './landPose';
+import type { OnBack } from './ladderClimb';
 import { poseCalm, poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
 import { dazedStars } from '../fx/dazed';
 import { warBurst } from '../fx/warriorLight';
@@ -638,6 +639,14 @@ export class Player {
   shrink = 0;
   private beforeShrink?: number;
   readonly drift = { x: 0, z: 0 };
+  /** the ladder he's on (entities/ladderClimb.ts; game/watchtowers.ts moves him, his own game's report a partner): how
+   *  high his body stands there, whatever floor is under him, and what poses him. Past the wall and the rail he climbs
+   *  over, nothing keeps him off. His whole body goes up (`obj`), never his model alone (`lift`): the engine culls the
+   *  hero merged by where `obj` stands, and left on the ground he went, all but his skirt and hands (Victor, #1693) */
+  ladder: { y: number; over: NonNullable<AnimState['over']> } | null = null;
+  // Only a village ladder needs the sling. Keep its hand and rung solvers
+  // out of the headless fight server, which also constructs Players.
+  onBack?: OnBack;
   /** how far he floats weightless (0 to 1: the Trial's rise; entities/floatPose.ts): his limbs hanging loose and
    *  swaying, what he carries put away and his hands open */
   float = 0;
@@ -1158,6 +1167,8 @@ export class Player {
     this.tilt = 0;
     this.land = 0;
     this.scenePose = null;
+    this.ladder = null;
+    this.onBack?.drop();
     this.returningFromStone = false;
     this.readyAt = -1;
     this.sceneStep = null;
@@ -1474,7 +1485,8 @@ export class Player {
       this.flight = G.arena.place === 'village'
         ? stairsAhead(this.pos, this.goal, this.footing, G.arena.room, standsAloft()) : undefined;
       this.onStairs = this.flight ? paceOnFlight(this.flight, this.pos, this.goal, this.footing)
-        : stairPace(this.goal, this.pos, this.footing, groundHeight);
+        : stairPace(this.goal, this.pos, this.footing,
+          G.arena.place === 'village' && !G.arena.room ? G.arena.streetStep : groundHeight);
     } else if (this.flight?.clear(this.pos.z)) {
       // Momentum can carry the runner past the edge after the key is released.
       this.flight = undefined;
@@ -2388,7 +2400,7 @@ export class Player {
     // (nothing throws a colossus)
     if (unshaken(this)) this.knock.set(0, 0, 0);
     this.moveThroughWorld((this.vel.x + this.knock.x) * dt, (this.vel.z + this.knock.z) * dt, dt,
-      (!d?.through || d.t >= d.dur) && !this.sitting.placed);
+      (!d?.through || d.t >= d.dur) && !this.sitting.placed && !this.ladder);
     this.knock.multiplyScalar(Math.exp(-dt * 6));
     if (d) {
       d.step?.();
@@ -2587,7 +2599,7 @@ export class Player {
 
   get displayMotion(): DisplayMotion | undefined {
     if (!this.remote.display || this.driven || !this.active || this.dash || this.casting || this.channel ||
-        this.staggered || this.lift || this.remote.sit.w) return;
+        this.staggered || this.lift || this.ladder || this.remote.sit.w) return;
     return this.remote.display;
   }
 
@@ -2917,7 +2929,7 @@ export class Player {
     point.x = display ? display.point.x : this.pos.x;
     point.z = display ? display.point.z : this.pos.z;
     const floor = groundHeight(point.x, point.z), y = point.y;
-    point.y = damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt);
+    point.y = this.ladder ? this.ladder.y : damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)
     this.model.root.rotation.set(-this.tilt, display ? display.facing : this.facing, 0);
     // (lain back about his own hips, his facing turned first: the chest leads up)
@@ -3001,7 +3013,15 @@ export class Player {
       const resting = bedPose(this.model, seat, t);
       const idle = this.standsIdle(move, action);
       const blow = this.sceneStep || this.scenePose || this.inScene ? null : this.incoming;
+      // The raised knee supports the coat. Let the class lay its cloth on that
+      // knee and fit the sleeves to the reaching arm, including on a guest.
+      const joints = this.model.joints;
+      const kneel = scenePose?.stroke && joints ? {
+        weight: scenePose.weight,
+        pose: () => poseLimbs(joints, scenePose, this.cls.restArmsOut),
+      } : undefined;
       this.animateModel({
+        kneel,
         giantHands: this.giantHands,
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
         flinch: blow && G.time - blow.at < 0.4 ? { angle: blow.angle, heavy: blow.heavy, age: G.time - blow.at } : undefined,
@@ -3018,7 +3038,7 @@ export class Player {
         chessQuiet: this.chessQuiet,
         watches: !!this.chessHolds?.(),
         puts: this.sitsWith(seat, owed),
-        over: resting ?? (chess ? () => chess(owed) : this.sitting.drawingChair && this.model.hands
+        over: this.ladder?.over ?? resting ?? (chess ? () => chess(owed) : this.sitting.drawingChair && this.model.hands
           ? () => this.sitting.drawChair(this.model.hands!, this.model.joints)
           : this.chair.hold(this.model.hands) ?? heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined)),
       }, dead, idle, owed);
@@ -3032,9 +3052,9 @@ export class Player {
       // (landing out of the stone: crouched on a knee and a fist, over the pose and the float)
       if (this.land > 0 && this.model.joints) landLimbs(this.model.joints, this.land);
       // (a cutscene's pose, over all of it)
-      if (scenePose && this.model.joints) poseLimbs(this.model.joints, scenePose, this.cls.restArmsOut);
+      if (!kneel && scenePose && joints) poseLimbs(joints, scenePose, this.cls.restArmsOut);
       // (floating or posed by a cutscene, what he carries is put away and his hands open: the key rises off his palm)
-      const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, scenePose ? poseCalm(scenePose) : 0);
+      const stowed = this.ladder || (this.inScene && SCENE_STOW.whole) ? 1 : Math.max(this.float, scenePose ? poseCalm(scenePose) : 0);
       // (drawn while his arms still came up from his sides, a staff swung up from behind him)
       if (this.gearComing && this.sitMotions.nearlyThere(this.gear.twoHanded)) {
         this.gearComing = false;
@@ -3044,7 +3064,15 @@ export class Player {
       if (this.gearComing) this.putAway.hide(this.model.carried ?? [], 1);
       if (stowed > 0) {
         this.putAway.hide(this.model.carried ?? [], stowed);
-        openHands(this.model.hands, stowed, t, scenePose ? poseCurl(scenePose) : undefined);
+        if (!this.ladder) openHands(this.model.hands, stowed, t, scenePose ? poseCurl(scenePose) : undefined);
+        // Opening a grip removes the staff's slant on the visible hand. The
+        // bare joint still carries the opposite twist until the reach takes over.
+        if (joints && this.inScene && !this.ladder && stowed === 1 && (!scenePose || scenePose.stroke
+          || scenePose.from === 'cradle' || scenePose.from === 'releaseBall'
+          || scenePose.from === 'windUp' || scenePose.from === 'toss')) {
+          clampWrist(joints.handR.quaternion, false, joints.handR.quaternion);
+          joints.handR.updateMatrixWorld(true);
+        }
       }
     }
     // viewArms anchors the model at the eyes using its current scale. Growing it

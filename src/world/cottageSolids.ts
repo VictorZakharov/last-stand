@@ -5,6 +5,7 @@ import { Box3, Plane, Vec3 } from '../engine/api/index.ts';
 import { housesWhole } from '../core/seeThrough';
 import { COTTAGES, type Cottage } from '../data/village';
 import type { Behind } from './behindWalls';
+import { landHeight } from './villageLand';
 import { COTTAGE, cottageHigh } from './villagePlan';
 
 /** how far inside a cottage's drawn faces its solid stands (m): its slates are as thick, and their undersides count */
@@ -12,12 +13,12 @@ const WITHIN = 0.12;
 
 /** `cottage`'s walls and roof as a solid. */
 function cottageSolid(cottage: Cottage): Behind {
-  const { x, z, facing, size } = cottage, { h, rise } = cottageHigh(cottage);
+  const { x, z, facing, size } = cottage, { h, rise } = cottageHigh(cottage), base = landHeight(x, z);
   const across = new Vec3(Math.cos(facing), 0, -Math.sin(facing));
   const out = new Vec3(Math.sin(facing), 0, Math.cos(facing));
   const half = (COTTAGE.w / 2) * size - WITHIN, deep = (COTTAGE.d / 2) * size - WITHIN;
   // (the slopes run from the ridge down past the walls to their eaves)
-  const run = (COTTAGE.d / 2 + COTTAGE.eave) * size, ridge = new Vec3(x, (h + rise) * size - WITHIN, z);
+  const run = (COTTAGE.d / 2 + COTTAGE.eave) * size, ridge = new Vec3(x, base + (h + rise) * size - WITHIN, z);
   const faces: Plane[] = [];
   for (const side of [1, -1]) {
     for (const [way, far] of [[across, half], [out, deep]] as const) {

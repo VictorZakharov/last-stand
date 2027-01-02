@@ -3,7 +3,7 @@
 // one laid becoming ground for the next. Laid by a height worked out from its own size (the ruins' fallen stones at
 // half their smaller side whatever way they were turned, the rubble's slabs stacked by a step a slab), a stone turned
 // onto its side hung 10 to 20 cm over the court, and a slab hung over the stones it was meant to lie on.
-import { BackSide, boundsOf, DoubleSide, type Box3, type Material, type Mesh, type Node, Vec3 } from '../../engine/api/index.ts';
+import { Attribute, BackSide, Geometry, boundsOf, DoubleSide, type Box3, type Material, Mesh, type Node, Vec3 } from '../../engine/api/index.ts';
 
 /** a piece's foot: its points within this of its lowest (m), at most `FOOT_POINTS` of them, and how far over a point a
  *  ray down starts (m: under what overhangs it, over what it's sunk into) */
@@ -150,14 +150,38 @@ export function isSolid(object: Node): object is Mesh {
   return !material.transparent && material.depthWrite;
 }
 
-/** The solids under `place` whose boxes reach into `area` (the world's), but `leave`'s. */
+/** a mesh of more triangles than this is cut to those over the area before rays are sent at it */
+const CUT_OVER = 3000;
+
+/** The triangles of `mesh` over `area` seen from above, as a mesh of the world's (a ray straight down in `area` meets
+ *  the same as on the whole). The village's land is one mesh of the hills and the river's banks round it: met whole by
+ *  every ray under every stone, the ruins took twice as long to lay as on flat ground (`npm run stalls -- --scenario
+ *  boot --cpu-slowdown 4 --js`, 10.2 s of the walls' step to main's 4.7). */
+function cutTo(mesh: Mesh, area: Box3): Mesh {
+  const { position } = mesh.geometry.attributes, { index } = mesh.geometry;
+  const seen = new Float32Array(position.count * 3), p = new Vec3();
+  for (let i = 0; i < position.count; i++) p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(seen, i * 3);
+  const kept: number[] = [], corners = index ? index.count : position.count;
+  for (let i = 0; i < corners; i += 3) {
+    const a = (index ? index.getX(i) : i) * 3, b = (index ? index.getX(i + 1) : i + 1) * 3, c = (index ? index.getX(i + 2) : i + 2) * 3;
+    if (Math.max(seen[a], seen[b], seen[c]) < area.min.x || Math.min(seen[a], seen[b], seen[c]) > area.max.x) continue;
+    if (Math.max(seen[a + 2], seen[b + 2], seen[c + 2]) < area.min.z || Math.min(seen[a + 2], seen[b + 2], seen[c + 2]) > area.max.z) continue;
+    for (const at of [a, b, c]) kept.push(seen[at], seen[at + 1], seen[at + 2]);
+  }
+  return new Mesh(new Geometry().setAttribute('position', new Attribute(new Float32Array(kept), 3)), mesh.material);
+}
+
+/** The solids under `place` whose boxes reach into `area` (the world's), but `leave`'s; of a big one, what lies over or
+ *  under `area` alone, so a ray that isn't straight down needs an area as wide as it goes. */
 export function solidsIn(place: Node, area: Box3, leave: ReadonlySet<Node>): Mesh[] {
   const found: Mesh[] = [];
   place.updateWorldMatrix(true, true);
   place.traverse((object) => {
     if (leave.has(object) || !isSolid(object) || !object.visible) return;
     const box = boundsOf(object);
-    if (box.intersectsBox(area)) found.push(object);
+    if (!box.intersectsBox(area)) return;
+    const { index, attributes } = object.geometry;
+    found.push((index ?? attributes.position).count > CUT_OVER * 3 ? cutTo(object, area) : object);
   });
   return found;
 }

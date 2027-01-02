@@ -7,7 +7,7 @@ import { loadPeople } from '../../../engine/people';
 import type { ActingFace } from '../../../engine/pkg-people/people';
 import { G } from '../../../state';
 import type { Model } from '../../../types';
-import { armsLayerOf, isViewModelActive } from '../../viewModel';
+import { armsLayerOf, isViewModelActive, onViewLayers } from '../../viewModel';
 import { headOn, type HeadPlace } from '../head';
 import { finenesses, GROWING, HELD_MOST } from './growing';
 import { HeroLookDrawn } from './heroLook';
@@ -47,6 +47,7 @@ export class HeroHead {
 
   constructor(private readonly model: Model, private readonly place: HeadPlace, private readonly casts: (piece: Mesh) => void) {
     heads.set(model, this);
+    onViewLayers(model, () => this.layers());
     this.follow();
     void loadPeople().then(({ ActingFace: Acting }) => { if (!this.gone) this.acting = new Acting(1718, 1); }).catch(() => undefined);
   }
@@ -63,6 +64,9 @@ export class HeroHead {
     const { shown } = this;
     return shown?.body ? { head: shown.body.head, eyes: this.place.eyes } : null;
   }
+
+  /** Whether the current camera sees the head, separately from its shadow. */
+  get visible(): boolean { return !!this.shown?.root.visible; }
 
   /** Whether he has a head on, or none is to come: none is grown here, or it has failed for good. */
   get here(): boolean { return !!this.shown || !finenesses().length || !!this.coming?.failedForGood; }
@@ -127,6 +131,7 @@ export class HeroHead {
     this.acting?.free();
     this.acting = null;
     heads.delete(this.model);
+    onViewLayers(this.model, undefined);
   }
 
   /** The look he's to be in now asked for, where it isn't the one asked for last. */
@@ -175,6 +180,14 @@ export class HeroHead {
   private dress(away: number): void {
     const { shown } = this;
     if (!shown) return;
+    this.layers();
+    shown.wear(this.place.worn);
+    shown.showAt(away);
+  }
+
+  private layers(): void {
+    const { shown } = this;
+    if (!shown) return;
     // (his shadow stays his own through his eyes)
     const throughHisEyes = isViewModelActive(this.model);
     shown.root.visible = !throughHisEyes;
@@ -184,7 +197,5 @@ export class HeroHead {
       if (throughHisEyes || G.player?.model === this.model) shown.body.giveArms(throughHisEyes);
       for (const piece of arms.children) piece.layers.set(layer);
     }
-    shown.wear(this.place.worn);
-    shown.showAt(away);
   }
 }

@@ -90,6 +90,9 @@ place, never at the end.
   canary was made one a player would see: the rays shown at once, as it was, moved a place on the screen 0.222
   (the game's 0.214) and were caught only off it; cast every 1.5 m too (`holdSightStep` in src/core/sight.ts),
   the fog steps as he walks, 1.000.
+- `villageFolkInTime.ts`: `folkInTime` plays a busy PC, frames of 33 ms with no idle time, and counts the animals and
+  watchmen standing after 300. It read none at first: the lobby stayed paused after `toLobby`. Its canary leaves them to
+  the idle queue.
 - `villageFountain.ts`: since #1198 an arrow past the training yard's fence is ended in the lobby (`yardBinds`),
   so none reached the basin and all five readings failed on main. The check holds the fence off (`holdYardOff`) as it
   arms him everywhere: what it reads, the basin stopping an arrow, no player's arrow meets while the fence binds.
@@ -161,11 +164,21 @@ place, never at the end.
   while the engine drew every coin at every size (11,792 triangles at 0, 1, 20 and 40 with the game's code as
   main has it; 11,792, 11,792, 29,008 and 68,048 now). It's the frame's own triangles, with the hoard against
   without it. A count is read off the engine's frame, never off what the game asked for.
+- `villageHold.ts` and `villageLife.ts` check the view on a ladder with
+  `npm run lab -- villagelife --only ladderViews --class mage --towers westWatch`.
+  Start with the overhead camera facing the climber, go into the eyes and press V through all three views,
+  including a second press during a switch. Watch the climber's place in the frame as well as the hands
+  on the rung. A steady grip alone can pass while he drops off the bottom of the screen.
 - `villageLampShadows.ts`: `everyLampCasts` holds the shadows off once and back on once, each toggle settled (the
   light cache baked, at once with `setLightCacheSync`, and no lamp's maps waiting), and reads each lamp's ground light
   kept from both, pixel by pixel. Toggled for each side of each lamp and read a frame after, every toggle baked the
   cache again, a bake done cleared every lamp's maps, drawn again a lamp a frame, and lamps 2 to 9 read 0.0% (on main
   from the paced bake, 6d77b1fa1, to #1637).
+- `villageLife.ts` checks the rope, bucket and stream at the well for every water carrier with `--only well`.
+  Use `--only well,ladderViews --film` for the two clips. `--only banks` checks the approaches where the
+  slope alone would trigger stair braking. For close portraits in `--only animals`, select the body for
+  the new eye distance. The normal game tick picks it for the player's camera, and the herd's distance fade
+  can leave a close portrait empty after a cut.
 - `villageLowSun.ts`: the frame can change once on its own while a stand is read (0.0116% on the ninth of twelve
   frames before the forest's way out) and stays changed whether the culls are on or off. Read just before and just after
   it, the culled and the whole frame differed with no part of the culls to blame. A moment that differs is read culled
@@ -233,3 +246,5 @@ place, never at the end.
   houses normally + some extra (not too thin walkways)". Read before the village was grown, 9 gaps failed, the
   Homestead's wing 0.42 m off cottage 1; grown (`data/villageGrown.ts`), 3; with three cottages nudged, none, the
   narrowest 3.24 m. Its canary lays cottage 1 onto cottage 0. Pure geometry from the data: no frame is read.
+- `villageYardArrows.ts`: a shot at a post is taken from the side with nothing before it: the weapons' barrel stood in the
+  way of the tally board's left post. A shot through the fence's gap must go past the fence and stand.

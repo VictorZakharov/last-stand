@@ -73,6 +73,13 @@ request, actual replay and skill fire, then a sidestep and Veilstep (including t
 hero's first attack and evasion at 30 fps in `out/coop/film`. The pose timer observes the action handed to
 the model. It excludes the worker's return and physical display.
 
+`coop --scenarios households --canary` compares the visible residents, tasks and props as a guest follows the
+host into each house. For a short check use `--visits apiary` for sewing, rolling candles and watering,
+`--visits dyehouse,orchard,pottery` for the other workshops and bedtime, `--visits square,tavern` for the
+fountain and the bar, or `--visits gardener` for both beds, morning departures, bridge walks and inn visits.
+Only the host sets an appointment on the short household clock. Both pages check the candle's displacement
+on their own copy of the shared clock. The canary hides a real resident on the guest's page.
+
 `coop --scenarios outline-battle --pictures` puts two heroes in the Crypt with 72 attacking husks.
 The guest chooses white. The host looks at the guest over the shoulder, in first person and from above
 at close zoom. For each view the lab checks that foes block at least two body points, no prop blocks any,
@@ -221,6 +228,12 @@ read 2.2 m/s at 1 fps and at a plain 30, 4.0 at 60, where solo the same zigzag r
 the co-op run's, not his steps, so it isn't what's judged.) What the slow guest's own screen shows of the host is said, not judged: its frames
 show a second's moves at once. `--canary` leaves the ticks out (its frames alone step it, each catching up its
 second), which must read as held.
+
+`coop --scenarios ladder` runs alone, in the village with no run (`node/coopLadder.mjs`, `page/coopLadder.ts`): the
+guest climbs a watchtower and comes down, and the host's copy of him must be on the ladder with him, near his own
+height, never jumping, on the platform after and off the ladder on the ground. Then the ladder is held: the guest stops and turns back half way, the host takes hold
+under him and the two climb at each other (never nearer than 1.9 m, feet to feet), and the guest leaves the room
+from the ladder and joins it again, meeting the host on it. Its canary leaves the ladder unheard.
 
 `coop --scenarios seats` runs alone, in the village with no run (`node/coopSeats.mjs`, `page/coopSeats.ts`): a seat a
 partner sits on can't be used (`seatTaken` in `world/seats.ts`; from the owner, "need to check if another player is

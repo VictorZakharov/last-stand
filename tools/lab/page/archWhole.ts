@@ -32,6 +32,8 @@ function openPlaces(node: Node, middles: readonly Vec3[]): number[] {
   node.updateMatrixWorld(true);
   const ring = new Box3();
   for (const middle of middles) ring.expandByPoint(new Vec3().copy(middle).applyMatrix4(node.matrixWorld));
+  // (as wide as the rays reach: a big mesh comes back cut to what stands over this box)
+  ring.expandByScalar(REACH);
   const solids = solidsIn(villageOf(node), ring, new Set<Node>());
   const through = new Vec3(0, 0, -1).transformDirection(node.matrixWorld);
   for (let place = 0; place <= PLACES; place++) {

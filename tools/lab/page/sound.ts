@@ -16,8 +16,9 @@ import { songTimes } from '../../../src/core/sounds/birds';
 import { rainPreview } from './rainPreview';
 import { Clip } from '../../../src/core/clips';
 import {
-  centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
+  base64Of, centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
 } from './soundMeasure';
+export { base64Of } from './soundMeasure';
 
 /** Effects and capture settings for rendering sound files. */
 export interface SoundOptions {
@@ -838,14 +839,6 @@ async function render(scene: Scene, canary: boolean) {
   } finally {
     restore();
   }
-}
-
-/** The WAV's bytes as base64, for the report (the node side writes the file). */
-export function base64Of(bytes: Uint8Array): string {
-  let text = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) text += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  return btoa(text);
 }
 
 /** A number as text to a tenth. */

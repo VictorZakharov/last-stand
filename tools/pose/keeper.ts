@@ -60,6 +60,8 @@ export interface KeeperAsked {
 /** The keeper’s performance of a requested task. */
 export interface KeeperPlayed {
   pictures: Record<string, string[]>;
+  /** Optional effects track, WAV as base64, starting with the first frame. */
+  audio?: string;
   /** each step he was at, and when it began (s from the first picture) */
   steps: { at: number; step: string }[];
   /** what `lab tavern`'s watch finds wrong with what was pictured, and how far his wrists were bent */
@@ -105,6 +107,10 @@ export async function playKeeper(asked: KeeperAsked): Promise<KeeperPlayed> {
 async function played(asked: KeeperAsked,
   { room, frame, watchOf }: Awaited<ReturnType<typeof tavern>>): Promise<KeeperPlayed> {
   const tv = room.tavern();
+  if (asked.task === 'pail') {
+    const { playPail } = await import('./pail');
+    return playPail(asked, room, tv.keeper()!, frame);
+  }
   const step = () => {
     G.time += frame;
     room.always(frame);

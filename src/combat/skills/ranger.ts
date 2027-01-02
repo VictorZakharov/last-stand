@@ -28,13 +28,14 @@ import { arrowMat, stickAt, stickIn, glance, floorIsStone, propIsStone, propSurf
 import { pastWall } from '../../world/edge';
 import { FOUNTAIN, inBasin } from '../../world/fountain';
 import { wallHit } from '../../world/wall';
+import { WOOD_NEAR, meetsFenceWood } from '../../world/yardFence';
 import { clamp, smooth } from '../../util';
 import { tunable } from '../../core/tuning';
 import { FULL_DRAW } from '../../data/balance';
 import type { Obstacle } from '../../types';
 import type { Enemy } from '../../entities/enemy';
 import type { Player } from '../../entities/player';
-import { FENCE_IN, yardBinds, yardClearance } from '../../game/yardBounds';
+import { yardBinds, yardClearance } from '../../game/yardBounds';
 import type { InstantSkill, Needs } from './types';
 import { foeGridMaxReach, queryFoeBox } from '../../world/foeGrid';
 import { foesWithin, outlineTargets } from './targetOutline';
@@ -241,17 +242,17 @@ export type BowDef = Needs<'damage' | 'missiles' | 'spread' | 'speed' | 'range'>
 /** an arrow's speed at a draw `k` (0..1 of its time) */
 const arrowSpeed = (def: BowDef, k: number): number => def.speed * pullAt(k);
 
-/** The yard's fence holds arrows: a step from `a` to `b` that crosses it is cut short where it does (`b` moved there),
- *  true if it was. Stopped by the step's end alone, a frame's metre of flight took an arrow past the straw target
- *  standing before the fence with nothing met. */
-function cutAtFence(a: Vec3, b: Vec3): boolean {
+/** Where an arrow's step from `a` to `b` going `dir` meets the yard's fence as it's drawn (its posts, rails and the
+ *  shields hung on it), into `out`; false away from it, or between its rails, where it flies on and stands in what's
+ *  beyond (from Victor's play: "no arrows disappear"). */
+function intoFence(a: Vec3, b: Vec3, dir: Vec3, out: Vec3): boolean {
   if (!yardBinds()) return false;
-  const past = FENCE_IN - yardClearance(b.x, b.z);
-  if (past <= 0) return false;
-  const before = yardClearance(a.x, a.z) - FENCE_IN;
-  b.lerpVectors(a, b, before > 0 ? before / (before + past) : 0);
-  return true;
+  const from = yardClearance(a.x, a.z), to = yardClearance(b.x, b.z);
+  return Math.min(from, to) < WOOD_NEAR && Math.max(from, to) > -WOOD_NEAR && meetsFenceWood(a, b, dir, out);
 }
+
+/** Whether something drawn stands on a step from `a` before the fence's wood at `wood`: met in `_hit`. */
+const beforeFence = (a: Vec3, wood: Vec3): boolean => G.arena.wall.cast(a, wood, _hit);
 
 /** Where on the step from `a` to `b` an arrow's point goes under the floor, or the fountain's water, `b` lying under it. */
 function whereItGoesUnder(a: Vec3, b: Vec3, water: boolean, out: Vec3): Vec3 {
@@ -273,14 +274,20 @@ function fly(proj: Projectile, dt: number): void {
   proj.mesh?.quaternion.setFromUnitVectors(FWD, _v);
   _p.copy(proj.pos).addScaledVector(_v, proj.tip);
   _prev.addScaledVector(_v, proj.tip);
-  // (the yard's fence holds arrows: at it they dissipate, never sticking outside it)
-  const fenced = cutAtFence(_prev, _p);
-  if (fenced) proj.pos.copy(_p).addScaledVector(_v, -proj.tip);
+  // (the yard's fence first: a step through its low rail may end in the ground past it)
+  if (intoFence(_prev, _p, _v, _under)) {
+    // (what stands before the fence is met before it: one step from 3 m took an arrow through a straw target to the rail)
+    if (!beforeFence(_prev, _under)) stickAt(_under, _v, SINK.prop, undefined, proj.tip);
+    else if (_hit.stone) { glance(_hit.point, proj.vel, _hit.normal, proj.tip); proj.kill(); return; } else stickAt(_hit.point, _v, SINK.prop, undefined, proj.tip);
+    sfx.arrowLand('wood');
+    proj.kill();
+    return;
+  }
   // (where it crossed the ground, as its line has it: at the step's end, it stood up to a metre past the line's dot)
   if (_p.y <= groundHeight(_p.x, _p.z)) { intoGround(whereItGoesUnder(_prev, _p, false, _under), proj.vel, proj.tip); proj.kill(); return; }
   if (inWater(_p)) { intoWater(whereItGoesUnder(_prev, _p, true, _under), proj.vel, proj.tip); proj.kill(); return; }
   if (throughGate(_prev, _p)) { proj.kill(); return; }
-  if (!G.arena.wall.cast(_prev, _p, _hit)) { if (fenced) proj.kill(); return; }
+  if (!G.arena.wall.cast(_prev, _p, _hit)) return;
   if (_hit.stone) glance(_hit.point, proj.vel, _hit.normal, proj.tip);
   else { stickAt(_hit.point, _v, SINK.prop, undefined, proj.tip); sfx.arrowLand('wood'); }
   proj.kill();
@@ -403,14 +410,13 @@ function flightPath(
     ahead.copy(vel).setLength(half);
     _c.set(px, py, pz).add(ahead);
     _b.copy(pos).add(ahead);
-    const fenced = cutAtFence(_c, _b);
+    if (intoFence(_c, _b, _e.copy(vel).normalize(), _tip)) return contact((beforeFence(_c, _tip) ? _hit.point : _tip).clone());
     const floor = groundHeight(_b.x, _b.z);
     if (_b.y <= floor || inWater(_b)) {
       return contact(whereItGoesUnder(_c, _b, _b.y > floor, new Vec3()));
     }
     if (throughGate(_c, _b)) return { pts, end: null };
     if (G.arena.wall.cast(_c, _b, _hit)) return contact(_hit.point.clone());
-    if (fenced) return contact(_b.clone());
     pts.push(_b.clone());
   }
   return { pts, end: null };
@@ -571,7 +577,7 @@ export function looseArrow(
   const cross = player.gear.weapon === 'Crossbow', fire = hooks.fire ?? 1;
   if (cross) boltGust(from.origin, dir, tint, fire);
   const shot = spawnProjectile({
-    pos: from.origin, dir, speed: from.v, radius: 0.22, life: 4, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, level: true, point: halfLength(player), tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player, judged,
+    pos: from.origin, dir, speed: from.v, radius: 0.22, life: 4, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, pastFence: true, level: true, point: halfLength(player), tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player, judged,
     trail: hooks.trail === null ? undefined : hooks.trail ?? { color: tint, colorEnd: fan ? 0x297268 : 0x9b6030, intensity: 0.8,
       size: fan ? 0.066 : 0.092, rate: fan ? 22 : 48, life: 0.19 },
     onHit(enemy, proj) {
@@ -694,7 +700,7 @@ export const piercingShot: InstantSkill = {
     let through = 0;
     const pr = spawnProjectile({
       // (through everything on its line, short foes too: it flies near level, and over the nearest heads a line shot missed them)
-      pos: origin, dir, speed: v, radius: LANCEWOOD_RADIUS, life: 3, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, pierce: true, tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player,
+      pos: origin, dir, speed: v, radius: LANCEWOOD_RADIUS, life: 3, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, pastFence: true, pierce: true, tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player,
       trail: { color: GLINT, colorEnd: 0x5a4020, intensity: full ? 1.3 : 0.55, size: full ? 0.13 : 0.08, rate: full ? 90 : 40, life: 0.28 },
       onHit(enemy, proj) {
         const share = def.falloff[Math.min(through++, def.falloff.length - 1)];

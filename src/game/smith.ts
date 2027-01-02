@@ -20,6 +20,7 @@ import { onTheMove } from '../world/behindWalls';
 import { type Forge, forge } from '../world/places/forge';
 import { MARKS, type SmithEvents, SmithLife } from '../world/smithLife';
 import { buildBlade, buildHammer, buildHilt, buildShovel, heatColour } from '../world/smithTools';
+import { offStreetView, streetActor } from '../world/streetActors';
 import { buildLater, wantedSoon } from './behind';
 import { type About, beginForge, forgeReady, forgeRound, forgeWorks, type ForgeStands, heroesAbout, InTheWay, nearestTo, stepForgeRound } from './forgeRound';
 import { queuePickup, type PickupRun } from './swordPickup';
@@ -123,8 +124,10 @@ function employ(at: Forge, smith: Smith): void {
   ground.quaternion.copy(root.quaternion);
   root.parent!.add(ground);
   ground.add(smith.root);
+  streetActor('smith', smith.root);
   // (drawn as a hero is: his pieces joined, fewer triangles the further off he is)
   new HeroAsOne(smith.root, { root: smith.root } as Model);
+  let poseTime = 0, roundTime = 0;
   let nearby = false, own: About | undefined;
   // A door can soften the hammer without changing which sparks the player sees.
   const near = (): number => {
@@ -194,7 +197,18 @@ function employ(at: Forge, smith: Smith): void {
     nearby = seen && apart < HEARD;
     const by = nearestTo(heroes, x, z, 4.5);
     life.guest = by && inForge(by.x, by.z, guest).setY(1.55 + life.floor());
-    life.draw(dt, gone, !unseen && seen && apart <= SEEN);
+    // The forge still advances every tick. Only the distant smith's repeated
+    // rig and apron solves can wait, never either side of a shared carry.
+    const draw = !unseen && seen && apart <= SEEN;
+    const far = draw && shown && apart > 9 && (!pickup || pickup.idle)
+      && (G.camera.position.x - x) ** 2 + (G.camera.position.z - z) ** 2 > 81;
+    const interval = !far ? 0 : offStreetView(smith.root) ? 1 / 12 : apart > 17 ? 1 / 24 : 0;
+    poseTime += dt;
+    roundTime += gone;
+    if (dt === 0 || poseTime >= interval) {
+      life.draw(poseTime, roundTime, draw);
+      poseTime = roundTime = 0;
+    }
     body.x = x;
     body.z = shown && seen ? z : 99;
   };

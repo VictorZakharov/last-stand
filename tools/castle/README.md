@@ -26,6 +26,7 @@ npm run castle -- delivery 60hz cellar               # both lifts, shelf handoff
 npm run castle -- yardshift 60hz                     # last delivery, keep door, seven treads and dawn return
 npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
 npm run castle -- porters attachments                # tag fasteners, seals, slings and the rolling radius alone
+npm run castle -- swordround --hour 13.485 --clock --at 0 --film 478.96 --stride 3 --hero 0,13 # sword delivery
 npm run castle -- cartwalk --at 0 --film 52 --hour 10 --clock --hero 0,13 # from the gate to the receiving yard
 npm run castle -- visitor --at 0 --film 8.5           # hero crosses in front of the inner sentry
 npm run castle -- workshop 30hz water                 # kitchen, stable, forge, break and return
@@ -140,6 +141,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - `npm run lab -- castlestairs` takes every stair and door between the four places both ways and pictures where he comes out.
 - The views' names are in `views.ts`, `highViews.ts` and `cellarViews.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
   and a field of view. Each says what it drew. A name there's no view of is a fault, said at the end: the others are pictured. The pictures and films are in `out/`.
+- For long films, `--stride N` draws every Nth frame while still simulating all 30 steps per second.
+  Give `--film` the duration in the world. Playback takes 1/N of that time, rounded up to a whole frame.
 - For a sequence of stills give each view an absolute time in seconds after `@`, in ascending order, up to 240 s.
   The hour stays fixed unless you give `--clock`, which advances the hour by elapsed scene time even during films.
   Timed views keep the hero in place between cameras. Use `--at` for films. The close views `grey` and `chestnut`

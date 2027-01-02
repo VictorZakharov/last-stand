@@ -6379,6 +6379,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // The last catch step changes both the knee and the elbow. Fit the shield to their final positions.
     if (stopLoad && shield.visible) fitShield(dt);
     st.over?.legs?.();
+    st.kneel?.pose();
     const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     // (the cloth round each armhole part of the way with its arm, as posed)
     sets.bend();
@@ -6389,7 +6390,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (freeR && carry.tube.visible) carry.finishSwing();
     // (through the eyes the body isn't drawn, nor its shadow: the mail swings undraped)
     liftMail(!!cut && !!standing, dt);
-    skirt.update(fL, fR, move, t, dt, fp ? undefined : legBodies.list, fp ? undefined : handBodies.list, satBy(st.sit), 0, ...hem);
+    skirt.update(fL, fR, move, t, dt, fp ? undefined : legBodies.list, fp || st.kneel ? undefined : handBodies.list,
+      st.kneel?.weight ?? satBy(st.sit), 0, ...hem);
 
     // Hinge each leather panel over the actual drape. In a wide stance the
     // chainmail can bulge well beyond the thigh even after the leg stops.

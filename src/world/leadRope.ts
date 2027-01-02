@@ -20,7 +20,7 @@ export class LeadRope {
   private readonly at: Attribute;
   private readonly out: Attribute;
 
-  constructor(material: Material) {
+  constructor(readonly material: Material) {
     const { lengths, sides } = ROPE, geometry = new Geometry(), count = (lengths + 1) * (sides + 1), uv = new Float32Array(count * 2), index: number[] = [];
     this.at = new Attribute(new Float32Array(count * 3), 3);
     this.out = new Attribute(new Float32Array(count * 3), 3);

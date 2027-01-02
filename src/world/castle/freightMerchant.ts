@@ -41,13 +41,14 @@ function travellingClothes(driver: Body) {
 
 /** One pair of rigs through the day. Only the active portrait and matching
  * neck skin draw. The hands, cart, harness and all joints stay in place. */
-export function* merchantLooks(driver: Body, donkey: Donkey) {
+export function* merchantLooks(driver: Body, donkey: Donkey, only?: Merchant) {
   const kit = createKit(0xffc27a);
   const faces = new Map<Merchant, { head: Head; neck: Node; hands: Color }>();
   const dress = travellingClothes(driver);
   const hide = (donkey.root.getObjectByName('donkey hide') as Mesh).material as LitMaterial;
   const mane = (donkey.root.getObjectByName('donkey hair') as Mesh).material as LitMaterial;
   for (const merchant of MERCHANTS) {
+    if (only && merchant !== only && merchant !== MERCHANTS[0]) continue;
     const first = merchant === MERCHANTS[0];
     const { head, neck } = first
       ? { head: driver.head!, neck: driver.j.neck.getObjectByName('neck')! }

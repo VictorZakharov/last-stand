@@ -66,16 +66,24 @@ export const ODO_NEARS: readonly Spot[] = [[13.95, -13.2], [14.2, -14.8]];
  *  that he stands (m); where he's back at his work; after which swords he brings it, and how long each is to last (s: the
  *  one hung last but one is gone as the donkey sets off with the load); and what he says */
 export const HAY = {
-  crib: { x: 10.85, z: -17.05, yaw: 0.12, half: [0.36, 0.46], high: 0.44 } as const,
-  stands: { x: 11.72, z: -17.0, yaw: -Math.PI / 2 } as Place,
-  way: [[14.75, -17.7], [14.1, -16.75], [12.6, -16.95]] as readonly Spot[], along: [[11.62, -16.2], [11.6, -14.2]] as readonly Spot[],
+  crib: { x: 10.16, z: -17.05, yaw: 0.12, half: [0.36, 0.46], high: 0.44 } as const,
+  stands: { x: 11.03, z: -17.0, yaw: -Math.PI / 2 } as Place,
+  way: [[14.75, -17.7], [14.1, -16.75], [12.6, -16.95]] as readonly Spot[], along: [[11.23, -16.2], [11.6, -14.2]] as readonly Spot[],
   ahead: 0.88, off: 0.55, back: { x: 15.05, z: -18.05, yaw: 2.6 } as Place,
   lasts: { 2: 385, 5: 300 } as Partial<Record<number, number>>, says: ['There you go, lass.', 'Eat up, old girl.', 'Don’t rush it.'],
 } as const;
 
+/** Leave the wheel tracks to the Wayfarer's Arch free of street furniture.
+ * The return swings wide to let the cart back into the forge yard. */
+export const ARCH_LANE: Spot[] = [[12.58, -12.1], [13.36, -9.35], [13.28, -6.2], [11.45, -3.4],
+  [10.3, -1.6], [9.74, 0.3], [9.85, 1.91], [10.86, 3], [12.36, 3]];
+export const ARCH_RETURN: Spot[] = [[15.5, -11.45], [15.33, -13.68], [14.35, -14.5],
+  [13.2, -14.56], [12.73, -13.86], [12.39, -11.2]];
+
 /** the grass its wheels and hooves have worn, off the roads: the way there and back, its own place by the forge, the
  *  ground before the shop's door; each a line, how wide (m), and how much is left of it */
 export const WORN: readonly { along: readonly Spot[]; wide: number; left: number }[] = [
+  { along: ARCH_LANE, wide: 2.9, left: 0.16 }, { along: ARCH_RETURN, wide: 3.2, left: 0.19 },
   // Both wheels follow inside the donkey's turns. Wear one broad dirt lane at
   // the forge and shop, including the joins to the cobbles, with soft shoulders.
   ...[TO_SHOP.slice(0, 6), TO_SHOP.slice(-lane.arrive.length - 1), HOME.slice(-10)].flatMap((along) => [

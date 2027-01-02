@@ -25,15 +25,15 @@ function blade(): Geometry {
   return leaf;
 }
 
-export function dressRootArch(grove: Node, out: number): void {
+export function dressRootArch(grove: Node, out: number): (day: number, night: number) => void {
   const g = new Node();
   g.position.z = -out;
   grove.add(g);
   const rng = mulberry(831);
   // One batch of coloured surfaces and one for each glow. No lights or extra maps.
   const surface = seeThrough(new LitMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.83 }), 'prop');
-  const amber = seeThrough(new LitMaterial({ color: 0xe58d32, emissive: 0xffa339, emissiveIntensity: 1.65 }), 'prop');
-  const glow = seeThrough(new LitMaterial({ color: 0x0c2a24, emissive: 0x2affc8, emissiveIntensity: 0.75 }), 'prop');
+  const amber = seeThrough(new LitMaterial({ color: 0xe58d32, emissive: 0xffa339, emissiveIntensity: 0 }), 'prop');
+  const glow = seeThrough(new LitMaterial({ color: 0x0c2a24, emissive: 0x2affc8, emissiveIntensity: 0 }), 'prop');
   const bronze = 0xa2783d, twig = 0x80512e;
   const leaf = blade();
 
@@ -105,4 +105,8 @@ export function dressRootArch(grove: Node, out: number): void {
       }
     }
   }
+  return (_day, night) => {
+    amber.emissiveIntensity = 0.84 * night;
+    glow.emissiveIntensity = 0.55 * night;
+  };
 }

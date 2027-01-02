@@ -11,6 +11,7 @@ import { Node, PointLight, Vec3, World } from '../engine/api/index.ts';
 import { ARENA } from '../data/balance';
 import { BIOME_IDS, type BiomeId, type PlaceId } from '../data/biomes';
 import { groundHeight, setRelief } from './ground';
+import { inRiver } from './villageLand';
 import type { GameScreen } from '../core/screen';
 import { rigMorePointLights, rigPointLights } from '../core/webgpu';
 import { castBreakablesAsOne, type BreakableShadows } from './breakableShadows';
@@ -43,6 +44,8 @@ import type { RoomId } from '../data/houses';
 import { restoreProps, state as propState } from './destructible';
 import { emit } from '../events';
 import { placeLife } from '../net/placeLife';
+import { neighbourhood } from './neighbours';
+import { STREETS } from '../data/neighbours';
 import { isCoop } from '../net/role';
 import { G } from '../state';
 import { stumpPreloaded } from './stump';
@@ -373,6 +376,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   let room: RoomId | null = null;
   /** what's drawn now in the place's stead, or the place */
   const shownGroup = (): Node => (room ? rooms[room]!.group : hallShown ? hallGroup : placeOf(shown).group);
+  const neighbours = neighbourhood(painted);
   /** Every place's group built, the hall's room and the houses' rooms: what may stand where the player is. */
   const everyPlace = (): Node[] => [
     ...Object.values(places).map((place) => place!.group), hallGroup, ...scenes.map((r) => r.group),
@@ -499,6 +503,13 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     moon,
     radius: ARENA.radius,
     groundHeight,
+    // The continuous bank and bridge slopes can fool the stair detector.
+    // Flatten only its sample. Keep the real height for boots and water,
+    // and keep the village map out of the standalone patch player.
+    streetStep(x: number, z: number): number {
+      const y = groundHeight(x, z);
+      return y !== 0 && inRiver(x, z, 1) ? 0 : y;
+    },
     setBiome,
     /** The village shown (the lobby), or the run's biome (`on` false). Each has as many lights, so it compiles nothing. */
     showVillage(on: boolean) {
@@ -567,6 +578,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     get roomScenes(): readonly Room[] { return scenes; },
     roomBuild,
     buildRoom,
+    readyHousehold: neighbours.readyHousehold,
     holdRoom,
     letGoRoom,
     /** the village as built: its portals' ways out, its chest */
@@ -610,6 +622,8 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       placeLife.enter(shown !== 'village' || hallShown ? '' : room ? sceneOf(room) : 'village');
       placeLife.step(dt, draw);
       if (!draw) return;
+      neighbours(shown === 'village' && !hallShown && (!room || room === 'tavern' || STREETS.some(id => id === room))
+        ? shownGroup() : undefined, room, dt, hour);
       if (room) {
         const { byHour } = rooms[room]!;
         rooms[room]!.update(dt, t);

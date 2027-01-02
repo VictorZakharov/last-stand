@@ -6,12 +6,14 @@ import { cameraStaged, stageCamera, stagedOn, takeZoom, viewSettled, type Shot }
 import { CAMERA } from '../data/balance';
 import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
+import { aboard, fromTower, POST, TOWER, TOWERS } from '../data/watchtowers';
 import { PerspectiveCamera, Vec3, type Node } from '../engine/api/index.ts';
 import { HOUSES } from '../data/houses';
 import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';
 import { damp } from '../util';
 import { firstBetween, gatherNear, type Near } from '../world/drawnNear';
+import { farmGuestBody } from './farmRounds';
 import { headOf, walkerOf } from './folkPlaces';
 import { broughtNearer, nearest, settledIn } from './talkZoom';
 
@@ -66,7 +68,12 @@ let returning: { hero: typeof G.player } | null = null;
 /** the shot the camera has from here */
 let shown: Shot | null = null;
 
-const roomOf = (o: VillageObject) => (o.room && G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined);
+// A post uses village coordinates. Losing the platform ends the conversation
+// just as leaving a room does, including when the host starts a wave.
+const farmer = (o: VillageObject) => o.id === 'marketGardener' || o.id === 'stockman' ? farmGuestBody(o.id) : undefined;
+const roomOf = (o: VillageObject) => o.room
+  ? G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined
+  : !G.arena.room && (aboard.tower === o.id || farmer(o)?.root.visible) ? G.scene : undefined;
 
 /** what of the room could come between a talk's camera and the face: this far about it (m), at its height alone, as the
  *  camera is at the face's own */
@@ -81,15 +88,29 @@ function clearTo(near: Near, from: Vec3, to: Vec3, sides = ROOM_BESIDE): boolean
 
 /** His shot: his own at his place, or away from it (and for one with no place of his own, as Highwarden's folk) one from before him, from the hero's side as far as his room lets it. */
 function shotOf(him: VillageObject, group: Node): TalkShot {
-  const own = TALK_SHOTS[him.id] as TalkShot | undefined, root = walkerOf(him);
+  const post = TOWERS.find(t => t.id === him.id);
+  if (post) {
+    // Between the ladder and the lamp, under the eaves. Leave the right
+    // of the screen free for questions and frame the helmet on phones.
+    const [x, z] = him.at, high = TOWER.top + 1.61;
+    const [ex, ez] = fromTower(post, [POST[0] + 1.56, POST[1] + 0.72]);
+    const [tx, tz] = fromTower(post, [POST[0] + 0.16, POST[1] - 0.35]);
+    return {
+      eye: [ex, high + 0.02, ez], at: [tx, high - 0.23, tz], face: [x, high, z], fov: 43,
+      reach: { side: 0.23, up: 0.34 }, met: [x, TOWER.top, z], within: 0.1, pins: {},
+    };
+  }
+  const own = TALK_SHOTS[him.id] as TalkShot | undefined, root = farmer(him)?.root ?? walkerOf(him);
   const [x, z] = root ? [root.position.x, root.position.z] : him.at;
   if (own && Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
   const hero = group.worldToLocal(G.player.pos.clone());
   const toHero = Math.atan2(hero.x - x, hero.z - z);
-  const { half: [hx, hz], bounds: { x0, x1, z0, z1 } = { x0: -hx, x1: hx, z0: -hz, z1: hz } } = HOUSES[him.room!];
+  const house = him.room && HOUSES[him.room];
+  const [hx, hz] = house?.half ?? [100, 100];
+  const { x0, x1, z0, z1 } = house?.bounds ?? { x0: -hx, x1: hx, z0: -hz, z1: hz };
   // (Highwarden's courts, walls and upper floor lie over its rooms' own level: read from that, a talk showed their legs)
   const floor = root?.position.y ?? him.floor ?? 0;
-  const joint = headOf(him);
+  const joint = farmer(him)?.joints.head ?? headOf(him);
   const high = joint ? group.worldToLocal(joint.getWorldPosition(new Vec3())).y + AWAY.face : floor + AWAY.high;
   const face: Place = [x, high, z];
   const kept = (v: number, from: number, to: number): number => Math.max(from + OFF_WALL, Math.min(to - OFF_WALL, v));
@@ -136,12 +157,22 @@ function viewNow(at: Vec3): View {
 }
 
 /** how far off his shot's place he's followed to now (m, his room's floor) */
-const strayed = { x: 0, z: 0 };
+const strayed = new Vec3(), faceAt = new Vec3();
 
 /** `strayed` brought on toward where he is (`dt` null: there at once); whether it moved. */
 function follow(dt: number | null): boolean {
-  const root = framed && walkerOf(framed.him);
-  const [x, , z] = framed?.shot.face ?? [0, 0, 0];
+  const root = framed && (farmer(framed.him)?.root ?? walkerOf(framed.him));
+  const [x, y, z] = framed?.shot.face ?? [0, 0, 0];
+  // A field hand may meet us bent over a bucket, then rise to answer.
+  // Only a shot built from the live joint has this vertical reference.
+  const joint = framed && !framed.shot.within && root
+    ? farmer(framed.him)?.joints.head ?? headOf(framed.him) : undefined;
+  const group = joint && framed && roomOf(framed.him);
+  const dy = group && joint ? group.worldToLocal(joint.getWorldPosition(faceAt)).y + AWAY.face - y : 0;
+  const gap = dy - strayed.y;
+  // Leave room for a nod without moving the entire background.
+  const my = dt === null ? gap : Math.sign(gap) * Math.max(0, Math.abs(gap) - 0.026) * (1 - Math.exp(-12 * dt));
+  strayed.y += my;
   const dx = root ? root.position.x - x : 0, dz = root ? root.position.z - z : 0;
   // (less of it the nearer he's brought: up close it put his hat under the questions)
   const off = Math.hypot(dx, dz), slack = (innerWidth < innerHeight ? FOLLOW.close : FOLLOW.slack) * (1 - talkNearer());
@@ -150,11 +181,11 @@ function follow(dt: number | null): boolean {
   const mx = (dx * share - strayed.x) * by, mz = (dz * share - strayed.z) * by;
   strayed.x += mx;
   strayed.z += mz;
-  return Math.abs(mx) + Math.abs(mz) > 1e-5;
+  return Math.abs(mx) + Math.abs(my) + Math.abs(mz) > 1e-5;
 }
 
 /** `place` as far off as he has strayed. */
-const after = ([x, y, z]: Place): Place => [x + strayed.x, y, z + strayed.z];
+const after = ([x, y, z]: Place): Place => [x + strayed.x, y + strayed.y, z + strayed.z];
 
 /** how many times nearer than his shot he's brought by the wheel or a pinch, now and as asked, and the most he may be */
 const closer = { now: 1, to: 1, most: 1 };
@@ -190,7 +221,8 @@ function landing(): View | null {
   framed.w = innerWidth;
   framed.h = innerHeight;
   const { shot } = framed, upright = innerWidth < innerHeight;
-  const seen = { ...shot, at: after(shot.at), face: after(shot.face), eye: upright ? after(shot.eye) : shot.eye };
+  const eyeAt: Place = upright ? after(shot.eye) : [shot.eye[0], shot.eye[1] + strayed.y, shot.eye[2]];
+  const seen = { ...shot, at: after(shot.at), face: after(shot.face), eye: eyeAt };
   const aspect = innerWidth / innerHeight, whole = fitted(seen, aspect), face = new Vec3(...seen.face);
   closer.most = nearest(whole, face, seen.reach, aspect);
   closer.to = Math.min(closer.to, closer.most);
@@ -221,12 +253,12 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
   if (!him) {
     G.talkEye = null;
     if (!framed) return;
-    const { hero, idle } = framed;
+    const { hero, idle, him } = framed;
     framed = null;
     zooms(false);
     hero.idle = idle;
     hero.show(true);
-    if (reducedMotion() || !stagedOn(shown)) {
+    if (!him.room || reducedMotion() || !stagedOn(shown)) {
       if (stagedOn(shown)) stageCamera(null, true);
       flight = left = null;
       return;
@@ -236,9 +268,13 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
     else stageCamera(null);
     return;
   }
-  if (framed || !roomOf(him)) return;
+  if (framed) return;
+  const stage = roomOf(him);
+  if (!stage) { landedAt = G.time; return; }
+  // A flight from the overhead view would go through the shingles.
+  if (!him.room) cut = true;
   const hero = G.player;
-  framed = { hero, idle: hero.idle, him, shot: shotOf(him, roomOf(him)!), w: 0, h: 0 };
+  framed = { hero, idle: hero.idle, him, shot: shotOf(him, stage), w: 0, h: 0 };
   closer.now = closer.to = 1;
   zooms(true);
   hero.walkTo = null;

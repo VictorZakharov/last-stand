@@ -83,6 +83,9 @@ Ten dressed rangers in the village drew 7.0M triangles a frame, and posing nine 
 
 ## The heroes' grown heads
 
+- `heroHead.ts` updates the head and its arms when `viewArms` changes layers. The pose runs before the
+  camera. Waiting for the next pose leaves a frame with a collar and no head as the camera backs off
+  a ladder. Check every frame with `lab villagelife --only ladderViews --class mage`.
 - `heroHead.ts` keeps rain on each hero's expression across dye, gear and hair detail changes.
   `realHead.ts` sends wetness with the hair material, separate from the face's eight movement inputs.
 - `heroHead.ts` exposes the actual pending swap to the Look panel. The boot timeout cannot mark a new

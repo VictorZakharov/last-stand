@@ -10,7 +10,9 @@
 // chest, eased and never faster than a calm turn (`HEAD`), and every pose names both arms (`EASY`, hanging loose,
 // palms in): a pose that named none left the weapon's own carry showing through (the mage's staff arm, raised and
 // bent round a staff put away).
-import { Vec3 } from '../engine/api';
+import { clampWrist } from './models/anatomy';
+import { solveArm } from './models/armIK';
+import { Quat, Vec3 } from '../engine/api';
 import { tunable } from '../core/tuning';
 import type { Joints } from './models/rig';
 import type { Node } from '../engine/api';
@@ -47,12 +49,60 @@ function easyArm(name: ArmJoint, wider: number): { x: number; y?: number; z?: nu
   return { x: arms.wrist, y: arms.palm * left };
 }
 
+// A low right knee leaves room for the muzzle. The stroke goes from crown to scruff.
+function stroke(low: boolean, out: boolean): ScenePose {
+  return {
+    drop: 0.385, curl: low ? 0.18 : out ? 0.31 : 0.12,
+    joints: {
+      spine: { x: low ? 0.69 : out ? 0.35 : 0.25 }, chest: { x: low ? 0.37 : 0.16 },
+      thighL: { x: -1.34, z: 0.19 }, kneeL: { x: 1.56 }, ankleL: { x: -0.22 },
+      thighR: { x: 0.06 }, kneeR: { x: 1.51 }, ankleR: { x: 0.27 },
+      shoulderL: { x: low ? -0.57 : -0.42, z: low ? 0.36 : 0.23 }, elbowL: { x: low ? -0.73 : -0.75 }, handL: { x: 0.15, y: 0.7 },
+      shoulderR: { x: low ? (out ? -1.14 : -0.88) : (out ? -1.31 : -0.98), z: -0.04 },
+      elbowR: { x: out ? -0.43 : -0.97 }, handR: { x: -0.08, y: -0.13 },
+    },
+  };
+}
+
 /** the poses: standing easy; the key taken from his belt (his right hand down at his hip); held out on his open
  *  palm before his chest, palm up and flat, his forearm raised and his elbow in at his side, the wrist straight (round
  *  23: round 22's hand was turned palm down over the key); a weight shifted back as something breaks before him; a
  *  knee eased as he braces a little; leaning out round a tunnel's mouth, a little */
 export const POSES = {
   stand: { drop: 0, joints: {} },
+  dogCrown: stroke(false, false),
+  dogBack: stroke(false, true),
+  catCrown: stroke(true, false),
+  catBack: stroke(true, true),
+  // Follow the run, then lean to meet the returning dog. Keep the soles
+  // planted by sharing the knee bend between hip and ankle.
+  watchFetch: { drop: 0, curl: 0.38, joints: {
+    spine: { x: 0.07 }, chest: { x: 0.045, y: -0.065, z: 0.025 },
+    shoulderL: { x: 0.04, z: 0.14 }, elbowL: { x: -0.44 },
+    shoulderR: { x: 0.09, z: -0.17 }, elbowR: { x: -0.58 },
+  } },
+  welcomeDog: { drop: 0.046, curl: 0.24, joints: {
+    thighL: { x: -0.31 }, kneeL: { x: 0.62 }, ankleL: { x: -0.31 },
+    thighR: { x: -0.31 }, kneeR: { x: 0.62 }, ankleR: { x: -0.31 },
+    spine: { x: 0.29 }, chest: { x: 0.16, y: 0.12 },
+    shoulderL: { x: -0.22, z: 0.19 }, elbowL: { x: -0.52 },
+    shoulderR: { x: -0.51, z: -0.2 }, elbowR: { x: -0.63 }, handR: { x: 0.12, y: -0.72 },
+  } },
+  cradle: { drop: 0, curl: 0.77, joints: {
+    shoulderR: { x: -0.13, z: -0.32 }, elbowR: { x: -1.15 }, handR: { x: -0.12, y: -0.8 },
+  } },
+  windUp: { drop: 0.055, curl: 0.81, joints: {
+    chest: { x: 0.13, y: -0.28 }, shoulderR: { x: 0.87, z: -0.43 }, elbowR: { x: -0.32 },
+    shoulderL: { x: -0.52, z: 0.32 }, elbowL: { x: -0.54 }, handR: { x: 0.1, y: -0.7 },
+  } },
+  releaseBall: { drop: 0.035, curl: 0.6, joints: {
+    chest: { x: 0.17, y: 0.12 }, shoulderR: { x: -0.81, z: -0.32 }, elbowR: { x: -0.33 },
+    shoulderL: { x: 0.08, z: 0.4 }, elbowL: { x: -0.38 }, handR: { x: -0.15, y: -0.74 },
+  } },
+  toss: { drop: 0.01, curl: 0.16, joints: {
+    chest: { x: 0.12, y: 0.33 }, shoulderR: { x: -1.46, z: -0.17 }, elbowR: { x: -0.53 },
+    shoulderL: { x: 0.32, z: 0.39 }, elbowL: { x: -0.36 }, handR: { x: -0.21, y: -0.51 },
+  } },
   belt: {
     drop: 0,
     joints: { shoulderR: { x: 0.12, z: -0.1 }, elbowR: { x: -0.6 }, handR: { x: 0.2, y: -0.7 }, spine: { x: 0.03 } },
@@ -119,6 +169,8 @@ export interface PoseNow {
   shoulderTurn?: number;
   /** Keep looking at the scene while the legs blend back into a walk. */
   gazeWeight?: number;
+  /** Where the open palm rests on a moving animal, and its stroke direction. */
+  stroke?: { wrist: Vec3; yaw: number; pitch?: number; feeding?: boolean };
 }
 
 /** How far a cutscene holds him at rest (0 to 1): his arms' hold, or the whole pose's. */
@@ -130,6 +182,7 @@ export const SCENE_LOOK = { off: false, wide: false };
 
 /** His right hand's fingers' curl in the pose `now` asks (rad), or none where neither pose says. */
 export function poseCurl(now: PoseNow): number | undefined {
+  if (now.stroke?.feeding) return 0.24 + 0.29 * (1 - now.mix);
   const a = (POSES[now.from] as ScenePose).curl, b = (POSES[now.to] as ScenePose).curl;
   if (a === undefined && b === undefined) return undefined;
   return (a ?? OPEN_CURL) * (1 - now.mix) + (b ?? OPEN_CURL) * now.mix;
@@ -166,10 +219,35 @@ export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
     j.shoulderR.rotation.x += swingR * swinging;
   }
   if (now.shoulderTurn) j.chest.rotation.y += now.shoulderTurn * now.weight;
+  // Lower the offering shoulder rather than hinging the hand up at the wrist.
+  if (now.stroke?.feeding) j.chest.rotation.z += 0.2 * now.weight;
+  // Carry the shoulder over the planted knee so the elbow can stay bent
+  // from crown to scruff, even under the Warrior's broad shoulder plates.
+  else if (now.stroke && now.from === 'dogCrown') j.spine.rotation.x += 0.12 * now.weight;
   if (!SCENE_LOOK.off) lookHead(j, now.look ?? null, now.gazeWeight ?? now.weight, now.dt ?? 1 / 60);
   // (the model made its world matrices as it posed: laid over after, the pose is drawn only once they're made again;
   // round 21's were read by the lab, whose reads make them, and drawn half, an arm at his side)
   j.body.updateMatrixWorld(true);
+  if (now.stroke && now.weight > 0.35) {
+    const { wrist, yaw, pitch = -1.47 } = now.stroke;
+    const hand = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), yaw)
+      .multiply(new Quat().setFromAxisAngle(new Vec3(1, 0, 0), pitch));
+    if (now.stroke.feeding) hand.multiply(new Quat().setFromAxisAngle(new Vec3(0, 1, 0), Math.PI));
+    const pole = new Vec3(-Math.cos(yaw), -1, Math.sin(yaw));
+    if (now.stroke.feeding) pole.add(new Vec3(-2.4 * Math.sin(yaw), 0, -2.4 * Math.cos(yaw)));
+    const arm = [j.shoulderR, j.elbowR, j.handR];
+    const prior = arm.map(joint => joint.quaternion.clone());
+    const base = j.shoulderR.position.clone();
+    solveArm(j, false, { wrist, hand, pole, girdle: true, keep: 15, remember: false,
+      wristW: now.stroke.feeding ? 0.65 : 0 });
+    const back = Math.max(0, (1 - now.weight) / 0.65);
+    arm.forEach((joint, i) => joint.quaternion.slerp(prior[i], back));
+    // A legal palm-up offer can still pass through excessive side bend
+    // halfway between the lowered arm and the solved forearm.
+    clampWrist(j.handR.quaternion, false, j.handR.quaternion);
+    j.shoulderR.position.lerp(base, back);
+    j.shoulderR.updateMatrixWorld(true);
+  }
 }
 
 /** How far his head turns to a look, round 22's (the canary's): across (rad either way), up and down (rad), and the

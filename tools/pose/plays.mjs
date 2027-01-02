@@ -104,10 +104,11 @@ async function playFolkOnce({ page, errors }, asked, say) {
   const even = Array.from({ length: MOMENTS }, (_, k) => folk.seconds * k / (MOMENTS - 1));
   const moments = asked.moments ?? even;
   const command = { ...folk, views, moments, sets, goesOn, film: asked.film ? asked.fps ?? FILM_RATE : undefined };
-  const { pictures, steps, read } = await page.evaluate(([one, how]) => window.poseStudio[one](how), [who, command]);
+  const { pictures, steps, read, audio } = await page.evaluate(([one, how]) => window.poseStudio[one](how),
+    [who, command]);
   const name = `${asked.name ?? `${who}-${folk.task}-${folk.from}`.replaceAll(' ', '-')}${asked.end}`;
   const rows = views.map((view) => pictures[view].map(bytesOf));
-  const written = asked.film ? filmed(name, rows, command.film, asked.frames) : join(OUT, `${name}.jpg`);
+  const written = asked.film ? filmed(name, rows, command.film, asked.frames, audio) : join(OUT, `${name}.jpg`);
   if (!asked.film) await joined(rows.flat(), { high: TILE_HIGH, across: moments.length }, written);
   for (const { at, step } of steps) say(`  ${at.toFixed(2)} s  ${step}`);
   for (const line of read) say(`  LOOK: ${line}`);
@@ -136,7 +137,7 @@ export async function pictureRoom({ page, errors }, { room, views, as }, say = c
 }
 
 /** The views' pictures side by side as an mp4 at the motion's own pace. */
-function filmed(name, rows, rate = FILM_RATE, framesOnly = false) {
+function filmed(name, rows, rate = FILM_RATE, framesOnly = false, audio) {
   const folder = join(OUT, `${name}-frames`);
   // (a longer film's last frames, left where there was no ffmpeg to join them, came out at this one's end)
   rmSync(folder, { recursive: true, force: true });
@@ -145,6 +146,7 @@ function filmed(name, rows, rate = FILM_RATE, framesOnly = false) {
     mkdirSync(into, { recursive: true });
     frames.forEach((frame, k) => writeFileSync(join(into, `${String(k).padStart(4, '0')}.jpg`), frame));
   });
+  if (audio) writeFileSync(join(folder, 'effects.wav'), Buffer.from(audio, 'base64'));
   return framesOnly ? folder : joinFrames(name, rate);
 }
 
@@ -152,15 +154,19 @@ function filmed(name, rows, rate = FILM_RATE, framesOnly = false) {
 export function joinFrames(name, rate = FILM_RATE) {
   const file = join(OUT, `${name}.mp4`);
   const folder = join(OUT, `${name}-frames`);
-  const views = readdirSync(folder).sort();
+  const files = readdirSync(folder);
+  const views = files.filter(f => /^\d+$/.test(f)).sort();
+  const audio = files.includes('effects.wav') ? ['-i', join(folder, 'effects.wav'), '-c:a', 'aac'] : [];
   const inputs = views.flatMap((view) => ['-framerate', String(rate), '-i', join(folder, view, '%04d.jpg')]);
   const beside = views.length > 1 ? `hstack=inputs=${views.length},` : '';
   // Keep the card below the screenshot budget. Smooth the fine grain in the hair before encoding.
   const card = /^hero-(mage|warrior|ranger)$/.test(name);
   const filter = card ? 'scale=640:448:flags=lanczos,hqdn3d=1.5:1.5:3:3' : beside + 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
   execFileSync('ffmpeg', [
-    '-y', '-loglevel', 'error', ...inputs, '-filter_complex', filter, '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-    ...(card ? ['-threads', '3', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart'] : ['-crf', '20']), file,
+    '-y', '-loglevel', 'error', ...inputs, ...audio, '-filter_complex', filter,
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+    '-threads', card ? '3' : '2', ...(card ? ['-preset', 'slow'] : []), '-crf', card ? '24' : '20',
+    '-movflags', '+faststart', file,
   ]);
   rmSync(folder, { recursive: true, force: true });
   return file;

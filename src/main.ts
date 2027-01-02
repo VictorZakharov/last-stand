@@ -36,6 +36,7 @@ import { initLights, updateLights, clearLights } from './fx/lights';
 import { initEffects, updateEffects, clearEffects } from './fx/effects';
 import { buildArena, painted } from './world/arena';
 import { preloadVillageAssets } from './world/villagePrebuild';
+import { cottageWear } from './world/village';
 import { cullForEngine } from './world/doorways';
 import { stepChessFar } from './world/chessFar';
 import { stepGlides } from './world/chessTable';
@@ -133,7 +134,13 @@ import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSe
 import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, previewHallLooks, queueHallBehind, slowRowStood,
   takeSpareHero, retireAfterHall, retireHallAfterDraw, spawnDummies, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
-import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
+import { queueWatchmen, updateWatchtowers } from './game/watchtowers';
+import { petBusy, petKeys } from './game/petVisits';
+import { queueAnimals, queueFarCopies, updateAnimals } from './game/villageAnimals';
+import { updateBirds } from './game/villageBirds';
+import { folkInTime } from './game/villageFolk';
+import { updateFarm } from './game/farmRounds';
+import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { LobbyPace } from './game/rowSlices';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
@@ -200,6 +207,7 @@ import { prepareClusters } from './engine/clustered';
 import { preloadEngraving } from './core/engraving';
 import { coatPanels } from './entities/models/mage';
 import { preloadStump } from './world/stump';
+import { skinsAhead } from './world/beasts/skinsAhead';
 import { preloadFlames } from './world/fire';
 import { initSync } from './net/sync';
 import { fightEnded } from './net/fightTakeover';
@@ -218,6 +226,7 @@ import { cancelTrade, endTrades, onTradeChange, tradeBusy } from './net/trade';
 import { initCoop, renderCoop, updateCoopHud, updateNameTags, touchReviving, joinInvited, hideRunBits, openCoop, coopOpen, nameOf } from './ui/coop';
 import { updatePingInput } from './ui/ping';
 import { clearSitHint, updateSitHint } from './ui/sitHint';
+import { updateLadderHint } from './ui/ladderHint';
 import { updateAttributes } from './ui/attributes';
 import { updateScoreboard } from './ui/scoreboard';
 import { ghostSeesFromAbove, takeTopView, updateVersusTags, versusFocus } from './game/versus';
@@ -258,7 +267,7 @@ async function boot() {
   const detail = heroDetailAtBoot();
   const hands = preloadHands(detail <= COARSE_HANDS_UNDER);
   preloadFlames();
-  preloadVillageAssets();
+  preloadVillageAssets(cottageWear);
   prepareExit();
   prepareCrest();
   // (each long stretch of the boot under a step of its own: under four names the bar stood at one for 3 to 9 s,
@@ -339,6 +348,7 @@ async function boot() {
   // Start without waking workers during the live lobby. On a cold first visit they wait until after `loadingLeft`.
   void heroParts.then(() => { void askSmith(); void askDonkey(); });
   if (returning) void heroParts.then(() => { void preloadSculpts(1); preloadStump(); });
+  void heroParts.then(skinsAhead);
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);
@@ -1584,9 +1594,9 @@ function syncView(): void {
   const look = view !== 'top' && !G.menuOpen && !summaryUp && (inRun || inLobby) && !gearOpenBetweenWaves()
     && !dev?.wantsCursor();
   // (a finger looks by dragging over the world: no pointer to lock, ui/touch.ts)
-  wantPointerLock(look && !input.touchMode);
-  followClass(crosshair, 'hidden', view === 'top' || faceShare() > 0.1);
-  followClass(lookHint, 'hidden', !look || pointerLocked() || input.touchMode);
+  wantPointerLock(look && !input.touchMode && !petBusy());
+  followClass(crosshair, 'hidden', view === 'top' || faceShare() > 0.1 || petBusy());
+  followClass(lookHint, 'hidden', !look || pointerLocked() || input.touchMode || petBusy());
   updateAltCursor();
 }
 
@@ -1602,6 +1612,7 @@ function showGuide(section?: GuideSection): void {
 
 // --- loop ---------------------------------------------------------------------------
 function handleGlobalKeys() {
+  if (petKeys()) return;
   // the trade window takes the keys: Esc cancels the trade (ui/trade.ts)
   if (tradeOpen()) {
     if (wasPressed('escape')) cancelTrade();
@@ -1753,6 +1764,7 @@ function queueLobbyWork(): void {
   queueSmith();
   queueHallBehind('one');
   queueFurnitureAhead();
+  if (!buildingBehind()) { queueWatchmen(); queueAnimals(); queueFarCopies(); }
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next
@@ -1811,6 +1823,10 @@ function update(dt: number, draw = true): void {
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
   stepWalkView(dt);
+  updateWatchtowers(dt);
+  updateBirds(dt);
+  updateFarm(dt);
+  updateAnimals(dt, villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf());
   updateRooms();
   updateRoomsAhead(villageMapOpen() && !G.arena.room);
   updateTrial(dt);
@@ -1821,7 +1837,8 @@ function update(dt: number, draw = true): void {
   if (draw) {
     if (revealed && villageActive()) prepareWalks(HERO_RADIUS);
     updateVillageMap(dt);
-    const villageOut = villageActive() && !panelsOpen() && !villageCardOf() && !G.arena.room;
+    const villageOut = villageActive() && !petBusy() && !panelsOpen() && !villageCardOf() && !G.arena.room
+      && !idOpen('talk');
     // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there; and in the
     // player's house, both its rooms: the stash's chest stands in the living room, through the records room)
     updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && (!G.arena.room || inOwnHouseRoom(G.arena.room)), !!panelsOpen(), panelsOpen() === 'chest');
@@ -1857,6 +1874,7 @@ function update(dt: number, draw = true): void {
     // once the lobby's warm-ups behind it are done, not on top of them. Let the lobby settle first, then build in the
     // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms; a fight whose
     // portal he walks up to is built beside the warm-ups: they wait on compiles he'd be at the portal before)
+    if (G.mode === 'menu' && !hallOpen()) folkInTime();
     if (G.mode === 'menu' && !hallOpen() && (buildingSoon() || !isWarming() && !daisBuilding()) && G.time >= 2.5) {
       lobbyWork = true;
     }
@@ -1890,6 +1908,7 @@ function update(dt: number, draw = true): void {
     updateVersusTags();
     updateHouseMarks();
     updateSitHint();
+    updateLadderHint();
     updateAttributes();
     if (G.mode === 'run') {
       updateHud();

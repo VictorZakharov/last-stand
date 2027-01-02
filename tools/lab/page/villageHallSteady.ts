@@ -242,14 +242,17 @@ function worldFacing(hit: Hit): Vec3 {
   return hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
 }
 
-/** A face's triangle's sides (m): what it's part of, as a merged mesh has no other name for it. */
+/** The mesh and material, and the triangle’s sides (m) to distinguish pieces merged into the same batch. */
 function faceSize(hit: Hit): string {
   const { face } = hit;
   const position = (hit.object as Mesh).geometry.getAttribute('position');
   if (!face || !position) throw new Error('lab: village: a ray met no face');
   const corners = [face.a, face.b, face.c].map((corner) => new Vec3().fromBufferAttribute(position, corner));
   const sides = corners.map((corner, i) => corner.distanceTo(corners[(i + 1) % 3])).sort((a, b) => a - b);
-  return `${sides[0].toFixed(2)}x${sides[1].toFixed(2)}`;
+  const { name, material } = hit.object as Mesh;
+  const mat = Array.isArray(material) ? material[face.materialIndex ?? 0] : material;
+  const label = [name, mat?.name || mat?.type].filter(Boolean).join('/');
+  return `${label} ${sides[0].toFixed(2)}x${sides[1].toFixed(2)}`;
 }
 
 /** Whether a ray goes on, to the eye, past a face it met: a roof or a wall the hall thins is seen through from

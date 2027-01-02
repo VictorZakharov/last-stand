@@ -19,6 +19,7 @@ import { betasTogether } from './coopBetas.mjs';
 import { castleTogether } from './coopCastle.mjs';
 import { partnerInHouse } from './coopHouses.mjs';
 import { partnerDrawsChair } from './coopChair.mjs';
+import { neighboursTogether } from './coopHouseholds.mjs';
 import { filmWritten } from './sceneFilm.mjs';
 import { chessTogether } from './coopChess.mjs';
 import { partnerInBattle, partnerOutlined } from './coopOutline.mjs';
@@ -26,6 +27,7 @@ import { choirTogether } from './coopChoir.mjs';
 import { partnerEmotes } from './coopEmotes.mjs';
 import { keeperCalledToChess } from './coopKeeperChess.mjs';
 import { lodgersShared } from './coopLodgers.mjs';
+import { partnerOnLadder } from './coopLadder.mjs';
 import { partnerOnSeat } from './coopSeats.mjs';
 import { partnerThroughWall } from './coopWallTouch.mjs';
 import { heroesStrikeEachOther } from './coopHeroFire.mjs';
@@ -920,10 +922,13 @@ export async function runCoop(side, options) {
   }
   if (scenarios?.includes('castle') && scenarios.length !== 1) throw labError('coop: castle runs alone');
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
+  if (scenarios?.includes('households') && (scenarios.length !== 1
+    || party !== 2)) throw labError('coop: households runs alone on a pair');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1)
     throw labError('coop: chess runs alone');
   if (scenarios?.includes('lodgers') && scenarios.length !== 1) throw labError('coop: lodgers runs alone');
+  if (scenarios?.includes('ladder') && scenarios.length !== 1) throw labError('coop: ladder runs alone');
   if (scenarios?.includes('seats') && scenarios.length !== 1) throw labError('coop: seats runs alone');
   if (scenarios?.includes('chess-chair') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: chess-chair runs alone, on a pair');
@@ -1123,6 +1128,11 @@ export async function runCoop(side, options) {
       problems.push(...await castleTogether(pair, callPage, lines, { canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
+    if (scenarios?.[0] === 'households') {
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await neighboursTogether(pair, callPage, lines, canary, options.visits));
+      return { text: lines.join('\n'), problems };
+    }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {
       // (in the village, no run: a partner gone into a house, node/coopHouses.mjs)
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
@@ -1139,6 +1149,12 @@ export async function runCoop(side, options) {
       // (in the village, no run: an emote a partner plays, node/coopEmotes.mjs)
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await partnerEmotes(pair, callPage, lines, { canary }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'ladder') {
+      // (in the village, no run: a partner climbing a watchtower, node/coopLadder.mjs)
+      const { problems, code } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await partnerOnLadder(pair, callPage, lines, { canary, pictures, code }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'lodgers') {

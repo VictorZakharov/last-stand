@@ -38,7 +38,7 @@ import { TRAINING } from '../../../src/data/training';
 import { minimapOut } from './villageMinimap';
 import { portalAtNight } from './villagePortalNight';
 import { heroPickedNear } from './villageHeroNear';
-import { grassStillFromAbove } from './villageGrassRing';
+import { grassAtCrossings, grassStillFromAbove } from './villageGrassRing';
 import { campfireBurns, heroBesideFire } from './villageFire';
 import { campfireStonesApart } from './villageCampfireStones';
 import { sightBlacksOut } from './villageSight';
@@ -268,6 +268,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     hallFreesPointer: () => hallFreesPointer(lab, options.canary),
     summaryFreesPointer: () => summaryFreesPointer(lab, options.canary),
     grassSteady: () => grassSteady(lab, options.canary),
+    grassAtCrossings: () => grassAtCrossings(lab, options.canary),
     grassRingsUnseen: () => grassRingsUnseen(lab, options.canary),
     grassRingsGentle: () => grassRingsGentle(lab, options.canary),
     grassStillAcrossZoom: async () => (await import('./villageGrassZoom')).grassStillAcrossZoom(lab, options.canary),
@@ -376,11 +377,13 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     heroChosenQuick: () => heroChosenQuick(lab, options.canary),
     heroesBuiltAhead: () => heroesBuiltAhead(lab, options.canary),
     hallBuiltBehind: () => hallBuiltBehind(lab, options.canary),
+    folkInTime: async () => (await import('./villageFolkInTime')).folkInTime(lab, options.canary),
     hallFloorSteady: () => hallFloorSteady(lab, options.canary),
     hallSillsSteady: () => hallSillsSteady(lab, options.canary),
     heroesStandOnBothFeet: () => heroesStandOnBothFeet(lab, options.canary),
     heroesSeenOnApproach: () => heroesSeenOnApproach(lab, options.canary),
     daisOpensCompileNothing: () => daisOpensCompileNothing(lab, options.canary),
+    arrowsStayInYard: async () => (await import('./villageYardArrows')).arrowsStayInYard(lab, options.canary),
     arrowsStickInGround: () => arrowsStickInGround(lab, options.canary),
     wallingAligned: () => wallingAligned(options.canary),
     walkwaysWide: () => walkwaysWide(options.canary),
@@ -418,6 +421,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     lensZoomOutsideYard: async () => (await import('./villageLens')).lensZoomOutsideYard(lab, options.canary),
     leftClickWalks: async () => (await import('./villageClickWalk'))
       .leftClickWalks(lab, options.canary, options.film),
+    landClicks: async () => (await import('./villageLandClicks')).landClicks(lab, options.canary),
     objectsReached: async () => (await import('./villageObjectsReached')).objectsReached(lab, options.canary),
     grassNotThroughProps: () => grassNotThroughProps(lab, options.canary),
     minimapOut: () => minimapOut(lab, (spot) => stand(lab, spot), yardToWorld(0, 0), options.canary),
@@ -646,7 +650,8 @@ async function walksAcross(lab: Lab, canary: boolean): Promise<Checked> {
   let arrived = 0;
   let counted = 0;
   const portals = VILLAGE_OBJECTS.filter((o) => o.use === 'portal');
-  const others = VILLAGE_OBJECTS.filter((o) => o.use !== 'portal');
+  // (what's up on a watchtower is come to by its ladder, never by a walk: `villagelife --only climb`)
+  const others = VILLAGE_OBJECTS.filter((o) => o.use !== 'portal' && !o.unmapped);
   for (const p of portals) {
     for (const o of others) {
       const planted = canary && caught === null;

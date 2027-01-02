@@ -71,6 +71,8 @@ was waiting for commands. What went wrong, so it isn't done again:
   once with it reloading timed out.
 - A second play in one page begins with what the first left him (a mug in his hand, one on the bar): `goesOn` in
   `keeper.ts` drops his tasks and steps on until his hands are his own, before it asks for the next.
+- `brims.ts` circles under all four ranger hats with his quiver off. Use
+  `--farm ranger --from brims --seconds 16 --views front --film` to check the lining against a plain background.
 - `portrait.ts` uses the game's face clock and the same gear, camera and two backdrops as the still cards
   (`tools/lab/page/cardStudio.ts`). The card view bakes in the home page sky. Leave the fade to the page so a
   visitor can finish on any frame. Match the standing scale in `Player` before framing the head. Without that the
@@ -89,6 +91,38 @@ was waiting for commands. What went wrong, so it isn't done again:
   (`stock.crates`, his counter as one), as `lab odo` reads it: hand `crateReader` one more box to read one more thing.
   Its counter is read by his hands' skin, where `lab odo` reads his arms' joints: his hand was 10 cm in it as his wrist
   was 3. A play that starts at his desk breaks his work off, his fingers through its edge for a frame: not his day's.
+- `cleaning.ts` reads both hands on the approach, the stroke and the release. Run
+  `npm run pose -- --farm cleaning --where --from lark`, or omit `--from` for all eight residents.
+  The Node host skips drawing. Use `--farm lark --from wipe --seconds 5 --views right --film` or
+  `--farm fenn --from scrub --seconds 9 --views right --film` for a visual check. The flat wrist
+  rotation must follow the last call to `poseHand`. It resets the wrist, including when called by `layOn`.
+- `residentGrips.ts` measures seven handles, a needle between two pads, the paper between five pads, pencil point, mug rim and spoon tip for
+  eight residents. Use `--farm grips --seconds 0.1 --views front --at 0`. The short strip is just the result.
+  Use `--farm grips --where --from orrin` for a single cook. Check the skin of both hands at every frame,
+  including the release. The left fingers dipped into the table when the wrist turned, and the right hand
+  passed through the edge 0.5 s before the end. Film `--farm orrin --from stir --seconds 12 --views right,left --film`
+  for a view into the bowl and across the supporting hand.
+  Use `--farm pip --from sketch --seconds 8 --views front,paper --film` to see a slip fill in.
+  Check the tripod grip at the thumb and index pads and the side of the middle finger. A pencil can
+  pass a handle test in the middle of a closed fist while the whole hand hides the marks.
+  Use `--farm nessa --from snack --seconds 8 --views front,lip --film` for both bites. Check the skin on
+  each face of the biscuit as well as the break at the lip. The digit capsules reached the crust while
+  the tapered tips of the drawn hand still hovered on either side.
+  Keep the twelve seconds of stirring in the check. Orrin lost the handle on a later turn of the spoon.
+  Use `--farm orrin --from hands --seconds 24 --views front,left,right --film` for a closer look.
+  Use `--farm mara --from sew --seconds 5 --views front,left,above --film` for the hoop and the needle. The
+  hoop stays in the lap until the left hand arrives. Check the needle's point in hoop space and its shaft
+  against the right thumb and index pads. A flat grip put it through an open palm.
+- `tableTalk.ts` checks both guests on the long benches. Use `--farm marketGardener --from story --near mug --seconds 34 --views right,above --at 0,9.3,9.63,10.26` and `stockman`. Keep the palm's resting bend and the skinned wrist seam in the check. A rigid sleeve over a ball at the wrist cleared the tabletop but left a step when the palm turned. The wrist has to follow the visible palm after the mug grip has been solved.
+- `workbench.ts` checks the skinned hands of both chandlers and potters against the wax, clay and bench edge.
+  Use `--farm workbench --seconds 0.1 --views front --at 0`, or film `--farm ena --from wax --seconds 8
+  --views front,right,above --near mug --film` and `--farm bram --from clay`. Moving closer to cure a long reach
+  put fingertips through the board before contact. Keep the lift close to the apron. For clay the thumb needs
+  room over the lip and the heel of the palm needs its full depth, or fingers show through the wall.
+  Use `--farm workbench --from press --seconds 0.1 --views front --at 0` for both sets of fingers from
+  reach to release, and `--farm lark --from press --seconds 8 --views left,right --film` for the grip
+  beside a wider view. The five strokes include the time it takes the cider to reach the cup. The two
+  strokes in the shorter film use the same sound crossings, with their own period.
 - Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
   light, the lens and the read back alone.
 - His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio

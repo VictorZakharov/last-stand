@@ -11,6 +11,7 @@
 // Its paving and what's built are each drawn whole in one colour on a layer of their own, and the layer laid on at its
 // share: each road, the square and the terrace laid on at their share one over another, every place two met was darker
 // than either, rings round the square and seams down the roads (from play, "fix minimap topology, make it proper").
+import { FARM_WAYS, WOOD_WAYS } from '../data/littleWood';
 import { HOUSES, ROOM_IDS } from '../data/houses';
 import { BIOME_IDS, BIOMES } from '../data/biomes';
 import {
@@ -29,6 +30,7 @@ import { atMostPixels, GATE_MOUTH, gateMark, MOST_PX, sharpPixels, sharpWanted, 
 import { DETAIL_FROM, fountainDetail, mottleGround, paveInStones, roofCourses } from './villageMinimapDetail';
 import { drawHallColumnsByNight, drawHallInside } from './villageMinimapHall';
 import { dimForNight, lightTheNight, minimapNight } from './villageMinimapNight';
+import { drawFarm, drawLand } from './villageMinimapLand';
 import { drawStreetLamps, lampsKey, type StreetLamps } from './villageMinimapLamps';
 import { drawRuins } from './villageMinimapRuins';
 import { looseStamp, MINIMAP_STAMPS } from './minimapStamps';
@@ -224,6 +226,7 @@ function drawPaving(c: CanvasRenderingContext2D, s: number): void {
     const path = footpathOf(cottage);
     if (path) stroked(c, s, path, Math.max(1, FOOTPATH_WIDTH * s), ink);
   }
+  for (const way of [...WOOD_WAYS, ...FARM_WAYS]) stroked(c, s, way, Math.max(1, FOOTPATH_WIDTH * s), ink);
   dot(c, s, 0, 0, SQUARE_EDGE * s, ink);
   box(c, s, [TERRACE.x, (TERRACE.front + TERRACE.back) / 2], TERRACE.half, (TERRACE.front - TERRACE.back) / 2, 0, ink);
   const stairRun = TERRACE.front - TERRACE.stairFoot;
@@ -291,8 +294,9 @@ function drawYard(c: CanvasRenderingContext2D, s: number): void {
   c.save();
   c.translate(YARD.x * s, YARD.z * s);
   c.rotate(-YARD.turn);
-  const round = [[gateAt + gate, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ], [-halfX, -halfZ],
-    [gateAt - gate, -halfZ]] as const;
+  for (const round of [[[gateAt + gate, -halfZ], [halfX, -halfZ], [halfX, halfZ], [YARD.backGate + gate, halfZ]],
+    [[YARD.backGate - gate, halfZ], [-halfX, halfZ], [-halfX, -halfZ],
+    [gateAt - gate, -halfZ]]] as const) {
   stroked(c, s, round, Math.max(0.8, 0.14 * s), YARD_LOOK.rail);
   const post = Math.max(0.9, 0.2 * s);
   c.fillStyle = YARD_LOOK.post;
@@ -305,9 +309,11 @@ function drawYard(c: CanvasRenderingContext2D, s: number): void {
       c.fillRect(x * s - post / 2, z * s - post / 2, post, post);
     }
   }
+  }
   const gatePost = Math.max(1.6, 0.34 * s);
   for (const side of [-1, 1]) {
     c.fillStyle = YARD_LOOK.rail;
+    c.fillRect((YARD.backGate + side * gate) * s - gatePost / 2, halfZ * s - gatePost / 2, gatePost, gatePost);
     c.fillRect((gateAt + side * gate) * s - gatePost / 2, -halfZ * s - gatePost / 2, gatePost, gatePost);
   }
   drawYardDressing(c, s);
@@ -491,11 +497,13 @@ function drawDay(c: CanvasRenderingContext2D, drawing: Drawing, cover: number): 
     c.fillStyle = LAND;
     c.fill();
   }
+  drawLand(c, s);
   drawYardGround(c, s, detail);
   layered(c, ROAD.share, (layer) => {
     drawPaving(layer, s);
     if (detail) paveInStones(layer, s, cover);
   });
+  drawFarm(c, s);
   traceFenceOpen(c, s);
   c.lineWidth = 3;
   c.strokeStyle = FENCE.line;
@@ -547,7 +555,7 @@ export const plinthMarks = HALL.plinths.map((x, i) => ({
  *  dot"). */
 function drawDots(c: CanvasRenderingContext2D, s: number, zoom: number, plinths: boolean): void {
   for (const object of VILLAGE_OBJECTS) {
-    if (object.biome) continue;
+    if (object.biome || object.unmapped) continue;
     if (object.use === 'heroes') {
       if (plinths) for (const mark of plinthMarks) {
         if (mark.id !== G.profile.classId) dot(c, s, mark.x, mark.z, mark.radius / zoom, mark.fill);

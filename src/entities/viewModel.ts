@@ -5,6 +5,7 @@
 // frame's pose, so skills cast in between leave from the weapon in view (`Player.castPoint`).
 import { Camera, Mat4, Mesh, Node, PerspectiveCamera, Quat, Vec3 } from '../engine/api/index.ts';
 import type { Model } from '../types';
+import { G } from '../state';
 import { drawArms, eyesHeld } from '../core/renderer';
 import { ARMS_LAYER, HIDDEN_LAYER, WORLD_LAYER } from '../core/layers';
 import { AS_THEY_ARE, EYES_FLIP, NECK_CAM, eyesCameraPlaced, type Closer } from './eyesFrame';
@@ -17,6 +18,12 @@ export type { Closer } from './eyesFrame';
 const body = new WeakMap<Model, Node[]>(), arms = new WeakMap<Model, Node[]>();
 const shown = new WeakSet<Model>();
 const bodyHidden = new WeakSet<Model>();
+// A head grown after the rig is built has its own arms and visibility.
+// Tell it when the camera crosses the body, after the pose but before drawing.
+const dressing = new WeakMap<Model, () => void>();
+export function onViewLayers(m: Model, update?: () => void): void {
+  if (update) dressing.set(m, update); else dressing.delete(m);
+}
 /** what each model has put by, unseen with his body: on his back, it hung in the air without him */
 const gearHidden = new WeakMap<Model, Node[]>();
 const armsHidden = new WeakSet<Model>();
@@ -126,7 +133,9 @@ export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPla
   const near = (gliding || nearAnyView) && !!m.joints;
   const nearHead = near && m.joints!.neck.getWorldPosition(_neckWorld).distanceTo(cam.position) < NEAR_NECK;
   const hideBody = on || nearHead || seatedArms === m;
-  if (hideBody !== bodyHidden.has(m)) {
+  if (G.player?.model === m && G.player.ladder) G.player.onBack?.show(!hideBody);
+  const changed = hideBody !== bodyHidden.has(m);
+  if (changed) {
     // (unseen, it still casts his shadow: `castsUnseen`, the engine's bridge)
     for (const o of bodyOf(m)) { o.layers.set(hideBody ? HIDDEN_LAYER : WORLD_LAYER); o.userData.castsUnseen = hideBody; }
     if (hideBody) bodyHidden.add(m); else bodyHidden.delete(m);
@@ -143,6 +152,7 @@ export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPla
     if (away) armsHidden.add(m); else armsHidden.delete(m);
   }
   layArms(m, away ? HIDDEN_LAYER : ownCamera ? ARMS_LAYER : WORLD_LAYER, turned || putBy);
+  if (changed || turned) dressing.get(m)?.();
   const armsLens = ownCamera ? m.armsFov?.() ?? (cam as PerspectiveCamera).fov : null;
   drawArms(armsLens, armsCloser ?? AS_THEY_ARE);
   const root = m.root, parent = root.parent;

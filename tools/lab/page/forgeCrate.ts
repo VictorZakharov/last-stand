@@ -47,10 +47,10 @@ async function shown(lab: Lab, send: Send, name: string, index: number): Promise
   lab.drawing = false;
 }
 
-/** The spare crate fetched, from the donkey let go to him back at his work. */
+/** The spare crate fetched, from the return walk to him back at his work. */
 export async function filmCrate(lab: Lab, smith: Smith, seek: (doing: string) => void, send: Send): Promise<Report> {
   // (each within the reach of one search)
-  for (const doing of ['talk', 'goodbye', 'lead', ORDER_ENDS]) seek(doing);
+  for (const doing of ['talk', 'goodbye', ORDER_ENDS]) seek(doing);
   watch(CRATES);
   let frames = 0;
   for (; frames < LONGEST * FILMED && smith.doing === ORDER_ENDS; frames++) {

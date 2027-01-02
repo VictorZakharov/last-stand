@@ -45,7 +45,7 @@ function nameAt(view: SheetView, [x, z]: readonly [number, number], goes: SheetG
 /** The village's names: its objects', its houses' and the training yard's. */
 export function villageNames(pick: Pick): MapNames {
   const houses: HouseName[] = [];
-  const objects = VILLAGE_OBJECTS.map((o) => {
+  const objects = VILLAGE_OBJECTS.filter((o) => !o.unmapped).map((o) => {
     const button = nameAt(VIEW, o.at, { use: o.id }, pick);
     button.dataset.use = o.use;
     button.classList.toggle('beside', NAMED_BESIDE.has(o.id));

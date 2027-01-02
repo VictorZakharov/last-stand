@@ -6,7 +6,7 @@
 // cast is drawn again in every view of the shadows (`chimneyStack` in village.ts).
 import { Color, Geometry, Attribute, LitMaterial, Material, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { grunge, pbrMaterialMaps, wood } from '../core/textures';
+import { grunge, limestone, pbrMaterialMaps, wood } from '../core/textures';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import { flowers } from './flowers';
@@ -18,12 +18,13 @@ import { boxWithUV } from './propKit';
  *  little by day too (`paneGlow`). */
 export interface HouseMats {
   tiles: LitMaterial; gable: LitMaterial; render: LitMaterial; dressed: LitMaterial;
-  oak: LitMaterial; pane: LitMaterial;
+  fieldstone: LitMaterial; metal: LitMaterial; oak: LitMaterial; pane: LitMaterial;
 }
 
 /** What a house of a look of its own takes of the village's: the kit's materials, a lamp's glass and iron, a door's iron. */
 export interface OutsideMats { house: HouseMats; doorIron: Material; lantern: Material; lanternIron: Material }
-/** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes, and where its name hangs if not over the door (m up, and out from the wall). */
+/** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes (none: the
+ *  cottages' own chimney is built on it), and where its name hangs if not over the door (m up, and out from the wall). */
 export interface Outside {
   walls: Mesh[]; roof: Mesh[]; smoke?: Vec3; sign?: { y: number; out: number };
   /** its doorsteps' stones' colours: its own walls' */
@@ -46,12 +47,15 @@ export function houseMats(glass: LitMaterial): HouseMats {
   pane.metalness = 0;
   const mats: HouseMats = {
     tiles: seeThrough(grain(), 'roof'), gable: seeThrough(grain(), 'gable'), render: seeThrough(grain(), 'built'),
+    // The fountain's limestone maps, with the walls' cutaway and each block's own quarry colour.
+    fieldstone: seeThrough(new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2), vertexColors: true }), 'built'),
     dressed: seeThrough(grain(), 'prop'),
+    metal: seeThrough(new LitMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.75, roughness: 0.34, envMapIntensity: 1.2 }), 'prop'),
     oak: seeThrough(new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xd6a06c, userData: { grained: true } }), 'built'),
     pane: seeThrough(pane, 'built'),
   };
   // (what most of a house is made of, merged a square of the village at a time, each drawn where it's in view)
-  for (const material of [mats.tiles, mats.gable, mats.render, mats.dressed, mats.oak]) material.userData.mergeCell = MERGE_CELL;
+  for (const material of [mats.tiles, mats.gable, mats.render, mats.fieldstone, mats.dressed, mats.oak, mats.metal]) material.userData.mergeCell = MERGE_CELL;
   return mats;
 }
 

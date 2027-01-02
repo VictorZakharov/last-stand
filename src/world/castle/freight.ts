@@ -156,6 +156,8 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     // Carry the trunk parallel to the ramp. On level ground the village
     // walk already leaves enough knee bend. On a tight turn its outside
     // pair has further to reach as the cart swings past the inside foot.
+    // The cart's iron tips must slide through the tugs. Let the neck and
+    // shoulders take the rest of the bend instead of twisting the saddle.
     const way = yaw + 0.25 * bend;
     const dx = Math.sin(way) * 0.4, dz = Math.cos(way) * 0.4;
     const rise = groundHeight(x + dx, z + dz) - groundHeight(x - dx, z - dz);

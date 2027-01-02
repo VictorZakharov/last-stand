@@ -35,8 +35,9 @@ export const YARD_DRESSING = {
     { id: 'ranger', at: [9.62, -4.6], facing: WEST + 0.35 }, { id: 'mage', at: [-9.62, -2.9], facing: EAST - 0.35 },
     { id: 'warrior', at: [-9.62, 4.0], facing: EAST + 0.35 },
   ] as readonly (YardPiece & { id: 'ranger' | 'mage' | 'warrior' })[],
-  /** the shields hung on the back fence, by class */
-  shields: [{ id: 'warrior', x: -2.45 }, { id: 'mage', x: 2.4 }, { id: 'ranger', x: 5.65 }] as const,
+  /** the shields hung on the back fence, by class: each from the top rail midway between two posts, clear of the back gate
+   *  (`YARD.backGate`: cut in the fence after they were hung, it left the warrior's in the air). The checks hold them to it */
+  shields: [{ id: 'warrior', x: -4.63 }, { id: 'mage', x: 3.03 }, { id: 'ranger', x: 6.02 }] as const,
   /** two lamps as the streets', outside the fence, each hung over it into the yard (two of the 24 the lit shaders have:
    *  the yard's far half was black by night) */
   lamps: [{ at: [10.35, 2.4], into: -1 }, { at: [-10.35, 2.0], into: 1 }] as readonly { at: Spot; into: number }[],

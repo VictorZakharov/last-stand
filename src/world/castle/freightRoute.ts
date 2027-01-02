@@ -24,11 +24,11 @@ export const TURNING: Spot[] = [bay, [x, -26.78], [x, -27.14], [-21.34, -28.24],
   [-29.2, -21.2], [-28.2, -18.4], [-25.8, -17], [-23.18, -15.2], [-22.05, -12.6]];
 const exit: Spot[] = [...TURNING, ...lower.slice().reverse(), ...PASS_ROAD.slice(0, -1).reverse()];
 
-function route(points: Spot[], facing: number) {
+export function axleRoad(points: Spot[], facing: number, draw = DRAW, gate = true) {
   const beyond = (end: Spot, inner: Spot): Spot => [2 * end[0] - inner[0], 2 * end[1] - inner[1]];
   const n = points.length;
   const path = [beyond(points[0], points[1]), ...points, beyond(points[n - 1], points[n - 2])];
-  const line: { x: number; z: number; d: number; yaw: number; cost: number; drag: number }[] = [];
+  const line: { x: number; z: number; d: number; yaw: number; curve: number; cost: number; drag: number }[] = [];
   let distance = 0;
   // Uniform cubic spline. A continuous rate of steering matters most when the
   // driver is standing well ahead of the axle on the outside of the bend.
@@ -44,7 +44,7 @@ function route(points: Spot[], facing: number) {
       const previous = line[line.length - 1];
       if (previous) distance += Math.hypot(x - previous.x, z - previous.z);
       facing += Math.atan2(Math.sin(way - facing), Math.cos(way - facing));
-      line.push({ x, z, d: distance, yaw: facing, cost: 0, drag: 1 });
+      line.push({ x, z, d: distance, yaw: facing, curve: 0, cost: 0, drag: 1 });
     }
   }
   // Slow down through the gate and turns. The drover has to cover the
@@ -54,10 +54,11 @@ function route(points: Spot[], facing: number) {
     const a = line[Math.max(0, k - 21)], b = line[Math.min(last, k + 21)];
     const p = line[k], previous = line[k - 1];
     const c = line[Math.max(0, k - 5)], d = line[Math.min(last, k + 5)];
+    p.curve = (d.yaw - c.yaw) / (d.d - c.d);
     const change = line[Math.min(k + 1, last)], prior = line[Math.max(0, k - 1)];
     const turn = Math.max(Math.abs(b.yaw - a.yaw) / (b.d - a.d), Math.abs(d.yaw - c.yaw) / (d.d - c.d),
       Math.abs(change.yaw - prior.yaw) / (change.d - prior.d));
-    const narrow = Math.min(8 - Math.abs(p.z - 26), 2.4 - Math.abs(p.x - GATE.x));
+    const narrow = gate ? Math.min(8 - Math.abs(p.z - 26), 2.4 - Math.abs(p.x - GATE.x)) : 0;
     p.drag = Math.hypot(1, 1.9 * turn) + 0.08 * smooth(clamp(narrow / 2, 0, 1));
     if (k) p.cost = previous.cost + (p.d - previous.d) * (p.drag + previous.drag) / 2;
   }
@@ -73,21 +74,20 @@ function route(points: Spot[], facing: number) {
       const a = line[lo], b = line[hi], u = clamp((travel - a.cost) / (b.cost - a.cost), 0, 1);
       const yaw = a.yaw + (b.yaw - a.yaw) * u;
       const x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u;
-      const start = line[Math.max(0, lo - 5)], end = line[Math.min(line.length - 1, hi + 5)];
-      const curve = (end.yaw - start.yaw) / (end.d - start.d);
+      const curve = a.curve + (b.curve - a.curve) * u;
       const d = a.d + (b.d - a.d) * u, drag = a.drag + (b.drag - a.drag) * u;
-      return { d, drag, x: x + DRAW * Math.sin(yaw), z: z + DRAW * Math.cos(yaw), yaw, curve, ax: x, az: z };
+      return { d, drag, x: x + draw * Math.sin(yaw), z: z + draw * Math.cos(yaw), yaw, curve, ax: x, az: z };
     },
   };
 }
 
-const pass = route(PASS_ROAD, Math.PI);
-const inwards = route(approach, Math.PI);
-const outwards = route(exit, Math.PI);
+const pass = axleRoad(PASS_ROAD, Math.PI);
+const inwards = axleRoad(approach, Math.PI);
+const outwards = axleRoad(exit, Math.PI);
 
 /** The first and last seconds ease in and out. Integrating that speed gives
  * distance, without creeping during the long wait at the kitchen. */
-function progress(t: number, duration: number, metres: number) {
+export function progress(t: number, duration: number, metres: number) {
   const rate = metres / (duration - 1);
   const u = clamp(Math.min(t, duration - t), 0, 1);
   const eased = u ** 3 * (1 - 0.5 * u);

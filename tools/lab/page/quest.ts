@@ -33,7 +33,7 @@ export interface QuestOptions {
 }
 
 /** where the notice board's page is pictured from as the player comes on it: the road beside the board (x, z) */
-const NOTICE_SEEN_FROM: [number, number] = [-6.8, -2.6];
+const NOTICE_SEEN_FROM: [number, number] = [-10.4, -3.7];
 /** the most frames a talk's lines may take to show before its replies are offered */
 const REVEAL_MOST = 600;
 /** the quest's card and count, as the tracker shows them */

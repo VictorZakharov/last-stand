@@ -5,8 +5,10 @@ import { WALL_R, GATE_W } from './propKit';
 import { wallShape, type PlaceId } from '../data/biomes';
 
 const TAU = Math.PI * 2;
-/** how far out a `free` wall's line may be read (m): past anything the village builds */
-const FREE_REACH = 48;
+/** how far out a `free` wall's line may be read (m): past anything the village builds, its palisade's farthest stakes
+ *  61.9 m out. At 48, from before the village grew, bodies were stopped by nothing in the middle of the farm, and the
+ *  garden's gate and the mill couldn't be walked to (`lab village --only landClicks`) */
+const FREE_REACH = 66;
 
 /**
  * How far (x, z) is past the wall's inner face (m; below 0 inside), the face's normal into the arena there (`normal`),

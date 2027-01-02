@@ -7,7 +7,7 @@ const STEP = 0.05;
 const REACH = 5;
 
 export function roomContact(id: RoomId, room: Node, shell: Set<Node>): void {
-  const [hx, hz] = HOUSES[id].half;
+  const { half: [hx, hz], round } = HOUSES[id];
   const stride = Math.ceil((2 * hx + 2) / STEP), rows = Math.ceil((2 * hz + 2) / STEP);
   const marks = new Uint8Array(rows * stride), shade = new Float32Array(marks.length);
   const index = (x: number, z: number) => Math.round((z + hz + 1) / STEP) * stride + Math.round((x + hx + 1) / STEP);
@@ -43,7 +43,7 @@ export function roomContact(id: RoomId, room: Node, shell: Set<Node>): void {
     for (let k = 0; k < position.count; k++) {
       p.fromBufferAttribute(position, k).applyMatrix4(mesh.matrixWorld);
       if (p.y > 0.03) continue;
-      const edge = Math.min(hx - Math.abs(p.x), back + p.z, front - p.z);
+      const edge = round ? hx - Math.hypot(p.x, p.z) : Math.min(hx - Math.abs(p.x), back + p.z, front - p.z);
       const wall = Math.max(0, 1 - Math.max(0, edge) / 0.5);
       const light = (1 - wall * wall * 0.55) * (1 - 0.78 * shade[index(p.x, p.z)]);
       tint.setXYZ(k, tint.getX(k) * light, tint.getY(k) * light, tint.getZ(k) * light);

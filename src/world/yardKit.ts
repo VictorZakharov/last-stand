@@ -2,8 +2,9 @@
 // its face, z out of its door), stood round as it's drawn (`solids.ts`), the ground under it trodden bare, its seats
 // sat on. Casks and planted tubs, which more than one house has.
 import { Color, Geometry, Mesh, Node, Outline, Vec2, type Material } from '../engine/api/index.ts';
-import { inVillage } from '../data/tavernYard';
+import { coarseFromAfar } from './farCopies';
 import * as shapes from '../engine/api/shapes/index.ts';
+import { inVillage } from '../data/tavernYard';
 import type { Cottage } from '../data/village';
 import type { Obstacle } from '../types';
 import { mulberry } from '../util';
@@ -12,19 +13,37 @@ import { soil } from './flowers';
 import { laidProp, type Prop } from './propRows';
 import type { Seat } from './seats';
 import { piece, standing } from './solids';
+import { landHeight } from './villageLand';
 
 /** Where a thing stands in the cottage's frame (m, `turn` about y). */
 export interface YardSpot { x: number; z: number; turn: number }
+/** A patch of ground trodden bare: its middle in the cottage's frame and how far round (m). */
+export type Worn = readonly [x: number, z: number, r: number];
+
+/** The ground trodden bare at each of `patches`, the grass thinned past it. */
+export function wornCircles(c: Cottage, patches: readonly Worn[]): [number, number, number, number][] {
+  const circles: [number, number, number, number][] = [];
+  for (const [grow, left] of [[0.75, 0.6], [0.35, 0.4], [0, 0.08]]) for (const [x, z, r] of patches) {
+    const [wx, wz] = inVillage(c, x, z);
+    circles.push([wx, wz, r + grow, left]);
+  }
+  return circles;
+}
 
 /** The ground before cottage `c`, for what stands on it. */
 export class Yard {
   readonly g = new Node();
+  /** the ground's height under it (the library's hill) */
+  readonly floor: number;
+
   constructor(private readonly scene: Node, private readonly c: Cottage, private readonly obstacles: Obstacle[]) {
     // (merged among itself, so it's drawn only where it's in view: merged into the village's, every yard was drawn from
     // every stand)
     this.g.name = 'house yard';
     this.g.userData.mergeApart = true;
-    this.g.position.set(c.x, 0, c.z);
+    coarseFromAfar(this.g);
+    this.floor = landHeight(c.x, c.z);
+    this.g.position.set(c.x, this.floor, c.z);
     this.g.rotation.y = c.facing;
     this.g.scale.setScalar(c.size);
     scene.add(this.g);
@@ -33,10 +52,13 @@ export class Yard {
   /** What `build` draws stood `at`, bodies kept off it. */
   stand(name: string, at: YardSpot, build: (b: Blocks) => void): void {
     const node = piece(this.g, name);
-    node.position.set(at.x, 0, at.z);
+    // (down on its own ground, not the house's: the library's yard runs past its hill's flat top, and a fallen drum of
+    // its colonnade hung in the air)
+    const floor = landHeight(...inVillage(this.c, at.x, at.z));
+    node.position.set(at.x, (floor - this.floor) / this.c.size, at.z);
     node.rotation.y = at.turn;
     build(new Blocks(node));
-    standing(node, this.scene, this.obstacles);
+    standing(node, this.scene, this.obstacles, { floor });
   }
 
   /** What `build` draws laid flat on the ground: walked over, nothing kept off it. */
@@ -46,7 +68,7 @@ export class Yard {
 
   /** `prop` stood `at` to be sat on: a mesh of its own, as the square's benches, for it's pointed at and outlined. */
   seat(name: string, prop: Prop, geometry: Geometry, material: Material, at: YardSpot): Seat {
-    const [x, z] = inVillage(this.c, at.x, at.z), laid = { x, z, yaw: this.c.facing + at.turn, y: 0.005 };
+    const [x, z] = inVillage(this.c, at.x, at.z), laid = { x, z, yaw: this.c.facing + at.turn, y: this.floor + 0.005 };
     const mesh = new Mesh(geometry, material);
     mesh.name = name;
     mesh.userData.noMerge = true;

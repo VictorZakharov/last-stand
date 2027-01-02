@@ -380,6 +380,14 @@ function buildHat(head: HeadPlace, cap: Node, felt: Material, green: Material, t
     return out;
   };
   const strap = part(heroCuts.cut('hat-band', () => plate(band, N, 2, 0.003, undefined, inside)), leather, cap);
+  // The crown leaves room for hair. Close the gap to the skull with one
+  // sweatband shared by all four cuts, including the one without a strap.
+  const lining = (u: number, v: number, out: Vec3) => {
+    foot(u * TAU + Math.PI, 0.62 + 0.41 * v, out);
+    out.y += 0.009 * (1 - v) - 0.003 * Math.sin(Math.PI * v);
+    return out;
+  };
+  part(heroCuts.cut('hat-lining', () => plate(lining, N, 3, 0.002, undefined, inside)), leather, cap);
   const cuts = ['scout', 'bycocket', 'rider', 'warden'] as const;
   const hats = cuts.map(cut => {
     const hat = joint(cap);
@@ -1735,6 +1743,10 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       legBodies.place(hem);
     }
     if (st.over) { st.over(); st.puts?.stays(); root.updateMatrixWorld(true); }
+    if (st.kneel) {
+      st.kneel.pose();
+      legBodies.place(hem);
+    }
     if (!undressed) drape(st);
     bendShoulders();
   }
@@ -1750,8 +1762,8 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     // undraped, a tenth of the cost)
     const tuck = st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0;
     tunic.bedFrame = st.sit?.recline !== undefined ? hem : undefined;
-    tunic.update(-j.thighL.rotation.x, -j.thighR.rotation.x, st.move, st.t, st.dt, fp ? undefined : legBodies.list, outer,
-      satBy(st.sit), tuck);
+    tunic.update(-j.thighL.rotation.x, -j.thighR.rotation.x, st.move, st.t, st.dt, fp ? undefined : legBodies.list,
+      st.kneel ? undefined : outer, st.kneel?.weight ?? satBy(st.sit), tuck);
     // (sat on the floor, the coat's hem lies on it)
     if (st.sit && !st.sit.recline) tunic.keepAbove(floorUnder(hem));
   }

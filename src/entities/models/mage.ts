@@ -1890,8 +1890,9 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
     // As the staff comes upright its long end can meet the ground. Keep the grip on the shaft.
     if (armed && (st.sit || (carry > 0 && staffFoot < -1))) footOutOfFloor(staff, staffFoot);
     if (armed && staffDown > 0) layStaff(staffDown, st.sit!.after);
-    if (st.puts) {
-      st.puts.body(a?.name === 'drink' ? 'L' : undefined);
+    if (st.puts || st.kneel) {
+      st.puts?.body(a?.name === 'drink' ? 'L' : undefined);
+      st.kneel?.pose();
       fL = -j.thighL.rotation.x; fR = -j.thighR.rotation.x;
       root.updateMatrixWorld(true);
       legBodies.place(tunicSkirt);
@@ -1922,16 +1923,16 @@ export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
       const right = unseen ? clamp(2 * satBy(st.sit), 0, 1) : 1;
       for (const { body, r } of rightBodies) body.ra = body.rb = r * right;
       const touching = !sat ? (right > 0 ? handBodies.list : leftBodies) : st.puts ? NO_BODIES : bare;
-      over.update(fL, fR, move, t + 0.4, dt, legBodies.list, touching, satBy(st.sit),
+      over.update(fL, fR, move, t + 0.4, dt, legBodies.list, st.kneel ? undefined : touching, st.kneel?.weight ?? satBy(st.sit),
         st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0,
         trailL, trailR, leadL, leadR, sideL, sideR);
       // (sat low, the robe's hem lies on the floor)
-      if (st.sit && !st.sit.recline) over.keepAbove(floorUnder(skirts[0]));
+      if (st.kneel || (st.sit && !st.sit.recline)) over.keepAbove(floorUnder(skirts[0]));
     }
-    else short.update(fL, fR, move, t, dt, legBodies.list, handBodies.list);
+    else short.update(fL, fR, move, t, dt, legBodies.list, st.kneel ? undefined : handBodies.list, st.kneel?.weight);
     // (sat, no flutter, and each panel's lower half hanging from the knee as far as the robe under it lets it: swung as
     // the thigh is, it stood straight out from a raised knee through the hand resting on it, "lots clipping near fire")
-    const sat = satBy(st.sit);
+    const sat = st.kneel?.weight ?? satBy(st.sit);
     for (const f of flaps) {
       const wl = clamp(0.5 + Math.sin(f.a) * 0.9, 0, 1);
       const flutter = Math.sin(t * 3 + f.a * 3) * 0.015 * (1 - sat);

@@ -1,7 +1,7 @@
 // The pose studio's page (tools/pose): the engine, one hero, the ground and what he sits on, nothing else of the game.
 // A pose tried in the game took a boot of the whole of it, a minute each time a file was saved; this page stays up and
 // plays a motion's file again as it changes.
-import { Box3, LitMaterial, Mesh, PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
+import { Box3, LitMaterial, Mesh, Node, PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import { frameRect, initRenderer } from '../../src/core/renderer';
 import { preloadHands } from '../../src/entities/models/hands';
@@ -39,6 +39,8 @@ const VIEWS: Record<string, [number, number, number]> = {
   above: [0.1, 1.4, 0.6],
   /** as the game is seen from above, him going away from the eye */
   top: [-0.2, 1.15, -1],
+  paper: [0.46, 1.1, -0.44],
+  lip: [0.44, 0.01, 1],
 };
 /** what a picture takes in (m): him standing, and what he lays beside him */
 const FRAMED = new Box3(new Vec3(-0.95, -0.05, -0.35), new Vec3(0.95, 1.95, 0.65));
@@ -286,12 +288,14 @@ async function play(motion: Motion, { views, moments, film, fx, where: asksWhere
     took: { build, solve, play: played } };
 }
 
+// Each readback completely replaces the previous image. A fresh 720-square
+// backing store per view per frame left hundreds of canvases awaiting GC.
+const encoder = document.createElement('canvas');
 function jpegOf(image: ImageData): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  canvas.getContext('2d')!.putImageData(image, 0, 0);
-  return canvas.toDataURL('image/jpeg', FRAME_QUALITY);
+  if (encoder.width !== image.width) encoder.width = image.width;
+  if (encoder.height !== image.height) encoder.height = image.height;
+  encoder.getContext('2d', { willReadFrequently: true })!.putImageData(image, 0, 0);
+  return encoder.toDataURL('image/jpeg', FRAME_QUALITY);
 }
 
 /** The tavern's keeper at a task (keeper.ts), his room fetched only when he's asked for. */
@@ -329,6 +333,49 @@ async function stage(): Promise<void> {
   await stagedRoom();
 }
 
+async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promise<KeeperPlayed> {
+  await booted;
+  const { farmStudy } = await import('./farm');
+  const scene = studio(true);
+  const study = await farmStudy(asked.task, scene, asked.from);
+  const pictures: KeeperPlayed['pictures'] = Object.fromEntries(asked.views.map(v => [v, []]));
+  const left = [...(asked.moments ?? [])];
+  for (let n = 0; n <= asked.seconds * STEPS; n++) {
+    const t = n / STEPS;
+    study.pose(t);
+    if (asked.film ? n % Math.round(STEPS / asked.film) : !left.length || t < left[0] - 1e-6) continue;
+    left.shift();
+    scene.updateMatrixWorld(true);
+    const grip = asked.near === 'mug' && 'cup' in study && study.cup instanceof Node
+      ? study.cup.getWorldPosition(new Vec3()) :
+      'focus' in study && study.focus instanceof Vec3 ? study.focus : null;
+    const span = new Vec3().setScalar(asked.near !== 'mug' && 'focus' in study ? 0.53 : 0.224);
+    if (asked.from === 'press') span.setScalar(0.71);
+    const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;
+    for (const view of asked.views) {
+      const paper = view === 'paper' && asked.from === 'sketch';
+      const mouth = view === 'lip' && asked.from === 'snack' && 'lip' in study && study.lip instanceof Node
+        ? study.lip.getWorldPosition(new Vec3()) : null;
+      const brim = asked.task === 'ranger' && asked.from === 'brims';
+      const cooking = asked.from === 'stir';
+      const lever = view === 'right' && (asked.from === 'press' || cooking);
+      const extent = new Vec3().setScalar(paper ? 0.154 : mouth ? 0.12 : lever ? 0.28 : 0.213);
+      const centre = mouth ?? (paper || brim || lever ? grip : null);
+      const shot = centre ? new Box3(centre.clone().sub(extent), centre.clone().add(extent)) : frame;
+      const a = t * Math.PI / 2;
+      const angle: [number, number, number] = cooking && lever ? [-1, 1.1, 1.24] : VIEWS[view];
+      const camera = cameraOn(shot, brim ? [Math.sin(a), -0.34 + 0.23 * Math.sin(a), Math.cos(a)] : angle,
+        [0, 1, 0], LENS, SHAPE);
+      pictures[view].push(jpegOf(await studioPicture({ drawing: false } as Lab, scene, camera, SHAPE)));
+    }
+  }
+  const read = 'read' in study ? study.read() : [];
+  const audio = asked.film && ['snack', 'press', 'wipe', 'scrub', 'stir'].includes(asked.from)
+    ? await (await import('./choreTrack')).choreTrack(asked.from, asked.seconds) : undefined;
+  return { pictures, steps: study.steps, read, audio };
+}
+
+Object.assign(window, { poseStudio: { play, farm, keeper, merchant, scholar, stage, booted } });
 /** A house's room pictured from its eyes (room.ts), fetched only when one is asked for. */
 async function room(id: RoomId, views: string[] | null, view: ViewMode): Promise<{ name: string; picture: string }[]> {
   await booted;

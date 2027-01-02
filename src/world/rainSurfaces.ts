@@ -84,7 +84,7 @@ export function* catchRain(scene: Node, field: RainField, floor: Relief, paving:
         mesh.getMatrixAt(i, instance);
         placed.multiply(instance);
       }
-      meetMesh(cells, mesh.geometry, placed, 20);
+      meetMesh(cells, mesh.geometry, placed, 20, 'world');
     }
     if (perfClock.now() - start > 9) {
       yield;

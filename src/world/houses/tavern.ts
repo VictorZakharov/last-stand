@@ -230,10 +230,10 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
     ...takenSpots().map((at) => ({ ...at, room: CHESS_TAKEN_ROOM })));
   // --- barrels by the door, the party board beside it ---
   const stacked = piece(g, 'barrels');
-  // (clear of the stair's foot, in the corner before)
-  barrel(stacked, M, 2.1, 0, hz - 0.42);
-  barrel(stacked, M, 1.45, 0, hz - 0.4);
-  barrel(stacked, M, 1.8, 0.8, hz - 0.42, false, 0.4);
+  // Leave the front-wall hat pegs and both guests' standing places clear.
+  barrel(stacked, M, 3.49, 0, hz - 0.42);
+  barrel(stacked, M, 2.84, 0, hz - 0.4);
+  barrel(stacked, M, 3.17, 0.8, hz - 0.42, false, 0.4);
   standing(stacked, g, obstacles);
   const lone = piece(g, 'barrel');
   barrel(lone, M, hx - 0.45, 0, hz - 0.5);

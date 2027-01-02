@@ -58,7 +58,7 @@ function bootBannerSpecs(): BannerSpec[] {
 }
 
 /** Start both village prebuild workers (`ruinsBuild.worker.ts` + `villagePrebuild.worker.ts`) at `boot()` start. */
-export function preloadVillageAssets(): void {
+export function preloadVillageAssets(yards: VillagePrebuildAsk['yards']): void {
   preloadRuins();
   if (groundInFlight || typeof Worker === 'undefined') return;
   const worker = new Worker(new URL('./villagePrebuild.worker.ts', import.meta.url), { type: 'module' });
@@ -89,7 +89,7 @@ export function preloadVillageAssets(): void {
     finishProps(null);
     worker.terminate();
   };
-  const ask: VillagePrebuildAsk = { banners: bootBannerSpecs() };
+  const ask: VillagePrebuildAsk = { banners: bootBannerSpecs(), yards };
   worker.postMessage(ask);
 
   groundInFlight = rawGround.then(async (msg) => {

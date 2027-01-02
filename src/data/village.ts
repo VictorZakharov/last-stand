@@ -56,6 +56,13 @@ export interface VillageObject {
   /** the beta feature it's part of (core/betaFeatures.ts): it stands there while that's off, but used it says how to
    *  switch it on (`asleep`, game/villageUses.ts) */
   beta?: BetaFeature;
+  /** how wide a click, a tap or the aim on it counts from its middle (m); none: a share of its `reach` */
+  wide?: number;
+  /** E uses it only while it's aimed at (the pointer, the crosshair, on touch the way he faces): what stands beside it is
+   *  E's the rest of the time (a watchtower's archer by the ladder down) */
+  aimed?: true;
+  /** left off the maps: what's reached only from another object (a watchtower's archer, up its ladder) */
+  unmapped?: true;
 }
 
 /** a point of the village's floor (x, z) */
@@ -102,7 +109,7 @@ export const inHall = (x: number, z: number): boolean =>
  *  where it opens along its north side (x in its own frame: toward the square, so its road comes straight in). Skills
  *  are cast here alone. From play, "lets make training yard 50% larger on each axis": 13 by 10 m before, grown back
  *  and east from its gate side, which the square holds where it was, the gate and its road with it. */
-export const YARD = { x: 9.69, z: 17.33, halfX: 9.75, halfZ: 7.5, gate: 1.6, gateAt: -4.9, turn: -0.3 };
+export const YARD = { x: 9.69, z: 17.33, halfX: 9.75, halfZ: 7.5, gate: 1.6, gateAt: -4.9, backGate: -2.3, turn: -0.3 };
 
 /** A point of the yard's own frame (x across it, z from its gate side to the back) in the village's. */
 export function yardToWorld(x: number, z: number): Spot {
@@ -156,10 +163,15 @@ export const YARD_DUMMY_FACING = YARD.turn + Math.PI;
 /** The palisade's line round the village, a closed curve through these points (clockwise from the east), and where
  *  its two ways out open in it (the middles of the gaps) and how wide (m). */
 export const PALISADE_LINE: readonly Spot[] = ([
-  [29.5, -3], [28.5, 7], [27.5, 15.5], [24, 25.5], [14, 31.5], [2, 32], [-7, 28], [-13, 23.5], [-20.5, 19],
-  [-27.5, 8], [-26.5, -1], [-29.5, -9], [-25, -16.5], [-17.5, -21], [-11.5, -28], [-10.5, -36.5], [-1.5, -38.5], [7.5, -36.5], [9.5, -28.5],
-  [16.5, -23.5],
-  [22, -18], [27, -10],
+  [29.5, -3], [28.5, 7], [27.5, 15.5], [24, 25.5], [14, 31.5], [2, 32], [-7, 28], // (out over the farm's own land past the river, in the west)
+  [-13.08, 24.62], [-20.99, 20.38], [-24.18, 13.4], [-27.46, 8.9],
+  [-32.26, 5.92], [-37.22, 3.01], [-40.81, -3.74], [-41.69, -13.4], [-39.79, -23.02], [-34.21, -28.7],
+  [-24.77, -29.27], [-16.74, -27.08], [-10.4, -25.3], [-9.5, -33.1], [-1.4, -34.8],
+  // (round the hall's back it stands where it did as the village grew: the ruins fill the ground up to it)
+  [6.8, -33.1], [8.6, -25.8], [16.5, -23.5],
+  // Give Russet House and the path beside the forge room inside the north wall, and come straight across the crypt's
+  // gap (`ENTRANCES`): bent out round the house alone, it left the gap behind and its logs stood in the crypt's gate.
+  [22, -24], [25.7, -22.2], [25.51, -18.95], [27.3, -15.76], [29.27, -12.68], [29.4, -8.2],
 ] as const).map(grown);
 export const GAP_HALF = 4.2;
 
@@ -169,7 +181,7 @@ export interface Entrance { gap: Spot; out: Spot; portalOut: number }
 const unit = (x: number, z: number): Spot => [x / Math.hypot(x, z), z / Math.hypot(x, z)];
 export const ENTRANCES: Record<BiomeId, Entrance> = {
   // down into the crypt: a walled court, the portal at its far end before the crypt's sunken door
-  crypt: { gap: grown([24.5, -14]), out: unit(0.85, -0.53), portalOut: 5.2 },
+  crypt: { gap: grown([27.3, -15.76]), out: unit(0.85, -0.53), portalOut: 5.2 },
   // into the Thornwood: a path into a grove, the portal between two of its roots
   forest: { gap: grown([-24.3, 13.2]), out: unit(-0.85, 0.53), portalOut: 6.5 },
 };
@@ -198,7 +210,7 @@ export function portalPlace(id: BiomeId): { x: number; z: number; facing: number
 /** The roads, cobbled, each a winding line from the square (its points) and its width (m): to each way out, to the
  *  hall's stair, to the yard's gate. */
 export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
-  { points: ([[5.2, -0.8], [10.5, -2.4], [16, -5.6], [21, -10.6], [24.7, -14.1], [27.5, -15.8]] as const).map(grown), width: 3.2 },
+  { points: ([[5.2, -0.8], [10.5, -2.4], [16, -5.6], [21, -10.6], [27.3, -15.76], [30.1, -17.5]] as const).map(grown), width: 3.2 },
   { points: ([[-5.2, 0.9], [-10.5, 2.4], [-15.5, 5.1], [-20.5, 9.6], [-24.4, 13.3], [-27.5, 15.2]] as const).map(grown), width: 3.0 },
   // (straight out of the square up the stair's middle and on under it, as wide as the stair and a hair more, each curb
   // ending square against its cheek: narrower, the curbs ran on in front of the steps' ends, "curb would never
@@ -240,33 +252,38 @@ function grownCottage(laid: Cottage): Cottage {
 const plots: Cottage[] = [
   RECORDS_COTTAGE,
   ...([
-  // (this one, the next but two and the house of records moved apart, each a street from the next: `GROWN`)
-  { x: -23.2, z: -6.6, facing: 0.62, size: 0.85, path: [[-21.0, -3.8], [-19.0, 0.8], [-17.8, 5.6]] },
-  { x: -16.5, z: -15.2, facing: 0.75, size: 0.7 },
-  { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.9, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
-  // (this one and the next but one moved aside for the training yard grown half again, its sides near them)
-  // The library path turns in front of the step. Its old bend was inside the tower footing.
-  { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, path: [[-8.35, 14.9], [-2.8, 11.6], [1.4, 7.2]] },
+  // (the farmer's, on the open grass between the river and the hall with the washing line before it, a step over the
+  // footbridge from the animals and the garden. It stood by the mill, the barn and the west tower, a house too many
+  // there; from Kenneth: "get rid of house in orange box, too much there already", "add house in this area")
+  { x: -20.79, z: -21.64, facing: 0.3, size: 0.85, path: [[-21.44, -18.37], [-22.36, -15.58], [-22.91, -12.7],
+    // Turn south before joining the road, clear of the Homestead’s west wall and flower bed.
+    [-19.4, -5.6], [-18.9, 0.4], [-16.6, 2.3]] },
+  // Honeycomb Cottage, Fenn and Ena's home and the only dwelling on the mill bank.
+  { x: -37.51, z: -9, facing: 1.2, size: 0.7 },
+  // Odo trades next to the tavern. Kiln End has his former plot on the library lane.
+  { x: 24.0, z: 2.2, facing: Math.PI + 0.16, size: 0.9, path: [[23.3, -1.0], [20.6, -3.4], [17.4, -4.7]] },
+  { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, loft: 0.3,
+    path: [[-8.35, 14.9], [-7.35, 12.6], [-4.5, 9.4], [-2.4, 6.2]] },
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
-  { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
-  { x: 23.2, z: 8.4, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },
-  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
+  { x: 16.4, z: 2.1, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[16.2, -0.7], [15.6, -3.2], [15.3, -4.4]] },
+  { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.8, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
+  // Russet House, north of the tavern. The path meets the forge lane after clearing both roofs.
+  { x: 21.15, z: -18.1, facing: -0.35, size: 0.9, path: [[20.05, -15.4], [18.85, -12.3], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
-  // (last, so no house's cottage moves: the living room's wing behind the house of records)
+  // (index 8: the living room's wing behind the house of records)
   wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
+  // Madder House faces the village end of the plank bridge, in the same world metres as FARM_WAYS.
+  { x: -28.2, z: -5.6, facing: 3.05, size: 0.76 },
 ];
 
-// Reuse the vacant shell here on the original map. On the river map the residents
-// have a separate plot. Never shift a room's index to accommodate an outdoor workshop.
-const forgePlot = grownCottage({ x: 14.6, z: -17.4, facing: -0.35, size: 0.9,
-  path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], open: true });
-const vacant = plots.findIndex(c => c.x === forgePlot.x && c.z === forgePlot.z);
-if (vacant < 0) plots.push(forgePlot);
-else plots[vacant] = forgePlot;
+// The forge, trestles, hay crib and pickup marks (swordPickup.ts) share world metres.
+// Keep the workshop on its original foundation. Only the lane's junction follows the expanded road.
+plots.push({ x: 16.964442, z: -20.217897, facing: -0.35, size: 0.9, open: true,
+  path: [[15.637, -16.787], [18.128, -13.08], grown([17.6, -7.6])] });
 export const COTTAGES: readonly Cottage[] = plots;
 
 /** the campfire's middle */
-export const CAMPFIRE: Spot = grown([-9.2, 10.4]);
+export const CAMPFIRE: Spot = grown([-21.8, 1.6]);
 /** the campfire's seat logs: where round it (rad), how far out, their radii, length, their middles' height and the
  *  seat's along them. Bedded into the ground (#756, from play: "Adjust Campfire Logs to Sit More Naturally in the
  *  Ground Instead of Appearing to Float": radii 0.26 to 0.28 on a middle 0.26 up met the ground along one line):
@@ -283,12 +300,13 @@ export interface StartSpot { name: string; at: Spot; facing: number }
 /** Where a game opens, one at random (from play, "lets also choose a more scenic startup location, current one is
  *  boring, maybe several (3-5), and pick at random"): each with something to look at beyond him. */
 export const START_SPOTS: readonly StartSpot[] = [
-  { name: 'before the fountain, the hall beyond it', at: [-0.6, 7.2], facing: Math.PI },
-  { name: 'by the campfire, the cottages over it', at: [CAMPFIRE[0] + 1.4, CAMPFIRE[1] - 3.4], facing: 0 },
+  { name: 'before the fountain, the hall beyond it', at: [-1.6, 6.0], facing: Math.PI },
+  { name: 'by the campfire, the Thornwood\'s gate past it', at: [CAMPFIRE[0] + 1.4, CAMPFIRE[1] - 3.4], facing: 0 },
   { name: 'at the training yard, its dummies before him', at: yardToWorld(YARD.gateAt, -YARD.halfZ - 1.6), facing: 0 },
 ];
-/** the notice board's middle, and the way it faces (rad, about y: 0 faces +z): beside the Thornwood's road, facing it */
-export const NOTICE = grownAt({ x: -8.6, z: -1.6, facing: 0.25 });
+/** The well occupies the old board site. The board now stands beside the Homestead approach. */
+export const WELL = grownAt({ x: -8.6, z: -1.6 });
+export const NOTICE = { x: -12.1, z: -2.45, facing: 0.12 };
 /** how far either side of the door's middle the chest and the lectern stand, and their z: each in the corner of the
  *  door's frame and the portico's nearest column, its back to the wall's plinth course */
 const PORCH_CORNER = { x: 2.1, z: -13.95 };
@@ -317,14 +335,14 @@ function portalObject(id: BiomeId, name: string, verb: string): VillageObject {
 
 /** each place's object, a file each in data/places/ (`place`, made once the plan above is): a new place is a file
  *  there and touches no list */
-const PLACES = import.meta.glob<() => VillageObject>('./places/*.ts', { eager: true, import: 'place' });
+const PLACES = import.meta.glob<() => VillageObject | VillageObject[]>('./places/*.ts', { eager: true, import: 'place' });
 
 /** Every object the hero uses, the portals first, then the places in their files' order (the one used is the nearest
  *  in reach, game/village.ts `nearest`, so the order says nothing). */
 export const VILLAGE_OBJECTS: readonly VillageObject[] = [
   portalObject('crypt', 'Portal to the Crypt', 'Enter the Crypt'),
   portalObject('forest', 'Portal to the Thornwood', 'Enter the Thornwood'),
-  ...Object.values(PLACES).map((place) => place()),
+  ...Object.values(PLACES).flatMap((place) => place()),
 ];
 
 /** The hours of the village's day: its light from the hour of the player's clock (a co-op guest's, the host's).

@@ -59,7 +59,16 @@ const words = process.argv.slice(2);
 const asked = readArguments(words);
 lowerPriority();
 mkdirSync(OUT, { recursive: true });
-if (asked.join) {
+if (asked.where && asked.farm && !asked.film) {
+  const { residentContacts } = await import('./residentContacts.mjs');
+  const stalled = setTimeout(() => {
+    console.error('No contact readings in time for ' + asked.farm.task);
+    process.exit(1);
+  }, asked.farm.task === 'grips' ? 75000 : 45000);
+  await residentContacts(asked.farm);
+  clearTimeout(stalled);
+  process.exit(0);
+} else if (asked.join) {
   await joinAll(asked);
 } else if (asked.bake || asked.check) {
   process.exit(await bake(asked) ? 0 : 1);

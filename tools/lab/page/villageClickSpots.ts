@@ -37,7 +37,7 @@ function onTheView(at: PagePoint): boolean {
 }
 
 /** Whether (x, z) is clear of every object of the village out of doors, by `OFF_OBJECTS`. */
-function clearOfObjects(x: number, z: number): boolean {
+export function clearOfObjects(x: number, z: number): boolean {
   const outdoors = VILLAGE_OBJECTS.filter((object) => !object.room);
   return outdoors.every((object) => Math.hypot(object.at[0] - x, object.at[1] - z) >= OFF_OBJECTS);
 }

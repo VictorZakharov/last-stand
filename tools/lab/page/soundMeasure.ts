@@ -2,6 +2,14 @@
 // bass a laptop can't play, the most tonal peak in its spectrum (a note standing over the noise round it, which the
 // music would hear as a second tune), and the sound written as a WAV file. Pure functions of the samples.
 
+/** The WAV's bytes as base64, for the report (the node side writes the file). */
+export function base64Of(bytes: Uint8Array): string {
+  let text = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) text += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return btoa(text);
+}
+
 /** A level as decibels of full scale (a sample of 1); silence as -120. */
 export function decibels(level: number): number {
   return level > 1e-6 ? 20 * Math.log10(level) : -120;

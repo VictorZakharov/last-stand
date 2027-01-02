@@ -19,6 +19,7 @@ import {
 } from '../engine/api/index.ts';
 import { blendedSolid } from '../core/seeThrough';
 import { hideCellsWhere, isDrawingStill } from './culling';
+import { hideStreetActors } from './streetActors';
 import { registerCull } from './culls';
 import { type Behind, collectBehind, doorwayBounds, isMoving, movesTold, partsBehind, whenMoved } from './behindWalls';
 import {
@@ -320,6 +321,7 @@ function cullFrame(camera: Camera, scene: World, village: Node): void {
   const eye = camera.getWorldPosition(_eye);
   // (the canary leaves out all it may, whatever it shades)
   fall = mode === 'all' || !culled ? null : fallOf(culled.light);
+  hideStreetActors(camera, fall, hide);
   hideDepths(camera, eye, hide, mode === 'all');
   const out = doorways.find((kept) => lookingOut(kept.door, eye));
   if (out) {
