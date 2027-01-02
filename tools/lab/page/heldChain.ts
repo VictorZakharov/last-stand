@@ -4,6 +4,7 @@ import type { Player } from '../../../src/entities/player';
 import type { Enemy } from '../../../src/entities/enemy';
 import { EdgeLed, SLAPS } from './edgeLed';
 import { bladeAsked } from './touchToHit';
+import { atDamage, type ContactReading } from './strikeContact';
 import { Vec3 } from '../../../src/engine/api/index.ts';
 
 /** the cuts of the chain, by their place in it */
@@ -28,6 +29,7 @@ interface Swung {
   rises: string[];
   /** the frame of it that landed */
   landedAt?: number;
+  contact?: ContactReading[];
   /** how far the edge was off its way as it landed (degrees) */
   led?: number;
   /** it struck a foe beside the first */
@@ -99,6 +101,9 @@ export class HeldChain {
     }
     now.rises.push(bladeAsked(this.hero));
     if (now.landed) {
+      if (!now.landedAt && this.foe.def.dummy && !this.hero.eyes && !this.hero.gear.twoHanded) {
+        now.contact = atDamage(this.hero, this.foe, now.form);
+      }
       now.landedAt ??= now.rises.length;
       // (among several, a cut meant for one brushes another first: its best over the next frames, as it goes through)
       const going = this.beside.length && now.rises.length - now.landedAt <= GOES_THROUGH;
@@ -158,7 +163,9 @@ export class HeldChain {
         + `edge ${led.toFixed(0)} degrees off its way (${most.toFixed(0)} at most in the swing) `
       + `(the beat, the blade's rise as drawn and as asked: `
       + `${rises.slice(Math.max(0, landedAt - 5), landedAt + 1).join(', ')})`)
-      .join('; ');
+      .join('; ') + this.swings.map(({ form, contact }) => !contact ? '' :
+        '\nAt damage ' + CUTS[form] + ' (gap, left/up/past in cm): ' +
+          contact.map(c => c.hand + ' ' + (100 * c.gap).toFixed(1) + ' ' + c.at).join(', ')).join('');
   }
 
   /** What is wrong with it: a cut out of turn, or one that hit nothing (the last may still be on its way). */
@@ -173,6 +180,11 @@ export class HeldChain {
     const through = this.beside.length ? this.foe.radius + HEAD_OUT : THROUGH;
     for (const { t, near } of whole) {
       if (near > through) faults.push(`the swing at ${t} passed ${(near * 100).toFixed(0)} cm from its middle`);
+    }
+    if (completed) for (const { form, contact } of whole) {
+      for (const { hand, gap } of contact ?? []) {
+        if (gap > 0.03) faults.push(`${CUTS[form]}: ${hand} was ${(gap * 100).toFixed(0)} cm clear at damage`);
+      }
     }
     // (a mace has no edge to lead with; a pair's hands take turns, and only the right's is read)
     if (this.hero.weaponStyle !== 'dual' && this.hero.gear.weapon !== 'Mace' && this.hero.gear.weapon !== 'Maul') {
