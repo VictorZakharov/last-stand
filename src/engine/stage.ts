@@ -47,6 +47,7 @@ export class Stage implements StageLink {
   readonly sprites = new Set<Points | Sprite | Line>();
   private locals = new Float32Array(0);
   private shownBytes = new Uint8Array(0);
+  private writtenNodes = new Uint8Array(0);
   private written = 0;
   /** the bodies the engine poses (`crowd.ts`), posed after the frame's nodes are written and before they're placed */
   crowd: Crowd | null = null;
@@ -264,7 +265,10 @@ export class Stage implements StageLink {
       const id = nodes[i].engineId, from = at + i * LOCAL;
       // (one waiting to be written is written from the page's own numbers: they're these, then)
       if (id === NONE || queued[id]) nodes[i].placeBy(numbers, from);
-      else for (let n = 0; n < LOCAL; n++) locals[id * LOCAL + n] = numbers[from + n];
+      else {
+        this.writtenNodes[id] = 1;
+        for (let n = 0; n < LOCAL; n++) locals[id * LOCAL + n] = numbers[from + n];
+      }
     }
   }
 
@@ -281,6 +285,7 @@ export class Stage implements StageLink {
       if (id === NONE) continue;
       this.queued[id] = 0;
       writeLocals(node, locals, id * LOCAL);
+      this.writtenNodes[id] = 1;
       shownBytes[id] = node.visible && !this.parkedTops.has(node) ? 1 : 0;
     }
     this.written = moves.length;
@@ -304,6 +309,11 @@ export class Stage implements StageLink {
     const shownBytes = this.shownBytes;
     if (shownBytes.buffer !== memory || shownBytes.byteOffset !== shownAt || shownBytes.length < count) {
       this.shownBytes = new Uint8Array(memory, shownAt, count);
+    }
+    // Register a sparse submission even when the only writes were poses inside Bulwark.
+    const writesAt = engine.node_writes(), writes = this.writtenNodes;
+    if (writes.buffer !== memory || writes.byteOffset !== writesAt || writes.length < count) {
+      this.writtenNodes = new Uint8Array(memory, writesAt, count);
     }
   }
 

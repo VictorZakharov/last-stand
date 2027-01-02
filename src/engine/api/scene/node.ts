@@ -150,7 +150,7 @@ export class Node implements LayersOwner {
    * writes them), where the engine's crowd posed it (`engine/crowd.ts`): its world matrix made again when read, its
    * angles when they're read, and the stage not told (the engine has them already).
    */
-  takeLocal(numbers: Float32Array, at: number): void {
+  takeLocal(numbers: Float32Array | Float64Array, at: number): void {
     this.position.store(numbers[at], numbers[at + 1], numbers[at + 2]);
     this.quaternion.store(numbers[at + 3], numbers[at + 4], numbers[at + 5], numbers[at + 6]);
     this.scale.store(numbers[at + 7], numbers[at + 8], numbers[at + 9]);
@@ -160,7 +160,7 @@ export class Node implements LayersOwner {
   }
 
   /** `takeLocal`, and the stage told: posed elsewhere than in the engine (a worker). */
-  placeBy(numbers: Float32Array, at: number): void {
+  placeBy(numbers: Float32Array | Float64Array, at: number): void {
     this.takeLocal(numbers, at);
     this.link?.moved(this);
   }

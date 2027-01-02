@@ -346,6 +346,13 @@ export function uiTurnPicture(id: number, radians: number): void {
   engine()?.ui_turn_picture(id, radians);
 }
 
+/** One retained layer in panel coordinates, independent of the text and picture atlas. */
+export function uiDiscs(id: number, xy: Float32Array, width: number, radius: number, rim: number,
+  fill: string, edge: string): void {
+  overChanged('a panel’s marks moved');
+  engine()?.ui_discs(id, xy, Float32Array.of(width, radius, rim, ...rgba(fill), ...rgba(edge)));
+}
+
 /** A panel's picture `width` by `height` css px (none: it has none). */
 export function uiContent(id: number, size: { w: number; h: number } | null): void {
   overChanged(`panel ${id}'s picture`);

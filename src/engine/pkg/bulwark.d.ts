@@ -439,6 +439,10 @@ export class Engine {
      */
     node_worlds(): number;
     /**
+     * Opt into sparse placement for this submission. Mark direct local and visibility writes by id.
+     */
+    node_writes(): number;
+    /**
      * What the last frame drew of the nodes: their records, their bones' floats, how many were out of view, and
      * how many nodes are held.
      */
@@ -816,6 +820,10 @@ export class Engine {
      */
     set_mesh_indices(id: number, indices: Uint32Array | number[]): boolean;
     /**
+     * A contiguous span of a position-only mesh. First is in vertices, not floats.
+     */
+    set_mesh_span(id: number, first: number, xyz: Float32Array | number[]): boolean;
+    /**
      * A mesh's vertices written again in place; false if their count changed.
      */
     set_mesh_vertices(id: number, positions: Float32Array | number[], normals: Float32Array | number[], uvs: Float32Array | number[], colors: Float32Array | number[], color_size: number): boolean;
@@ -979,6 +987,10 @@ export class Engine {
      * at both: none there), then how much further to where no shade falls. No numbers: nothing stands before it.
      */
     ui_cut_picture(id: number, cut: Float32Array | number[]): void;
+    /**
+     * Retained disc layer. Style is view width, radius, outside rim width and centre and rim RGBA.
+     */
+    ui_discs(id: number, xy: Float32Array | number[], style: Float32Array | number[]): void;
     /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
      */
@@ -1305,6 +1317,10 @@ export class Front {
      */
     node_worlds(): number;
     /**
+     * Opt into sparse placement for this submission. Mark direct local and visibility writes by id.
+     */
+    node_writes(): number;
+    /**
      * What the last frame drew of the nodes: their records, their bones' floats, how many were out of view, and
      * how many nodes are held.
      */
@@ -1350,6 +1366,10 @@ export class Front {
      * at both: none there), then how much further to where no shade falls. No numbers: nothing stands before it.
      */
     ui_cut_picture(id: number, cut: Float32Array | number[]): void;
+    /**
+     * Retained disc layer. Style is view width, radius, outside rim width and centre and rim RGBA.
+     */
+    ui_discs(id: number, xy: Float32Array | number[], style: Float32Array | number[]): void;
     /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
      */
@@ -1997,6 +2017,7 @@ export interface InitOutput {
     readonly engine_node_own: (a: number) => number;
     readonly engine_node_shown: (a: number) => number;
     readonly engine_node_worlds: (a: number) => number;
+    readonly engine_node_writes: (a: number) => number;
     readonly engine_nodes_drawn: (a: number, b: number) => void;
     readonly engine_outline_instances: (a: number, b: number, c: number, d: number) => void;
     readonly engine_outline_node: (a: number, b: number, c: number) => void;
@@ -2083,6 +2104,7 @@ export interface InitOutput {
     readonly engine_set_material_custom: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_material_params: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_mesh_indices: (a: number, b: number, c: number, d: number) => number;
+    readonly engine_set_mesh_span: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly engine_set_mesh_vertices: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
     readonly engine_set_mover_faces: (a: number, b: number, c: number) => void;
     readonly engine_set_moving_reuse: (a: number, b: number) => void;
@@ -2117,6 +2139,7 @@ export interface InitOutput {
     readonly engine_ui_content: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ui_cursor: (a: number, b: number, c: number) => number;
     readonly engine_ui_cut_picture: (a: number, b: number, c: number, d: number) => void;
+    readonly engine_ui_discs: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly engine_ui_faults: (a: number, b: number) => void;
     readonly engine_ui_finger_dragged: (a: number) => number;
     readonly engine_ui_held_handle: (a: number) => number;
@@ -2194,6 +2217,7 @@ export interface InitOutput {
     readonly front_node_own: (a: number) => number;
     readonly front_node_shown: (a: number) => number;
     readonly front_node_worlds: (a: number) => number;
+    readonly front_node_writes: (a: number) => number;
     readonly front_nodes_drawn: (a: number, b: number) => void;
     readonly front_outline_node: (a: number, b: number, c: number) => void;
     readonly front_place_nodes: (a: number) => void;
@@ -2209,6 +2233,7 @@ export interface InitOutput {
     readonly front_ui_content: (a: number, b: number, c: number, d: number) => void;
     readonly front_ui_cursor: (a: number, b: number, c: number) => number;
     readonly front_ui_cut_picture: (a: number, b: number, c: number, d: number) => void;
+    readonly front_ui_discs: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly front_ui_faults: (a: number, b: number) => void;
     readonly front_ui_finger_dragged: (a: number) => number;
     readonly front_ui_held_handle: (a: number) => number;
@@ -2395,12 +2420,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_2150: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2150_501: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2150_502: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3656: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3673: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2154: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_2163: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2163_506: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2163_507: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3669: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3686: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2167: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
@@ -2533,6 +2558,7 @@ export declare function bakePalette<T>(out:Float32Array,bones:number,rows:readon
 type HostPlaced = {matrixWorld:HostMatrix; parent:object|null; position:HostVector; quaternion:HostVector & {w:number}; scale:HostVector};
 export declare function palette(pose:typeof SkinPose,memory:WebAssembly.Memory,root:HostPlaced,bones:readonly HostPlaced[],inverses:readonly HostMatrix[],inverse:()=>ArrayLike<number>):{write(out:Float32Array,offset:number):void;free():void};
 export declare function writeDual(q:HostVector & {w:number},p:HostVector,out:Float32Array,offset:number):void;
+export declare function rigidLocals(matrices:Float32Array,locals:Float64Array):number;
 export interface RigSurface {channels:Record<string,HostAttribute>;index?:HostRow;slot?:number}
 export type RigParts = Map<string,RigSurface>;
 export declare function cutBuffers(parts:RigParts):ArrayBuffer[];
@@ -2647,4 +2673,4 @@ export interface WorkerShapes {
 export declare function threaded(canvas:HTMLCanvasElement,front:Front,memory:WebAssembly.Memory,clock?:()=>number,gpu?:boolean):Promise<Engine&WorkerShapes>;
 export declare function workerFactory(factory:(webgl:boolean,kind:'mesh'|'render')=>Worker):void;
 export declare function serveBrowser(backend:{default:()=>Promise<unknown>;Engine:unknown;SkinBatch:unknown;pack_mesh:unknown},webgl:boolean,kind:string):void;
-// Generated binding SHA256 65fbc3e48791e5634c144587429ae22c3725705a0297a1b261745ce3d90747de
+// Generated binding SHA256 0574aef34df091b8268446f492e58414e18082ed110eb729e00d462e6e8c3f29

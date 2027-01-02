@@ -3,7 +3,7 @@
 // on their own panels, alongside players, enemies and pings.
 import { G } from '../state';
 import { houseDoor } from '../data/houses';
-import { uiTurnPicture } from '../engine/ui';
+import { uiDiscs, uiTurnPicture } from '../engine/ui';
 import { MinimapHouses } from './minimapHouses';
 import { cameraYaw } from '../core/renderer';
 import { Panel, onAfterAtlas } from './kit/panel';
@@ -178,7 +178,6 @@ export class MinimapGpu {
 
   private readonly enemyPool: DotSlot[] = [];
   private enemyUsed = 0;
-  private swarmDotGen = 0;
   private swarmDotShown = false;
   private readonly prevDotSeen = new Uint32Array(dotSeen.length);
   private prevDotSide = -1;
@@ -285,7 +284,10 @@ export class MinimapGpu {
       const size = side + 2 * side * (margin / inner);
       const view = { zoom, dx: middle.x - midX, dz: middle.z - midZ };
       const key = `${baseKey}|${zoom.toFixed(4)}|${middle.x.toFixed(2)},${middle.z.toFixed(2)}`;
-      this.ground.picture(key, size, size, paintMap(inRun, room, place, side, size, whole, view), 'stream');
+      // The arena is patched in a CPU canvas when a prop breaks. Keep the scaled copy
+      // there too, so flushing the atlas never pulls the entire arena through a GPU canvas.
+      this.ground.picture(key, size, size, paintMap(inRun, room, place, side, size, whole, view),
+        inRun ? false : 'stream');
       MINIMAP_VIEW.paints++;
     }
     this.placeGround(inner, (inner + 2 * this.painted.margin) * grown, {
@@ -475,24 +477,9 @@ export class MinimapGpu {
           this.prevDotSeen.set(dotSeen);
           this.prevDotSide = side;
           this.prevDotCount = dotCount;
-          const count = dotCount;
-          const radius = normR;
-          const tau = Math.PI * 2;
-          this.swarmDots.picture(`mm-sw|${++this.swarmDotGen}`, side, side, (c) => {
-            c.beginPath();
-            for (let i = 0; i < count; i++) {
-              const x = swarmDotXY[i * 2];
-              const y = swarmDotXY[i * 2 + 1];
-              c.moveTo(x + radius, y);
-              c.arc(x, y, radius, 0, tau);
-            }
-            // (each dot's dark edge first, the dots over it: where two meet, no edge across them)
-            c.strokeStyle = FOE.edge;
-            c.lineWidth = Math.max(1, radius * 0.7);
-            c.stroke();
-            c.fillStyle = FOE.fill;
-            c.fill();
-          }, 'stream');
+          // A canvas stroke straddled the circle. Only its outer half showed past the fill.
+          uiDiscs(this.swarmDots.id, swarmDotXY.subarray(0, dotCount * 2), side, normR,
+            Math.max(0.5, normR * 0.35), FOE.fill, FOE.edge);
         }
       } else if (this.swarmDotShown) {
         this.swarmDots.show(false);

@@ -1,0 +1,1 @@
+Crowded fights stutter less when enemies move and props break.
