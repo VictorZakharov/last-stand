@@ -1,7 +1,7 @@
 // The Ember & Oak's pictures: its twelve paintings (world/tavernPaintings.ts) on one sheet, a draw for them all, each hung
 // in a moulded frame of its own, mitred at its corners, a gilt one with a carved bead or a plain oak one, on a nail and
 // a cord. From Kenneth's list of 24 Dec 2026: "All pic/painitngs need to look a lot better, upstairs and downstairs".
-import { Attribute, Geometry, type LitMaterial, Mesh, type Node, Vec3 } from '../engine/api/index.ts';
+import { Attribute, Geometry, type LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, readCtx2d, textureFromCanvas } from '../core/textures';
 import { mulberry } from '../util';
@@ -10,6 +10,16 @@ import { CELL, PAINTINGS } from './tavernPaintings';
 
 /** the sheet's columns and rows */
 const ACROSS = 4, DOWN = 3;
+/** what a holder of something hung on a wall is named by, what it is after it (`lab roomsketch tavern --hung`) */
+export const HUNG = 'hung ';
+/** A holder on `wall` for `what`, hung there, `out` m off it: on the wall's posts where it hangs over one. */
+export function hung(wall: Node, what: string, out = 0): Node {
+  const holder = new Node();
+  holder.position.z = out;
+  holder.name = `${HUNG}${what}`;
+  wall.add(holder);
+  return holder;
+}
 type Painting = keyof typeof PAINTINGS;
 const NAMES = Object.keys(PAINTINGS) as Painting[];
 
@@ -66,13 +76,13 @@ export class Pictures {
 
   /** `what` in a moulded frame `w` by `h` m, its middle at (x, y) on a wall's face at z 0 of `wall`, facing +z. */
   hang(wall: Node, what: Painting, x: number, y: number, w: number, h: number, gilt = false): void {
-    const { M } = this, k = NAMES.indexOf(what), frame = gilt ? this.gilt : M.oak;
+    const { M } = this, k = NAMES.indexOf(what), frame = gilt ? this.gilt : M.oak, holder = hung(wall, what);
     const add = (geometry: Geometry, m: LitMaterial, px: number, py: number, pz: number, casts = true): Mesh => {
       const mesh = new Mesh(geometry, m);
       mesh.position.set(px, py, pz);
       mesh.castShadow = casts;
       mesh.receiveShadow = true;
-      wall.add(mesh);
+      holder.add(mesh);
       return mesh;
     };
     add(moulding(gilt ? GILT : PLAIN, w, h), frame, x, y, 0);

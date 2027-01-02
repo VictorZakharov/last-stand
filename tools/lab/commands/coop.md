@@ -237,6 +237,13 @@ guest lies on a bed of the Ember & Oak's upper floor, then sits on a stool there
 laid back on the bed alone, and at that floor's height, and from the hall below must not show him. `--canary` stands
 the host in the hall for the first reading.
 
+`coop --scenarios lodger-doors` runs alone, in the tavern with no run (`node/coopLodgerDoors.mjs`,
+`page/coopLodgerDoors.ts`): the second room's door upstairs is shut by the guest, opened by the host, and shut and opened
+with the host stood in its way; it must stand alike in both games and come through neither hero. Then the guest comes in
+late, doors having been moved: walking in, joining from outside a host who is upstairs, and joining from inside the
+tavern, where he had doors of his own shut; all five must stand as the host has them. `--pictures` takes the door shut
+and open on both screens. `--canary` has the guest never ask how they stand and join from inside.
+
 `coop --scenarios helpers --party 3` (or `--party 4`) runs alone (`node/coopHelpers.mjs`, `page/coopHelpers.ts`;
 #1033 and its review: "should only raise where you're pointing at... it should be possible to move view away from
 helped partner, while raise key is held"), at the choice after a wave, the host's game logging each downed partner's raise frame by frame.

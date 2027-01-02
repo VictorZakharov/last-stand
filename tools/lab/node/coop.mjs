@@ -25,6 +25,7 @@ import { partnerInBattle, partnerOutlined } from './coopOutline.mjs';
 import { choirTogether } from './coopChoir.mjs';
 import { partnerEmotes } from './coopEmotes.mjs';
 import { keeperCalledToChess } from './coopKeeperChess.mjs';
+import { lodgerDoorsShared } from './coopLodgerDoors.mjs';
 import { lodgersShared } from './coopLodgers.mjs';
 import { partnerOnSeat } from './coopSeats.mjs';
 import { partnerThroughWall } from './coopWallTouch.mjs';
@@ -923,6 +924,7 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1)
     throw labError('coop: chess runs alone');
+  if (scenarios?.includes('lodger-doors') && scenarios.length !== 1) throw labError('coop: lodger-doors runs alone');
   if (scenarios?.includes('lodgers') && scenarios.length !== 1) throw labError('coop: lodgers runs alone');
   if (scenarios?.includes('seats') && scenarios.length !== 1) throw labError('coop: seats runs alone');
   if (scenarios?.includes('chess-chair') && (scenarios.length !== 1 || party !== 2)) {
@@ -1139,6 +1141,12 @@ export async function runCoop(side, options) {
       // (in the village, no run: an emote a partner plays, node/coopEmotes.mjs)
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await partnerEmotes(pair, callPage, lines, { canary }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'lodger-doors') {
+      // (in the tavern, no run: its doors upstairs the same to both, node/coopLodgerDoors.mjs)
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await lodgerDoorsShared(pair, callPage, lines, { tags: PARTY_TAGS, canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'lodgers') {

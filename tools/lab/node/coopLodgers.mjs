@@ -1,14 +1,15 @@
 // `lab coop --scenarios lodgers`: the Ember & Oak's upper floor shared (from Kenneth's list of 24 Dec 2026: beds lain
 // on and stools sat on upstairs, which must show right for the other player). Both go into the tavern; the guest lies
 // on a bed upstairs, then sits on a stool there. The host, upstairs too, must see him down, laid back on the bed alone,
-// and on that floor; from the hall below, the host must not see him. `--canary` has the host stand downstairs for the
-// first reading, which must read as the guest not shown.
+// and on that floor; from the hall below, the host must not see him. `--canary` has the host
+// stand downstairs for the first reading, which must read as the guest not shown.
 
 /** how far off the upper floor a sat or lain body may be drawn (m) */
 const OFF = 0.15;
-/** frames for the tavern to be gone into, for him to sit or lie, for it to be heard, and for him to get up */
+/** frames for the tavern to be gone into, for him to sit or lie (six seconds idle first, and the Warrior's sword and
+ *  shield laid by: down on the stool by the 875th), for it to be heard, and for him to get up */
 const ENTER_FRAMES = 240;
-const USE_FRAMES = 700;
+const USE_FRAMES = 1000;
 const HEARD_FRAMES = 60;
 /** how far down, and how far laid back, counts as there (a share) */
 const WHOLE = 0.97;

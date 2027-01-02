@@ -10,8 +10,9 @@ import { viewMode } from '../core/renderer';
 import { holeNow, seeThrough, seeValue, type SeeThrough } from '../core/seeThrough';
 import { showUpper, standAt, standsAloft } from './ground';
 import { LOFT_FADE } from './homeLoft';
-import { TAVERN_DECK, TAVERN_FLOOR_PASSES, TAVERN_LEAF, TAVERN_LOFT_NAME, TAVERN_TOPS, PARTITIONS, partitionName, type Line, type Upstairs } from './tavernLoft';
+import { TAVERN_DECK, TAVERN_FLOOR_PASSES, TAVERN_LEAF, TAVERN_LEAF_FOOT, TAVERN_LOFT_NAME, TAVERN_TOPS, PARTITIONS, partitionName, type Line, type Upstairs } from './tavernLoft';
 import { TAVERN_CABINET, TAVERN_ROOMS } from './tavernLodgings';
+import { liveDoors } from './tavernDoorsLive';
 import { ghostOf, RoomGhost, WALL_GHOST } from './roomGhosts';
 import type { Build } from './rooms';
 
@@ -22,6 +23,8 @@ const UNDERSIDE = 0.3, EVERYWHERE = -1000, HOLE_SHORT = 0.25;
 const LAMPS_GO = 0.5;
 /** how far past a partition's ends the line from the camera to him still counts as crossing it (m) */
 const PAST_END = 0.6;
+/** how far round a door's leaf the line from the camera to him crosses it (m) */
+const LEAF_ROUND = 0.26;
 const _eye = new Vec3(), _him = new Vec3();
 
 // The cutaway hides the model independently of the network's room visibility.
@@ -121,14 +124,15 @@ export function liveTavernLoft(b: Build): void {
   // Claim the leaves before their parent partitions. Each can block the eye on its own side of the wall.
   b.g.updateMatrixWorld(true);
   const local = b.g.matrixWorld.clone().invert();
-  const fixture = (node: Node, wall: number) => {
+  const fixture = (node: Node, wall: number, ...alongside: Node[]) => {
     const ghost = new RoomGhost();
-    ghost.take(node, new Set());
+    for (const part of [node, ...alongside]) ghost.take(part, new Set());
     const box = boundsOf(node).applyMatrix4(local).expandByScalar(0.22);
     return { ghost, box, wall };
   };
   const fixtures = TAVERN_LOFT.rooms.map(({ side }, i) =>
-    fixture(tops.getObjectByName(`${TAVERN_LEAF} ${i + 1}`)!, side === 'back' ? 0 : 1));
+    fixture(tops.getObjectByName(`${TAVERN_LEAF} ${i + 1}`)!, side === 'back' ? 0 : 1,
+      loft.getObjectByName(`${TAVERN_LEAF_FOOT} ${i + 1}`)!));
   fixtures.push(fixture(rooms.getObjectByName(TAVERN_CABINET)!, 2));
   // (each partition a kind of its own, as the room's own walls are: seen through while it's between the camera and him)
   const ghosts = PARTITIONS.map((line, k) => {
@@ -139,8 +143,9 @@ export function liveTavernLoft(b: Build): void {
   loft.traverse(thin);
   tops.traverse(thin);
   b.wall.letPass(TAVERN_FLOOR_PASSES, under);
-  const lamps = lampsGoing(b);
+  const lamps = lampsGoing(b), doors = liveDoors(b, tops);
   b.updaters.push((dt) => {
+    doors.step(dt);
     share = Math.max(0, Math.min(1, share + (over ? dt : -dt) / LOFT_FADE));
     const gone = share * share * (3 - 2 * share), hole = holeNow().k;
     boards.whole.value = things.whole.value = gone;
@@ -160,13 +165,21 @@ export function liveTavernLoft(b: Build): void {
       ghost.kind.k.value.set(0, 0, 0, EVERYWHERE);
       ghost.kind.whole.value = Math.max(gone, ghost.kind.whole.value);
     }
-    for (const { ghost, box, wall } of fixtures) {
+    fixtures.forEach(({ ghost, box, wall }, k) => {
+      // (a door's box where its leaf stands now)
+      if (k < TAVERN_LOFT.rooms.length) {
+        const [ax, az, bx, bz] = doors.lineOf(k);
+        box.min.x = Math.min(ax, bx) - LEAF_ROUND;
+        box.max.x = Math.max(ax, bx) + LEAF_ROUND;
+        box.min.z = Math.min(az, bz) - LEAF_ROUND;
+        box.max.z = Math.max(az, bz) + LEAF_ROUND;
+      }
       ghost.toward = shoulder && (ghosts[wall].ghost.toward || blocks(box, _eye, _him)) ? 1 : 0;
       ghost.ease(dt);
       // Multiple layers of solid wood still black out the player at ordinary wall opacity.
       if (gone > 0) ghost.kind.k.value.set(0, 0, 0, EVERYWHERE);
       ghost.kind.whole.value = Math.max(gone, ghost.kind.whole.value / WALL_GHOST);
-    }
+    });
     lamps(dt);
     // (a partner up there hidden with its floor from above, or he'd stand on nothing over the room)
     for (const p of G.players) if (!p.local) p.model.root.visible = !p.remote.upper || share < 0.5;

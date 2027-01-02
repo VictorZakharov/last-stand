@@ -137,7 +137,7 @@ export function cloak(g: Node, M: Mats, cloths: Cloths, dye: string, x: number, 
   const geometry = skin(13, 50, (u, v) => {
     const s = v * 2 - 1, half = wide(u), fold = Math.cos(s * Math.PI * 5.5 + 0.5 * Math.sin(u * 3)), deep = 0.010 + 0.026 * between(0, 0.45, u);
     const drop = u * long * (1 - 0.035 * Math.abs(s) ** 3) + 0.03 * Math.abs(s) * (1 - u);
-    return [s * half + 0.012 * Math.sin(s * Math.PI * 5.5) * u, -drop, 0.052 + 0.042 * Math.cos(s * Math.PI / 2) * (0.5 + 0.5 * u) + fold * deep * (1 - 0.35 * s * s)];
+    return [s * half + 0.012 * Math.sin(s * Math.PI * 5.5) * u, -drop, 0.052 + 0.034 * between(0.1, 0.65, u) + 0.042 * Math.cos(s * Math.PI / 2) * (0.5 + 0.5 * u) + fold * deep * (1 - 0.35 * s * s)];
   }, () => [1, 1, 1], { both: false });
   const { uv } = geometry.attributes;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 2.6, uv.getY(k) * long * 5);

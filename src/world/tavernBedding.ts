@@ -34,15 +34,40 @@ function over(g: Node, m: LitMaterial, from: number, to: number, out: number, ti
   stand(g, geometry, m);
 }
 
+/** the straw tick's cloth: unbleached, or its bare end was the brightest thing in a dark room */
+const TICKING = '#8f7f62';
+
 /** The bedding of a bed whose head is at z `head` and foot at `foot`: `wools` the blanket's dye and the folded one's. */
 export function bedding(g: Node, cloths: Cloths, head: number, foot: number, wools: readonly string[]): void {
-  const linen = cloths.of('#d9ccb0'), turned = foot - 1.43, rng = mulberry(Math.round(foot * 100) + wools[0].charCodeAt(2));
-  // (the straw tick under its sheet: only its head end shows)
+  const linen = cloths.of('#d9ccb0'), turned = foot - 1.55, rng = mulberry(Math.round(foot * 100) + wools[0].charCodeAt(2));
+  tick(g, cloths.of(TICKING), head + 0.045, foot - 0.07);
+  // (the sheet over it: only its head end shows)
   over(g, linen, head + 0.05, turned + 0.2, 0, 3, 8, 0.44);
   over(g, cloths.of(wools[0], true), turned + 0.06, foot - 0.075, 0.016, 3.4, 16);
   over(g, linen, turned, turned + 0.2, 0.026, 3, 7, HEM + 0.05);
-  pillow(g, linen, head + 0.28, 0.02 * (rng() - 0.5));
+  pillow(g, linen, head + 0.35, 0.02 * (rng() - 0.5));
   folded(g, cloths.of(wools[1], true), foot - 0.31);
+}
+
+/** the straw tick's half breadth between the bed's rails, its underside's height and how far its top lies under the
+ *  cloths over it (m), and how square it is along the bed and round it (1 round, 0 a box) */
+const TICK = { half: 0.42, low: 0.27, under: 0.016, along: 0.14, round: 0.3 };
+
+/** The straw tick the cloths lie on, from `from` to `to` along the bed: full, its edges round, a little lumpy. (With
+ *  none the cloths lay on air, seen through from the foot of the bed: "in tavern beds have no mattress", Victor's,
+ *  1 Jan 2027.) */
+function tick(g: Node, m: LitMaterial, from: number, to: number): void {
+  const { half, low, under, along, round } = TICK, high = TOP - under, tall = (high - low) / 2, long = (to - from) / 2;
+  const squared = (k: number, e: number): number => Math.sign(k) * Math.pow(Math.abs(k), e);
+  const geometry = skin(18, 32, (u, v) => {
+    const up = (u - 0.5) * Math.PI, turn = v * Math.PI * 2, ring = Math.pow(Math.max(0, Math.cos(up)), along);
+    const [c, t, z] = [squared(Math.cos(turn), round), squared(Math.sin(turn), round), long * squared(Math.sin(up), along)];
+    const lump = 1 - 0.018 * (1 + mottle(c * 4 + z * 5, t * 4, 2));
+    return [half * ring * c * lump, (low + high) / 2 + tall * ring * t * lump, (from + to) / 2 + z];
+  }, () => WHITE, { closed: true }), { position, uv } = geometry.attributes;
+  // (its weave laid by where each point lies: by the grid's own, drawn in at its corners, it ran together there)
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, (position.getX(k) + position.getY(k)) * 3, position.getZ(k) * 3);
+  stand(g, geometry, m);
 }
 
 /** The pillow, its middle at `z`: full in its middle with a head's hollow in it, thin at its seam, its corners out. */

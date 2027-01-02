@@ -56,11 +56,20 @@ export function prepareRoom(id: RoomId, b: Build, stillDone = false): Prepared {
   const furniture = b.g.children.filter(child => child.userData.furniture);
   const flames = gatherFlames(b.g, new Set([...b.sides.map((s) => s.group), ...against.flat(), ...wheels, ...furniture]));
   for (const seat of b.seats) {
-    for (const target of seat.outline) keepApart(target.root);
+    // (one standing in a part merged within itself, a lodger's bed among the rooms' furniture, is merged within itself
+    // again: taken into that part's batches, all that was left to point at and outline was what shared its material with
+    // nothing else there, a blanket, or nothing at all)
+    for (const { root } of seat.outline) keepApart(root, mergedWithin(root));
     for (const mesh of seat.meshes) keepApart(mesh);
   }
   if (stillDone) settleStill(b.g);
   return { against, wheels, flames, stillDone };
+}
+
+/** Whether `object` stands in a part merged within itself (`keepApart`). */
+function mergedWithin(object: Node): boolean {
+  for (let over = object.parent; over; over = over.parent) if (over.userData.mergeWithin) return true;
+  return !!object.userData.mergeWithin;
 }
 
 /** the logs on a hearth's firedogs: each one's ends and its radius, in the hearth's frame (m) */

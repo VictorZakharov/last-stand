@@ -5,6 +5,7 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { gameHost } from './host.mjs';
 import { doorSweeps } from './doorSweeps.mjs';
+import { hungClear } from './hungClear.mjs';
 import { startEngine } from './engine.mjs';
 import { flickering, floating } from '../node/modelFaults.mjs';
 
@@ -261,7 +262,7 @@ function faultsIn(triangles, box, canary) {
  * `eyes` (`{ eye, at, fov }`). What floats or flickers in each of `boxes` is a problem (`canary`: planted in each).
  * @returns {Promise<{ lines: string[], sketches: { name: string, canvas: object }[], problems: string[] }>}
  */
-export async function roomSketch(id, { cuts, eyes, boxes = [], canary = false, doors = false }) {
+export async function roomSketch(id, { cuts, eyes, boxes = [], canary = false, doors = false, hung = false }) {
   const host = await gameHost({ width: 1280, height: 720 });
   try {
     document.cookie = 'last-stand-quality=high';
@@ -271,6 +272,9 @@ export async function roomSketch(id, { cuts, eyes, boxes = [], canary = false, d
     const { BUILT_APART } = await host.load('/src/world/roomWorker.ts');
     const houses = await host.load('/src/world/houses.ts');
     const { HOUSES } = await host.load('/src/data/houses.ts');
+    if (hung && !eyes.length && !boxes.length && !doors) {
+      return { ...await hungClear(host, api, trianglesOf, id, canary), sketches: [] };
+    }
     // (built on this thread: the game builds it in a worker, `src/world/roomWorker.ts`)
     BUILT_APART.delete(id);
     const room = (await stepsDone(houses.sceneSteps(id)))[id];
@@ -288,6 +292,8 @@ export async function roomSketch(id, { cuts, eyes, boxes = [], canary = false, d
       const { TAVERN_LOFT } = await host.load('/src/data/houses/tavern.ts');
       problems.push(...doorSweeps({ loft: TAVERN_LOFT }, TAVERN_LOFT.top, triangles));
     }
+    const checked = hung ? await hungClear(host, api, trianglesOf, id, canary) : { lines: [], problems: [] };
+    problems.push(...checked.problems);
     for (const { eye, at, fov } of eyes) {
       const name = `from ${eye.join(' ')} to ${at.join(' ')}`;
       const behind = new Map();
@@ -299,7 +305,7 @@ export async function roomSketch(id, { cuts, eyes, boxes = [], canary = false, d
     }
     const lights = [];
     room.group.traverse((node) => { if (node.isPointLight) lights.push(node); });
-    const lines = [`${id}: ${triangles.length} triangles, ${lights.length}`
+    const lines = [...checked.lines, `${id}: ${triangles.length} triangles, ${lights.length}`
       + ` point lights, ${room.obstacles.length} circles kept off`];
     return { lines, sketches, problems };
   } finally {

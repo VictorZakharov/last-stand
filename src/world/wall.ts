@@ -68,6 +68,10 @@ export const FENCE = 'fence';
 export const STANDS_FREE = 'standsFree';
 const _standPos = { x: 0, z: 0 };
 
+/** What the name of a part between two rooms begins with (a lodgers' partition upstairs in the tavern, a door shut in it):
+ *  nothing is used through one (`Wall.divided`), where a counter, a railing or a table is reached over. */
+export const DIVIDER = 'divider';
+
 /** A part of the wall: its geometry where it stands, the sphere round it there, what it's made of and what it is;
  *  met by its convex hull's planes (`hull`, in its own frame: `inverse` takes the world there), else its triangles. */
 interface Part {
@@ -94,6 +98,10 @@ interface Part {
    *  it, the loft cut away over him, world/homeLoft.ts, where pressed under it the camera sat on his head); or the
    *  name its test is set by on the page (`letPass`: a room built in a worker, #1506), met till then */
   passes?: Passes;
+  /** whether it's away now (a door's leaf, where it isn't standing: `Wall.swing`), and whether it's away to a body
+   *  planning its way, where that's another matter: a shut door is opened as he comes to it (`Wall.standsOnWay`) */
+  away?: boolean;
+  awayOnWay?: boolean;
 }
 
 /** A part's test of whether a cast passes it now, or the name it's set by on the page (`Wall.letPass`). */
@@ -168,6 +176,9 @@ export class Wall {
   private least = Infinity;
   private innerRadius = 0;
   private casts = 0;
+  /** the parts nothing is used through (`DIVIDER`) */
+  private dividers: Part[] = [];
+  private onWay = false;
 
   /** `outTo`: how far out a body may go at most (m), where it bounds a floor wider than its place's own (the chair
    *  field's room, data/houses/chairs.ts); its place's face otherwise */
@@ -259,6 +270,7 @@ export class Wall {
   /** `seal` a step at a time: its parts sorted, then `SEAL_STEP` of its slices read a step (a house's two rooms
    *  joined on the page, world/houseScene.ts: sealed whole, the Homestead's wall was a piece of 43 ms there). */
   *sealing(partsPerStep = Infinity): Generator<void, void, undefined> {
+    this.dividers = this.parts.filter((part) => part.name.startsWith(DIVIDER));
     let nearest = Infinity;
     let sorting = perfClock.now();
     let sorted = 0;
@@ -428,6 +440,41 @@ export class Wall {
     return this.parts.filter((part) => part.name === name);
   }
 
+  /** Whether a body on floor `up` is kept off `part` now. */
+  private keepsOff(part: Part, up: boolean): boolean {
+    if (this.onWay ? part.awayOnWay ?? part.away : part.away) return false;
+    return part.aloft === undefined || part.aloft === up;
+  }
+
+  /** The parts named `name` away or back (a door's leaf as it opens and shuts), `onWay` what they are to a body
+   *  planning its way: the grids it plans on are kept, so that never changes. */
+  swing(name: string, away: boolean, onWay: boolean): void {
+    for (const part of this.parts) {
+      if (part.name !== name) continue;
+      part.away = away;
+      part.awayOnWay = onWay;
+    }
+  }
+
+  /** `standsIn` with every door as a body planning its way takes it. */
+  standsOnWay(x: number, z: number, radius: number, tolerance: number): boolean {
+    this.onWay = true;
+    const stands = this.standsIn(x, z, radius, tolerance);
+    this.onWay = false;
+    return stands;
+  }
+
+  /** Whether a wall between two rooms, or a door shut in one, stands between (`x0`, `z0`) and (`x1`, `z1`) on floor
+   *  `up`: what's at one isn't used from the other ("not supposed to lie down on bed in another room, option should not
+   *  be offered (any prop through a wall)", Victor's, 1 Jan 2027). */
+  divided(x0: number, z0: number, x1: number, z1: number, up = standsAloft()): boolean {
+    if (!this.dividers.length) return false;
+    const long = Math.hypot(x1 - x0, z1 - z0);
+    if (long < 1e-6) return false;
+    return this.dividers.some((part) => part.outline && !part.away && (part.aloft === undefined || part.aloft === up)
+      && entersOutline(part.outline, x0, z0, (x1 - x0) / long, (z1 - z0) / long) < long);
+  }
+
   /** How far out the floor goes at each slice's middle, from +x towards +z (m): what `reachAt` reads between. */
   get reaches(): Readonly<Float32Array> {
     return this.reach;
@@ -492,7 +539,7 @@ export class Wall {
       for (const part of this.outlined[(middle + k + BINS) % BINS]) {
         if (part.seen === stamp) continue;
         part.seen = stamp;
-        if (part.aloft !== undefined && part.aloft !== up) continue;
+        if (!this.keepsOff(part, up)) continue;
         const bx = pos.x, bz = pos.z;
         pushOff(part.outline!, pos, radius);
         if (pos.x !== bx || pos.z !== bz) {
@@ -530,7 +577,7 @@ export class Wall {
         for (const part of this.outlined[(middle + k + BINS) % BINS]) {
           if (part.seen === stamp) continue;
           part.seen = stamp;
-          if (part.aloft !== undefined && part.aloft !== up) continue;
+          if (!this.keepsOff(part, up)) continue;
           pushOff(part.outline!, pos, radius);
         }
       }
@@ -555,7 +602,7 @@ export class Wall {
       for (const part of this.outlined[(middle + k + BINS) % BINS]) {
         if (part.seen === stamp) continue;
         part.seen = stamp;
-        if (part.aloft !== undefined && part.aloft !== up) continue;
+        if (!this.keepsOff(part, up)) continue;
         for (let side = -1; side <= 1; side++) {
           const sx = x - uz * radius * side, sz = z + ux * radius * side;
           room = Math.min(room, entersOutline(part.outline!, sx, sz, ux, uz) - radius);
@@ -582,7 +629,7 @@ export class Wall {
       for (const part of this.outlined[(middle + k + BINS) % BINS]) {
         if (part.seen === stamp) continue;
         part.seen = stamp;
-        if (part.aloft !== undefined && part.aloft !== up) continue;
+        if (!this.keepsOff(part, up)) continue;
         facesBefore(part.outline!, x, z, ux, uz, radius, met);
       }
     }
@@ -616,7 +663,7 @@ export class Wall {
       open.fill(1, j * n + start, (j + 1) * n - start);
     }
     for (const part of this.parts) {
-      if (!part.outline || (part.aloft !== undefined && part.aloft !== up)) continue;
+      if (!part.outline || !this.keepsOff(part, up)) continue;
       const { points } = part.outline;
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (let i = 0; i < points.length; i += 2) {

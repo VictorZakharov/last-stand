@@ -47,7 +47,10 @@ export default {
       help: 'what floats or flickers in each box (low corner, high), or in a place\'s by its name'
         + ' (one alone: lodgers:3)' },
     doors: { kind: 'switch', help: 'what the Ember & Oak\'s upstairs doors would swing into between shut and open' },
-    canary: { kind: 'switch', help: 'plant a floating square and a flickering one in each box, which must be found' },
+    hung: { kind: 'switch',
+      help: 'what goes through a picture, a shelf, a lantern or anything else hung on the Ember & Oak\'s walls' },
+    canary: { kind: 'switch', help: 'plant a floating square and a flickering one in each box, which must be found'
+      + ' (with --hung, a post through the first thing hung)' },
   },
   async run(options) {
     const boxes = boxesOf(options.faults ?? '');
@@ -55,7 +58,7 @@ export default {
     const cuts = options.cuts ? options.cuts.split(',').map(Number) : CUTS;
     const { lines, sketches, problems } = await roomSketch(options._[0], {
       cuts, eyes: eyesOf(options.eyes ?? ''), boxes, canary: Boolean(options.canary),
-      doors: Boolean(options.doors),
+      doors: Boolean(options.doors), hung: Boolean(options.hung),
     });
     const folder = join(OUT, 'roomsketch');
     mkdirSync(folder, { recursive: true });

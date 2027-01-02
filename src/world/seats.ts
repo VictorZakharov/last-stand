@@ -35,6 +35,7 @@ export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach:
     const mx = (seat.ax + seat.bx) / 2, mz = (seat.az + seat.bz) / 2;
     if (Math.hypot(mx - from.x, mz - from.z) > reach + Math.hypot(seat.bx - seat.ax, seat.bz - seat.az)) continue;
     if (seat.reach !== undefined && fromCircles(seat, from.x, from.z) > seat.reach) continue;
+    if (seatWalledOff(seat, from.x, from.z)) continue;
     for (const target of seat.outline) {
       _met.length = 0;
       _pointer.intersectObject(target.root, true, _met);
@@ -52,6 +53,13 @@ export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach:
     }
   }
   return nearest < Infinity ? pointedNow : null;
+}
+
+/** Whether a wall between two rooms stands between (`x`, `z`) and `seat`: a bed is offered from its own room, or through
+ *  an open door. */
+export function seatWalledOff(seat: Seat, x: number, z: number): boolean {
+  const { cx, cz } = nearestOn(seat, x, z);
+  return G.arena.wall.divided(x, z, cx, cz);
 }
 
 /** How far along `ray` (the cursor's) it first meets `seat` as it's drawn, or Infinity. */

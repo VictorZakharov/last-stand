@@ -5,6 +5,7 @@
 import { Mesh, Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { box, drum, type Mats } from './rooms';
+import { DIVIDER } from './wall';
 
 /** A doorway in a partition `thick` through (m): half the way between its posts' middles and how high its head is, its
  *  posts' width and how far they stand proud of the plaster either side, its head's height, the leaf's thickness and
@@ -22,6 +23,9 @@ export const LEAF_WIDE = CLEAR * 2 - gap * 2;
 /** One lodger's door: its middle along the corridor, which side of it the leaf hangs from (-1 the west), and how far
  *  it stands open (rad). */
 export interface Door { x: number; hinge: 1 | -1; open: number; number: number }
+
+/** The name of the line a body is kept off where door `number` stands `open` or shut: shut, it's a wall between two rooms. */
+export const leafLine = (number: number, open: boolean): string => (open ? `lodgers' door ${number} open` : `${DIVIDER} door ${number}`);
 
 /** Where a door's pins stand on the room's side of its partition's plane (`into` the room's way along z), and where its
  *  free edge is standing `open` (m, from the partition's own plane). */
@@ -96,6 +100,16 @@ export function doorLeaf(M: Mats, door: Door, into: 1 | -1): Node {
   pull(g, M, along(LEAF_WIDE - 0.075), 1.16, hall - into * 0.001, -into);
   // (the latch's bar on the room's face, its tongue at the leaf's free edge)
   box(g, 0.2, 0.026, 0.01, along(LEAF_WIDE - 0.1), 1.09, room + into * 0.005, M.doorIron);
+  return g;
+}
+
+/** The low part of `door`'s leaf, `tall` high, as the walls' low parts are: what's left of it from above, where all over
+ *  them is out of sight (a door shut was an unseen wall there). It lies within the leaf, a hair short of its faces. */
+export function doorFoot(M: Mats, door: Door, into: 1 | -1, tall: number): Node {
+  const g = new Node(), middle = -into * (leaf / 2 + 0.004), long = LEAF_WIDE - 0.012, at = -door.hinge * (gap + LEAF_WIDE / 2);
+  box(g, long, tall - 0.03, leaf - 0.012, at, 0.02, middle, M.oak);
+  // (its cut end, lighter: read from above as the plaster's is)
+  box(g, long, 0.008, leaf - 0.012, at, tall - 0.01, middle, M.plaster);
   return g;
 }
 

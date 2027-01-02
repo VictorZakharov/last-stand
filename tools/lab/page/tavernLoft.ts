@@ -21,6 +21,8 @@ import { shot } from './decorShots';
 import { toVillage } from './village';
 import { builtRoom } from './roomFrame';
 import { bedsRoundDoors } from './bedsRoundDoors';
+import { doorsUsed, filmDoor } from './tavernDoorsUsed';
+import { offersUp } from './tavernOffers';
 import { labelsApart, seatsUp } from './tavernSeats';
 import { countedFrame } from './villageHallCull';
 
@@ -75,7 +77,7 @@ const WALKS: readonly Walk[] = [
 ];
 
 /** what `--parts` may name */
-export type LoftPart = 'walks' | 'beds' | 'seats' | 'labels' | 'clearance' | 'rooms' | 'pictures';
+export type LoftPart = 'walks' | 'beds' | 'doors' | 'offers' | 'seats' | 'labels' | 'clearance' | 'rooms' | 'pictures';
 
 /** Look across the upstairs doors and the large wardrobe with the player's own camera. */
 async function bedrooms(lab: Lab, lines: string[], problems: string[], moments: Pictured[]): Promise<void> {
@@ -165,7 +167,7 @@ async function clearance(lab: Lab, lines: string[], problems: string[], moments:
 
 /** Walk both storeys, check seats and labels, and capture the requested views. */
 export async function tavernLoft(lab: Lab,
-  options: { canary: boolean; parts: LoftPart[]; film?: boolean }): Promise<Report> {
+  options: { canary: boolean; parts: LoftPart[]; film?: boolean; seat?: string }): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;
   enterRoom('tavern');
@@ -178,9 +180,22 @@ export async function tavernLoft(lab: Lab,
   if (options.film) {
     const { filmLying } = await import('./tavernLieFilm');
     const { filmRoundDoors } = await import('./bedsRoundDoorsFilm');
-    const alone = options.parts.length === 1 && options.parts[0] === 'beds';
-    const { moment, line, problems: missed } = await (alone ? filmRoundDoors : filmLying)(lab);
+    const alone = options.parts.length === 1 && options.parts[0];
+    const film = alone === 'beds' ? filmRoundDoors : alone === 'doors' ? filmDoor : filmLying;
+    const { moment, line, problems: missed } = await film(lab);
     return { text: line, problems: missed, moments: [moment] };
+  }
+  // (the doors' and the offers' canaries are their own)
+  const own = options.parts.every((part) => part === 'doors' || part === 'offers');
+  if (options.canary && own) {
+    lab.drawing = false;
+    for (const part of options.parts) {
+      const caught = await (part === 'doors' ? doorsUsed : offersUp)(lab, options.seat, true);
+      lines.push(`canary, ${part}: ${caught.problems.length ? 'caught' : 'missed'}`, ...caught.problems.slice(0, 3));
+      if (!caught.problems.length) problems.push(`tavernloft: the canary of its ${part} was missed`);
+    }
+    lab.drawing = true;
+    return { text: lines.join('\n'), problems };
   }
   if (options.canary) upper.heights.fill(0);
   /** sent to `w`'s end and there: walked on a moment more, nothing changes */
@@ -225,10 +240,11 @@ export async function tavernLoft(lab: Lab,
       problems: problems.length ? [] : ['tavernloft: the canary was missed'] };
   }
   const pictures = options.parts.includes('pictures');
-  for (const [part, read] of [['labels', labelsApart], ['beds', bedsRoundDoors], ['seats', seatsUp]] as const) {
+  for (const [part, read] of [['labels', labelsApart], ['offers', offersUp], ['beds', bedsRoundDoors],
+    ['seats', seatsUp], ['doors', doorsUsed]] as const) {
     if (!options.parts.includes(part)) continue;
     lab.drawing = part === 'labels';
-    const found = await read(lab);
+    const found = await read(lab, options.seat);
     lab.drawing = true;
     lines.push(...found.lines);
     problems.push(...found.problems);

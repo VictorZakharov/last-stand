@@ -2,10 +2,11 @@
 // in it to use. Read by data/houses.ts with every other house's file in this folder.
 import { TAVERN_COTTAGE } from '../tavernYard';
 import type { House } from '../houses';
+import type { VillageObject } from '../village';
 import { BAR, KEEPER, KEEPER_SPOT, TABLES, TAVERN_HALF_DEPTH } from '../tavern';
 
 declare module '../village' {
-  interface VillageUses { wordwatch: true }
+  interface VillageUses { lodgerDoor: true; wordwatch: true }
 }
 
 const table = TABLES.partyTable;
@@ -31,6 +32,12 @@ export const TAVERN_LOFT = {
     { side: 'front', from: 1.5, to: 5.4, door: 2.5, hinge: 1, open: 2.96 },
   ],
 } as const;
+
+/** What a lodgers' door says it does, standing open or shut (game/lodgerDoors.ts). */
+export const LODGER_DOOR = { open: 'Open door', shut: 'Close door' };
+/** how near its doorway's middle a door is used from (m: under the next doorway's or the next room's), and how far out
+ *  from it he stands to (m) */
+const DOOR_USED = { reach: 1.25, out: 0.85 };
 
 const upstairs = { low: TAVERN_LOFT.top + 0.8, high: TAVERN_LOFT.top + 1.6 };
 export const HOUSE: House = {
@@ -66,5 +73,11 @@ export const HOUSE: House = {
     // (the keeper behind his bar: talked to across it, a free ale poured)
     { id: 'keeper', floor: 0, use: 'talk', at: [KEEPER_SPOT.x, KEEPER_SPOT.z], reach: 2.2, stand: [BAR.x - 0.95, KEEPER_SPOT.z],
       label: 1.95, tall: 2.0, name: KEEPER.name, verb: 'Talk' },
+    // (the lodgers' doors: opened and shut from either side)
+    ...TAVERN_LOFT.rooms.map(({ side, door }, k): VillageObject => {
+      const z = TAVERN_LOFT.corridor[side], out = side === 'back' ? DOOR_USED.out : -DOOR_USED.out;
+      return { id: `lodgerDoor${k + 1}`, floor: TAVERN_LOFT.top, use: 'lodgerDoor', at: [door, z], reach: DOOR_USED.reach,
+        stand: [door, z + out], label: 1.35, tall: 2.0, name: 'Door', verb: LODGER_DOOR.shut, verbOnly: true };
+    }),
   ],
 };
