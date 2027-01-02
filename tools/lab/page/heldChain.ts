@@ -6,7 +6,7 @@ import { EdgeLed, SLAPS } from './edgeLed';
 import { bladeAsked } from './touchToHit';
 import { atDamage, type ContactReading } from './strikeContact';
 import { Vec3 } from '../../../src/engine/api/index.ts';
-import { woundGap } from '../../../src/fx/wound';
+import { WOUND_FROM, woundGap } from '../../../src/fx/wound';
 
 /** the cuts of the chain, by their place in it */
 const CUTS = ['across', 'back', 'overhead'];
@@ -114,7 +114,8 @@ export class HeldChain {
       now.landedAt ??= now.rises.length;
       if (this.foe.def.dummy && now.form === 2 && this.hero.weaponStyle === 'dual' && now.rises.length - now.landedAt === 18) {
         const code = this.foe.model.kit.u.uWound.value.w, gap = woundGap(code);
-        now.scar = { count: gap ? 2 : code ? 1 : 0, gap };
+        // A fresh Vec4 has w = 1. Only the shader's wound range draws a scar.
+        now.scar = { count: gap ? 2 : code <= WOUND_FROM ? 1 : 0, gap };
       }
       // (among several, a cut meant for one brushes another first: its best over the next frames, as it goes through)
       const going = this.beside.length && now.rises.length - now.landedAt <= GOES_THROUGH;

@@ -10,6 +10,8 @@ Records his basic attack as a player gives it (mouse and key inputs, drawn over 
 - A third-person `combo` with one weapon in a hand checks each attacking edge when the dummy takes damage.
   The overhead with two weapons checks both. A gap over 3 cm fails. The seven clearances after the bar are
   the three ticks before damage, the hit and the three ticks after it. Negative numbers mean overlap.
+- A paired `combo` reads the wound again 300 ms after the overhead, after both flashes have gone.
+  Each Sword or Axe should leave one track and a Mace none. Run through the eyes as well with `:eyes`.
 - Scenes: `yard` (a chain tapped on a dummy), `combo` (stop tapping at the overhead and watch the full recovery),
   `fight` (three husks), `near` (from above, close), `ready` (each held
   strike let go), `sides` (a tap stepping right, left and standing: each opens from its own side), `push`, `lift` (a held strike on a foe free to be moved: how far it goes), `backstab`, `seize` (Turnabout, then a held strike in the back), `feint`, `steer`, `gather`, `drag`, `block`, `village`.
