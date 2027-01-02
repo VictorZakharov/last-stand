@@ -1771,7 +1771,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         // (a dummy has no chest to ride on: left where its head was, the mark hung beside it as it rocked away)
         const at = new Vec3(point.x, y, point.z);
         const on = touch && e.model.joints ? woundedPart(e.model.joints, at) : trunk ?? e.model.head ?? e.obj;
-        const blunt = touch ? (hand ? player.gear.offWeapon : player.gear.weapon) === 'Mace' : !!(maul || mace);
+        const blunt = touch || split ? (hand ? player.gear.offWeapon : player.gear.weapon) === 'Mace' : !!(maul || mace);
         const way = edge ? edge.direction.clone() : chop ? new Vec3(Math.sin(facing) * 0.3, -1, Math.cos(facing) * 0.3)
           : new Vec3(Math.sin(angle), 0, Math.cos(angle));
         if (way.lengthSq() < 1e-6) way.set(Math.sin(facing), 0, Math.cos(facing));
@@ -1786,27 +1786,43 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         const line = blunt ? undefined : swept && swept.way.dot(told ?? way) > 0.6 ? cutLine(swept.way, into, swept.length) : cutLine(told ?? way, into);
         strikeMark({ form: blunt ? 'crush' : 'cut', at, way, line, colour, on, chips: 0x8f887a,
           size: size * (0.8 + 0.4 * (power - 1)) * (peak ? strike === 'poke' ? 0.6 : 1.25 : 1) * (player.eyes ? player.gear.twoHanded ? 0.75 : 0.6 : 1) });
-        // (a blade leaves its wound; a maul moves the body it meets instead: thrown)
-        if (line && dealt > 0) {
-          // (the body turns with the blow: opened straight before him, the wound was carried round out of his sight)
-          const from = into.clone().addScaledVector(new Vec3(line.x, 0, line.z), CAME_FROM).normalize();
-          openWound({ kit: e.model.kit.u, on: e.model.joints ? woundedPart(e.model.joints, at) : on, at, way: line, into: from, tall: e.height, clear: e.radius * (player.eyes ? 0.4 : 1),
-            hard: (heavy ? 1.15 : 0.9) * (player.gear.twoHanded ? 1.15 : 1) });
-        }
+        if (line && dealt > 0) return { at, line, into, on };
+      };
+      // The body keeps only its latest wound. Write both descending cuts
+      // together so the second hand cannot erase the first. A mace in
+      // either hand contributes a flash but no cut.
+      type Slash = ReturnType<typeof mark>;
+      const leave = (first: Slash, second?: Slash) => {
+        const slash = first ?? second;
+        if (!slash) return;
+        const { into, on } = slash;
+        const both = first && second;
+        const at = both ? new Vec3().lerpVectors(first.at, second.at, 0.5) : slash.at;
+        const gap = both ? Math.abs((first.at.x - second.at.x) * into.z - (first.at.z - second.at.z) * into.x) : undefined;
+        const line = both ? new Vec3(0, -1, 0) : slash.line;
+        // (the body turns with the blow: opened straight before him, the wound was carried round out of his sight)
+        const from = into.clone().addScaledVector(new Vec3(line.x, 0, line.z), CAME_FROM).normalize();
+        openWound({ kit: e.model.kit.u, on: e.model.joints ? woundedPart(e.model.joints, at) : on, at, way: line, into: from,
+          gap, tall: e.height, clear: e.radius * (player.eyes ? 0.4 : 1),
+          hard: (heavy ? 1.15 : 0.9) * (player.gear.twoHanded ? 1.15 : 1) });
       };
       const hand = edge?.hand ?? 0;
-      if (player.eyes) addEffect({ update() { mark(hand); return false; } });
+      if (player.eyes) addEffect({ update() {
+        const pair = crossed && !cut?.strike && !!player.model.swung?.[1 - hand];
+        leave(mark(hand, undefined, pair), pair ? mark(1 - hand, undefined, true) : undefined);
+        return false;
+      } });
       else if (cut && !cut.strike && !player.gear.twoHanded) {
         // Two descending weapons can leave two marks but the cast still
         // spends momentum, knocks back and pays damage only once.
         const atEdge = (i: number) => {
           const touch = edgeTouch(e, player.model.swung?.[i]);
-          return touch && touch.gap <= 0.03 ? touch.point : undefined;
+          return touch && touch.gap <= (crossed ? 0.045 : 0.03) ? touch.point : undefined;
         };
         const first = atEdge(hand), second = crossed ? atEdge(1 - hand) : undefined;
-        if (first || !second) mark(hand, first, !!second);
-        if (second) mark(1 - hand, second, !!first);
-      } else mark(hand);
+        leave(first || !second ? mark(hand, first, !!second) : undefined,
+          second ? mark(1 - hand, second, !!first) : undefined);
+      } else leave(mark(hand));
     },
   });
   if (peak) for (const foe of landPower(player, def, strike, struckNow, !follow, stroke?.due)) (stroke && (stroke.struck ??= new Set()))?.add(foe);

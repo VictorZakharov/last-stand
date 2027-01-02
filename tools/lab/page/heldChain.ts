@@ -6,6 +6,7 @@ import { EdgeLed, SLAPS } from './edgeLed';
 import { bladeAsked } from './touchToHit';
 import { atDamage, type ContactReading } from './strikeContact';
 import { Vec3 } from '../../../src/engine/api/index.ts';
+import { woundGap } from '../../../src/fx/wound';
 
 /** the cuts of the chain, by their place in it */
 const CUTS = ['across', 'back', 'overhead'];
@@ -31,6 +32,8 @@ interface Swung {
   landedAt?: number;
   contact?: ContactReading[];
   gaps?: number[][];
+  /** The cut tracks left on the dummy after the strike flashes have faded. */
+  scar?: { count: number; gap: number };
   /** how far the edge was off its way as it landed (degrees) */
   led?: number;
   /** it struck a foe beside the first */
@@ -109,6 +112,10 @@ export class HeldChain {
     }
     if (now.landed) {
       now.landedAt ??= now.rises.length;
+      if (this.foe.def.dummy && now.form === 2 && this.hero.weaponStyle === 'dual' && now.rises.length - now.landedAt === 18) {
+        const code = this.foe.model.kit.u.uWound.value.w, gap = woundGap(code);
+        now.scar = { count: gap ? 2 : code ? 1 : 0, gap };
+      }
       // (among several, a cut meant for one brushes another first: its best over the next frames, as it goes through)
       const going = this.beside.length && now.rises.length - now.landedAt <= GOES_THROUGH;
       if (going) now.led = Math.min(now.led ?? 90, led ?? 90);
@@ -167,7 +174,9 @@ export class HeldChain {
         + `edge ${led.toFixed(0)} degrees off its way (${most.toFixed(0)} at most in the swing) `
       + `(the beat, the blade's rise as drawn and as asked: `
       + `${rises.slice(Math.max(0, landedAt - 5), landedAt + 1).join(', ')})`)
-      .join('; ') + this.swings.map(({ form, contact, gaps, landedAt = 0 }) => !contact ? '' :
+      .join('; ') + this.swings.map(({ scar }) => !scar ? '' :
+        `\nAfter the paired overhead: ${scar.count} cuts, ${Math.round(100 * scar.gap)} cm apart at 300 ms`).join('')
+      + this.swings.map(({ form, contact, gaps, landedAt = 0 }) => !contact ? '' :
         '\nAt damage ' + CUTS[form] + ' (gap, left/up/past in cm): ' +
           contact.map(c => c.hand + ' ' + (100 * c.gap).toFixed(1) + ' ' + c.at).join(', ') +
           ' | ' + gaps?.slice(Math.max(0, landedAt - 4)).map(g => g.join('/')).join(' ')).join('');
@@ -186,7 +195,12 @@ export class HeldChain {
     for (const { t, near } of whole) {
       if (near > through) faults.push(`the swing at ${t} passed ${(near * 100).toFixed(0)} cm from its middle`);
     }
-    if (completed) for (const { form, contact } of whole) {
+    if (completed) for (const { form, contact, scar } of whole) {
+      if (form === 2 && this.foe.def.dummy && this.hero.weaponStyle === 'dual') {
+        const { weapon, offWeapon } = this.hero.gear;
+        const blades = [weapon, offWeapon].filter(w => w === 'Sword' || w === 'Axe').length;
+        if (scar?.count !== blades) faults.push(`paired overhead: expected ${blades} cuts, saw ${scar?.count ?? 'no sample'}`);
+      }
       for (const { hand, gap } of contact ?? []) {
         if (gap > 0.03) faults.push(`${CUTS[form]}: ${hand} was ${(gap * 100).toFixed(0)} cm clear at damage`);
       }
