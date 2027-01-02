@@ -100,10 +100,20 @@ export class Geometries {
     // (the same vertices moved, none added or taken: written into the buffer it has. Made anew, the hero's cloth and a
     // blade's trail were three meshes made and dropped every frame)
     if (entry?.id && sameShape && entry.indexVersion === (index?.version ?? 0) && !core.tapeFrozen) {
-      const set = core.engine.set_mesh_vertices(entry.id, floatsOf(position), floatsOf(attributes.normal),
-        floatsOf(attributes.uv), floatsOf(color), color?.itemSize ?? 3);
+      // A combined caster can contain hundreds of thousands of vertices. A prop toggles
+      // just its stretches. Keep the full path for tapes, shared levels and other streams.
+      const ranges = position.updateRanges;
+      const plain = !index && !color && !attributes.normal && !attributes.uv && !attributes.skinIndex
+        && !attributes.skinWeight && position.itemSize === 3 && position.array instanceof Float32Array;
+      const set = (plain && !core.tape && ranges.length > 0 && ranges.length <= 32
+        && ranges.every(({ start, count }) => start >= 0 && start % 3 === 0 && count > 0 && count % 3 === 0
+          && start + count <= position.array.length
+          && core.engine.set_mesh_span(entry.id, start / 3, floatsOf(position).subarray(start, start + count))))
+        || core.engine.set_mesh_vertices(entry.id, floatsOf(position), floatsOf(attributes.normal),
+          floatsOf(attributes.uv), floatsOf(color), color?.itemSize ?? 3);
       core.freshViews();
       if (set) {
+        if (plain) position.clearUpdateRanges();
         // (the pool keeps a copy of a mesh's vertices: written again, so are they)
         this.clustered.handOver(geometry, entry.id);
         entry.version = version;
@@ -180,6 +190,7 @@ export class Geometries {
   private kept(geometry: Geometry, entry: GeometryEntry | undefined,
     made: Omit<GeometryEntry, 'dispose'>): number {
     const core = this.core;
+    if (!made.index && made.position instanceof Attribute) made.position.clearUpdateRanges();
     const gen = this.forgetGen;
     const dispose = entry?.dispose ?? geometry.onDispose(() => {
       if (this.forgetGen !== gen || core.tapeFrozen) return;
