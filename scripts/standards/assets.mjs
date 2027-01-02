@@ -62,7 +62,7 @@ export function audioProblems(files, read) {
   for (const file of files) {
     if (file.endsWith('.mp3')) {
       const stem = file.slice(0, -4);
-      const track = /^src\/audio\/music\/([^/]+)$/.exec(stem);
+      const track = /^src\/audio\/(?:music|tour)\/([^/]+)$/.exec(stem);
       if (track) {
         if (!files.has(stem + '/chunks.json') || !files.has(stem + '/' + chunkName(track[1], 0))) {
           problems.push({ file, message: 'Package the Opus WebM chunks and manifest for this track.' });
@@ -78,7 +78,7 @@ export function audioProblems(files, read) {
       continue;
     }
     if (!file.endsWith('.webm')) continue;
-    const chunk = /^(src\/audio\/music\/[^/]+)\/[^/]+\.webm$/.exec(file);
+    const chunk = /^(src\/audio\/(?:music|tour)\/[^/]+)\/[^/]+\.webm$/.exec(file);
     const mp3 = (chunk ? chunk[1] : file.slice(0, -5)) + '.mp3';
     if (!file.startsWith('src/audio/') && !files.has(mp3)) continue; // e.g. a video in docs
     if (!files.has(mp3)) {

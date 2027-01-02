@@ -211,14 +211,16 @@ test('assets: every standalone recording needs both formats, including existing 
 });
 
 test('assets: a streamed MP3 needs its Opus chunks and manifest', () => {
-  const track = 'src/audio/music/theme.mp3';
-  const manifest = 'src/audio/music/theme/chunks.json';
-  const first = 'src/audio/music/theme/theme.00.webm';
-  assert.deepEqual(audio([track, manifest, first]), []);
-  assert.match(audio([track])[0].message, /Opus/);
-  assert.match(audio([track, manifest])[0].message, /Opus/);
-  assert.match(audio([track, first])[0].message, /Opus/);
-  assert.match(audio([manifest, first])[0].message, /MP3/);
+  for (const stem of ['src/audio/music/theme', 'src/audio/tour/theme']) {
+    const track = stem + '.mp3';
+    const manifest = stem + '/chunks.json';
+    const first = stem + '/theme.00.webm';
+    assert.deepEqual(audio([track, manifest, first]), []);
+    assert.match(audio([track])[0].message, /Opus/);
+    assert.match(audio([track, manifest])[0].message, /Opus/);
+    assert.match(audio([track, first])[0].message, /Opus/);
+    assert.match(audio([manifest, first])[0].message, /MP3/);
+  }
 });
 
 test('assets: a renamed file, empty file or another WebM codec cannot pass for Opus', () => {
