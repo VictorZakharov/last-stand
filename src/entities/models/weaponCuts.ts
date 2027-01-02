@@ -181,7 +181,10 @@ export function sweepThrough(j: Joints, prop: Node, left: boolean, at: Vec3, bea
   if (angle < 1e-5 || angle > Math.PI / 2) return;
   const target = new Quat().setFromUnitVectors(from, to).multiply(shoulder.quaternion);
   const fitted = new Quat();
-  let turn = Math.min(1, 0.36 / angle) * k;
+  // The Sword can meet the body anywhere along its edge. Steering as hard
+  // as for a short bit snapped the returning point through 35 degrees.
+  const limit = prop.name === 'Sword' ? 0.12 : 0.36;
+  let turn = Math.min(1, limit / angle) * k * smooth(clamp((Math.PI / 2 - angle) / 0.45, 0, 1));
   while (turn > 0.01) {
     fitted.copy(shoulder.quaternion).slerp(target, turn);
     if (shoulderExcess(fitted, left) <= 0) {
