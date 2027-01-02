@@ -101,6 +101,38 @@ export interface Followed {
 
 /** Format a distance in metres as centimetres. */
 export const cm = (metres: number): string => (metres * 100).toFixed(1);
+
+/** With --frames, distinguish a jump in the laid cloth from a later contact correction.
+ *  Compare a vertex at the same stage of consecutive lays, even when the cloth rests between them. */
+function traceLays() {
+  const proto = armor.Skirt.prototype as unknown as Record<string, (this: armor.Skirt, ...args: unknown[]) => void>;
+  const restore: (() => void)[] = [];
+  for (const stage of ['drape', 'ease', 'spansOff']) {
+    const original = proto[stage];
+    if (!original) continue;
+    proto[stage] = function (...args) {
+      original.apply(this, args);
+      let stages = lays.get(this.geo);
+      if (!stages) lays.set(this.geo, stages = new Map());
+      const pos = this.geo.attributes.position.array as Float32Array;
+      let buffers = stages.get(stage);
+      if (!buffers) stages.set(stage, buffers = { last: pos.slice(), delta: new Float32Array(pos.length) });
+      for (let i = 0; i < pos.length; i++) buffers.delta[i] = pos[i] - buffers.last[i];
+      buffers.last.set(pos);
+    };
+    restore.push(() => { proto[stage] = original; });
+  }
+  return () => { for (const reset of restore) reset(); lays.clear(); };
+}
+const lays = new Map<Geometry, Map<string, { last: Float32Array; delta: Float32Array }>>();
+
+function layReport(geometry: Geometry, point: number): string {
+  const stages = lays.get(geometry);
+  if (!stages) return '';
+  const i = point * 3;
+  const steps = Array.from(stages, ([name, { delta: d }]) => name + ' ' + cm(Math.hypot(d[i], d[i + 1], d[i + 2])));
+  return ' last lay (cm), ' + steps.join(', ');
+}
 /** a frame's length at `rate` Hz (ms), in steps the clock adds exactly */
 const frameMs = (rate: number): number => Math.round((1000 / rate) * 1024) / 1024;
 
@@ -175,7 +207,9 @@ export function follow(skirt: Followed, frame: number, judged: boolean, listing:
   if (!judged || largest <= JERK_FROM) return largest;
   skirt.frames++;
   const at = `frame ${frame}, ${placeOf(largestAt, cols, rows)}, ${nearestHand(skirt, largestAt, joints)}`;
-  if (listing && skirt.listed.length < LISTED) skirt.listed.push(`  ${skirt.name} ${cm(largest)} cm (${at})`);
+  if (listing && skirt.listed.length < LISTED) {
+    skirt.listed.push(`  ${skirt.name} ${cm(largest)} cm (${at})` + layReport(skirt.geometry, largestAt));
+  }
   if (largest > skirt.worst) {
     skirt.worst = largest;
     skirt.worstAt = at;
@@ -219,9 +253,11 @@ async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Re
   const clock = window.__labClock;
   const wasFrame = clock.frame;
   clock.frame = frameMs(rate);
+  const restore = options.frames ? traceLays() : undefined;
   try {
     return await stand(lab, options, rate);
   } finally {
+    restore?.();
     clock.frame = wasFrame;
   }
 }

@@ -702,13 +702,27 @@ export class Skirt {
    *  a few times a second ("on log cloth is jerking"); walking it follows at once. */
   private ease(settle: number, h: number): void {
     const P = (this.geo.attributes.position as Attribute).array as Float32Array;
-    const was = this.drawn ??= Float32Array.from(P);
-    // (only as he comes to rest: eased all the way down, his rising thigh passed the cloth lagging behind it, 8 to 9 cm)
-    // Distant cloth skips the per-frame glide. Ease the small changes at rest over two lays
-    // instead, using the same buffer as sitting. A stride or a raised knee still moves it at once.
-    const k = drapeAfar && this.timed && settle === 0 && this.o.idle
-      ? 1 - Math.exp(-h / this.o.idle.ease)
-      : 1 - settle ** SETTLE_IN * Math.exp(-h / SETTLE);
+    const was = this.drawn;
+    if (!was) { this.drawn = P.slice(); return; }
+    if (settle === 0) {
+      // A stride or a raised knee needs the new cloth immediately. Keep it for the next rest.
+      if (!drapeAfar || !this.timed || !this.o.idle) { was.set(P); return; }
+      // Distant cloth skips the per-frame glide. At rest a limb moves at most 3 mm per lay,
+      // but the hem can switch sides of a contact by 5 cm. Let it catch up over several lays.
+      const k = 1 - Math.exp(-h / this.o.idle.ease), limit = 3 * CLOTH_REST.moved;
+      const max2 = (limit / k) ** 2;
+      for (let i = 0; i < P.length; i += 3) {
+        const x = P[i] - was[i], y = P[i + 1] - was[i + 1], z = P[i + 2] - was[i + 2];
+        const d2 = x * x + y * y + z * z;
+        const step = d2 > max2 ? limit / Math.sqrt(d2) : k;
+        P[i] = was[i] += x * step;
+        P[i + 1] = was[i + 1] += y * step;
+        P[i + 2] = was[i + 2] += z * step;
+      }
+      return;
+    }
+    // Only as he comes to rest. Eased all the way down, his rising thigh passed through the cloth.
+    const k = 1 - settle ** SETTLE_IN * Math.exp(-h / SETTLE);
     for (let n = 0; n < P.length; n++) P[n] = was[n] += (P[n] - was[n]) * k;
   }
 
