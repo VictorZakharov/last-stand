@@ -38,7 +38,7 @@ import { spinBody, spinHeld } from './spinPose';
 import { bothStrike, PAIR_HOME, PairLink, pairBody, pairFeet, pairHeld, pairHome, pairLink, pairStruck, pairWay, lunged, SQUARED_UP, squareUp } from './pairChain';
 import { chainBody, chainFeet, chainHeld, comesRound, READIED } from './swordChain';
 import { handsFor, heaved, ownBody, hungLow, ownWay } from './greatOwn';
-import { CutBodyEase, CutTurns, loadCut, weightedGrip } from './weaponCuts';
+import { CutBodyEase, CutTurns, driveBeat, loadCut, weightedGrip } from './weaponCuts';
 import { liftFrom, lifting, swingOf } from './greataxe';
 import { AxeGrip, carriedBy, lowerElbow, stepUnder, type GreatStep } from './greatStep';
 import { inItsPlane } from './greatPlane';
@@ -3466,6 +3466,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (link !== roundOf.link || beat < roundOf.beat) roundOf.came = comesRound(link, cutFeet);
     roundOf.link = link; roundOf.beat = beat;
     if (axeStep) beat = axeStep.at - 2 * kindOf(link);
+    else if (!fp && !isGreat(link) && !brace && !move.strike && !move.fromDraw) {
+      const lead = kindOf(link) === CUT.drive ? 0.045 : wielded === 'Mace' ? 0.09 : shield.visible && wielded === 'Sword' && kindOf(link) === CUT.open ? 0.075 : 0;
+      beat = driveBeat(beat, lead);
+    }
     if (!fp) chainBody(j, ready ? ready.link : link, ready ? ready.beat : beat, hewPlanted, !axeStep && !ready && !move.strike && roundOf.came,
       coiledIn(brace?.strike ?? move.strike, ready ? ready.beat : beat, isGreat(link)), axeStep?.take.body[kindOf(link)]);
     /** a pair's strike: which it is, and whether both make it */
@@ -5162,9 +5166,13 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     // contact together when the gap allowed for a buffered tap expires.
     const leavePair = offHeld && !a && cutTail && pairNow === PairLink.Both
       ? smooth(ramp(cutTail, 0.87, 1)) : 0;
-    const pairHand = (left: boolean): Held => weightedGrip(
-      pairHeld(pairNow!, left, a!.cleave!.beat, pairBefore === (left ? PairLink.Left : PairLink.Right), pairFrom),
-      left ? leftLoad : rightLoad);
+    const pairHand = (left: boolean): Held => {
+      const both = pairNow === PairLink.Both, cuts = both || pairNow === (left ? PairLink.Left : PairLink.Right);
+      const lead = both ? left ? 0.13 : 0.035 : left ? 0.19 : 0.1;
+      const beat = driveBeat(a!.cleave!.beat, cuts ? lead : 0);
+      return weightedGrip(pairHeld(pairNow!, left, beat, pairBefore === (left ? PairLink.Left : PairLink.Right), pairFrom),
+        left ? leftLoad : rightLoad);
+    };
     if (pairCuts) {
       holdHewIn(ARM_R, pairHand(false), 1);
       holdHewIn(ARM_L, pairHand(true), 1);

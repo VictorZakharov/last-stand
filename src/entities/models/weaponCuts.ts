@@ -117,13 +117,25 @@ export function loadCut(j: Joints, weapon: string, kind: number, beat: number, p
   j.head.rotation.y -= gaze * 0.45;
   j.neck.rotation.x -= fold * angle * 0.45;
   j.head.rotation.x -= fold * angle * 0.3;
-  // Keep the two heads a shoulder width apart through the overhead. If the hands
-  // open as far as the solo finisher, the short bits skim either side of the foe.
-  const narrow = paired && !single ? side * 8 * smooth(clamp((beat - 0.4) / 0.5, 0, 1)) : 0;
-  return { lift, draw, plane: plane * side, pitch, weight, narrow };
+  // Close the tracks as he raises both weapons. Keep them on either side of
+  // the centre line until the heads have passed the ribs, then open the arms.
+  // A lone chop has to counter the right shoulder turning through the target.
+  const down = kind === CUT.drive && weapon !== 'Greatsword'
+    ? smooth(clamp((beat - 0.46) / 0.48, 0, 1)) * smooth(clamp((1.72 - beat) / 0.42, 0, 1)) : 0;
+  const narrow = down * (paired ? side * 14 : -4);
+  const yawIn = down * (paired ? side * 9 : -13);
+  return { lift, draw, plane: plane * side, pitch, weight, narrow, yawIn };
 }
 
-interface HeldOffset { lift: number; draw: number; plane: number; pitch: number; weight: number; narrow: number }
+interface HeldOffset { lift: number; draw: number; plane: number; pitch: number; weight: number; narrow: number; yawIn: number }
+
+/** Bring the drive forward through the middle of the stroke, making up the
+ *  smoothing time of the arm. Both ends still join the neighbouring cuts. */
+export function driveBeat(beat: number, lead: number): number {
+  return beat + lead * smooth(clamp((beat - 0.19) / 0.65, 0, 1)) * smooth(clamp((1.76 - beat) / 0.7, 0, 1));
+}
+
+const up = new Vec3(0, 1, 0);
 
 /** Move the grip and the weapon together. Pitch about the hand, never about the tip. */
 export function weightedGrip(held: Held, offset?: HeldOffset): Held {
@@ -135,6 +147,7 @@ export function weightedGrip(held: Held, offset?: HeldOffset): Held {
   held.at.y += lift * weight * 0.01;
   held.at.z -= draw * weight * 0.01;
   rotation.multiply(new Quat().setFromAxisAngle(across, pitch * weight * rad));
+  if (offset.yawIn) rotation.premultiply(new Quat().setFromAxisAngle(up, offset.yawIn * rad));
   held.blade.applyQuaternion(rotation);
   held.palm.applyQuaternion(rotation);
   return held;
