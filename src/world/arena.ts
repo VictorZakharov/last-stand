@@ -11,6 +11,7 @@ import { Node, PointLight, Vec3, World } from '../engine/api/index.ts';
 import { ARENA } from '../data/balance';
 import { BIOME_IDS, type BiomeId, type PlaceId } from '../data/biomes';
 import { groundHeight, setRelief } from './ground';
+import { inRiver } from './villageLand';
 import type { GameScreen } from '../core/screen';
 import { rigMorePointLights, rigPointLights } from '../core/webgpu';
 import { castBreakablesAsOne, type BreakableShadows } from './breakableShadows';
@@ -502,6 +503,13 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     moon,
     radius: ARENA.radius,
     groundHeight,
+    // The continuous bank and bridge slopes can fool the stair detector.
+    // Flatten only its sample. Keep the real height for boots and water,
+    // and keep the village map out of the standalone patch player.
+    streetStep(x: number, z: number): number {
+      const y = groundHeight(x, z);
+      return y !== 0 && inRiver(x, z, 1) ? 0 : y;
+    },
     setBiome,
     /** The village shown (the lobby), or the run's biome (`on` false). Each has as many lights, so it compiles nothing. */
     showVillage(on: boolean) {

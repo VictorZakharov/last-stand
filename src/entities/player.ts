@@ -63,7 +63,6 @@ import { cleaveBeat, type CleaveMove, type Finish } from '../combat/cleaveMotion
 import { powerReady } from '../combat/powerStrike';
 import { bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, type Strike } from '../combat/heldStrikes';
 import { groundHeight } from '../world/arena';
-import { inRiver } from '../world/villageLand';
 import { onStorey, standsAloft, upperFloor } from '../world/ground';
 import type { FaceMet } from '../world/outline';
 import { resolveProps, topsNear } from '../world/collision';
@@ -159,14 +158,6 @@ const MOVES_ON = 1.5;
 const sameSpot = (one: [number, number], other: [number, number]): boolean => Math.hypot(one[0] - other[0], one[1] - other[1]) < 0.01;
 /** (`HERO_RADIUS` is the balance's: the duel and a rival read it with nothing of the hero's to load) */
 export { HERO_RADIUS };
-// The stream banks and bridge decks are continuous, but their rise is
-// enough to fool the fallback step detector. Only flatten its sample,
-// never the ground that the boots, bridge or water effects actually use.
-export function streetStep(x: number, z: number): number {
-  const y = groundHeight(x, z);
-  return y !== 0 && inRiver(x, z, 1) ? 0 : y;
-}
-
 /** steered back against a run, his legs brake it until he is this slow (m/s), and from there a heavy hero comes round
  *  onto the new way as he brakes the last of it (`pivots`): turned by his speed alone, he stopped facing the old way and
  *  whipped round with both feet in the air */
@@ -1495,7 +1486,7 @@ export class Player {
         ? stairsAhead(this.pos, this.goal, this.footing, G.arena.room, standsAloft()) : undefined;
       this.onStairs = this.flight ? paceOnFlight(this.flight, this.pos, this.goal, this.footing)
         : stairPace(this.goal, this.pos, this.footing,
-          G.arena.place === 'village' && !G.arena.room ? streetStep : groundHeight);
+          G.arena.place === 'village' && !G.arena.room ? G.arena.streetStep : groundHeight);
     } else if (this.flight?.clear(this.pos.z)) {
       // Momentum can carry the runner past the edge after the key is released.
       this.flight = undefined;

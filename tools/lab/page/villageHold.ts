@@ -120,7 +120,10 @@ export async function ladderViews(lab: Lab, tower: Tower, film = false): Promise
         const label = 'ladder switch ' + i + ' ' + view + ' ' + f;
         out.moments.push({ label, tiles: [tileOf(label, countedFrame(lab).canvas)], notes: [] });
       }
-      if (viewSettled()) { await linger(); break; }
+      if (viewSettled()) {
+        await linger();
+        break;
+      }
       if (i === 3 && f === 2) break;
       if (f === 59) throw Error('Camera did not settle');
     }

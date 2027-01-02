@@ -1088,7 +1088,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       const { inRiver, riverLine } = await import('../../../src/world/villageLand');
       const { groundHeight } = await import('../../../src/world/arena');
       const { stairPace, QUICK } = await import('../../../src/entities/movement');
-      const { streetStep } = await import('../../../src/entities/player');
+      const { streetStep } = G.arena;
       let slopes = 0, braked = 0;
       // Probe both slopes at each crossing where the true terrain by
       // itself would pass the stair detector's two successive rises.
