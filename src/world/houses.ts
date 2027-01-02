@@ -60,8 +60,8 @@ export function* sceneSteps(id: RoomId): BuildSteps<Partial<Record<RoomId, Room>
 export interface RoomBuild {
   /** Pieces built while `budget.ms` hasn't gone (by `perfClock`) and fewer than `budget.most`: whether it's done. */
   step(budget: { ms: number; most: number }): boolean;
-  /** What's left built, `sliceMs` of it before each `pause`. */
-  finish(pause: () => Promise<void>, sliceMs: number): Promise<void>;
+  /** What's left built, `sliceMs` of it before each `pause` (asked again each time where it's a function). */
+  finish(pause: () => Promise<void>, sliceMs: number | (() => number)): Promise<void>;
   /** whether it's built */
   readonly done: boolean;
   /** the pieces built so far */
@@ -182,7 +182,7 @@ export function stepsOf<T>(steps: BuildSteps<T>, ended: () => void): RoomBuild {
         const from = perfClock.now();
         building.piece();
         timed.builtMs += perfClock.now() - from;
-        if (perfClock.now() - since < sliceMs) continue;
+        if (perfClock.now() - since < (typeof sliceMs === 'number' ? sliceMs : sliceMs())) continue;
         await pause();
         timed.pausedMs += perfClock.now() - since;
         timed.pauses++;

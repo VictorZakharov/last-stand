@@ -371,7 +371,7 @@ export function beginRoomWorkers(ids: readonly RoomId[]): void {
 export function buildRoomsBehind(ids: readonly RoomId[], pause: () => Promise<void>, sliceMs: () => number): Promise<void>[] {
   beginRoomWorkers(ids);
   let last = Promise.resolve();
-  return ids.map((id) => (last = last.then(() => G.arena.roomBuild(sceneOf(id))?.finish(pause, sliceMs()))));
+  return ids.map((id) => (last = last.then(() => G.arena.roomBuild(sceneOf(id))?.finish(pause, sliceMs))));
 }
 
 /** What's left of house `id`'s scene built, `sliceMs` of it before each `pause`, and the scene held: as its bar is

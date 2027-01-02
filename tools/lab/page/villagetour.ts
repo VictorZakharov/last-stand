@@ -8,7 +8,7 @@ import { FetchLog, hrefOf } from './fetchLog';
 import { forgetMusicBytes } from '../../../src/core/musicBytes';
 import { checkJoins, cleanJoin } from '../../music/joins';
 import { Ears } from './musicTap';
-import { audioContext, musicOutput, setVolumes, volumeSettings } from '../../../src/core/audio';
+import { audioContext, musicOutput, setVolumes, TOUR_MUSIC, volumeSettings } from '../../../src/core/audio';
 import { audioRanFor } from './uiPause';
 import { boxOf, realWait, seenOf, revealOf, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
@@ -929,9 +929,9 @@ async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise
     }
     lines.push(`narrator after blocked autoplay: ${level.toFixed(1)} dB RMS, ${log.total()} bytes (${
       log.bytes.size} files)`);
-    await checkMusic('during narration', 0.8, 0.5);
+    await checkMusic('during narration', 0.8, TOUR_MUSIC);
     setVolumes({ music: 0.6 });
-    await checkMusic('after adjusting the slider', 0.6, 0.5);
+    await checkMusic('after adjusting the slider', 0.6, TOUR_MUSIC);
     if (tourVoiceGain()?.gain.value !== TOUR.voiceGain) problems.push('Tour narrator gain changed');
     skipTour();
     await checkMusic('after Skip', 0.6, 1);
@@ -954,7 +954,7 @@ async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise
       if (log.counts.size !== opening.length + closing || [...log.counts.values()].some((n) => n !== 1)) {
         problems.push('replaying the last phrase fetched extra narration');
       }
-      await checkMusic('during the title', 0.6, 0.5);
+      await checkMusic('during the title', 0.6, TOUR_MUSIC);
       for (let i = 0; i < 120 && tourOn(); i++) {
         await realWait(40);
         await lab.step(3);

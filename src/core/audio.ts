@@ -37,8 +37,11 @@ const VOLUME_EASE = 0.03;
 /** Leave room for table talk and pieces without changing the player's Music setting. */
 const TABLE_GAIN = 10 ** (-4 / 20);
 let atTable = false;
+/** The tunes are mastered 6 dB over the narrator, so at half they were as loud as the voice (from a review). At this they
+ *  sit 14 dB under it. */
+export const TOUR_MUSIC = 0.1;
 let touring = false;
-const musicGain = () => loudness(volumes.music) * (atTable ? TABLE_GAIN : 1) * (touring ? 0.5 : 1);
+const musicGain = () => loudness(volumes.music) * (atTable ? TABLE_GAIN : 1) * (touring ? TOUR_MUSIC : 1);
 
 /** Called at boot (the context starts suspended: opening the audio device is slow, so it happens
  *  behind the loading screen) and on every user gesture (which lets it resume). */
@@ -161,11 +164,11 @@ export function setTableMusic(playing: boolean): void {
   if (live && mix) mix.music.gain.setTargetAtTime(musicGain(), live.currentTime, playing ? 0.12 : 0.2);
 }
 
-/** Halve the music under the village tour. The narrator goes straight to the master. */
+/** Turn the music down under the village tour (`TOUR_MUSIC`). The narrator goes straight to the master. */
 export function setTourMusic(playing: boolean): void {
   if (touring === playing) return;
   touring = playing;
-  if (live && mix) mix.music.gain.setTargetAtTime(musicGain(), live.currentTime, playing ? VOLUME_EASE : 0.12);
+  if (live && mix) mix.music.gain.setTargetAtTime(musicGain(), live.currentTime, 0.12);
 }
 
 /** The volume settings now. */

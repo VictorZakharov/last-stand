@@ -25,14 +25,16 @@ import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildTourRow, hallOpen, hallReady, showTourRow, tourRowReady } from './hall';
 import { residentsReady, roomComing } from './rooms';
-import { keepHallLevel, levelForTour, tourLanded, tourLevelHeld, tourRead, tourReads, watchForTour } from '../core/quality';
+import { keepHallLevel, levelForTour, tourLanded, tourLevelHeld, tourLevelHolds, tourRead, tourReads, watchForTour } from '../core/quality';
 import { beginRoomWorkers, buildRoomsBehind, reserveCameraRoom, roomReady } from './roomsAhead';
 import { painted } from '../world/arena';
 import { isWarm, needShare, readyingWhile, urgeHeroes, warmed, want, type Progress } from './warm';
 import { battleShadersWait } from './battleShaders';
 import { gatherVillagers, keepClear } from './tourFolk';
 import { Curve, Path, type PathKey } from './tourPath';
+import { sureWithin } from './tourLeave';
 import { musicStreamed } from '../core/music';
+import { musicBytes } from '../core/musicBytes';
 import { ChunkPlayer, type Chunks } from '../core/musicStream';
 import type { ChunkLayout } from '../data/music';
 import layout from '../audio/tour/tour-voice/chunks.json';
@@ -45,12 +47,10 @@ type Phase = 'off' | 'opening' | 'ready' | 'blocked' | 'loading' | 'flying';
 
 const state = {
   phase: 'off' as Phase,
+  /** whether a flight waits for what it shows to be built */
   preparing: false,
-  /** the next of the flight's stops still being built (`GATES`) */
-  gate: 0,
-  /** how far the stops' preparation has got (0 to 1), and the bar up while a flight waits on it */
-  share: 0,
-  bar: null as { progress: Progress; done: () => void } | null,
+  /** the building going on, whoever waits for it: behind a flight too, which leaves before it's done (`canLeave`) */
+  building: null as Promise<void> | null,
   /** the tour's time (s) */
   t: 0,
   /** how it was begun: a first visit's, or asked for */
@@ -111,7 +111,7 @@ const _dir = new Vec3();
 /** Whether the tour is on (the game's own camera, keys and panels give way to it). */
 export const tourOn = (): boolean => state.phase !== 'off';
 /** Whether the flight's later stops are still being built (the lab waits them out before a flight of its own). */
-export const tourPreparing = (): boolean => state.preparing;
+export const tourPreparing = (): boolean => state.preparing || state.building !== null;
 
 /** The tour's time (s). */
 export const tourTime = (): number => state.t;
@@ -322,14 +322,14 @@ const LEVEL_READ_MS = 1500;
 /** how long a frame works at the rooms (ms): under the loading bar, and behind the hero selection as a held door does */
 const sliceMs = (): number => (state.preparing ? 10 : 4);
 
-// Everything the flight shows is built before it leaves: held at a cut for a stop still loading, the tour stopped
-// half way (from a review). Its workers start with the lobby's warm-up, so the wait is what's left.
+// The flight leaves once the rest is sure to be built by its first stop indoors (`canLeave`): held at a cut for a stop
+// still loading, the tour stopped half way (from a review). Its workers start with the lobby's warm-up.
 const allReady = (): boolean => tourRooms.every(tourRoomReady) && needShare('partners') >= 1 && tourRowReady();
 
 /** The graphics level chosen by the view as it stands, before anything is handed over at it: Auto is held from takeoff
  *  to landing (main.ts). A device that doesn't time its GPU keeps the level it has. */
 async function chooseLevel(): Promise<void> {
-  if (!tourReads()) return;
+  if (tourOn() || !tourReads()) return;
   watchForTour();
   const until = performance.now() + LEVEL_READ_MS;
   while (!tourRead() && performance.now() < until) await new Promise(done => setTimeout(done, 50));
@@ -344,13 +344,31 @@ const LEVELS_TRIED = 3;
  *  the rest built at it. Its frames read as that is built, a level they say is wrong for the flight is left before the
  *  camera is. */
 async function ready(progress: Progress): Promise<void> {
+  pace = null;
   const built = buildRoomsBehind(tourRooms, painted, sliceMs);
   await chooseLevel();
   for (let tries = 1; ; tries++) {
-    await prepare(progress, built);
-    if (tourLevelHeld() || tries === LEVELS_TRIED) return;
+    const began = pace = { at: performance.now(), from: -1, share: 0 };
+    await prepare((share, glide) => {
+      if (began.from < 0) began.from = share;
+      began.share = share;
+      progress(share, glide);
+    }, built);
+    // (in flight the level stays: it was read before the camera left)
+    if (tourOn() || tourLevelHeld() || tries === LEVELS_TRIED) return;
     mark('another level');
   }
+}
+
+/** how the building under way has gone since its level was chosen: when it began (ms), and its share then and now */
+let pace: { at: number; from: number; share: number } | null = null;
+
+/** Whether a flight may leave with the rest built behind it: its level held by its own frames, and what's left sure to
+ *  be done by the cut into the Homestead. */
+function canLeave(): boolean {
+  // (the hall's reading left in doubt is read again in the village first)
+  if (!pace || pace.from < 0 || (ahead && tourReads()) || !tourLevelHolds()) return false;
+  return sureWithin(stashAt, (performance.now() - pace.at) / 1000, pace.from, pace.share) && tourLevelHeld();
 }
 
 /** The living room and the heroes built side by side, then the residents' rooms, each begun as the last is handed to
@@ -438,33 +456,60 @@ export function readyTourAhead(): void {
 
 /** Fly from the player's settled view without entering a room or moving the hero. */
 export function startTour(options: TourOptions = {}): boolean {
-  if (!tourAllowed() || (options.manual && state.preparing)) return false;
+  if (!tourAllowed() || (options.manual && tourPreparing())) return false;
   mark('asked');
   reserveCameraRoom('home');
   // (its level still to be read where Auto hasn't settled at the top: a new player's is at Low)
   if (state.preparing) return true;
   // The last room can finish before the hall's quality check. Never fly while it can still change the level.
-  if (!ahead && allReady() && !tourReads()) { begin(options); return true; }
+  if (!ahead && !state.building && allReady() && !tourReads()) { begin(options); return true; }
   state.preparing = true;
-  const work = readyingWhile('Readying the tour', async (progress) => {
-    if (ahead) {
-      aheadTold = progress;
-      await ahead;
-      aheadTold = null;
-      ahead = null;
+  // Fetch the first words meanwhile, so the camera doesn't wait for them.
+  if (!options.silent && musicStreamed()) void musicBytes(tourChunks.urls[0]).catch(() => undefined);
+  void readyingWhile('Readying the tour', async (progress) => {
+    // (twice at most: the building a skipped flight left may have ended with its living room let go)
+    for (let pass = 0; pass < 2; pass++) {
+      let done = false;
+      const building = build(progress);
+      void building.catch(() => undefined).finally(() => { done = true; });
+      // A tester's link can begin at any stop, and the lab's clock is its own: each waits for everything.
+      while (!done && (options.at || options.manual || !canLeave())) await painted();
+      if (!done) return;
+      await building;
+      if (allReady()) return;
     }
-    // The hall may have finished while we waited. Recheck a tentative level in the village
-    // and rebuild anything the hero choice changed, but don't repeat a completed warm-up.
-    if (!allReady() || tourReads()) await ready(progress);
-  }).then(() => begin(options));
-  void work.catch((error: unknown) => {
-    console.error('the tour could not be readied', error);
-    skipTour();
-  }).finally(() => {
+  }).then(() => begin(options)).catch(tourFailed).finally(() => {
     state.preparing = false;
     if (!tourOn()) reserveCameraRoom(null);
   });
   return true;
+}
+
+function tourFailed(error: unknown): void {
+  console.error('the tour could not be readied', error);
+  skipTour();
+}
+
+/** Everything the flight shows built, one building at a time: a flight skipped and asked for again takes up the one it
+ *  left behind. */
+function build(progress: Progress): Promise<void> {
+  aheadTold = progress;
+  state.building ??= (async () => {
+    const tell: Progress = (share, glide) => aheadTold?.(share, glide);
+    if (ahead) {
+      await ahead;
+      ahead = null;
+    }
+    // The hall may have finished while we waited. Recheck a tentative level in the village
+    // and rebuild anything the hero choice changed, but don't repeat a completed warm-up.
+    if (!allReady() || (!tourOn() && tourReads())) await ready(tell);
+  })().finally(() => {
+    state.building = null;
+    aheadTold = pace = null;
+  });
+  // (behind a flight nothing else hears it fail)
+  state.building.catch((error: unknown) => { if (!state.preparing) tourFailed(error); });
+  return state.building;
 }
 
 function begin(options: TourOptions): void {
@@ -593,6 +638,7 @@ export function tourAdvance(dt: number): void {
   const { voice, voiceGain } = state;
   const ctx = voiceGain?.context;
   if (state.phase === 'loading' && voice && voiceGain && ctx) {
+    if (state.building && state.t >= stashAt - 0.02 && state.t < stashAt && !allReady()) return;
     if (ctx.state === 'running' && voice.ready(state.t)) {
       voice.play(ctx, state.t, voiceGain);
       mark('flying');
@@ -605,11 +651,21 @@ export function tourAdvance(dt: number): void {
     return;
   }
   if (voice?.playing && ctx) {
+    const before = state.t;
     state.t = voice.position(ctx);
+    // (never into a stop that isn't built: held on the last picture out of doors, its words with it)
+    if (state.building && before < stashAt && state.t >= stashAt && !allReady()) {
+      voice.stop();
+      state.t = stashAt - 0.01;
+      voice.load(ctx, state.t);
+      state.phase = 'loading';
+      mark('held for a stop');
+      return;
+    }
     // Hold the picture on a late join. If offline without the rest, finish with captions.
     state.loadingFor = voice.stalled ? state.loadingFor + dt : 0;
     if (state.loadingFor > LOAD_PATIENCE) endSound(0);
-  } else {
+  } else if (!state.building || state.t >= stashAt || state.t + dt < stashAt || allReady()) {
     state.t += dt;
   }
   if (state.t >= tourLength()) end(0.4);

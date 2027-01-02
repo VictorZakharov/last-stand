@@ -1076,6 +1076,9 @@ export const tourRead = (): boolean => (tourGpu?.length ?? 0) >= 3 * AUTO_QUALIT
 export const tourReads = (): boolean =>
   setting === 'auto' && (level !== QUALITY_ORDER[0] || (trialFrom !== null && !tourSure));
 
+/** The frames' lower quartile (ms): warm-ups drawn between the view's own frames read them dear, 4.3 ms where 1.4 to 2.1. */
+const lowerQuartile = (times: number[]): number => [...times].sort((a, b) => a - b)[Math.floor(times.length / 4)];
+
 /** The level tour frames of `gpu` ms at `from` say: the highest whose estimate fits, `dearer` its views' share more. */
 const tourTarget = (from: QualityLevel, gpu: number, dearer: number): QualityLevel =>
   jumpTarget(from, gpu * dearer, Math.min(autoTarget(), TOUR_FPS));
@@ -1093,9 +1096,7 @@ export function levelForTour(): string | null {
   // (the level they were read at, a trial's too: the trial ended first, High's frames were taken for Low's and a tour
   // raised in the hall flew at Medium)
   const from = level, settled = trialFrom ?? hall?.base ?? level;
-  // (the lower quartile: warm-ups drawn between the view's own frames read them dear, 4.3 ms where 1.4 to 2.1)
-  times.sort((a, b) => a - b);
-  const gpu = times[Math.floor(times.length / 4)];
+  const gpu = lowerQuartile(times);
   // (a level above is an estimate, which errs dear, and is read for itself once it's up; this one is a reading)
   const above = tourTarget(from, gpu, 1), up = QUALITY_ORDER.indexOf(above) < QUALITY_ORDER.indexOf(from);
   const to = up ? above : tourTarget(from, gpu, TOUR_DEARER);
@@ -1122,6 +1123,14 @@ export function tourLevelHeld(): boolean {
   if (tourGpu.length >= AUTO_QUALITY.gpuFrames) levelForTour();
   else tourGpu = null;
   return level === raised;
+}
+
+/** Whether `tourLevelHeld` would say so now, nothing changed: false while its own frames are still too few. */
+export function tourLevelHolds(): boolean {
+  if (!tourGpu) return true;
+  if (tourGpu.length < AUTO_QUALITY.gpuFrames) return false;
+  const gpu = lowerQuartile(tourGpu);
+  return tourTarget(level, gpu, 1) === level && tourTarget(level, gpu, TOUR_DEARER) === level;
 }
 
 /** The heroes' detail at the level in effect. */
