@@ -1,0 +1,1 @@
+Crowded co-op fights create less temporary data on the host.
