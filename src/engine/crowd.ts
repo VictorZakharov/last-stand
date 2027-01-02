@@ -7,6 +7,8 @@
 // a ragdoll's start): a frame behind the drawing, as a pose made in the game's update was. Knows no kind of body.
 import { CROWD_SYNC } from '../entities/models/crowdSync';
 import type { Engine, InitOutput } from './pkg/bulwark';
+// Keep the browser-only crowd calls together so both headless builds can omit this module.
+export { constraintGround, glyphRun, radialPulse, refillPool, stepChains } from './pkg/bulwark.js';
 import { NONE, type Node } from './api/index.ts';
 
 /** a body's flags (crowd.rs's): posed this frame, its legs' IK on */

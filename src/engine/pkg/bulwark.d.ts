@@ -2559,6 +2559,11 @@ type HostPlaced = {matrixWorld:HostMatrix; parent:object|null; position:HostVect
 export declare function palette(pose:typeof SkinPose,memory:WebAssembly.Memory,root:HostPlaced,bones:readonly HostPlaced[],inverses:readonly HostMatrix[],inverse:()=>ArrayLike<number>):{write(out:Float32Array,offset:number):void;free():void};
 export declare function writeDual(q:HostVector & {w:number},p:HostVector,out:Float32Array,offset:number):void;
 export declare function rigidLocals(matrices:Float32Array,locals:Float64Array):number;
+export declare function constraintGround(levels:Float64Array,half:number,cell:number,side:number,heights:Float32Array):boolean;
+export declare function stepChains(records:Float64Array,settings:Float64Array):number;
+export declare function radialPulse(rows:Float64Array,radius:number,inner:number,reach:number,gain:number,tangent:number,radial:number):number;
+export declare function refillPool(rows:Uint32Array,budget:number,limit:number):number;
+export declare function glyphRun(text:string,metrics:Float64Array,layout:Float64Array):number;
 export interface RigSurface {channels:Record<string,HostAttribute>;index?:HostRow;slot?:number}
 export type RigParts = Map<string,RigSurface>;
 export declare function cutBuffers(parts:RigParts):ArrayBuffer[];
@@ -2673,4 +2678,4 @@ export interface WorkerShapes {
 export declare function threaded(canvas:HTMLCanvasElement,front:Front,memory:WebAssembly.Memory,clock?:()=>number,gpu?:boolean):Promise<Engine&WorkerShapes>;
 export declare function workerFactory(factory:(webgl:boolean,kind:'mesh'|'render')=>Worker):void;
 export declare function serveBrowser(backend:{default:()=>Promise<unknown>;Engine:unknown;SkinBatch:unknown;pack_mesh:unknown},webgl:boolean,kind:string):void;
-// Generated binding SHA256 0574aef34df091b8268446f492e58414e18082ed110eb729e00d462e6e8c3f29
+// Generated binding SHA256 c53d407fefb8cd73500ac6ca29a53da317459d5bfbe90975bc38f2944993c94b

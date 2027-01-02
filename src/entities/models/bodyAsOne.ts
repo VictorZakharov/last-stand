@@ -411,18 +411,26 @@ export function* kindMergedSteps(body: CrowdBody): Generator<void, void, undefin
  * its geometry, or its pieces aren't its kind's, which is then drawn piece by piece.
  */
 export function drawAsOne(body: CrowdBody): boolean {
+  const attach = prepareAsOne(body);
+  if (!attach) return false;
+  attach();
+  return true;
+}
+
+/** Build the skeleton and slots now. Only the returned action puts them in the renderer's walk. */
+export function prepareAsOne(body: CrowdBody): (() => void) | undefined {
   const model = body.model;
   const name = model.root.userData.crowdKind as string | undefined;
-  if (!BODY_AS_ONE.on || !name || drawn.has(body)) return false;
+  if (!BODY_AS_ONE.on || !name || drawn.has(body)) return;
   const pieces = mergedPieces(model);
-  if (!pieces.length) return false;
+  if (!pieces.length) return;
   let kind = kinds.get(name);
   if (!kind) {
     built(kindMergedSteps(body));
     kind = kinds.get(name);
-    if (!kind) return false;
+    if (!kind) return;
   }
-  if (pieces.length !== kind.pieces) return false;
+  if (pieces.length !== kind.pieces) return;
   const skinned = pieces.find((piece) => (piece as SkinnedMesh).isSkinnedMesh) as SkinnedMesh | undefined;
   const bones = skinned?.skeleton.bones ?? [];
   const joints = [...bones, ...kind.jointFrom.map((k) => pieces[k].parent!)] as Bone[];
@@ -443,7 +451,6 @@ export function drawAsOne(body: CrowdBody): boolean {
       }
     }
   }
-  holderOf().add(...meshes);
   const unplaced = BODY_AS_ONE.unplaced ? pieces : [];
   for (const piece of unplaced) leaveUnplaced(piece);
   const far = farDetail(meshes, true, !!body.drawnWhole && !FAR_FOES.bosses);
@@ -454,11 +461,14 @@ export function drawAsOne(body: CrowdBody): boolean {
     meshes: meshes.slice(0, kind.slotFrom.length),
     geometries: whole.slice(0, kind.slotFrom.length),
   });
-  drawn.set(body, {
+  const one: Drawn = {
     kind, meshes, shadowCasters, skeleton, unplaced, pieces, layers,
     reach, far, lastCasts: body.castsShadow, lastShadowGen: shadowGen,
-  });
-  return true;
+  };
+  return () => {
+    holderOf().add(...meshes);
+    drawn.set(body, one);
+  };
 }
 
 /** `body`'s meshes told how far the camera is (m), each frame: coarse past `FAR.out`, its own within `FAR.back`. */

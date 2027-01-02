@@ -35,6 +35,7 @@ const THUD_AT = 2.5, THUD_EVERY = 0.25;
 /** the fields moving the fallen (a list: each body walks it for each of its points, every step), and the fallen */
 const fields: Field[] = [];
 const corpses = new Set<Corpse>();
+const moving: Ragdoll[] = [];
 
 /** A field moving the fallen while it lasts (a storm's whirl); returns what takes it away. */
 export function addField(field: Field): () => void {
@@ -88,6 +89,19 @@ const _h = new Vec3(), _p = new Vec3();
 
 /** A fallen foe's body, from its fall until it has dissolved. */
 export class Corpse {
+  private stepped = false;
+
+  /** Solve independent points together. Keep poses, audio, particles and random rolls in enemy order. */
+  static advance(dt: number): void {
+    for (const body of corpses) {
+      if (!body.limp || body.e.removed) continue;
+      moving.push(body.limp);
+      body.stepped = true;
+    }
+    if (moving.length) Ragdoll.advance(moving, dt, fields);
+    moving.length = 0;
+  }
+
   /** the body gone limp (none for a model without the rig, which falls as its animation has it; none yet for one
    *  coming up out of the ground, `rising`) */
   get ragdoll(): Ragdoll | null { return this.limp; }
@@ -162,7 +176,8 @@ export class Corpse {
     if (this.rising) {
       // (coming up: neither lying nor a rigless body's fall)
     } else if (rd) {
-      rd.step(dt, fields);
+      if (!this.stepped) rd.step(dt, fields);
+      this.stepped = false;
       // (its place follows its hips, so its meshes stay round it)
       rd.hips(_h);
       e.pos.x = _h.x;

@@ -4,11 +4,13 @@
 import { Label, ORDER, onFontLoad, type LabelParts, type LabelQuad } from './layer';
 import { drawText, measure, type Measured, type TextStyle } from './paint';
 import { noteFirstUse } from '../../perf/firstUses';
+import { glyphRun } from '../../engine/crowd';
 
 /** Characters baked into each numeric glyph strip. */
 const GLYPHS = '0123456789+-!';
 /** Extra transparent margin (art px) around each glyph cell so linear filtering never samples a neighbour. */
 const CELL_MARGIN = 1;
+let layout = new Float64Array(48);
 
 interface GlyphCell {
   /** Left edge of this glyph's padded cell inside the strip (art px). */
@@ -25,6 +27,8 @@ interface GlyphStrip {
   label: Label;
   style: TextStyle;
   cells: Map<string, GlyphCell>;
+  metrics: Float64Array;
+  runs: Map<string, LabelParts>;
   pad: number;
   lineH: number;
   ascent: number;
@@ -45,6 +49,7 @@ const wordCache = new Map<string, CachedWord>();
 function populateStrip(strip: GlyphStrip): void {
   const { style, cells, pad } = strip;
   cells.clear();
+  strip.runs.clear();
   let cursor = 0;
   let lineH = 0;
   let ascent = 0;
@@ -55,6 +60,7 @@ function populateStrip(strip: GlyphStrip): void {
     if (measured.ascent > ascent) ascent = measured.ascent;
     const sw = Math.ceil(measured.w) + (pad + CELL_MARGIN) * 2;
     cells.set(ch, { sx: cursor, sw, advance: measured.w, measured });
+    strip.metrics.set([measured.w, cursor, sw], ch.charCodeAt(0) * 3);
     cursor += sw;
   }
   strip.lineH = lineH;
@@ -128,6 +134,7 @@ function stripFor(style: TextStyle): GlyphStrip {
   label.shown = false;
   const made: GlyphStrip = {
     label, style, cells: new Map(), pad: shadowPad(style), lineH: 0, ascent: 0, h: 0,
+    metrics: new Float64Array(128 * 3), runs: new Map(),
   };
   populateStrip(made);
   strips.set(key, made);
@@ -179,30 +186,31 @@ function cachedWord(text: string, style: TextStyle): CachedWord {
   return made;
 }
 
+/** A fixed caption repeated across several drops can share its one painted slot. */
+export function captionParts(text: string, style: TextStyle): LabelParts {
+  const { label, measured, pad } = cachedWord(text, style);
+  const w = measured.w + 2 * pad, h = measured.h + 2 * pad;
+  return { w, h, quads: [{ source: label, x: 0, y: 0, w, h }], refresh: () => captionParts(text, style) };
+}
+
 /** Composed quads for a plain numeric floating label (`text` in `0123456789+-!`). */
 export function numericFloatParts(text: string, style: TextStyle): LabelParts {
   const strip = stripFor(style);
-  let textW = 0;
-  for (let i = 0; i < text.length; i++) textW += strip.cells.get(text[i])!.advance;
-  const w = textW + strip.pad * 2;
+  const known = strip.runs.get(text);
+  if (known) return known;
+  if (text.length * 3 > layout.length) layout = new Float64Array(text.length * 3);
+  const textW = glyphRun(text, strip.metrics, layout);
+  if (textW < 0) throw Error('Missing numeric glyph');
   const quads: LabelQuad[] = [];
-  let cursor = 0;
-  for (let i = 0; i < text.length; i++) {
-    const cell = strip.cells.get(text[i])!;
-    quads.push({
-      source: strip.label,
-      x: cursor - CELL_MARGIN,
-      y: 0,
-      w: cell.sw,
-      h: strip.h,
-      sx: cell.sx,
-      sy: 0,
-      sw: cell.sw,
-      sh: strip.h,
-    });
-    cursor += cell.advance;
+  for (let i = 0; i < text.length * 3; i += 3) {
+    const sw = layout[i + 2];
+    quads.push({ source: strip.label, x: layout[i] - CELL_MARGIN, y: 0, w: sw, h: strip.h,
+      sx: layout[i + 1], sy: 0, sw, sh: strip.h });
   }
-  return { w, h: strip.h, quads, refresh: () => numericFloatParts(text, style) };
+  const parts: LabelParts = { w: textW + strip.pad * 2, h: strip.h, quads, refresh: () => numericFloatParts(text, style) };
+  if (strip.runs.size >= 128) strip.runs.delete(strip.runs.keys().next().value!);
+  strip.runs.set(text, parts);
+  return parts;
 }
 
 /** Composed quads for a labelled number (a headshot's, a backstab's): its cached `word` over glyph-strip digits. */
@@ -216,8 +224,8 @@ export function labelledFloatParts(
 ): LabelParts {
   const strip = stripFor(style);
   const top = cachedWord(word, headStyle);
-  let numW = 0;
-  for (let i = 0; i < text.length; i++) numW += strip.cells.get(text[i])!.advance;
+  const number = numericFloatParts(text, style);
+  const numW = number.w - strip.pad * 2;
   const pad = Math.max(strip.pad, top.pad);
   const w = Math.max(top.measured.w, numW) + pad * 2;
   const labelBase = pad + 2 + headStyle.size * caps;
@@ -235,21 +243,6 @@ export function labelledFloatParts(
   ];
   const numLeft = (w - numW) / 2 - strip.pad;
   const numTop = numberBase - strip.ascent - strip.pad;
-  let cursor = 0;
-  for (let i = 0; i < text.length; i++) {
-    const cell = strip.cells.get(text[i])!;
-    quads.push({
-      source: strip.label,
-      x: numLeft + cursor - CELL_MARGIN,
-      y: numTop,
-      w: cell.sw,
-      h: strip.h,
-      sx: cell.sx,
-      sy: 0,
-      sw: cell.sw,
-      sh: strip.h,
-    });
-    cursor += cell.advance;
-  }
+  for (const q of number.quads) quads.push({ ...q, x: numLeft + q.x, y: numTop });
   return { w, h, quads, refresh: () => labelledFloatParts(word, text, style, headStyle, caps, gap) };
 }

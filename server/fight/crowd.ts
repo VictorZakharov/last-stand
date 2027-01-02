@@ -8,6 +8,15 @@ import type * as Wasm from '../../src/entities/swarmWasm';
 const off = () => false;
 const skip = () => undefined;
 
+// Neither fight worker may run the browser's presentation or pulse kernels.
+const noDevice = (): never => { throw Error('A fight tried to use the browser crowd'); };
+export const constraintGround: typeof Crowd.constraintGround = noDevice;
+export const stepChains: typeof Crowd.stepChains = noDevice;
+export const glyphRun: typeof Crowd.glyphRun = noDevice;
+export const radialPulse: typeof Crowd.radialPulse = noDevice;
+export const refillPool: typeof Crowd.refillPool = noDevice;
+export const MAX_LIVE_RIGS = 0;
+
 export const joinCrowd: typeof Pose.joinCrowd = () => null;
 export const syncCrowdFor: typeof Crowd.syncCrowdFor = skip;
 export const syncCrowdUnder: typeof Crowd.syncCrowdUnder = skip;
