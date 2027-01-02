@@ -59,7 +59,7 @@ import { keepNearOff } from '../core/nearPosts';
 import { sortAsOne } from './sortAsOne';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { BONFIRE_LIGHT, buildBonfire } from './forest';
-import { mergeChildren } from './stillMerge';
+import { mergeChildren, mergeStill } from './stillMerge';
 import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type Portal, type Updater } from './props';
 import { buildMeadow, meadowGround, setMeadowOccluders, type MaskUniforms } from './meadow';
 import {
@@ -82,7 +82,7 @@ import { TREE_KINDS } from './forest';
 import { simpleTree } from './simpleTrees';
 import { leafClusterTexture } from './foliage';
 import { cullInCells, eachInstance, gridCell } from './culling';
-import { TAP } from './fountainTap';
+import { windlass } from './windlass';
 import { well } from './stoneProps';
 import { ARCH_LANE, ARCH_RETURN } from '../data/swordPickup';
 import { WELL } from '../data/village';
@@ -1083,42 +1083,25 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
   return mesh;
 }
 
-/** The fountain in the middle of the square (world/fountain.ts). */
+/** Keep the windlass moving independently of the merged stone ring and roof. */
 function buildWell(scene: Node, M: Mats, obstacles: Obstacle[]): void {
   const g = new Node();
   g.name = 'village well';
   g.position.set(WELL.x, 0, WELL.z);
   scene.add(g);
-  well(new Blocks(g), M.house, 1693);
+  const fixed = new Blocks(g).at(0, 0, 0);
+  const moving = new Blocks(g).at(0, 0, 0);
+  well(fixed, M.house, 1693);
+  windlass(scene, fixed, moving, M.house);
+  standStill(fixed.g);
+  mergeStill(fixed.g);
   const stone: Mesh[] = [];
-  g.traverse(n => { if (n instanceof Mesh) stone.push(n); });
-  const brass = new LitMaterial({ color: 0xa0743d, metalness: 0.72, roughness: 0.37 });
-  const pipes: Geometry[] = [];
-  const pipe = (geo: Geometry, z: number, y: number) => pipes.push(geo.translate(TAP.x - WELL.x, y, z));
-  // Seat the entire flange on one coping stone. Turn the pipe towards the
-  // established fill point so that even the smallest bucket stays centred.
-  const x = -0.115, z = 0.74, dx = TAP.x - WELL.x - x, dz = TAP.z - WELL.z - z;
-  const length = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
-  const mount = (geo: Geometry, y: number) => pipes.push(geo.translate(x, y, z));
-  mount(shapes.cylinder(0.069, 0.097, 0.074, 16), 0.775);
-  mount(shapes.cylinder(0.042, 0.045, 0.229, 16), 0.9);
-  mount(shapes.cylinder(0.017, 0.021, 0.1, 10), 1.038);
-  mount(shapes.torus(0.061, 0.012, 7, 14).rotateX(Math.PI / 2), 1.094);
-  for (const a of [0, 2.094, 4.189]) {
-    pipes.push(shapes.cylinder(0.009, 0.009, 0.017, 6)
-      .translate(x + 0.077 * Math.sin(a), 0.79, z + 0.077 * Math.cos(a)));
-  }
-  pipes.push(shapes.cylinder(0.033, 0.033, length, 16).rotateX(Math.PI / 2)
-    .rotateY(yaw).translate(x + dx / 2, 0.954, z + dz / 2));
-  for (const u of [0.09, 0.38, 0.88]) {
-    pipes.push(shapes.torus(0.039, 0.008, 6, 16).rotateY(yaw).translate(x + u * dx, 0.954, z + u * dz));
-  }
-  pipe(shapes.sphere(0.046, 12, 8), TAP.z - WELL.z, 0.954);
-  pipe(shapes.cylinder(0.03, 0.041, 0.077, 14), TAP.z - WELL.z, TAP.y + 0.0385);
-  const tap = new Mesh(mergeGeometries(pipes), brass);
-  tap.name = 'well spout';
-  tap.castShadow = tap.receiveShadow = true;
-  g.add(tap);
+  fixed.g.traverse(n => {
+    if (n instanceof Mesh) {
+      n.userData.noMerge = true;
+      stone.push(n);
+    }
+  });
   obstacles.push({ x: WELL.x, z: WELL.z, r: 1.02, h: 0.75, drawn: stone });
 }
 

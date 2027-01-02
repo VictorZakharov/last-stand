@@ -159,11 +159,21 @@ place, never at the end.
   while the engine drew every coin at every size (11,792 triangles at 0, 1, 20 and 40 with the game's code as
   main has it; 11,792, 11,792, 29,008 and 68,048 now). It's the frame's own triangles, with the hoard against
   without it. A count is read off the engine's frame, never off what the game asked for.
+- `villageHold.ts` and `villageLife.ts` check the view on a ladder with
+  `npm run lab -- villagelife --only ladderViews --class mage --towers westWatch`.
+  Start with the overhead camera facing the climber, go into the eyes and press V through all three views,
+  including a second press during a switch. Watch the climber's place in the frame as well as the hands
+  on the rung. A steady grip alone can pass while he drops off the bottom of the screen.
 - `villageLampShadows.ts`: `everyLampCasts` holds the shadows off once and back on once, each toggle settled (the
   light cache baked, at once with `setLightCacheSync`, and no lamp's maps waiting), and reads each lamp's ground light
   kept from both, pixel by pixel. Toggled for each side of each lamp and read a frame after, every toggle baked the
   cache again, a bake done cleared every lamp's maps, drawn again a lamp a frame, and lamps 2 to 9 read 0.0% (on main
   from the paced bake, 6d77b1fa1, to #1637).
+- `villageLife.ts` checks the rope, bucket and stream at the well for every water carrier with `--only well`.
+  Use `--only well,ladderViews --film` for the two clips. `--only banks` checks the approaches where the
+  slope alone would trigger stair braking. For close portraits in `--only animals`, select the body for
+  the new eye distance. The normal game tick picks it for the player's camera, and the herd's distance fade
+  can leave a close portrait empty after a cut.
 - `villageLowSun.ts`: the frame can change once on its own while a stand is read (0.0116% on the ninth of twelve
   frames before the forest's way out) and stays changed whether the culls are on or off. Read just before and just after
   it, the culled and the whole frame differed with no part of the culls to blame. A moment that differs is read culled

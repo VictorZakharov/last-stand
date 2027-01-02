@@ -51,7 +51,7 @@ import { scuffleSeen } from './villageScuffle';
 import { shadowsSteady } from './villageShadows';
 import { ladderWatched } from './villageClimb';
 import { archersFar } from './villageFar';
-import { ladderHeld } from './villageHold';
+import { ladderHeld, ladderViews } from './villageHold';
 import { gardenViews, gardenWalked } from './villageGarden';
 import { countedFrame, viewBy } from './villageHallCull';
 
@@ -337,6 +337,9 @@ async function animals(lab: Lab, problems: string[], lines: string[], moments: P
     await lab.step(12);
     const size = a.animal.kind === 'cow' ? 4.4 :
       a.animal.kind === 'goat' || a.animal.kind === 'sheep' ? 2.3 : a.animal.kind === 'dog' ? 2 : 1;
+    // The lab cuts to a portrait without a game tick. Select the mesh
+    // for this eye too, or the herd's distance fade erases the body.
+    a.beast.seenFrom(size);
     const side = a.facing + 1.05;
     const { moment, line } = seen(lab, label, new Vec3(a.x + Math.sin(side) * size, 0.42 * size,
       a.z + Math.cos(side) * size), new Vec3(a.x, 0.18 * size, a.z));
@@ -473,28 +476,85 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     }
     if (options.only.includes('well')) {
       const { WELL } = await import('../../../src/data/village');
-      const { TAP } = await import('../../../src/world/fountainTap');
-      const pipe = G.scene.getObjectByName('well spout');
-      if (!pipe) throw Error('Missing pump');
-      G.player.place(new Vec3(WELL.x, 0, WELL.z + 3.3), Math.PI);
-      await lab.step(167);
-      const pos = (pipe as Mesh).geometry.attributes.position;
-      let outer = 0, inner = Infinity, seat = 0, lip = Infinity;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        if (y < 0.74) {
-          const r = Math.hypot(x, z);
-          outer = Math.max(outer, r);
-          inner = Math.min(inner, r);
-          seat++;
+      const { LIP } = await import('../../../src/world/wellDraw');
+      const { day, householdStudy } = await import('../../../src/world/neighbourDay');
+      const { HOMES, STREETS } = await import('../../../src/data/households');
+      const { fistAxisLocal } = await import('../../../src/entities/models/hands');
+      const scene = G.arena.shownGroup();
+      const bucket = scene.getObjectByName('well draw bucket'), pull = scene.getObjectByName('well pull');
+      if (!bucket || !pull || scene.getObjectByName('well spout')) throw Error('Expected the windlass alone');
+      G.player.place(new Vec3(WELL.x + 3, 0, WELL.z + 3.3), Math.PI);
+      await lab.step(90);
+      const aim = new Vec3(WELL.x, 1.13, WELL.z + 0.8);
+      const eye = aim.clone().add(new Vec3(-2.36, 0.77, 1.57));
+      householdStudy.hour = 12;
+      try {
+        for (const h of STREETS) for (const member of [0, 1]) {
+          const name = HOMES[h][member];
+          let at = 0;
+          while (at < 1360 && day(h, member, at, null, 12)?.task !== 'fill') at++;
+          if (at >= 1360) throw Error('No water round for ' + name);
+          at -= day(h, member, at, null, 12)!.at;
+          householdStudy.at = at + 0.05;
+          const actor = () => scene.getObjectByName('resident ' + name);
+          const clock = window.__labClock, start = clock.realNow();
+          await lab.step(3);
+          while (!actor()?.visible || actor()?.userData.chore !== 'fill') {
+            if (clock.realNow() - start > 30000) throw Error(name + ' missing at well, got ' + actor()?.userData.chore);
+            await clock.realFrame();
+            await lab.step(3);
+          }
+          const body = actor()!.userData.resident as import('../../../src/world/neighbourModel').Neighbour;
+          let worst = 0;
+          for (const t of [0.05, 0.65, 1.17, 1.65, 2.4, 4.3, 5.75, 6.78, 7.38, 7.97]) {
+            householdStudy.at = at + t;
+            await lab.step(4);
+            if (t > 0.61 && t < 7.43) {
+              const hand = body.right;
+              const centre = hand.vis.localToWorld(fistAxisLocal(hand, 0.014 / actor()!.scale.x, new Vec3()));
+              const miss = centre.distanceTo(pull.getWorldPosition(new Vec3()));
+              if (miss > 0.033) lines.push(name + ' miss at ' + t + ' by ' + miss.toFixed(3));
+              worst = Math.max(worst, miss);
+            }
+            const pouring = t > 1.94 && t < 6.1;
+            if (pouring !== body.stream.visible || !body.pail.visible) problems.push(name + ' flow at ' + t);
+            if (pouring) {
+              const lip = scene.worldToLocal(body.stream.localToWorld(new Vec3(0, 0.5, 0)));
+              if (lip.distanceTo(new Vec3(LIP.x, LIP.y, LIP.z)) > 0.01 || bucket.rotation.x < 0.25)
+                problems.push(name + ' disconnected stream');
+            } else if ((t < 0.1 || t > 7.9) && bucket.position.y > 0.27) problems.push('Bucket not returned');
+            if (options.film || (name !== 'lark' && name !== 'nessa')) continue;
+            if ([0.65, 4.3].includes(t)) moments.push(seen(lab, 'Grip ' + name + ' ' + t,
+              aim.clone().add(new Vec3(1.48, 0.29, 0.81)), aim.clone().add(new Vec3(0.18, -0.06, 0.68))).moment);
+            if ([0.05, 1.17, 4.3, 5.75, 7.97].includes(t))
+              moments.push(seen(lab, 'Well ' + name + ' ' + t, eye, aim).moment);
+          }
+          if (options.film && name === 'nessa') {
+            const tiles: Pictured['tiles'] = [];
+            for (let f = 0; f <= 264; f++) {
+              householdStudy.at = at + f / 30;
+              await lab.step(2);
+              G.camera.position.copy(eye);
+              G.camera.lookAt(aim);
+              G.camera.updateMatrixWorld(true);
+              tiles.push(tileOf('screen', countedFrame(lab).canvas, 0.93));
+            }
+            moments.push({ label: 'well-0', notes: [], tiles });
+          }
+          lines.push(name + ' raised, tipped and returned bucket, worst grip ' + (worst * 1000).toFixed(1) + ' mm');
+          if (worst > 0.033) problems.push(name + ' missed the line');
         }
-        if (z > 1.25) lip = Math.min(lip, y);
+      } finally {
+        householdStudy.hour = householdStudy.at = undefined;
       }
-      lines.push('Pump foot radii ' + inner.toFixed(3) + '–' + outer.toFixed(3) + ' m, lip ' + lip.toFixed(3));
-      if (seat < 16 || inner < 0.59 || outer > 0.90 || Math.abs(lip - TAP.y) > 0.002) problems.push('Pump overhang');
-      const at = new Vec3(WELL.x - 0.17, 0.83, WELL.z + 0.86);
-      moments.push(seen(lab, 'Well pump', at.clone().add(new Vec3(1.22, 0.54, 0.86)), at).moment);
     }
+    if (options.film && options.only.includes('ladderViews')) {
+      const tower = TOWERS.find(t => options.towers.includes(t.id)) ?? TOWERS[0];
+      const watched = await ladderViews(lab, tower, true);
+      return { text: [...lines, ...watched.lines].join('\n'), moments: [...moments, ...watched.moments],
+        problems: [...problems, ...watched.problems] };
+    }
+    if (options.film && options.only.includes('well')) return { text: lines.join('\n'), moments, problems };
     if (options.only.includes('orders')) {
       const { forgeDelivery, watchLead } = await import('./villageForge');
       const { pickupNow } = await import('../../../src/game/swordPickup');
@@ -996,6 +1056,12 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       }
       await viewBy(lab, 'third');
     }
+    if (wants('ladderViews')) {
+      const watched = await ladderViews(lab, TOWERS.find(t => options.towers.includes(t.id)) ?? TOWERS[0]);
+      problems.push(...watched.problems);
+      lines.push(...watched.lines);
+      moments.push(...watched.moments);
+    }
     if (wants('hold')) {
       const views = (['third', 'first', 'top'] as const).filter((view) => !options.views.length
         || options.views.includes(view));
@@ -1017,6 +1083,28 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       holdHour(options.hour);
     } else if (options.film && !options.only.includes('pets')) {
       moments.push(...await villageFilmed(lab, options.only.length ? options.only : options.things));
+    }
+    if (options.only.includes('banks')) {
+      const { inRiver, riverLine } = await import('../../../src/world/villageLand');
+      const { groundHeight } = await import('../../../src/world/arena');
+      const { stairPace, QUICK } = await import('../../../src/entities/movement');
+      const { streetStep } = await import('../../../src/entities/player');
+      let slopes = 0, braked = 0;
+      // Probe both slopes at each crossing where the true terrain by
+      // itself would pass the stair detector's two successive rises.
+      for (const [x, z] of riverLine) for (const dir of [-1, 1]) {
+        const start = { x: x - 3.2 * dir, z }, test = { x: 4 * dir, z: 0 };
+        stairPace(test, start, QUICK, groundHeight);
+        if (Math.abs(test.x) >= 3.99) continue;
+        slopes++;
+        const goal = { x: 4 * dir, z: 0 };
+        stairPace(goal, start, QUICK, streetStep);
+        if (Math.abs(goal.x) < 3.99 && inRiver(x, z)) {
+          if (++braked <= 4) lines.push('braked at ' + [x, z, dir]);
+        }
+      }
+      lines.push(slopes + ' bank approaches formerly read as stairs, ' + braked + ' still braking');
+      if (!slopes || braked) problems.push('Riverbank braking');
     }
     if (options.only.includes('ground')) {
       lines.push(...await openGround([[11, 8], [10, 7], [9, 6]]));

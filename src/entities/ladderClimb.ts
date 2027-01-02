@@ -314,6 +314,12 @@ export class OnBack {
     }
   }
 
+  /** Copies slung after the rig's body list was cached follow the same
+   *  camera cut as his back, even in the middle of a view change. */
+  show(on: boolean): void {
+    for (const pack of this.packs) pack.visible = on;
+  }
+
   drop(): void {
     for (const pack of this.packs) pack.removeFromParent();
     this.packs.length = 0;

@@ -8,6 +8,8 @@ import { laysDown, type PutDown } from './pasture';
 
 const P = new Vec3(), N = new Vec3(), S = new Vec3(), Q = new Quat(), E = new Euler(), M = new Mat4(), T = new Color();
 
+interface TurfPoint { x: number; y: number; z: number; normal: Vec3; c: Color }
+
 export class Pile {
   /** who grazes in it, put down by `grazer` (land.ts), and how the ground they stand on lies (flat if not said) */
   readonly herd: PutDown[] = [];
@@ -39,6 +41,16 @@ export class Pile {
       this.colour.push(T.r, T.g, T.b);
     }
   }
+  /** A patch of ground with a continuous slope across triangle edges. */
+  turf(a: TurfPoint, b: TurfPoint, c: TurfPoint): void {
+    for (const p of [a, b, c]) {
+      this.at.push(p.x, p.y, p.z);
+      this.normal.push(p.normal.x, p.normal.y, p.normal.z);
+      this.uv.push(p.x * 0.5, p.z * 0.5);
+      this.colour.push(p.c.r, p.c.g, p.c.b);
+    }
+  }
+
   /** A triangle or more of its own, by its corners (m), facing `up` or the way it's wound; each corner's colour. */
   face(corners: readonly (readonly [number, number, number])[], colours: readonly Color[], up?: readonly [number, number, number]): void {
     for (let i = 0; i + 2 < corners.length; i += 3) {

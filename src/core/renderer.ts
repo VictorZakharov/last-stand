@@ -192,6 +192,7 @@ const rig = {
   fromPos: new Vec3(),
   fromQuat: new Quat(),
   fromFov: CAMERA.fov,
+  fromNear: 0.5,
 };
 
 /** the arms camera's near and far planes (m): they're within reach */
@@ -723,11 +724,17 @@ export function setView(v: ViewMode): void {
   rig.blend = 0;
   rig.leave = 0;
   rig.glideFor = CAMERA.switchTime;
+  rig.fromNear = cam.near;
   rig.fromScene = false;
   if (v !== 'top') rig.look = CAMERA[v].pitch;
   // leaving top-down keeps its yaw; coming back swings to it the short way round, not the way mouse look left it
   if (rig.view === 'top') rig.topYaw = rig.targetYaw;
-  else if (v === 'top') {
+  // Back away along the rungs. Recalling a top view from the opposite
+  // side flies the camera through the ladder, then through its platform.
+  else if (v === 'top' && G.player?.ladder) {
+    const behind = G.player.facing + Math.PI - rig.yaw;
+    rig.targetYaw = rig.yaw + Math.atan2(Math.sin(behind), Math.cos(behind));
+  } else if (v === 'top') {
     const turn = Math.PI * 2;
     rig.targetYaw = rig.topYaw + Math.round((rig.yaw - rig.topYaw) / turn) * turn;
   }
@@ -1638,6 +1645,20 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     cam.quaternion.slerpQuaternions(rig.fromQuat, _quat.copy(cam.quaternion), e);
     fov = rig.fromFov + (fov - rig.fromFov) * e;
     near = 0.5 + (near - 0.5) * e;
+  } else if (switching && G.player?.ladder) {
+    // Interpolate the point each lens sees at the ladder, then move
+    // back along the blended sight line. A straight line to the high
+    // camera leaves the climber below the frame halfway through.
+    const e = ease(rig.blend);
+    _look.set(focus.x, floor + height * 0.8, focus.z);
+    const from = rig.fromPos.distanceTo(_look), to = _viewEye.distanceTo(_look);
+    _pivot.set(0, 0, -from).applyQuaternion(rig.fromQuat).add(rig.fromPos);
+    _fwd.set(0, 0, -to).applyQuaternion(cam.quaternion).add(_viewEye);
+    cam.quaternion.slerpQuaternions(rig.fromQuat, _quat.copy(cam.quaternion), e);
+    cam.position.set(0, 0, from + (to - from) * e).applyQuaternion(cam.quaternion)
+      .add(_pivot.lerp(_fwd, e));
+    fov = rig.fromFov + (fov - rig.fromFov) * e;
+    near = rig.fromNear + (near - rig.fromNear) * e;
   } else if (switching) {
     const e = ease(rig.blend);
     // aim at the character all the way (turning to it early), and settle into the new view's own

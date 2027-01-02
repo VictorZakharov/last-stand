@@ -1,5 +1,6 @@
 // A resident is one model reparented at the door, never two independently ticking figures.
 import { offStreetView, streetActor } from './streetActors';
+import { drawWater } from './windlass';
 import { groundHeight } from './ground';
 import { bedSounds, choreSound, remark, silenceNeighbours, updateRemark } from '../audio/neighbourSpeech';
 import type { RoomId } from '../data/houses';
@@ -195,7 +196,7 @@ export function neighbourhood(pause: () => Promise<void>) {
     hour = householdStudy.hour ?? hour;
     open.clear();
     active.length = 0;
-    let tending = false;
+    let tending = false, drawing = 0;
     let craft: Errand | undefined;
     let cook: Errand | undefined;
     for (const b of bodies.values()) b.j.root.visible = false;
@@ -211,6 +212,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       if (distance > 9 && G.time - (heard.get(e.id) ?? Infinity) > 45) heard.delete(e.id);
       const body = bodies.get(e.id);
       if (!body) { request(e.id); continue; }
+      if (e.task === 'fill') drawing = e.at;
       if (e.task === 'stir') cook = e;
       const root = body.j.root;
       // Point-shadow texels are larger than facial detail at arm's length.
@@ -321,6 +323,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       });
       previous.set(e.id, { task: e.task, at: e.at, distance, swing });
     }
+    if (!room) drawWater(group, drawing);
     if (!tending) plants?.update(time);
     kitchen?.update(cook?.at, cook?.duration);
     if (!craft) bench?.update(undefined, time, hour);

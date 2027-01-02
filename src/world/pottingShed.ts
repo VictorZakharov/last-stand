@@ -13,11 +13,11 @@ import { BOARDS, boarded } from './farmKit';
 import { straws } from './flowers';
 import { type Blocks, hungLantern, shaded, type HouseMats } from './houseKit';
 import { bar } from './places/oddments';
-import { boulderGeo } from './rockGeo';
+import { layStones } from './stonework';
 import { tub } from './yardKit';
 
 const OAK = 0x7a5a3c, DARK = 0x54402c, BOARD = 0x94724c, IRON = 0x3a3733, POT = 0xb5653f, SOIL = 0x3d2b1e;
-const RUBBLE = [0x8d8576, 0x9a9282, 0x7f786a, 0x8a7c68, 0xa39a86, 0x77746c], MORTAR = 0x6b6455, MOSS = 0x55682f;
+const RUBBLE = [0x8d8576, 0x9a9282, 0x7f786a, 0x8a7c68, 0xa39a86, 0x77746c], MORTAR = 0x6b6455;
 const THATCH = [0xb39a5e, 0xa1884f, 0x8d7746, 0xc0a86a, 0x7d6b42], UNDER = 0x6f5c38, HAZEL = 0x6b5136;
 const GREENS = [0x5e9440, 0x4c7f38, 0x74a84e], IVY = [0x3f6630, 0x4a7436, 0x35592a, 0x5c7f38];
 /** the hatches' boards, silvered by the weather */
@@ -25,57 +25,59 @@ const HATCH = [0x9a8464, 0x8a7352, 0xa8916c, 0x7c6647];
 const DRIED = [0x7d8a4c, 0x8f8650, 0x6c7f4a, 0x9a86a8];
 const v = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 type Rng = () => number;
-const mossy = new Color();
 
 /** how thick its walls are (m) */
 const THICK = 0.3;
-/** its stones' shapes, shared by all of them */
-const STONES = [5, 17, 29, 41].map((seed) => {
-  const g = boulderGeo(seed, 1, 1), at = g.attributes.position;
-  // (worn blocks, not balls: each point drawn out toward the box round it)
-  for (let k = 0; k < at.count; k++) {
-    const x = at.getX(k), y = at.getY(k), z = at.getZ(k), out = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) || 1, long = Math.hypot(x, y, z);
-    const to = (0.42 + 0.58 * long / out) * (0.9 + 0.1 * long) / long;
-    at.setXYZ(k, x * to, y * to, z * to);
-  }
-  g.computeBoundingBox();
-  const { min, max } = g.boundingBox!;
-  g.translate(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -(min.z + max.z) / 2).scale(2 / (max.x - min.x), 2 / (max.y - min.y), 2 / (max.z - min.z));
-  // (lit as a worn face: by its facets, those turned down were black holes in the wall)
-  const lit = g.attributes.normal, way = new Vec3();
-  for (let k = 0; k < at.count; k++) {
-    way.set(at.getX(k) ** 3, at.getY(k) ** 3, at.getZ(k) * 1.4).normalize();
-    lit.setXYZ(k, way.x, way.y, way.z);
-  }
-  return g;
-});
-
-/** A wall of field stones along its frame from `x0` to `x1`, up to `top` at each x: mortar, and the stones laid through
- *  it in rough courses, mossed low down and on their tops. */
-function rubble(b: Blocks, H: HouseMats, x0: number, x1: number, top: (x: number) => number, rng: Rng): void {
-  const slices = Math.max(1, Math.round((x1 - x0) / 0.2)), each = (x1 - x0) / slices;
-  for (let k = 0; k < slices; k++) {
-    const x = x0 + (k + 0.5) * each, high = Math.min(top(x - each / 2), top(x + each / 2)) - 0.02;
-    if (high > 0.05) b.box(each, high, THICK - 0.1, x, 0, 0, H.dressed, MORTAR);
-  }
-  for (let y = 0, row = 0; row < 24; row++) {
-    const high = 0.115 + rng() * 0.124;
-    for (let at = x0 - (row % 2) * 0.08; at < x1 - 0.04;) {
-      const w = 0.145 + rng() * 0.34, from = Math.max(x0 - 0.02, at), to = Math.min(x1 + 0.02, at + w), x = (from + to) / 2;
-      at += w;
-      const room = Math.min(high, top(x) - y);
-      if (room < 0.07 || to - from < 0.07) continue;
-      const base = RUBBLE[Math.floor(rng() * RUBBLE.length)], shade = 0.68 + rng() * 0.53,
-        moss = Math.max(0, 0.85 - y * 0.56 + 0.29 * Math.cos(x * 4 + y)) * rng(), low = y;
-      const stone = b.mesh(STONES[Math.floor(rng() * 4)].clone().scale((to - from) * 0.5, room * 0.5, THICK * 0.5 + 0.01 + rng() * 0.03), H.dressed,
-        (_x: number, up: number, _z: number, into: Color) => into.set(base).multiplyScalar(shade * (low < 0.1 ? 0.8 : 1)).lerp(mossy.set(MOSS), Math.max(0, Math.min(0.75, moss * (0.5 + up * 9)))));
-      stone.position.set(x, y + room / 2, 0);
-      stone.rotation.set(0, (rng() - 0.5) * 0.1, (rng() - 0.5) * 0.12);
-      stone.castShadow = false;
+/** Bonded fieldstone on both faces of a lime-mortar core. The lower
+ * courses meet around all four corners. Above the sill each gable has
+ * a short return into the timber frame, down to the door jamb. */
+function masonry(b: Blocks, H: HouseMats, x0: number, x1: number, height: number, seed: number,
+  edge: 'side' | 'gable' | 'left' | 'right'): void {
+  const reach = THICK / 2, core = reach - 0.03, gable = edge === 'gable';
+  const courses = [0.24, 0.19, 0.16, SHED.sill - 0.59];
+  if (height > SHED.sill) courses.push(0.15, 0.225, 0.18, 0.22, 0.155, height - SHED.sill - 0.93);
+  const end = edge !== 'side', long = x1 - x0;
+  const left = edge === 'left' || gable, right = edge === 'right' || gable;
+  b.box(long, height, core * 2, (x0 + x1) / 2, 0, 0, H.fieldstone, MORTAR);
+  const ends: [number, number][] = courses.map(() => [0, 0]);
+  if (gable) {
+    const tall = SHED.ridge - SHED.eaves;
+    const step = tall / 7;
+    for (let k = 0; k < 7; k++) {
+      const inset = reach + SHED.halfZ * (k + 0.35) / 7;
+      courses.push(step);
+      ends.push([inset, inset]);
+      b.box(long - 2 * inset, step, core * 2, 0, height + k * step, 0, H.fieldstone, MORTAR);
     }
-    y += high;
+  }
+  const skin = (corner: Vec3, along: Vec3, span: number, rows: number[], stop: [number, number][], n: number) => {
+    const stone = layStones({ corner, along, long: span }, {
+      courses: rows, ends: k => stop[k], least: 0.195, most: 0.57, tones: RUBBLE, splash: 0.72,
+    }, seed + n);
+    // Damp and lichen collect in low patches, not a dark ring round each stone.
+    const at = stone.attributes.position, colors = stone.attributes.color;
+    const tone = new Color(), moss = new Color(0x51552f);
+    for (let k = 0; k < at.count; k++) {
+      const x = at.getX(k), y = at.getY(k), z = at.getZ(k);
+      const growth = Math.max(0, 0.58 - y + 0.16 * Math.sin(x * 5 + seed) + 0.06 * Math.cos(z * 9 + x * 14));
+      tone.setRGB(colors.getX(k), colors.getY(k), colors.getZ(k)).lerp(moss, growth * 0.46);
+      colors.setXYZ(k, tone.r, tone.g, tone.b);
+    }
+    b.mesh(stone, H.fieldstone).castShadow = false;
+  };
+  skin(v(x0, 0, reach), v(1, 0, 0), long, courses, ends, 0);
+  const inside = ends.map(([lo, hi], k): [number, number] => !end ? [THICK, THICK] : k >= 4
+    ? [hi, lo] : [right ? THICK : 0, left ? THICK : 0]);
+  skin(v(x1, 0, -reach), v(-1, 0, 0), long, courses, inside, 1);
+  if (!end) return;
+  for (const side of [-1, 1]) {
+    if (!(side < 0 ? left : right)) continue;
+    const rows = courses.slice(0, 10);
+    const joints: [number, number][] = rows.map((_, k) => [0, k < 4 ? THICK : 0]);
+    skin(v(side < 0 ? x0 : x1, 0, side * reach), v(0, 0, -side), THICK, rows, joints, 3 + side);
   }
 }
+
 /** A hatch of boards over an opening (w, h), its foot's middle at (x, y) of its frame, hung by its head on two straps and
  *  held `open` (rad) by a hazel prop from the sill, or shut. */
 function hatch(b: Blocks, H: HouseMats, x: number, y: number, w: number, h: number, open: number, rng: Rng): void {
@@ -245,7 +247,7 @@ export function pottingShed(b: Blocks, H: HouseMats, lamp: { glass: Material; ir
   // two long sides: stone to the benches' height, oak on it, two hatches to a bay
   for (const s of [-1, 1]) {
     const side = b.at(0, 0, s * Z, s > 0 ? 0 : Math.PI), bays = 4;
-    rubble(side, H, -X, X, () => sill, rng);
+    masonry(side, H, -X - THICK / 2, X + THICK / 2, sill, 110 + s, 'side');
     side.box(X * 2 + 0.1, 0.09, THICK + 0.04, 0, sill, 0, H.oak);
     side.box(X * 2 + 0.36, 0.13, 0.15, 0, eaves - 0.07, 0, H.oak);
     const low = sill + 0.09, tall = eaves - 0.07 - low;
@@ -264,7 +266,7 @@ export function pottingShed(b: Blocks, H: HouseMats, lamp: { glass: Material; ir
   // the far end stone to its gable, a slit under a hatch in it and ivy up it; the door's end stone to the plate, boards over it
   const under = (x: number): number => (ridge - eaves) * (1 - Math.abs(x) / Z);
   const far = b.at(X, 0, 0, Math.PI / 2);
-  rubble(far, H, -Z - 0.12, Z + 0.12, (x) => eaves + Math.max(0, under(x)) - 0.06, rng);
+  masonry(far, H, -Z - THICK / 2, Z + THICK / 2, eaves - 0.06, 221, 'gable');
   far.box(0.4, 0.62, 0.03, 0, 1.75, THICK / 2 + 0.035, H.oak);
   const slit = far.at(0, 1.8, THICK / 2 + 0.055);
   slit.trim(0.3, 0.52, 0.004, 0, 0, -0.004, H.dressed, 0x1c1712);
@@ -272,7 +274,8 @@ export function pottingShed(b: Blocks, H: HouseMats, lamp: { glass: Material; ir
   ivy(far.at(-0.75, 0, THICK / 2 + 0.05), H, 1.1, 2.1, 90, rng);
   const near = b.at(-X, 0, 0, -Math.PI / 2);
   for (const e of [-1, 1]) {
-    rubble(near, H, e > 0 ? door + 0.04 : -Z - 0.12, e > 0 ? Z + 0.12 : -door - 0.04, () => eaves - 0.1, rng);
+    masonry(near, H, e > 0 ? door + 0.04 : -Z - THICK / 2, e > 0 ? Z + THICK / 2 : -door - 0.04,
+      eaves - 0.1, 330 + e, e > 0 ? 'right' : 'left');
     near.box(0.13, eaves - 0.1, THICK + 0.02, e * door, 0, 0, H.oak);
   }
   near.box(Z * 2 + 0.1, 0.16, THICK - 0.04, 0, eaves - 0.1, 0, H.oak);
@@ -281,15 +284,6 @@ export function pottingShed(b: Blocks, H: HouseMats, lamp: { glass: Material; ir
   // (the gable framed: a king post and a strut either side of it)
   bar(near, H, v(0, eaves, 0.1), v(0, ridge - 0.12, 0.1), 0.05, OAK);
   for (const e of [-1, 1]) bar(near, H, v(e * 0.1, eaves + 0.05, 0.1), v(e * Z * 0.46, eaves + under(Z * 0.46) - 0.08, 0.1), 0.036, OAK, false);
-  // (its corners' long stones, laid the one way and the other)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0, y = 0; y < eaves - 0.16; k++) {
-    const high = Math.min(0.17 + rng() * 0.05, eaves - 0.1 - y), along = k % 2, w = along ? 0.44 : 0.37, d = along ? 0.37 : 0.44;
-    if (y > sill && !along) { y += high; continue; }
-    const stone = b.box(w, high - 0.015, d, sx * (X + 0.19 - w / 2), y, sz * (Z + 0.19 - d / 2), H.dressed, new Color(RUBBLE[Math.floor(rng() * RUBBLE.length)]).multiplyScalar(0.78 + rng() * 0.16).getHex());
-    stone.rotation.y = (rng() - 0.5) * 0.04;
-    stone.castShadow = false;
-    y += high;
-  }
   roof(b, H, rng);
   // its door of three boards on two battens, stood open against the end, on iron straps
   const hung = b.at(-X - 0.2, 0, door + 0.03, Math.PI / 2 + 0.28), wide = door * 2 - 0.06;

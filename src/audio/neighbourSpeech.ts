@@ -215,7 +215,7 @@ export const choreSound = guard((task: Task, distance: number, at: number = 0) =
     return;
   }
   if (task === 'fill') {
-    // Fountain spout. Overlap short washes so walking away cuts the sound
+    // Water in the well channel. Overlap short washes so walking away cuts the sound
     // naturally. The empty vessel rings low until the water covers the base.
     const fraction = Math.max(0, Math.min(1, (at - 2) / 4));
     const full = fraction * fraction * (3 - 2 * fraction);

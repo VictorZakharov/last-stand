@@ -24,7 +24,7 @@ import { bedtime, day, householdStudy, offsets, RISE_AT, SETTLE_AT,
   type Errand } from '../../../src/world/neighbourDay';
 import { bedAt, bedPlace, RISE } from '../../../src/world/cottageBed';
 import { WELL } from '../../../src/data/village';
-import { TAP } from '../../../src/world/fountainTap';
+import { LIP } from '../../../src/world/wellDraw';
 import { WAX_START, waxTravel } from '../../../src/world/candleBench';
 import { wheelAngle } from '../../../src/world/potterWheel';
 import { PRESS_AT, STAMP_LIFT, linenEdge, stampCount, stampPeriod } from '../../../src/world/dyeBlock';
@@ -91,7 +91,7 @@ export async function coopHousehold(lab: Lab,
   holdHour(householdStudy.hour);
   if (opts.enter) {
     await goInto(lab, opts.enter === FARM_HOME ? FARM_HOME : part(opts.enter) ?? undefined);
-    placeAt(opts.enter === 'square' ? [WELL.x + 3, TAP.z + 2] : [-0.4, 0.97], Math.PI);
+    placeAt(opts.enter === 'square' ? [WELL.x + 3, LIP.z + 2] : [-0.4, 0.97], Math.PI);
     await lab.step(2);
   }
   if (opts.seek !== undefined) {
@@ -203,9 +203,9 @@ function checkQueue() {
   const crossed = new Set<string>(), forest = new Set<string>();
   let fastest = 0, runner = '';
   const fast = new Map<string, number>();
-  const taps: string[] = [];
-  G.arena.shownGroup().traverse(n => { if (n.name === 'well spout') taps.push(n.name); });
-  if (taps.length !== 1) throw new Error('expected one well spout, saw ' + taps.length);
+  const buckets: string[] = [];
+  G.arena.shownGroup().traverse(n => { if (n.name === 'well draw bucket') buckets.push(n.name); });
+  if (buckets.length !== 1) throw new Error('expected one draw bucket, saw ' + buckets.length);
   const served = new Set<string>(), queued = new Set<string>();
   let gap = Infinity, closest = '';
   for (let frame = 0; frame < 1360 * 10; frame++) {
@@ -226,7 +226,7 @@ function checkQueue() {
         throw new Error(e.id + ' waded at ' + t + ' ' + [e.x, e.z]);
       if (Math.hypot(e.x - FOOTBRIDGE.x, e.z - FOOTBRIDGE.z) < 0.6) crossed.add(e.id);
       if (Math.hypot(e.x - WOOD_CLEARING.x, e.z - WOOD_CLEARING.z) < WOOD_CLEARING.r) forest.add(e.id);
-      if (Math.hypot(e.x - WELL.x, e.z - TAP.z - 1.08) > 2.35) continue;
+      if (Math.hypot(e.x - WELL.x, e.z - LIP.z - 1.08) > 2.35) continue;
       near.push(e);
       if (e.task === 'fill') served.add(e.id);
     }
@@ -234,7 +234,7 @@ function checkQueue() {
     for (const a of near) {
       if (a.waitingBehind) {
         const b = near.find(n => n.id === a.waitingBehind);
-        if (!b || !a.empty || a.speed || a.z < TAP.z + 2 || Math.abs(a.x - WELL.x) > 0.01)
+        if (!b || !a.empty || a.speed || a.z < LIP.z + 2 || Math.abs(a.x - WELL.x) > 0.01)
           throw new Error('bad line at ' + t);
         queued.add(a.id);
       }
@@ -250,13 +250,13 @@ function checkQueue() {
   }
   if (served.size !== 8 || queued.size !== 4 || gap < 0.94 || !Number.isFinite(gap)) throw new Error(
     'served ' + served.size + ', waited ' + queued.size + ', closest ' + closest + ' ' + gap);
-  // Pip has gone to bed. Ena must use the empty tap straight away.
+  // Pip has gone to bed. Ena must use the free well straight away.
   if (day('apiary', 1, 896, null, 21)?.task !== 'fill') throw new Error('waiting behind a sleeping child');
   if (!crossed.has('fenn') || !crossed.has('ena') || !forest.has('nessa') || !forest.has('bram'))
     throw new Error('Footbridge ' + [...crossed] + ', woodland ' + [...forest]);
   return 'Brisk walks ' + [...fast].map(([name, speed]) => name + '=' + speed.toFixed(2)).join(' ')
     + '. Footbridge ' + [...crossed] + ', woodland ' + [...forest] + ', fastest ' + fastest.toFixed(2) + ' ' + runner
-    + '. One tap, served ' + [...served] + ', waited ' + [...queued] + ', minimum separation ' + gap.toFixed(3)
+    + '. One well, served ' + [...served] + ', waited ' + [...queued] + ', minimum separation ' + gap.toFixed(3)
     + ' m ' + closest;
 }
 
@@ -458,7 +458,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         : bedside ? samplesAtBed : times).map(t => ({
         t, home, member: bedside ? Number(t >= 20 && t < 40) : house && t >= 340 && t < 700 ? 1 : 0,
       }));
-      // Sample every reach and vessel, including both shorter rigs, at the actual tap or bar.
+      // Sample every reach and vessel, including both shorter rigs, at the actual well or bar.
       if (!options.film && !options.rounds && !house) for (const h of STREETS) for (const member of [0, 1]) {
         if (h === home && !member) continue;
         const task = room ? 'drink' : 'fill';
@@ -490,7 +490,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (!index || !options.film || Math.abs(t - sequence[index - 1].t) > 0.1) {
           last = undefined;
           householdStudy.at = at;
-          placeAt(scene === 'square' ? [WELL.x + 3, TAP.z + 2] : [-0.4, 0.97], Math.PI);
+          placeAt(scene === 'square' ? [WELL.x + 3, LIP.z + 2] : [-0.4, 0.97], Math.PI);
           await lab.step(2);
           const clock = window.__labClock, start = clock.realNow();
           while (!find(name) || (e.partner && !find(e.partner)) || (!edge && e.task === 'sleep' && present().length < 2)
@@ -527,7 +527,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         if (e.waitingBehind) {
           const first = find(e.waitingBehind);
-          if (!first || !body.pail.visible || body.water.visible || body.stream.visible || root.position.z < TAP.z + 2)
+          if (!first || !body.pail.visible || body.water.visible || body.stream.visible || root.position.z < LIP.z + 2)
             throw new Error(name + ' failed to wait with an empty pail at ' + t + ' behind ' + e.waitingBehind
               + ' (present ' + !!first + ', pail ' + body.pail.visible + ', water ' + body.water.visible
               + ', stream ' + body.stream.visible + ', z ' + root.position.z + ', task ' + root.userData.chore + ')');
@@ -557,16 +557,15 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             + t.toFixed(2));
         }
         if (e.task === 'fill' || e.task === 'check') {
-          // Conservative outer bound of the vessel against the octagon's nearest face and trim.
-          const centre = root.position.clone();
+          // Check the well's circular coping, not the fountain across the square.
           const pot = body.pail.localToWorld(new Vec3(0, -0.342, 0));
           G.arena.shownGroup().worldToLocal(pot);
-          const outward = (centre.x * pot.x + centre.z * pot.z) / Math.hypot(centre.x, centre.z);
-          clearance = Math.min(clearance, outward - 0.184 * root.scale.x - 2.85 * Math.cos(Math.PI / 8));
+          const outward = Math.hypot(pot.x - WELL.x, pot.z - WELL.z);
+          clearance = Math.min(clearance, outward - 0.184 * root.scale.x - 0.94);
         }
         if (body.stream.visible) {
           const top = root.parent!.worldToLocal(body.stream.localToWorld(new Vec3(0, 0.5, 0)));
-          if (top.distanceTo(new Vec3(TAP.x, TAP.y, TAP.z)) > 0.01) throw new Error(name + ' stream missed tap '
+          if (top.distanceTo(new Vec3(LIP.x, LIP.y, LIP.z)) > 0.01) throw new Error(name + ' stream missed runnel '
             + top.toArray());
           const delta = body.pail.position.distanceTo(new Vec3(body.stream.position.x, body.pail.position.y,
             body.stream.position.z));
@@ -646,7 +645,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
                 ? -Math.sign(e.x) * 0.39 : Math.PI;
             const bar = scene === 'tavern' && (options.film || e.task !== 'walk');
             const distance = scene === 'queue' ? 4.24 : root.scale.x * (bar ? 1.98 : social ? 3.11 : 3.15);
-            if (scene === 'queue') centre.set(WELL.x, 0.92, TAP.z + 1.23);
+            if (scene === 'queue') centre.set(WELL.x, 0.92, LIP.z + 1.23);
             if (bar) centre.y += 0.423 * root.scale.x;
             if (social) centre.z += speaker ? 0.51 : -0.51;
             if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)),

@@ -14,7 +14,7 @@ import { damp } from '../util';
 import { G } from '../state';
 import { groundHeight } from './ground';
 import { WELL } from '../data/village';
-import { TAP, tapReach } from './fountainTap';
+import { FLOW, knotAt, LIP, PULL, fillReach } from './wellDraw';
 import { PEOPLE } from '../data/neighbours';
 import { BAR } from '../data/tavern';
 import type { Neighbour } from './neighbourModel';
@@ -220,12 +220,12 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     case 'carry':
     case 'fill': {
       wl = 1;
-      // The tap runs over the bail. The free hand stays down beside the knee.
+      // Keep the pail in the left hand and haul with the right.
       const loaded = !e.empty && task !== 'fill';
       const trail = gait.armSwing(0.52);
       left.set(0.419 + 0.011 * trail, (loaded ? 0.94 : 0.965) + 0.018 * trail * trail,
         0.14 - (loaded ? 0.041 : 0.078) * trail);
-      // Bring the bail forward clear of the hem before turning it beneath the tap.
+      // Bring the bail forward clear of the hem before turning it under the runnel.
       left.z += 0.084 * Math.sin(Math.PI * filling);
       left.lerp(wanted.set(0.263 / scale, 0.935 / scale, 0.49 / scale), filling);
       if (task === 'check') {
@@ -1018,17 +1018,33 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     body.angle += step * body.velocity;
     pail.rotation.set(-body.angle - 0.039 * swing, Math.atan2(filling, 1 - filling), 0);
     dir.set(0, 0, 1).applyQuaternion(pail.quaternion).transformDirection(root.matrixWorld);
-    const spout = child ? 0.412 : 0.563;
-    rim.set(0.263 / scale, 0.913 / scale, spout / scale);
+    const draw = fillReach(child);
+    rim.set((WELL.x - LIP.x) / scale, 0.913 / scale, (draw - 0.063) / scale);
     pail.position.copy(grip(body, true, dir, 0.017, rim, filling));
     water.visible = !e.empty && (task !== 'fill' || t > 2);
     water.position.y = -0.257 - (task === 'fill' ? (1 - smooth((t - 2) / 4)) * 0.103 : 0);
     water.rotation.z = -pail.rotation.x * 0.75 * filling;
     water.rotation.x = -pail.rotation.x * 0.75 * (1 - filling);
-    if (task === 'fill' && t > 1.94 && t < 6.1) {
-      const length = Math.max(0.01, TAP.y / scale - pail.position.y - water.position.y);
+    if (task === 'fill') {
+      const grasp = pulse(t, 0.04, 0.61, 7.43, 7.98);
+      if (grasp > 0) {
+        // Ease the wrist into the rope, then curl the fingers. The knot is
+        // in world metres even for Pip and Lark.
+        dir.set(0, 1, 0);
+        knuckles.set(-0.45, 0, -1).transformDirection(root.matrixWorld);
+        wrist.set(-PULL.x / scale, knotAt(t) / scale, (LIP.z - WELL.z + draw - PULL.z) / scale);
+        root.localToWorld(wrist).sub(fistReach(body.right, dir, knuckles, 0.014 / scale, wanted));
+        reach(body, false, root.worldToLocal(wrist), grasp, 0.01);
+        const close = smooth((grasp - 0.52) / 0.48);
+        fingersAt(body.right, close, true);
+        hold(body.right, dir, 0.014 / scale, knuckles);
+        fingersAt(body.right, close, false);
+      }
+    }
+    if (task === 'fill' && t > FLOW.from && t < FLOW.to) {
+      const length = Math.max(0.01, LIP.y / scale - pail.position.y - water.position.y);
       stream.visible = true;
-      stream.position.set((WELL.x - TAP.x) / scale, TAP.y / scale - length / 2, tapReach(child) / scale);
+      stream.position.set((WELL.x - LIP.x) / scale, LIP.y / scale - length / 2, draw / scale);
       stream.scale.y = length;
     }
   }

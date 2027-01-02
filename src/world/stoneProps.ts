@@ -6,12 +6,11 @@ import { valueNoise3 } from '../core/patterns';
 import { mulberry } from '../util';
 import { rod } from './cartKit';
 import type { Blocks, HouseMats, Tone } from './houseKit';
-import { cask } from './yardKit';
 
 export const GREYS = [0x9a9384, 0x8f897c, 0xa59d8c, 0x86837a, 0xaaa394];
 export const PALE_STONE = 0xb4ac9b;
 const MOSS = new Color(0x5d6a3a), SKY_IN_WATER = new Color(0x55767c);
-const OAK = 0x7a5a3c, DARK = 0x54402c, SHINGLES = [0x6d5a44, 0x75624b, 0x63523f, 0x7d6a52], IRON = 0x3a3733, ROPE = 0xb79c6a;
+const OAK = 0x7a5a3c, DARK = 0x54402c, SHINGLES = [0x6d5a44, 0x75624b, 0x63523f, 0x7d6a52], IRON = 0x3a3733;
 
 /** Weathered stone: blotched, darker to its foot, moss where `mossy` of it lies damp. */
 export function weatheredStone(tone: number, seed: number, mossy = 0.6): Exclude<Tone, number> {
@@ -76,11 +75,6 @@ export function well(b: Blocks, H: HouseMats, seed: number): void {
   const axle = top + 0.95;
   rod(b, H, new Vec3(-WELL.r - 0.24, axle, 0), new Vec3(WELL.r + 0.1, axle, 0), 0.035, IRON);
   rod(b, H, new Vec3(-0.42, axle, 0), new Vec3(0.42, axle, 0), 0.085, OAK);
-  for (let k = 0; k < 7; k++) b.mesh(shapes.torus(0.092, 0.012, 6, 16).rotateY(Math.PI / 2), H.dressed, ROPE).position.set(-0.1 + k * 0.025, axle, 0);
-  rod(b, H, new Vec3(-WELL.r - 0.24, axle, 0), new Vec3(-WELL.r - 0.24, axle - 0.28, 0.1), 0.018, IRON);
-  rod(b, H, new Vec3(-WELL.r - 0.24, axle - 0.28, 0.1), new Vec3(-WELL.r - 0.42, axle - 0.28, 0.1), 0.022, DARK);
-  rod(b, H, new Vec3(0, axle, 0.09), new Vec3(0, top + 0.45, 0.09), 0.012, ROPE);
-  cask(b.at(0, top + 0.13, 0.09), H, 0.14, 0.26, seed + 3, { inside: 0.05 });
   roofed(b, H, top + WELL.post, rng);
 }
 

@@ -75,6 +75,8 @@ export function gardenViews(): { label: string; eye: Vec3; at: Vec3 }[] {
     { label: 'garden gate', eye: place(GATE.x - 0.5, 1.7, -5.6), at: place(GATE.x + 0.3, 1.1, 0) },
     { label: 'garden beds', eye: place(0.7, 1.9, 0.3), at: place(-3.2, 0.3, -0.3) },
     { label: 'shed', eye: place(-0.9, 1.8, -2.3), at: place(SHED.x, 1.35, 0) },
+    { label: 'shed doorway', eye: place(-0.48, 1.37, -2.08), at: place(SHED.x - SHED.halfX, 1, -1.01) },
+    { label: 'shed gable', eye: place(7.84, 1.62, 1.93), at: place(SHED.x + SHED.halfX, 1.48, 0) },
     { label: 'shed inside', eye: place(1.2, 1.75, 0.05), at: place(4.5, 1.05, 0) },
     { label: 'garden behind', eye: place(7.2, 2.6, 5.4), at: place(1.8, 0.7, 0.8) },
   ];

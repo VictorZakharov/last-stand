@@ -7,8 +7,10 @@ import type { Frame, Lab, Pictured } from './lab';
 import { aboard, fromTower, TOWER, type Tower } from '../../../src/data/watchtowers';
 import { bodyAt, holdsAt } from '../../../src/entities/ladderClimb';
 import { climbing, climbNow, heldStill, ladderPlant } from '../../../src/game/watchtowers';
-import { faceCamera, type ViewMode } from '../../../src/core/renderer';
+import { faceCamera, viewMode, viewSettled, type ViewMode } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
+import { grownOn } from '../../../src/entities/models/person/heroHead';
+import { isViewModelActive } from '../../../src/entities/viewModel';
 import { tileOf } from './hallGlow';
 import { countedFrame, viewBy } from './villageHallCull';
 import type { ClimbWatched } from './villageClimb';
@@ -63,6 +65,73 @@ async function stops(lab: Lab, where: string, say: (what: string) => void): Prom
     if (!heldStill()) say(`${where}: no prompt says how to go on`);
   }
   return stopped;
+}
+
+/** Press V while hanging from a rung, including pressing again before the overhead view settles. */
+export async function ladderViews(lab: Lab, tower: Tower, film = false): Promise<ClimbWatched> {
+  const out: ClimbWatched = { problems: [], lines: [], moments: [] };
+  const [x, z] = fromTower(tower, [0.2, TOWER.half + 1.6]);
+  const p = G.player, j = p.model.joints!;
+  p.place(new Vec3(x, 0, z), tower.turn + Math.PI);
+  // Leave the overhead view facing back at him. Restoring this heading
+  // on the way out of the eyes used to take the camera through the rungs.
+  await viewBy(lab, 'top');
+  faceCamera(tower.turn);
+  await viewBy(lab, 'first');
+  await lab.step(6);
+  await lab.step(1, () => ({ keys: ['e'] }));
+  await lab.until(climbing, 60, 'the ladder taken hold of');
+  await held(lab, { keys: ['w'] }, 156);
+  await rest(lab, STOPS_IN);
+  const still = height(), grip = () => [j.handL, j.handR].map(hand => hand.getWorldPosition(new Vec3()));
+  if (!heldStill() || still < 1) throw Error('Could not stop mid-ladder');
+  const hands = grip(), head = grownOn(p.model);
+  const packs = j.chest.children.filter(n => n.name === 'on his back');
+  const tiles: Pictured['tiles'] = [];
+  const snap = () => tiles.push(tileOf('screen', countedFrame(lab).canvas, 0.93));
+  const linger = async () => {
+    if (film) for (let f = 0; f < 18; f++) {
+      await rest(lab, 2);
+      snap();
+    }
+  };
+  await linger();
+  let drift = 0, turn = 0;
+  for (const [i, view] of (['top', 'third', 'first', 'top', 'third'] as const).entries()) {
+    for (let f = 0; f < 60; f++) {
+      const q = G.camera.quaternion.clone();
+      await lab.step(1, () => f ? NOTHING : { keys: ['v'] });
+      const cam = G.camera;
+      if (cam.position.distanceTo(j.neck.getWorldPosition(new Vec3())) < 0.65 && cam.near > 0.19)
+        throw Error('Near plane cuts through the hands');
+      if (packs.some(pack => pack.visible === isViewModelActive(p.model)))
+        throw Error('Slung gear visible without the climber or missing from his back');
+      if (head?.who && head.visible === isViewModelActive(p.model))
+        throw Error('Head and body switched views on different frames');
+      const neck = j.neck.getWorldPosition(new Vec3());
+      if (cam.position.distanceTo(neck) > 2 && Math.abs(neck.project(cam).y) > 0.95)
+        throw Error('Climber left the frame');
+      turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(q.dot(G.camera.quaternion)))) * 180 / Math.PI);
+      grip().forEach((v, k) => { drift = Math.max(drift, v.distanceTo(hands[k])); });
+      if (!heldStill() || Math.abs(height() - still) > DRIFTS) throw Error('View change moved the climber');
+      if (viewMode() !== view) throw Error('V failed to select ' + view);
+      if (film && f % 2 === 0) snap();
+      if (!film && ([0, 4, 8, 12, 17, 22].includes(f) || viewSettled())) {
+        const label = 'ladder switch ' + i + ' ' + view + ' ' + f;
+        out.moments.push({ label, tiles: [tileOf(label, countedFrame(lab).canvas)], notes: [] });
+      }
+      if (viewSettled()) { await linger(); break; }
+      if (i === 3 && f === 2) break;
+      if (f === 59) throw Error('Camera did not settle');
+    }
+  }
+  if (film) out.moments.push({ label: 'ladderViews-0', notes: [], tiles });
+  out.lines.push('V on ladder at ' + still.toFixed(2) + ' m, max palm drift ' + (1000 * drift).toFixed(1)
+    + ' mm, peak turn ' + turn.toFixed(2) + ' degrees per frame');
+  if (drift > 0.02 || turn > 15) out.problems.push('View change broke rung grip or snapped the camera');
+  await held(lab, { keys: ['s'] }, WHOLE);
+  if (climbing()) out.problems.push('Stuck after changing views');
+  return out;
 }
 
 /** `tower`'s ladder in `view`, asked for by `asks`. */

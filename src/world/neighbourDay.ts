@@ -8,7 +8,7 @@ import type { Resident } from '../data/neighbourTalk';
 import { placeLife } from '../net/placeLife';
 import { villageRoute } from './villageRoutes';
 import { walkPath } from './walkPath';
-import { TAP, tapReach } from './fountainTap';
+import { LIP, fillReach } from './wellDraw';
 import { WOOD_CLEARING } from '../data/littleWood';
 import { LANE } from './dogGreeting';
 import { bedAt, progress, RISE, type BedMotion } from './cottageBed';
@@ -160,14 +160,14 @@ export function preparedFor(home: Home, time: number, hour: number) {
 // Allow a full bridge crossing from Honeycomb. Move the paired Madder
 // appointment with it so the next carrier waits behind a real customer.
 const waterArrival = { fenn: 42, ena: 43, mara: 45, pip: 44, nessa: 31, bram: 32, orrin: 27, lark: 26 };
-const line = stop(WELL.x, TAP.z + 2.196, Math.PI);
+const line = stop(WELL.x, LIP.z + 2.196, Math.PI);
 const fillSeconds = 8, checkSeconds = 3;
 
 /** Reserve by arrival on the shared round, never by model load order. A late join
  * or a return from indoors sees the same place in line. Skip a sleeping caller. */
 function fetchWater(family: number, member: number, t: number, hour: number, door: Stop, inn: Stop): Errand {
   const id = HOMES[STREETS[family]][member], arrival = waterArrival[id];
-  const tap = stop(WELL.x, TAP.z + tapReach(PEOPLE[id].cut === 'child'), Math.PI);
+  const draw = stop(WELL.x, LIP.z + fillReach(PEOPLE[id].cut === 'child'), Math.PI);
   let ahead: Resident | undefined, advance = arrival;
   if (family === waterRound(family)) {
     const first = HOMES[STREETS[family + 1]][member];
@@ -179,17 +179,17 @@ function fetchWater(family: number, member: number, t: number, hour: number, doo
       advance = waterArrival[first] - lead + 1 + fillSeconds + checkSeconds + 1.65;
     }
   }
-  const atTap = ahead ? advance + 2.25 : arrival;
-  const fill = atTap + 1, check = fill + fillSeconds, leave = check + checkSeconds;
+  const atWell = ahead ? advance + 2.25 : arrival;
+  const fill = atWell + 1, check = fill + fillSeconds, leave = check + checkSeconds;
   const hold = (at: Stop, task: Task, start: number, end: number): Errand =>
     ({ ...at, id, task, at: t - start, duration: end - start, speed: 0, seat: false });
-  if (t < arrival) return { ...walk(id, door, ahead ? line : tap, t - 2, arrival - 2, 'carry'), empty: true };
+  if (t < arrival) return { ...walk(id, door, ahead ? line : draw, t - 2, arrival - 2, 'carry'), empty: true };
   if (t < advance) return { ...hold(line, 'carry', arrival, advance), empty: true, waitingBehind: ahead };
-  if (t < atTap) return { ...walk(id, line, tap, t - advance, atTap - advance, 'carry'), empty: true };
-  if (t < fill) return { ...hold(tap, 'carry', atTap, fill), empty: true };
-  if (t < check) return hold(tap, 'fill', fill, check);
-  if (t < leave) return hold(tap, 'check', check, leave);
-  return walk(id, tap, { ...inn, facing: inn.facing + Math.PI }, t - leave, INN - 2 - leave, 'carry');
+  if (t < atWell) return { ...walk(id, line, draw, t - advance, atWell - advance, 'carry'), empty: true };
+  if (t < fill) return { ...hold(draw, 'carry', atWell, fill), empty: true };
+  if (t < check) return hold(draw, 'fill', fill, check);
+  if (t < leave) return hold(draw, 'check', check, leave);
+  return walk(id, draw, { ...inn, facing: inn.facing + Math.PI }, t - leave, INN - 2 - leave, 'carry');
 }
 
 export function day(home: Home, member: number, time: number, room: RoomId | null, hour = 12): Errand | null {
