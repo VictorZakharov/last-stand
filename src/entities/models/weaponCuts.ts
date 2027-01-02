@@ -123,13 +123,13 @@ export function loadCut(j: Joints, weapon: string, kind: number, beat: number, p
   const down = kind === CUT.drive && weapon !== 'Greatsword'
     ? smooth(clamp((beat - 0.46) / 0.48, 0, 1)) * smooth(clamp((1.72 - beat) / 0.42, 0, 1)) : 0;
   const narrow = down * (paired ? side * 21 : -4);
-  const yawIn = down * (paired ? side * 9 : -13);
+  const yawIn = down * (paired ? side * (weapon === 'Axe' ? 21 : weapon === 'Mace' ? 15 : 9) : -13);
   // The return starts with the elbow high. Drop it into the cut so the
   // protruding bit clears the crown on the way in and bites at shoulder height.
   const hook = paired && kind === CUT.back && weapon === 'Axe'
     ? smooth(clamp((beat - 0.24) / 0.55, 0, 1)) * smooth(clamp((1.54 - beat) / 0.54, 0, 1)) : 0;
   return { lift: lift - 24 * hook, draw: draw - 5 * hook, plane: plane * side,
-    pitch: pitch + 14 * hook, weight, narrow: narrow + 9 * hook, yawIn: yawIn + 8 * hook };
+    pitch: pitch + 14 * hook, weight, narrow: narrow + 16 * hook, yawIn: yawIn + 11 * hook };
 }
 
 interface HeldOffset { lift: number; draw: number; plane: number; pitch: number; weight: number; narrow: number; yawIn: number }

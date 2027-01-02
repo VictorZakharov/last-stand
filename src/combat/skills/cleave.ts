@@ -262,8 +262,6 @@ function stillOn(player: Player, aim: number, reach: number): Enemy | undefined 
 const CHAIN_REACH = 0.95, CHAIN_LANDS = 1.5, POKE_LANDS = 1.8;
 /** ...and to the middle of a foe no bigger than a man: his circle is wider than his body, a big foe leans out of its */
 const CHAIN_MIDDLE = 1.3;
-/** ...and a pair's: its cuts are the lone Sword's, reached as far */
-const PAIR_MIDDLE = 1.32;
 const chainReach = (foe: Enemy) => ((foe.def.heft ?? 1) > 1 ? CHAIN_REACH : CHAIN_MIDDLE - foe.radius);
 /** Whether `motion` is a cut of the chain, whatever he holds: it steps in, lands on its strike and goes on after a miss. A
  *  pair's own cuts have their own way; its held strikes are the chain's (`pairStrikes`). */
@@ -677,7 +675,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     // it passed 20 cm in front of the body.
     const poke = c.motion?.strike === 'poke';
     const distance = Math.hypot(foe.pos.x - p.pos.x, foe.pos.z - p.pos.z);
-    const step = pair ? distance - Math.max(PAIR_DROP, PAIR_MIDDLE + furtherBy(p))
+    const step = pair ? distance - PAIR_DROP
       : gapTo(p, foe) - chainReach(foe) - furtherBy(p) - (poke ? POKE_FURTHER : 0);
     // (and back from one at his chest, whose ribs he lunged through)
     const room = (pair ? PAIR_ROOM : ELBOW_ROOM) + bulk(foe) + standsOff(p, foe) + Math.max(0, furtherBy(p));
@@ -1434,10 +1432,13 @@ const skill: InstantSkill = {
         const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
         // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
         // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
-        action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
+        // A pair must clear the same target from the limb solver as from
+        // the body solver. Otherwise each hand steers around its own victim.
+        const cutsThrough = (e: Enemy) => e === swing?.foe && (chained || pairCuts(player, e, c.motion));
+        action.cleave.neighbours = witnesses.filter(e => !cutsThrough(e)).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
         // During the close opener resolve against the posed rig. The
         // navigation capsule extends well past the lower chest.
-        action.cleave.bodies = witnesses.filter(e => !(action.cleave?.stroke || pairCuts(player, e, c.motion) || chains(player, c.motion)) || e !== swing?.foe)
+        action.cleave.bodies = witnesses.filter(e => !cutsThrough(e) && (!action.cleave?.stroke || e !== swing?.foe))
           .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
         nearby.length = 0;
         const turn = turns.get(player);
