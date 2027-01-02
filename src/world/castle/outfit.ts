@@ -1,10 +1,10 @@
-import type { CastleSpeaker, Livery } from '../../data/castle';
 import type { Proportions } from '../../entities/models/rig';
-import { MERCHANTS } from './freightOrigins';
-import { ARCHER, LOOKS, type Look } from './looks';
+import { ARCHER, LOOKS, type Look, type Role } from './looks';
 
-export type Role = CastleSpeaker | Livery;
+export type { Role } from './looks';
 export type Outfit = Look & { porter?: boolean; yoked?: boolean };
+/** Personal dyes applied to an existing cut. The shared role and its work gear stay untouched. */
+export type Palette = Pick<Look, 'tunic' | 'sleeve' | 'hose'> & { apron?: number; hat?: number };
 export const PRACTICE = [0x2c5278, 0x912f2b] as const;
 export const HALL_WATCH_POST = 3;
 export const PORTER_POST = { ward: 2, cellar: 3, kitchen: 4 } as const;
@@ -18,7 +18,7 @@ export function postOf(id: Role, x: number, up: number, moving: boolean, keep: b
 /** the clothes of a guard with a bow, past the eight posts' */
 export const ARCHERS_POST = 8;
 
-export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
+export function outfit(id: Role, practiceColour?: number, post = 0, dyes?: Palette): Outfit {
   const look: Outfit = { ...LOOKS[id] };
   if (practiceColour) {
     look.tunic = look.sleeve = practiceColour;
@@ -30,14 +30,6 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
     look.belt = post % 2 ? 0x583525 : 0x352d29;
   }
   if (post && id === 'page') look.sleeve = 0xb89b63;
-  if (post === SUPPLY_POST && id === 'stablehand') {
-    // The travelling clothes are cut in the first merchant's colours.
-    const { tunic, sleeve, hose, hood } = MERCHANTS[0];
-    Object.assign(look, { tunic, sleeve, hose });
-    look.belt = 0x3c2518;
-    look.boots = 0x4b2e20;
-    look.hat = { kind: 'hood', colour: hood };
-  }
   if (post === SUPPLY_POST && id === 'chronicler') {
     // Match the collar to the coat. A working hem clears the knees on
     // the walk between the scales, the mill and the driver.
@@ -73,6 +65,13 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
   if (post && id === 'cook') {
     look.tunic = look.sleeve = 0x465948;
     look.hat = { kind: 'kerchief', colour: 0x9b553b };
+  }
+  if (dyes) {
+    look.tunic = dyes.tunic;
+    look.sleeve = dyes.sleeve;
+    look.hose = dyes.hose;
+    if (look.over && dyes.apron != null) look.over = { ...look.over, colour: dyes.apron };
+    if (look.hat && dyes.hat != null) look.hat = { ...look.hat, colour: dyes.hat };
   }
   return look;
 }

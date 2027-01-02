@@ -128,6 +128,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   A body is built again from its kind, so each must build alike. Keep decorative motes off the room's random stream.
   AI heroes stand in the arena's part, their nodes written down as they move
   (`userData.mover`).
+- `hands.ts` replaces only `buildHand` in the Patch build. The highwaymen need
+  the same wrist, fingers and weapon placement as the game. Keep `jointsOf`
+  and the grip solvers. Sculpting their gloves took the server over 1 MB.
+  Check both road foes in `bodies.test.mjs` after changing their equipment.
 - `heroBodies.ts` is an AI hero's body: his place, and where his staff's tip, bow or blade and free hand stand as each
   cast leaves, measured on the game's models with a middling weapon. `heroes.test.mjs` (`heroMeasure.ts`,
   `pageStandIns.ts`) poses the real models with every base from `basesFor` the hero can carry. Hold tips
@@ -139,6 +143,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   fails the typecheck. A skill's rule must not live in a look: Stormcall's landing time and Maelstrom's place are kept
   for that. A skill added to a class's default loadout goes in `skills.ts`, or his start is refused.
   A new look not swapped out is simulated and saved with the fight, and weighed in the upload.
+- `highwayLooks.ts` leaves the raiders' clothing, head and weapon surfaces to the client. Keep the
+  quiver seat, grip joints, arrow placement and animation in the actual rig. Check with `npm run patch:test`.
 - `keys.ts` names once what the minified fight says over and over (property names, `Math.max`, whole strings), before
   hashing, then has the mangler give the names out, the most read the shortest (50 KB, 2026-12-27). Keep the keys
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass. Keys of
@@ -196,6 +202,13 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   The quality and bow preset modules only calculate tables. Remove their side-effect exemptions
   if either starts registering anything. Check a new colour in the room with the numeric paths.
   CSS parsing is page-only and calling it in the room throws.
+  The arena server alone sets `arenaOnly` to skip road AI and rig registration. Keep the complete
+  enemy data roster for wire IDs. `bodies.test.mjs` compares the shipped roster and also runs the
+  full set of measured combat bodies through the contact checks. For the highway archer, `roadBow.ts` keeps the same recurve brace, nock and single shaft for the
+  shared hand solve. Keep the flexing limb surfaces in the browser. Recheck the swap if he ever
+  shoots several arrows together or uses a release vibration.
+  In `legs.ts` keep the real inactive solver's zero running share. An undefined share means the
+  rig estimates the run from movement instead, shifting the highwaymen's hips by 6 mm.
 - `quiet.ts` marks unused calls to the room's stand-ins and specific visual effects for tree shaking. Check both
   the arguments and the implementation before adding one. Guard an entire particle emitter with
   `!import.meta.env?.FIGHT_SERVER` so even its arguments disappear. Keep calls that roll for gameplay, carry callbacks or

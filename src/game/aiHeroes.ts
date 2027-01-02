@@ -61,17 +61,20 @@ let sendIn = 0;
 export const aiHeroes = (): readonly Player[] => heroes.map((h) => h.player);
 /** Whether `p` is one of the run's AI heroes. */
 export const isAiHero = (p: Player): boolean => heroes.some((h) => h.player === p);
+/** What its brain pursues, including while a shot leads or deliberately misses the body. */
+export const aiHeroTarget = (p: Player) => heroes.find(h => h.player === p)?.brain?.foe ?? null;
 /** The level the run's AI heroes play at. */
 export const aiLevelNow = (): AiLevelId => level;
 
 /** The room's host makes `n` AI heroes for a run at wave `wave`: a class in turn from a seeded start, gear of the
  *  level's rarity at the wave's item level in every slot the class wears, a name each. */
-export function aiHeroSpecs(n: number, wave: number, at: AiLevelId, seed: number): AiHeroSpec[] {
+export function aiHeroSpecs(n: number, wave: number, at: AiLevelId, seed: number, classes?: readonly string[]): AiHeroSpec[] {
   const rand = mulberry(seed);
   const first = Math.floor(rand() * CLASS_IDS.length);
   const rarity = AI_LEVELS[at].gear;
   return Array.from({ length: Math.min(n, AI_HERO.most) }, (_, i) => {
-    const cls = CLASSES[CLASS_IDS[(first + i) % CLASS_IDS.length]];
+    const pick = classes?.[i];
+    const cls = CLASSES[pick && CLASS_IDS.includes(pick) ? pick : CLASS_IDS[(first + i) % CLASS_IDS.length]];
     const eq: AiHeroSpec['eq'] = {};
     const offhand = cls.starterGear.some((g) => g.slot === 'offhand');
     for (const slot of SLOTS) {
@@ -101,7 +104,7 @@ export function startAiHeroes(specs: unknown, at: unknown, slot: number, seed: n
     if (drives) {
       const brain = new HeroBrain(player, AI_LEVELS[level], mulberry(seed + 7919 * (i + 1)));
       hero.brain = brain;
-      player.driveBy({ keys: brain.keys, tell: (a) => hero.said.push(a) });
+      player.driveBy({ keys: brain.keys, tell: (a) => { if (!G.run?.duel) hero.said.push(a); } });
     }
     player.reset();
     player.show(drives);
@@ -165,7 +168,7 @@ export function aiHeroesFrame(dt: number): void {
     if (h.brain) drive(h, dt);
     else if (!import.meta.env.SSR && h.playback) playOut(h, h.playback, dt);
   }
-  tellGroup(dt);
+  if (!G.run?.duel) tellGroup(dt);
 }
 
 function drive(h: AiHero, dt: number): void {

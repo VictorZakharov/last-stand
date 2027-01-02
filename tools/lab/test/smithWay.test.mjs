@@ -126,7 +126,12 @@ function plays({ life, odo, pickup }, hung, done, solids = SOLIDS) {
   const body = {}, crate = {}, his = {};
   const keeps = (into, { room, name }, t) => {
     const key = (into === his ? 'Odo' : life.doing) + ' by the ' + name;
-    if (room < (into[key]?.room ?? Infinity)) into[key] = { room: +room.toFixed(3), t: +t.toFixed(1) };
+    if (room < (into[key]?.room ?? Infinity)) {
+      const at = life.doing === 'walk' && into === body ? {
+        share: +pickup.team.share.toFixed(3), smith: life.stands, donkey: { x: pickup.team.x, z: pickup.team.z },
+      } : {};
+      into[key] = { room: +room.toFixed(3), t: +t.toFixed(1), ...at };
+    }
   };
   let t = 0, last = '';
   for (let k = 0; !done(last) && t < 900; k++, t += STEP) {

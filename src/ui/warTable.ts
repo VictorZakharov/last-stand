@@ -19,6 +19,7 @@ import type { WaveKnobs } from '../types';
 import { CHALLENGE_ICONS, MODE_ICONS, RULE_ICONS } from './warTableIcons';
 import { fieldCrest, LAURELS } from './warTableArt';
 import { switchWarTab } from './warTableMotion';
+import { drawDuelOrders, wireDuelOrders } from './warDuel';
 import { animateEmblem } from './warTableEmblems';
 import { bindBadges, resetBadges } from './warTableBadges';
 import { elementAt } from './kit/forward';
@@ -59,6 +60,7 @@ const boardShown = (mode: Exclude<WarMode, 'custom'>, c: ChallengeId | null): Bo
 
 /** Every control of the card wired once: the modes, the steppers, the champions' and the boss's rows. */
 function wire(): void {
+  wireDuelOrders(lobbyChoiceChanged);
   $('#war-laurels').innerHTML = LAURELS;
   bindBadges();
   $('#war-rules-title').querySelectorAll('button').forEach(button => {
@@ -353,6 +355,7 @@ function renderWarTable(): void {
     button.setAttribute('aria-pressed', String(button.dataset.b === biome));
   }
   drawFeature(mode, held, biome);
+  if (drawDuelOrders(card)) return;
   if (mode !== 'custom') {
     if (mode === 'challenge') drawChallenges(held, biome);
     drawTrial(mode, held, biome);

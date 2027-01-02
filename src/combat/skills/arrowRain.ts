@@ -202,18 +202,18 @@ function propAt(p: Vec3, past: Set<Obstacle> | undefined): Obstacle | null {
 
 const _rainFoes: Enemy[] = [], _inArea: Enemy[] = [];
 /** a foe its arrows strike (`struck`'s test) */
-const strikable = (e: Enemy): boolean => e.alive && !e.invulnerable;
+const strikable = (e: Enemy, player: Player): boolean => e.alive && !e.invulnerable && e.struckBy(player);
 /** The foe a falling arrow's point at `p` is coming down through: within STRIKE of its body, between its feet and its
  *  top, and standing over `to`, the spot the arrow falls on. A shower leaves its split together, so near the split its
  *  arrows are bunched: struck wherever a point met a body, a big foe under the split caught a whole shower before it
  *  spread (the Deepstone Guardian took all 24 arrows of a volley, #1520). Each arrow strikes only the foe it falls on
  *  now, so a foe takes the share of a shower its own ground holds. */
-function struck(p: Vec3, to: Vec3): Enemy | null {
+function struck(p: Vec3, to: Vec3, player: Player): Enemy | null {
   queryFoeRadius(p.x, p.z, STRIKE, _rainFoes);
   let hit: Enemy | null = null;
   for (let i = 0; i < _rainFoes.length; i++) {
     const e = _rainFoes[i];
-    if (!e.alive || e.invulnerable) continue;
+    if (!strikable(e, player)) continue;
     const y0 = e.worldY;
     if (p.y > y0 + e.height || p.y < y0 - 0.2) continue;
     const reach = (e.radius + STRIKE) ** 2;
@@ -228,6 +228,7 @@ function struck(p: Vec3, to: Vec3): Enemy | null {
 // even when this view has filled its instances.
 function rainView(s: RainState) {
   const { def, player } = s;
+  const inRain = (foe: Enemy) => strikable(foe, player);
   // the area on the floor, and the showers' arrows as they fall (one instanced mesh)
   const mark = markColour(s.colour);
   const ringMat = additive(mark, 1.4, 0), fillMat = additive(mark, 0.4, 0);
@@ -252,7 +253,7 @@ function rainView(s: RainState) {
       ringMat.opacity = 0.8 * fade; fillMat.opacity = 0.22 * fade;
       marker.set(s.center.x, s.center.z, fade, dt);
       // (the foes its arrows may strike outlined red while it's held, on his own game alone)
-      if (player.local && !s.done) outlineTargets(foesWithin(s.center.x, s.center.z, def.radius, strikable, _inArea), fade);
+      if (player.local && !s.done) outlineTargets(foesWithin(s.center.x, s.center.z, def.radius, inRain, _inArea), fade);
       area.position.set(s.center.x, 0, s.center.z);
       if (Math.hypot(laid.x - s.center.x, laid.y - s.center.z) > 0.01) { lay(ringGeo, s.center.x, s.center.z, 0.07); lay(fillGeo, s.center.x, s.center.z, 0.06); laid.set(s.center.x, s.center.z); }
     },
@@ -319,7 +320,7 @@ const skill: ChannelSkill<RainState> = {
             const along = Math.min(f.len, FALL_V0 * f.t + FALL_A * f.t * f.t / 2);
             _a.copy(f.from).addScaledVector(f.dir, along);
             // into the first foe its point comes down through (the arrow's in it: gone), else into the ground
-            const hit = struck(_a, f.to);
+            const hit = struck(_a, f.to, player);
             // (its speed as it comes down)
             const vel = _d.copy(f.dir).multiplyScalar(FALL_V0 + FALL_A * f.t);
             // (one that sees the rain coming may blink out from under it, the arrow falling on past)

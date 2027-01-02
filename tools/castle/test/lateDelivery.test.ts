@@ -1,17 +1,54 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BayQueue, closedFor, returningToYard, supplyRound } from '../../../src/world/castle/bayQueue.ts';
+import {
+  BayQueue, caravanRound, closedFor, deliveryTime, escortDelivery, returningToYard, supplyRound,
+} from '../../../src/world/castle/bayQueue.ts';
 import {
   COOK, dayBook, FIRST, GOODS, ISSUE, manifest, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, TRANSFER,
 } from '../../../src/world/castle/dayBook.ts';
 import { WaterCrossing } from '../../../src/world/castle/freightCrossing.ts';
 import { DELIVERY } from '../../../src/world/castle/freightRoute.ts';
 import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
-import { closingAt, startOf, unloading } from '../../../src/world/castle/unload.ts';
+import { closingAt, millingAt, startOf, unloading } from '../../../src/world/castle/unload.ts';
 
 const hour = (index: number, time: number) => FIRST + (index * ROUND + time) / 3600;
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
 const stop = startOf('chest') + 18.4;
+
+test('opening another room either side of the yard clock keeps the chest stopped at its gate', () => {
+  for (const offset of [0.15, -0.15]) {
+    supplyRound(FIRST, false);
+    const at = (s: number) => hour(8, stop + s);
+    near(supplyRound(at(-1), true).time, stop - 1);
+    near(supplyRound(at(12), true).time, stop);
+    supplyRound(at(12 + offset));
+    const still = supplyRound(at(12.05), true);
+    near(still.time, stop);
+    assert.ok(still.time < RECEIPT.chest.weigh);
+    near(supplyRound(at(12.15), false).time, stop + 0.1);
+  }
+});
+
+test('previewing the stores after a long frame cannot dismiss the escort waiting for the night crew', () => {
+  let clock = 0;
+  escortDelivery(() => clock);
+  try {
+    const held = caravanRound(22, false, 'awaitCrew');
+    assert.equal(held.open, true);
+    assert.equal(held.time, 0);
+    clock = COOK + 90;
+    supplyRound(22);
+    assert.equal(deliveryTime(), 0);
+    assert.deepEqual(caravanRound(22, false, 'awaitCrew'), held);
+    clock += 0.05;
+    near(caravanRound(22, false).time, 0.05);
+    clock += COOK + 90;
+    assert.equal(caravanRound(22, false).open, false);
+    assert.equal(deliveryTime(), undefined);
+  } finally {
+    escortDelivery();
+  }
+});
 
 test('resuming before the dawn crew has arrived keeps the first cart at the shed', () => {
   const at = (s: number) => hour(0, s);
@@ -100,6 +137,37 @@ test('a late basket cannot skip the drover checking the harness or backing out o
       assert.deepEqual(dayBook(index, room.time), dayBook(index, t));
       assert.equal(mealAt(visit).index, t < COOK ? index - 1 : index);
     }
+  }
+});
+
+test('basket recovery cannot snap either porter onto a turning mill', () => {
+  for (const hz of [24, 30, 60]) for (const wait of [4, 10, 18]) {
+    const queue = new BayQueue();
+    const stop = startOf('basket') + 30;
+    queue.sample(stop, true, true);
+    queue.sample(stop + wait, true, true);
+    let previous = queue.sample(DELIVERY.gone + wait, false, true);
+    near(previous, DELIVERY.gone);
+    const turns = [0, 0];
+    let recovered = false;
+    for (let frame = 1; frame <= 50 * hz; frame++) {
+      const now = queue.sample(DELIVERY.gone + wait + frame / hz, false, true);
+      if (now - previous > 1) recovered = true;
+      for (const i of [0, 1]) {
+        const a = millingAt(previous, i), b = millingAt(now, i);
+        const grip = b?.grip ?? 0;
+        assert.ok(Math.abs(grip - (a?.grip ?? 0)) * hz < 1.1, 'porter ' + i + ' jumped onto the crank at ' + now);
+        const turn = (b?.angle ?? 0) - (a?.angle ?? 0);
+        if (turn > 0) {
+          assert.equal(grip, 1);
+          assert.ok(turn * hz < 4.1);
+          turns[i] += turn;
+        }
+      }
+      previous = now;
+    }
+    assert.ok(recovered);
+    for (const angle of turns) assert.ok(angle >= 11.9 * Math.PI, 'missing first full spell at the mill');
   }
 });
 
@@ -221,7 +289,8 @@ test('remaining at the gate between consignments holds the next chest, not the p
 test('the train brakes at the crossing and cannot jump through the carrier on a long frame', () => {
   for (const second of [30, 345]) {
     const at = (offset: number) => hour(8, second + offset);
-    supplyRound(FIRST);
+    // Start a fresh visit for each crossing. A preview cannot reset the brake.
+    supplyRound(FIRST - 1, false);
     const steps: number[][] = [];
     const brake = (shown: number, dt: number) => {
       steps.push([shown, dt]);

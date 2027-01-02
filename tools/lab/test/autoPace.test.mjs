@@ -4,7 +4,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AUTO_QUALITY } from '../../../src/data/quality.ts';
-import { comeBackTo, freshDip, judgedOver, reached, retryWait, screenShrank } from '../../../src/core/autoPace.ts';
+import {
+  comeBackTo, freshDip, judgedOver, reached, retryWait, screenShrank, warmGpuOverload,
+} from '../../../src/core/autoPace.ts';
+
+test('a GPU-bound village can ease off during background work without judging slow loading as play', () => {
+  assert.ok(warmGpuOverload(71.6, 59.1, 14));
+  assert.ok(warmGpuOverload(200, 196, 8));
+  assert.equal(warmGpuOverload(71.6, 59.1, 2), false);
+  assert.equal(warmGpuOverload(140, 41, 10), false);
+  assert.equal(warmGpuOverload(71.6, 7, 14), false);
+  assert.equal(warmGpuOverload(1000 / 30, 35, 30), false);
+});
 
 test('a trial of the level above is kept after a shorter window than a step down is judged over', () => {
   assert.equal(judgedOver(false), AUTO_QUALITY.window);

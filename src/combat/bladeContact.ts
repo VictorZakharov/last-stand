@@ -4,6 +4,7 @@ import { Vec3 } from '../engine/api/index.ts';
 import { syncCrowdUnder } from '../engine/crowd';
 import { silhouette } from '../entities/models/cleaveBody';
 import type { Enemy } from '../entities/enemy';
+import type { Player } from '../entities/player';
 import type { Blade } from '../types';
 import { clamp } from '../util';
 import { partsOf, type CutBody } from './cleaveProfile';
@@ -67,7 +68,7 @@ export class BladePass {
 
   private readonly single: boolean;
   private readonly chops: boolean;
-  constructor(single = false, chops = false) { this.single = single; this.chops = chops; }
+  constructor(single = false, chops = false, private readonly owner?: Player) { this.single = single; this.chops = chops; }
 
   advance(blades: readonly Blade[], beat: number, foes: Enemy[], active: number[], allowed: (e: Enemy) => boolean,
     stroke?: { plan: SwordStroke; foe: Enemy; time: number }): void {
@@ -76,7 +77,7 @@ export class BladePass {
     const at = (k: number) => clamp((k - this.beat) / Math.max(1e-6, beat - this.beat), 0, 1);
     const lo = at(0.72), hi = at(1.42);
     for (const foe of foes) {
-      if (!foe.alive || foe.spawning || foe.buried || foe.ally || this.struck.has(foe)) continue;
+      if (!foe.alive || foe.spawning || foe.buried || !foe.foeOf(this.owner) || this.struck.has(foe)) continue;
       if (stroke?.foe === foe && foe.hasRig && foe.model.joints && edges[0]?.name === 'Sword') {
         const { a, b } = edges[0].parts[0];
         syncCrowdUnder(foe.model.root);
@@ -148,7 +149,7 @@ export class BladePass {
 
   /** The cut lands on `foe`, once a cast, where the blade is nearest it, driven the way `direction` goes. */
   land(foe: Enemy, blade: Blade | undefined, direction: Vec3, name = 'Sword', hand = 0, impact = 0): void {
-    if (!blade || !foe.alive || foe.spawning || foe.buried || foe.ally || this.struck.has(foe)) return;
+    if (!blade || !foe.alive || foe.spawning || foe.buried || !foe.foeOf(this.owner) || this.struck.has(foe)) return;
     const from = blade.from.getWorldPosition(new Vec3()), to = blade.to.getWorldPosition(new Vec3());
     // (in the body, not on its round nor over its bowed head: a skeleton's sparks hung in the air beside it)
     const top = foe.worldY + foe.height * 0.82, point = new Vec3();

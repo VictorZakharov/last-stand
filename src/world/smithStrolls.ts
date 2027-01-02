@@ -25,7 +25,8 @@ const WAYS: readonly (readonly Stretch[])[] = [
   ],
   [
     { till: 0.3, ahead: 0.6, aside: -1.25, looks: 'donkey' }, { till: 0.46, ahead: 3.3, aside: -0.9, looks: 'houses' }, { till: 0.62, ahead: 0.9, aside: -1.3, looks: 'odo', stands: 2 },
-    { till: 0.8, ahead: -2.0, aside: -1.3, looks: 'fountain' }, { till: 1, ...TAIL, looks: 'crate' },
+    // Fall behind before the shop lane doubles back. The axle cuts across the inside of this bend.
+    { till: 0.86, ahead: -4.4, aside: -0.5, looks: 'fountain' }, { till: 1, ...TAIL, looks: 'crate' },
   ],
   [
     { till: 0.2, ahead: -3.4, aside: -0.4, looks: 'houses' }, { till: 0.42, ahead: -1.6, aside: 1.45, looks: 'crate' }, { till: 0.6, ahead: -0.3, aside: 1.5, looks: 'odo' },
@@ -36,6 +37,21 @@ const WAYS: readonly (readonly Stretch[])[] = [
 const SHIFTS = { along: 0.55, across: 0.6 }, HURRIES = 1.6;
 /** the cart and the donkey: how far either side of them he keeps (m) while he's between these of the saddle (m) */
 const CLEAR = { side: 1.12, from: CART.tail - TUGS.z - 0.3, to: 1.7 };
+
+/** Invert team.track at the end of a pause. On a bend the saddle's new heading can put the stationary
+ *  smith on the opposite side of its tangent, even though he never crossed the road. */
+function byRoad(team: SwordPickup['team'], x: number, z: number, ahead: number) {
+  let closest = Infinity, along = ahead, across = 0;
+  for (let i = -24; i <= 24; i++) {
+    const at = ahead + i * 0.2, p = team.track(at, 0);
+    const dx = x - p.x, dz = z - p.z, d = dx * dx + dz * dz;
+    if (d >= closest) continue;
+    closest = d;
+    along = at;
+    across = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
+  }
+  return { ahead: along, aside: across };
+}
 
 /** Till `done`, the `nth` of his ways there. */
 export function* strolls(man: Man & { life: SmithLife }, pickup: SwordPickup, nth: number, done: () => boolean): Work {
@@ -59,7 +75,7 @@ export function* strolls(man: Man & { life: SmithLife }, pickup: SwordPickup, nt
       // (stood by the way, turned to what he's looking at, till it's gone on past him)
       stood -= dt;
       life.turnTo(seen ? Math.atan2(seen.x - life.at.x, seen.z - life.at.z) : life.at.yaw);
-      ({ ahead, aside } = team.relative(life.stands.x, life.stands.z));
+      if (stood <= 0) ({ ahead, aside } = byRoad(team, life.stands.x, life.stands.z, ahead));
       life.keepsNew();
       continue;
     }

@@ -10,12 +10,13 @@ export const GOODS = ['chest', 'sack', 'barrel', 'basket'] as const;
 export type Goods = typeof GOODS[number];
 type Count = Record<Goods, number>;
 
-/** Per vessel, in kitchen measures of roots, flour, salted meat and cooking oil. */
+/** Capacity of each vessel in measures of roots, flour, salted meat and oil. */
 export const SENT: Count = { chest: 20, sack: 24, barrel: 10, basket: 6 };
-/** Each kitchen requisition. Oil and flour have a working reserve against short deliveries. */
-const ORDER: Count = { chest: 15, sack: 23, barrel: 10, basket: 5 };
 const RESERVE: Count = { chest: 2, sack: 4, barrel: 2, basket: 4 };
-export const ISSUE = 450;
+/** The two bearers hear the stores call, check each other and take their
+ * positions at the first crate before the kitchen's four calls. */
+export const DISPATCH = 446;
+export const ISSUE = DISPATCH + 4;
 /** The cellar replays the same carry backwards when issuing a load.
  * Times are measured from the start of that load's kitchen call. */
 export const TRANSFER = { spacing: 20, trolley: 10.4, rack: 7.73, raised: 19, shut: 13 };
@@ -61,13 +62,62 @@ export function armouryStock(index: number, time: number) {
   return stock;
 }
 
+/** The stable gets two roots with the morning and afternoon feeds. Watch rations
+ * go out before relief at ten and six. The workshop oils the harness and mail.
+ * These come out of the same stock as the kitchen, but never reach the pot. */
+export function requisition(index: number) {
+  const stable = index === 2 || index === 18 ? 2 : 0;
+  const guard = index === 7 || index === 23;
+  const maintenance = index % 6 === 3 ? 1 : 0;
+  const busy = index < 4 || (index >= 10 && index < 14) || index >= 21;
+  const other = { chest: stable, sack: guard ? 2 : 0, barrel: guard ? 2 : 0, basket: maintenance };
+  const meal = {
+    // Bread and meat take the place of two measures of roots on the
+    // lighter call. The horses' share is ordered on top of this meal.
+    chest: [15, 16, 12, 15][index % 4],
+    sack: index >= 22 ? 21 : busy || index % 4 === 0 ? 23 : 20,
+    barrel: busy ? 8 : 6,
+    basket: index % 6 < 3 ? 5 : 4,
+  };
+  return { meal, other };
+}
+
+/** Bring the reserve back up after today's call. Three root chests must
+ * cover the fourth run, when the armoury has the chest space. The final
+ * oil carrier in each watch tops up only the working reserve. */
+export function orderFor(index: number, goods: Goods, onHand: number, needed: number) {
+  if (goods === 'chest' && armouryLoad(index)) return 0;
+  // Set aside an extra measure of flour on the first bread call of each watch.
+  const target = goods === 'chest' ? 17 : goods === 'basket' && index % 6 !== 5 ? 7
+    : goods === 'sack' && index % 4 === 0 ? 5 : RESERVE[goods];
+  return Math.min(SENT[goods], Math.max(0, needed + target - onHand));
+}
+
+/** Build in order. A split sack or a refused seal changes the *next* order.
+ * No future loss is known to a merchant packing the current wagon. */
+function planDay() {
+  const left = { ...RESERVE };
+  return Array.from({ length: RUNS }, (_, index) => {
+    const { meal, other } = requisition(index);
+    const pack = (goods: Goods) => {
+      const split = goods === 'sack' && index % 4 === 0;
+      const rejected = goods === 'basket' && index % 6 === 2;
+      const kit = goods === 'chest' ? armouryLoad(index) : undefined;
+      const needed = meal[goods] + other[goods];
+      const sent = orderFor(index, goods, left[goods], needed);
+      const loss = rejected ? sent : split ? Math.min(4, sent) : 0;
+      const received = sent - loss;
+      left[goods] = Math.max(0, left[goods] + received - needed);
+      return { split, rejected, loss, kit, sent, received, needed, other: other[goods] };
+    };
+    return { chest: pack('chest'), sack: pack('sack'), barrel: pack('barrel'), basket: pack('basket') };
+  });
+}
+
+const plans = planDay();
+
 export function manifest(index: number, goods: Goods) {
-  const split = goods === 'sack' && index % 4 === 0;
-  const rejected = goods === 'basket' && index % 6 === 2;
-  const loss = rejected ? SENT[goods] : split ? 4 : 0;
-  const kit = goods === 'chest' ? armouryLoad(index) : undefined;
-  const sent = kit ? 0 : SENT[goods];
-  return { split, rejected, loss, kit, sent, received: sent - loss };
+  return plans[(index % RUNS + RUNS) % RUNS][goods];
 }
 
 export interface Lot { round: number; amount: number }
@@ -88,23 +138,26 @@ function account(goods: Goods, index: number, time: number) {
   const lots: Lot[] = [{ round: -1, amount: RESERVE[goods] }];
   const { weigh, store } = RECEIPT[goods];
   const pickup = pickupAt(goods), pantry = pantryAt(goods);
-  let sent = 0, lost = 0, inTransit = 0, kitchen = 0, cooked = 0, short = 0;
+  let sent = 0, lost = 0, inTransit = 0, kitchen = 0, cooked = 0, other = 0, short = 0, withdrawn = 0;
   for (let n = 0; n <= index && n < RUNS; n++) {
     const t = n === index ? time : ROUND;
-    const { received, loss, sent: shipped } = manifest(n, goods);
+    const { received, loss, sent: shipped, needed, other: diverted } = manifest(n, goods);
     sent += shipped;
     if (t >= weigh) lost += loss;
     if (t < store + TRANSFER.rack) inTransit += t < weigh ? shipped : received;
     else if (received) lots.push({ round: n, amount: received });
     if (t < pickup) continue;
-    const issued = draw(lots, ORDER[goods]);
-    short += ORDER[goods] - issued;
+    const taken = draw(lots, needed);
+    withdrawn += taken;
+    const issued = Math.min(taken, needed - diverted);
+    other += taken - issued;
+    short += needed - taken;
     if (t < pantry) inTransit += issued;
     else if (t < COOK) kitchen += issued;
     else cooked += issued;
   }
   const stored = lots.reduce((total, lot) => total + lot.amount, 0);
-  return { opening: RESERVE[goods], sent, lost, inTransit, lots, stored, kitchen, cooked, short };
+  return { opening: RESERVE[goods], sent, lost, inTransit, lots, stored, kitchen, cooked, other, short, withdrawn };
 }
 
 /** No per-frame simulation of inactive rooms. Reconstruct only when a receipt or issue changes. */

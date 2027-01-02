@@ -115,6 +115,11 @@ export function outwardAt(nth: number): number {
 }
 /** The gatehouse: its middle, its half width and half depth, its two drums outside. */
 export const GATE = { x: 7, z: 26, half: 5.8, deep: 4, drum: { apart: 5, z: 29.2, r: 2.4 } };
+/** The stream beneath the bridge. Same cut for the crag, the water and the map. */
+export const DITCH = {
+  line: [[-33, 23], [-16, 31.6], [-2, 38], [7, 39.6], [16, 38], [27, 31], [38, 14], [50, 6], [61, 2.6], [74, -10]] as readonly Spot[],
+  half: 5.2, deep: 3.4,
+};
 
 /** The barred way to the Marshal's garden, under a tower of its own in the east wall (`along` its stretch): half how wide the
  *  tower is and how deep, its floor's height, and the passage's half width and the height of its arch's spring. */

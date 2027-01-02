@@ -1,6 +1,8 @@
 // The lab's command line read and checked (node/options.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import perf from '../node/commands/perf.mjs';
+import rust from '../node/commands/rust.mjs';
 import { editDistance, parseCommandLine, usage } from '../node/options.mjs';
 
 test('fills in the defaults and reads each kind of value', () => {
@@ -20,6 +22,17 @@ test('reads switches, =false and a commit for --ab', () => {
   assert.equal(parseCommandLine(['carry', '--ab=165246d']).options.ab, '165246d');
   // (a switch never takes the next word: it's the command's argument)
   assert.deepEqual(parseCommandLine(['probe', '--setup', 'x.ts']).options._, ['x.ts']);
+});
+
+test('the shorter village performance pass only omits the Hall visit', () => {
+  const base = ['perf', '--village', '--device', 'phone'];
+  assert.ok(!parseCommandLine(base).options.square);
+  const { options } = parseCommandLine([...base, '--square']);
+  assert.equal(options.square, true);
+  perf.check(options);
+  for (const route of ['--tavern', '--home', '--spin', '--fly']) {
+    assert.throws(() => perf.check(parseCommandLine([...base, '--square', route]).options), /perf --square/);
+  }
 });
 
 test('suggests the option or command meant', () => {
@@ -43,6 +56,20 @@ test('reads a screen, its pixel ratio 1 when left out', () => {
     { width: 1024, height: 700, ratio: 1 });
   assert.throws(() => parseCommandLine(['sheet', '--screen', '1280x720@0']), /--screen: a size and pixel ratio/);
   assert.throws(() => parseCommandLine(['sheet', '--screen', '1280*720']), /--screen: a size and pixel ratio/);
+});
+
+test('live frame pacing needs one village view, without a synthetic walk or a held spell', () => {
+  const village = ['rust', '--village', '--realtime'];
+  rust.check(parseCommandLine([...village, '--depths']).options);
+  rust.check(parseCommandLine([...village, '--backdrop']).options);
+  assert.throws(() => rust.check(parseCommandLine(['rust', '--village', '--backdrop']).options), /needs --realtime/);
+  assert.throws(() => rust.check(parseCommandLine([...village, '--depths', '--backdrop']).options), /one comparison/);
+  assert.throws(() => rust.check(parseCommandLine(['rust', '--village', '--depths']).options), /needs --realtime/);
+  assert.equal(parseCommandLine(village).options.realtime, true);
+  rust.check(parseCommandLine(village).options);
+  for (const args of [['rust', '--realtime'], [...village, '--motion'], [...village, '--cast', '1']]) {
+    assert.throws(() => rust.check(parseCommandLine(args).options), /standing view/);
+  }
 });
 
 test('no option picks a renderer: the game has one', () => {

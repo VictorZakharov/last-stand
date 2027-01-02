@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { armouryStock, GOODS, manifest, RECEIPT, RUNS } from '../../../src/world/castle/dayBook.ts';
 import {
-  CLERK, docket, handover, inspectorAt, MASS, SESSIONS, WRITING,
+  CLERK, docket, grossWeight, handover, inspectorAt, MASS, SESSIONS, WRITING,
 } from '../../../src/world/castle/inspection.ts';
 
 test('every docket agrees with the balance and the cellar', () => {
@@ -10,12 +10,48 @@ test('every docket agrees with the balance and the cellar', () => {
     const lines = docket(i);
     assert.match(lines[0], /^From /);
     for (const [n, load] of GOODS.entries()) {
-      assert.ok(lines[[1, 2, 4, 5][n]].endsWith(MASS[load] + ' kg'));
+      const kg = grossWeight(i, load);
+      assert.ok(kg > 0 && kg <= MASS[load]);
+      assert.ok(lines[[1, 2, 4, 5][n]].endsWith(kg + ' kg'));
     }
     const { split, loss } = manifest(i, 'sack');
     assert.equal(lines[3], split ? 'torn  lost ' + loss : '');
     if (i % 4 !== 3) assert.equal(lines[6], manifest(i, 'basket').rejected ? 'Refused  broken seal' : 'Good order');
   }
+});
+
+test('the clerk steps through the corners between the balance, merchant and mills', () => {
+  const turns = [
+    [41 + 3.2, 41 + 3.95], [41 + 10.29, 41 + 11.3],
+    [57.9 + 2.4, 57.9 + 3.2], [57.9 + 8.32, 57.9 + 8.86],
+    [292.6 + 3.2, 292.6 + 3.95], [292.6 + 9.25, 292.6 + 10.26],
+    [311.7 + 2.4, 311.7 + 3.2], [311.7 + 8.32, 311.7 + 8.86],
+    [660 + 4.6, 660 + 5.1], [660 + 11.34, 660 + 12.4],
+    [660 + 57.1, 660 + 58.2], [660 + 64.56, 660 + 65],
+  ];
+  for (const [start, end] of turns) {
+    for (const hz of [24, 30, 60]) {
+      for (let frame = 0; frame < (end - start) * hz; frame++) {
+        const t = start + frame / hz;
+        const here = inspectorAt(t);
+        const next = inspectorAt(t + 1 / hz);
+        const dx = next.x - here.x;
+        const dz = next.z - here.z;
+        const speed = hz * Math.hypot(dx, dz);
+        assert.ok(speed >= 0.075, 'stopped to swivel at ' + t + ' (' + speed + ' m/s)');
+        assert.ok(dx * Math.sin(here.yaw) + dz * Math.cos(here.yaw) > 0, 'backed up at ' + t);
+      }
+    }
+  }
+});
+
+test('gross weights include the tare, any grain in the catch pan and even a refused load', () => {
+  assert.equal(grossWeight(0, 'sack'), 13);
+  assert.equal(grossWeight(2, 'basket'), 9);
+  assert.equal(grossWeight(5, 'sack'), 12.5);
+  assert.equal(grossWeight(5, 'barrel'), 13);
+  assert.equal(grossWeight(5, 'basket'), 7);
+  assert.equal(grossWeight(3, 'chest'), 24);
 });
 
 test('each Ironbridge load travels on the docket and bypasses the kitchen', () => {
@@ -24,7 +60,8 @@ test('each Ironbridge load travels on the docket and bypasses the kitchen', () =
     const arms = i % 4 === 3;
     const receipt = manifest(i, 'chest');
     assert.equal(receipt.kit, arms ? kits.shift() : undefined);
-    assert.equal(receipt.received, arms ? 0 : 20);
+    const feed = i === 2 || i === 18;
+    assert.equal(receipt.received, arms ? 0 : i % 4 === 2 && !feed ? 18 : 20);
     const lines = docket(i);
     assert.equal(lines[0] === 'From Ironbridge', arms);
     assert.ok(lines[1].startsWith(receipt.kit ?? 'Roots'));

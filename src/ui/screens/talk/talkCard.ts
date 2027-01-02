@@ -71,7 +71,7 @@ export function writeReplies(screen: Element, shown: ReplyShown[], context: Talk
     for (const kind of ['chat', 'leave', 'main', 'quest'] as const) button.classList.toggle(kind, !!reply[kind]);
     const words = made('span', 'tx', reply.note ? '' : each.prompt ?? said(reply.text, context));
     if (reply.note) words.append(made('span', 'nm', said(reply.text, context)), made('span', 'note', said(reply.note, context)));
-    button.append(words, made('span', 'k', String(i + 1)));
+    button.append(words, made('span', 'k', String((i + 1) % 10)));
     if (reply.chat) asked.push(button);
     else if (offers === 1) taken.push(button);
     else {

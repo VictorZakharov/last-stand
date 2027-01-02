@@ -35,7 +35,13 @@ export class HallDoor {
   /** Keep a place in line on a skipped evening, including when the
    * first worker has stopped to let the hero past. */
   wait(who: object, distance: number, dt = 0): boolean {
-    if (distance > 6.8) return false;
+    // A visitor can stop the first walker just inside the queue. Let its
+    // tail reach back along the approach before the next pair overlap.
+    const gap = 0.76 + dt;
+    if (distance > 6.8 && !this.remaining.has(who)) {
+      const tail = this.line[this.line.length - 1];
+      if (!tail || distance > this.remaining.get(tail)! + gap) return false;
+    }
     if (!this.line.includes(who)) this.line.push(who);
     this.remaining.set(who, distance);
     const i = this.line.indexOf(who);
@@ -43,7 +49,7 @@ export class HallDoor {
     // On release the first worker needs a few strides to reach the
     // threshold. Keep the next one back until that gap really opens.
     const previous = i ? this.remaining.get(this.line[i - 1])! : 0;
-    return ahead > 0 && distance <= Math.max(ahead * 0.94, previous + 0.76) + dt;
+    return ahead > 0 && distance <= Math.max(ahead * 0.94 + dt, previous + gap);
   }
 
   cancel(who: object): void {

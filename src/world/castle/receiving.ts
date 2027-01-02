@@ -6,7 +6,7 @@ import { keepApart, mergeRoom } from '../rooms';
 import type { Seating } from './company';
 import { folkSteps, type Body, type Doing } from './folk';
 import { DELIVERY } from './freightRoute';
-import { CLERK, DESK, inspectorAt, MASS, millVisit } from './inspection';
+import { CLERK, DESK, grossWeight, inspectorAt, MASS, millVisit } from './inspection';
 import { inspectionBoard } from './inspectionBoard';
 import { board, framed, stud } from './joinery';
 import { drum, pole } from './kit';
@@ -19,6 +19,7 @@ import { cradle, receivingShaft, tackle } from './receivingShaft';
 import { Treads } from './treads';
 import { receiptRule } from './scaleTally';
 import { BAY, easeIn, PIT, type unloading } from './unload';
+import { wardTalk } from './wardTalk';
 import { vessel } from './wares';
 import { graduations } from './waybill';
 
@@ -73,6 +74,7 @@ export function* clerkAtScale(base: Node, mats: CastleMats, merchant: Body): Sea
   for (const one of [stand, rod, weight]) mergeRoom(one);
   yield;
   const body = yield* folkSteps('chronicler', undefined, SUPPLY_POST);
+  const chat = wardTalk(body, 'chronicler', { room: 'castle', role: 'inspector', post: 'scale' });
   body.head?.setHair([0.49, 0.46, 0.43]);
   body.root.name = 'supply clerk';
   body.root.position.set(CLERK.x, COURT, CLERK.z);
@@ -93,7 +95,7 @@ export function* clerkAtScale(base: Node, mats: CastleMats, merchant: Body): Sea
       const { u, action, scale } = job;
       // The bowl stays on the pan. The receipt shows the short ration
       // while the beam still weighs the whole load.
-      const kg = MASS[action.load];
+      const kg = grossWeight(index, action.load);
       const read = easeIn(u, 25.4, 27.6) * easeIn(u, 32, 30.3);
       weight.position.x = -0.086 - 0.014 * kg * read;
       beam.rotation.z = -0.085 * kg / MASS.chest * (scale - read);
@@ -107,6 +109,7 @@ export function* clerkAtScale(base: Node, mats: CastleMats, merchant: Body): Sea
       if (!here) bill.move(time, false);
       if (mark?.absent) {
         root.visible = false;
+        chat.step(dt, false);
         return;
       }
       if (mark) {
@@ -122,7 +125,8 @@ export function* clerkAtScale(base: Node, mats: CastleMats, merchant: Body): Sea
         doing.speed = Math.hypot(goal.x, goal.z);
         doing.look = null;
         doing.lean = doing.turn = 0;
-        body.pose(dt, t, doing);
+        chat.step(dt, !mark.stairs && doing.speed < 0.03);
+        chat.pose(dt, t, doing);
         grip.pose(undefined, 0, 0, false);
         return;
       }
@@ -169,8 +173,14 @@ export function* clerkAtScale(base: Node, mats: CastleMats, merchant: Body): Sea
           else doing.nod = 0.159 * show * Math.sin((time - 305) * 4.9);
         }
         bill.paper.reach(index, time, doing);
+        if (time > 59.9 && time < 62.7) {
+          doing.look = bill.tablet.localToWorld(gaze.set(0.099, 0.023, -0.081));
+        }
       }
-      body.pose(dt, t, doing);
+      // The clerk must keep sight of the scales and the two-handed
+      // exchange. Only address him between consignments.
+      chat.step(dt, !here && !mill && !grab && doing.speed < 0.03);
+      chat.pose(dt, t, doing);
       grip.pose(grab ? pins : undefined, grab, 1, false);
       if (here) {
         bill.brace(time);

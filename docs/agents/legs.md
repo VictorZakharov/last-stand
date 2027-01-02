@@ -134,7 +134,7 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), 
 
 The three heroes run by a form of their own, all its numbers in `models/runForm.ts` (`RUN_FORM` above the hips, `RUN_LEGS`
 the legs, `STAFF_RUN`, `BOW_RUN` and `RUN_FIST` what a hand holds), each tunable by its name (`--tune runLegs.behind=0.8`).
-A model asks for it with `walkCycle`'s `form` and `legs.runner`; foes and villagers ask for neither and step as before.
+Heroes and road bandits use `walkCycle`'s `form` and `legs.runner`. Pass that runner to `gaitRate` to sync the jog.
 Judge a change with `npm run lab -- strides` (every hero on every run, no browser, seconds), then `gait`, `range` and
 `form`, then a film (`stride --film`): the owner picked the look off the films, never off the readings.
 

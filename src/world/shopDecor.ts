@@ -14,7 +14,7 @@ import { spotName } from './shopSpots';
 import { BODY, keepApart, writing, type Build, type Mats } from './rooms';
 
 /** A spot's price tag: its mesh, and its words set for the piece shown (none: the tag hidden). */
-interface TagOf { mesh: Mesh; set(id: DecorId | null): void }
+interface TagOf { mesh: Mesh; set(id: DecorId | null, price?: string): void }
 
 /** A spot as built: the group its piece goes into (its foot at the spot's top), the piece shown, if any, and its tag. */
 interface Spot { holder: Node; id: DecorId | null; piece: Node | null; tag: TagOf }
@@ -24,7 +24,7 @@ export interface ShopDecor {
   /** A separate model for a card, even before the Homestead has loaded. */
   portrait(id: DecorId): Node;
   /** piece `id` shown on spot `i` (built afresh), or the spot left bare */
-  show(i: number, id: DecorId | null): void;
+  show(i: number, id: DecorId | null, price?: string): void;
   /** what spot `i` shows (none: bare) */
   shownAt(i: number): DecorId | null;
   /** spot `i`'s holder (the lab reads where it stands and what's on it) */
@@ -52,8 +52,10 @@ export function liveShopDecor(b: Build): void {
   b.updaters.push((dt) => whileShown(dt));
   built = {
     portrait: id => buildPiece(id, b.M),
-    show(i, id) {
+    show(i, id, price) {
       const spot = spots[i];
+      // The host's pieces can stay the same while this slot's price changes.
+      spot.tag.set(id, price);
       if (spot.id === id) return;
       if (spot.piece) {
         spot.holder.remove(spot.piece);
@@ -68,7 +70,6 @@ export function liveShopDecor(b: Build): void {
         spot.holder.add(spot.piece);
         keepApart(spot.piece, true);
       }
-      spot.tag.set(id);
       spot.holder.updateMatrixWorld(true);
     },
     shownAt: (i) => spots[i].id,
@@ -101,17 +102,22 @@ function priceTagFor(M: Mats, holder: Node, spot: ShopSpotDef): TagOf {
   tag.mesh.visible = false;
   tag.mesh.name = 'curio price tag';
   holder.add(tag.mesh);
+  let last: string | undefined;
   return {
     mesh: tag.mesh,
-    set(id) {
+    set(id, price) {
       tag.mesh.visible = !!id;
       if (!id) return;
+      const words = price ?? priceTag(id);
+      const key = id + '/' + words;
+      if (key === last) return;
+      last = key;
       tag.write((cx, cw, ch) => {
         cx.fillStyle = '#e8d8b0'; cx.fillRect(0, 0, cw, ch);
         cx.strokeStyle = '#6a4a2a'; cx.lineWidth = 3; cx.strokeRect(3, 3, cw - 6, ch - 6);
         cx.fillStyle = '#3a2210'; cx.font = `italic 600 ${Math.round(ch * 0.46)}px ${BODY}`;
         cx.textAlign = 'left'; cx.textBaseline = 'middle';
-        const words = priceTag(id), gem = ch * 0.17;
+        const gem = ch * 0.17;
         const wide = Math.min(cx.measureText(words).width, cw - 30 - gem * 3);
         const from = (cw - wide - gem * 3) / 2;
         cx.beginPath(); cx.arc(from + gem, ch / 2, gem, 0, Math.PI * 2);

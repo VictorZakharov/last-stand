@@ -228,7 +228,7 @@ function ahead(player: Player, angle: number, reach: number, steering = false): 
   nearby.length = 0;
   queryFoeRadius(p.x, p.z, reach, nearby);
   for (const e of nearby) {
-    if (!e.alive || e.ally || e.invulnerable || e.spawning || e.concealed) continue;
+    if (!e.alive || !e.foeOf(player) || e.invulnerable || e.spawning || e.concealed) continue;
     const gap = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) - e.radius;
     const off = angleBetween(angle, bearing(player, e.pos));
     const pointed = !steering && (player.aimFoe === e || Math.hypot(e.pos.x - player.aim.x, e.pos.z - player.aim.z) < e.radius);
@@ -252,7 +252,7 @@ function stillOn(player: Player, aim: number, reach: number): Enemy | undefined 
   const last = chainedOn.get(player);
   if (!last || G.time - last.at > KEEPS_FOE || Math.abs(delta(aim, last.aim)) > POINTS_ASIDE) return undefined;
   const { foe } = last;
-  if (!foe.alive || foe.ally || foe.invulnerable || foe.concealed || gapTo(player, foe) > reach) return undefined;
+  if (!foe.alive || !foe.foeOf(player) || foe.invulnerable || foe.concealed || gapTo(player, foe) > reach) return undefined;
   if (angleBetween(aim, bearing(player, foe.pos)) > STEP_CONE) return undefined;
   return lineClear(player.pos.x, player.pos.z, foe.pos.x, foe.pos.z, 0, 0.85) ? foe : undefined;
 }
@@ -455,7 +455,7 @@ function stepAround(p: Player, foe: Enemy, angle: number, room: number, side: nu
   nearby.length = 0;
   queryFoeRadius(p.pos.x, p.pos.z, nearest + 1, nearby);
   for (const other of nearby) {
-    if (other === foe || !other.alive || other.spawning || other.tossed || other.carried || other.buried) continue;
+    if (other === foe || !other.alive || !other.struckBy(p) || other.spawning || other.tossed || other.carried || other.buried) continue;
     const dx = other.pos.x - p.pos.x, dz = other.pos.z - p.pos.z;
     const ahead = x * dx + z * dz, across = z * dx - x * dz;
     const clear = other.radius + p.radius + 0.2;
@@ -474,10 +474,10 @@ function stepAround(p: Player, foe: Enemy, angle: number, room: number, side: nu
 
 /** Choose the exit before committing a foot. A second threat on the far
  *  side of the target leaves no room to spread both arms on the return. */
-function crowded(foe: Enemy): boolean {
+function crowded(player: Player, foe: Enemy): boolean {
   nearby.length = 0;
   queryFoeRadius(foe.pos.x, foe.pos.z, 2.15, nearby);
-  const tight = nearby.some(e => e !== foe && e.alive && !e.ally && !e.concealed && !e.spawning && !e.buried && !e.tossed
+  const tight = nearby.some(e => e !== foe && e.alive && e.foeOf(player) && !e.concealed && !e.spawning && !e.buried && !e.tossed
     && !e.carried && Math.hypot(e.pos.x - foe.pos.x, e.pos.z - foe.pos.z) < 1.45 + e.radius + foe.radius);
   nearby.length = 0;
   return tight;
@@ -489,7 +489,7 @@ function tightTurn(p: Player, foe: Enemy) {
   const gap = gapTo(p, foe);
   const d = Math.max(0.01, gap + foe.radius);
   const closing = ((p.pos.x - foe.pos.x) * foe.vel.x + (p.pos.z - foe.pos.z) * foe.vel.z) / d;
-  return gap - 0.3 * Math.max(0, closing) < stopShort(p, foe) + 0.14 || crowded(foe);
+  return gap - 0.3 * Math.max(0, closing) < stopShort(p, foe) + 0.14 || crowded(p, foe);
 }
 
 /** Step around the loaded leg. The old hand can either keep circling or
@@ -799,7 +799,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
   if (!judged) queryFoeRadius(p.x, p.z, def.range, foes);
   for (let i = 0; i < foes.length; i++) {
     const e = foes[i];
-    if (!e.alive) continue;
+    if (!e.alive || !e.struckBy(player)) continue;
     const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
     // (whom the weapon met is settled already: one marked that had shifted a little was dropped here, unhurt)
     if (!judged && (d > def.range + e.radius || (opts.meets ? !opts.meets(e) : !blowMeets(def, facing, dx, dz, e.radius)))) continue;
@@ -925,7 +925,7 @@ function sampleCut(player: Player): boolean {
   const ready = !COMBAT_VIEW || (swing.path ??= new SwingPath()).track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62, measure);
   const crossed = !COMBAT_VIEW || !dual || c.form !== DRIVE
     || (swing.crossing ??= new SwingPath()).track(player.obj, blades?.[1 - hand], c.t, 0.46, measure);
-  const pass = COMBAT_VIEW ? swing.pass ??= new BladePass(single, single && chainLink(c.motion!) !== undefined) : undefined;
+  const pass = COMBAT_VIEW ? swing.pass ??= new BladePass(single, single && chainLink(c.motion!) !== undefined, player) : undefined;
   const reached = COMBAT_VIEW ? undefined : swing.reached ??= [];
   if (reached) reached.length = 0;
   const beat = c.t < c.fireAt ? (c.t - (c.run ?? 0)) / (c.fireAt - (c.run ?? 0))
@@ -941,7 +941,7 @@ function sampleCut(player: Player): boolean {
   // health and poise until its body actually meets the edge.
   if (beat > 0.5 && beat < 0.88 && !c.fired) {
     for (const e of nearby) {
-      if (e === swing.foe || e.ally || e.spawning || e.action || gapTo(player, e) > 1.95) continue;
+      if (e === swing.foe || !e.foeOf(player) || e.spawning || e.action || gapTo(player, e) > 1.95) continue;
       if (angleBetween(bearing(player, e.pos), mid) < arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85)) {
         e.anticipate(p.x, p.z, 0.115);
       }
@@ -1067,7 +1067,7 @@ function meant(player: Player, reach: number): Enemy | undefined {
   nearby.length = 0;
   queryFoeRadius(player.pos.x, player.pos.z, reach, nearby);
   const off = (e: Enemy) => angleBetween(bearing(player, e.pos), aim) + 0.25 * gapTo(player, e);
-  const [foe] = nearby.filter(e => e.alive && !e.ally && !e.spawning && !e.buried && angleBetween(bearing(player, e.pos), aim) < BRACE.turns
+  const [foe] = nearby.filter(e => e.alive && e.foeOf(player) && !e.spawning && !e.buried && angleBetween(bearing(player, e.pos), aim) < BRACE.turns
     && lineClear(player.pos.x, player.pos.z, e.pos.x, e.pos.z, 0, 0.85)).sort((a, b) => off(a) - off(b));
   nearby.length = 0;
   return foe;
@@ -1414,7 +1414,7 @@ const skill: InstantSkill = {
         nearby.length = 0;
         queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
         // (one flying is off the blade already: his arm was fitted round it as it rose, and the tip flicked up 20 cm for a frame)
-        const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
+        const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && e.foeOf(player) && !e.tossed && !e.carried);
         // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
         // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
         action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);

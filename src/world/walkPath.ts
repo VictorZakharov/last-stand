@@ -112,7 +112,7 @@ function current(g: StandGrid | undefined | null, radius: number, up: boolean): 
 // A large ward uses the same quarter-metre cells as a cottage. Test its walls
 // only where the search goes. Keep the border shut and stamp obstacles first.
 const UNTESTED = 3;
-const lazyWalls = () => G.arena.room === 'castle' || G.arena.room === 'castleKeep';
+const lazyWalls = () => G.arena.room === 'castle' || G.arena.room === 'castleKeep' || G.arena.room === 'wagon';
 
 /** A grid for the place shown now, a body of `radius` and its floor `up`, its rows still to make (`closer`: a room's
  *  second look, `CLOSER`).
@@ -131,7 +131,10 @@ function newGrid(radius: number, up: boolean, closer = false, ward?: Room): Stan
   const pad = radius + margin;
   if (lazy) {
     for (let j = 1; j < n - 1; j++) open.fill(UNTESTED, j * n + 1, (j + 1) * n - 1);
-    wall.clearInterior(open, n, cell, pad, up, UNTESTED);
+    // The road fills a narrow, winding strip of a 294 m square. Its custom
+    // verge has no circular interior. Test only cells reached by the search
+    // instead of probing 1.38 million positions on the first click.
+    if (ward || G.arena.room !== 'wagon') wall.clearInterior(open, n, cell, pad, up, UNTESTED);
   }
   for (let o = 0; o < obstacles.length; o++) {
     const ob = obstacles[o];

@@ -65,10 +65,15 @@ export function boxWithUV(w: number, h: number, d: number, texel = 0.5, grained 
   return g;
 }
 
-/** `object` and all under it standing still for good: their matrices made once, never again each frame. */
-export function standStill(object: Node): void {
+/** Keep static parts in their local frame so a moving parent can still carry the whole assembly. */
+export function freezeLocalTransforms(object: Node): void {
   object.updateMatrixWorld(true);
   object.traverse((part) => { part.matrixAutoUpdate = false; });
+}
+
+/** `object` and all under it standing still for good: their matrices made once, never again each frame. */
+export function standStill(object: Node): void {
+  freezeLocalTransforms(object);
   object.matrixWorldAutoUpdate = false;
   // (never written again: what doesn't move isn't, `engine/stage.ts`)
   object.userData.standsStill = true;

@@ -91,7 +91,7 @@ let castleHeldUntil = 0;
 let keepHeldUntil = 0;
 export const buildingWard = (): boolean => opening.has('castle') || opening.has('castleKeep') ||
   G.arena?.room === 'castle' ||
-  (!ready.has('castle') && (goingInto === 'castle' || perfClock.now() < castleHeldUntil));
+  (!ready.has('castle') && (G.arena?.room === 'wagon' || goingInto === 'castle' || perfClock.now() < castleHeldUntil));
 
 /** a generator seating a room's folk (`Room.seatFolk`) */
 type FolkSteps = Generator<void | PromiseLike<unknown>, void, undefined>;
@@ -214,12 +214,15 @@ function stepRoom(id: RoomId, budget: { ms: number; most: number }): StepDone {
   const before = handing.get(at)?.handed ?? 0;
   // (its folk seated beside the hand-over, each its share of the frame: seated once all was handed over, the
   // library's Hollis was 0.23 to 0.38 s and the Homestead's hand-over 0.15 s past a door's hold, under its bar: #1522)
-  const ms = at === 'castleKeep' && budget.ms > 0 ? budget.ms : Math.max(HANDING_MS, budget.ms);
-  const sharing = at === 'castleKeep' && !seatings.get(at)?.done;
+  // The road and the keep share a single slice for uploads and seating.
+  // Giving the ward each budget in full cost four ms on top of combat.
+  const together = at === 'castleKeep' || (at === 'castle' && G.arena.room === 'wagon');
+  const ms = together && budget.ms > 0 ? budget.ms : Math.max(HANDING_MS, budget.ms);
+  const sharing = together && !seatings.get(at)?.done;
   if (!G.arena.rooms[at]?.painting) handSome(at, sharing ? ms / 2 : ms);
   const handed = perfClock.now();
   let seated = false;
-  const seatMs = at === 'castleKeep' ? Math.max(0, ms - (handed - held)) : ms;
+  const seatMs = together ? Math.max(0, ms - (handed - held)) : ms;
   if (seatMs > 0) for (const room of roomsOfScene(at)) seated = seatSome(room, seatMs) || seated;
   const state = handing.get(at);
   if (seated && state) state.stale = true;
@@ -403,7 +406,7 @@ export function pinRooms(on: boolean): void { pinned = on; }
 /** The rooms the lab's boot readies (`readyEveryRoom`): all but Highwarden's ward and keep, a place of their own beyond
  *  the arch that few measures go to. Built with the rest they added 13 to 16 s to each boot of some 55 on the lent 4080,
  *  and a measure that goes in has them built first (`builtFirst`, tools/lab/page/roomsEntered.ts). */
-export const LAB_READIES: readonly RoomId[] = ROOM_IDS.filter((id) => !id.startsWith('castle'));
+export const LAB_READIES: readonly RoomId[] = ROOM_IDS.filter((id) => !id.startsWith('castle') && id !== 'wagon');
 
 /** Whether every built room is kept (`pinRooms`). */
 export const roomsPinned = (): boolean => pinned;
@@ -431,10 +434,27 @@ let cameFrom: RoomId | null = null;
  *  off its roof. */
 export function cameByStair(from: RoomId | null): void { cameFrom = from; }
 
+/** Build and upload the next outdoor sector over the player's walk. */
+export function approachRoad(id: 'wagon' | 'castle') {
+  if (roomReady(id)) return true;
+  if (opening.has(id)) return false;
+  // Spend less of the early road frames on the far end. There are still
+  // over sixty metres to finish at the normal rate after the first bend.
+  const distant = id === 'castle' && G.player.pos.z > 96;
+  stepRoom(id, { ms: distant ? 1 : 2, most: 80 });
+  if (!roomHanded(id) || !G.arena.roomHeld(id) || G.arena.rooms[id]?.painting || seatings.get(id)?.done === false) return false;
+  roomMadeReady(id);
+  return true;
+}
+
 /** Whether house `at`'s scene must stay held: shown, opening, a partner in it, a room reached from it shown (the
  *  stone chamber while he's in the Guardian's Deep), he near one of its doors, or a harness keeps it. */
 function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
   const here = G.arena.room;
+  // A visit to Odo or another interior must not discard the forest we just
+  // uploaded alongside the village. A fight or disabling Castle releases it.
+  if (at === 'wagon' && betaOn('castle') && G.mode === 'menu' ||
+      at === 'castle' && here === 'wagon') return true;
   if (here === 'castle' && at === 'castleKeep') return true;
   if (at === 'castleKeep' && opening.has('castle')) return true;
   if (pinned || opening.has(at) || goingInto === at || heldInto === at || sameScene(here, at) || nearDoors(at)) return true;

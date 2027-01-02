@@ -1,6 +1,8 @@
 // Local to the listener, like Hollis. Browsing and idle remarks never interrupt a reply.
 import { offDuty, onErrand } from '../chess/villagers';
+import { volumeSettings } from '../core/audio';
 import { on } from '../events';
+import { dialogueReader } from './dialogueReader';
 import { recording, type OdoLine } from './odo/poses';
 import { hush, lineBag, playVoice, speaking } from './speech';
 
@@ -41,6 +43,7 @@ export function overhears(line: number): void {
 let inside = false, idleIn = 0, quiet = 0;
 let browsing: 'gear' | 'browse' | 'largeFurniture' | null = null;
 let dwell = 0;
+let awaiting: (() => boolean) | undefined;
 
 /** at his errand: bringing his swords in and racking them (from Kenneth: "he should not say the come in/take care phrases
  *  during this whole operation when inside") */
@@ -55,6 +58,7 @@ const remark = (group: keyof typeof lines): void => says(lines[group]());
 
 on('roomShown', room => {
   inside = room === 'merchant';
+  awaiting = undefined;
   browsing = null;
   // (a greeting missed is not said later)
   if (!inside || offDuty('odo')) return;
@@ -70,6 +74,10 @@ export function lookingAt(what: typeof browsing): void {
 
 export function shopStep(dt: number, atCounter: boolean, playing: boolean, departing: boolean): void {
   if (!inside) return;
+  if (awaiting) {
+    if (!dialogueReader.active('shop')) awaiting = undefined;
+    else if (!awaiting()) hush('shop');
+  }
   if (departing || playing || offDuty('odo')) {
     hush('shop');
     browsing = null;
@@ -94,13 +102,29 @@ export function sold(): void {
   if (inside) remark('deal');
 }
 
+/** The receipt and the recorded order confirmation use the same wording. */
+export const deliveryLine = (furniture: boolean) => furniture
+  ? 'We crate it at the warehouse. My pack donkey takes it to your Homestead.'
+  : 'We wrap it at the warehouse. My pack donkey takes it to your Homestead.';
+
+export function orderPlaced(furniture: boolean, pending: () => boolean): void {
+  browsing = null;
+  if (!inside || offDuty('odo') || !pending()) return;
+  hush();
+  idleIn = 22;
+  quiet = 5;
+  awaiting = pending;
+  dialogueReader.read('shop', 'shopCounter', false, deliveryLine(furniture), volumeSettings());
+}
+
 export function answer(node: string, left: number): void {
+  hush('shop');
   browsing = null;
   idleIn = 22;
   quiet = 0;
   switch (node) {
     case 'start': playVoice('odo', 'talk', recording(left ? 'start' : 'sold')); break;
-    case 'ask': case 'self': case 'village': case 'wares': case 'chess':
+    case 'ask': case 'self': case 'village': case 'wagon': case 'wares': case 'chess':
       playVoice('odo', 'talk', recording(node)); break;
     default: hush('talk');
   }

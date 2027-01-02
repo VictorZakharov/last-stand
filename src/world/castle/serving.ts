@@ -2,7 +2,7 @@
 import { SERVING_CUP } from '../../data/castleKeep';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fistReach, hold, seatHeld } from '../../entities/models/hands';
+import { fistReach, hold, poseHand, seatHeld } from '../../entities/models/hands';
 import { clamp, smooth, TAU } from '../../util';
 import { Laid } from './eased';
 import type { Body, Doing } from './folk';
@@ -81,7 +81,7 @@ export class HallService {
   occupied = false;
 
   constructor(body: Body, room: Node, mats: CastleMats) {
-    this.setting = new TableService(room);
+    this.setting = new TableService(room, body);
     this.drape = napkin(body, mats);
     this.jug = body.root.getObjectByName('serving pitcher')!;
     this.stream = body.root.getObjectByName('pouring water')!;
@@ -192,6 +192,12 @@ export class HallService {
     hold(body.hands.L, axis, 0.013, this.elbow);
     seatHeld(body.hands.L, jug, 0.013);
     if (this.inspecting) {
+      // After the foot is steady, open the free hand for the greeting
+      // as it comes back to the waist, before the arm starts to rise.
+      if (u > 0.83) {
+        const release = ease((u - 0.83) / 0.17);
+        poseHand(body.hands.R, 0.46 + 0.045 * Math.sin(TAU * u + 1) - 0.355 * release, 0.115 * (1 + release));
+      }
       if (this.support) restOn(body.hands.R, this.fingers, this.base, this.support);
       return;
     }

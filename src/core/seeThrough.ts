@@ -192,6 +192,8 @@ const HALL_PORCH = [TERRACE.x - TERRACE.half, HALL.door, TERRACE.x + TERRACE.hal
 const kinds = {
   /** canopies: a wide hole in every view, since the tree line can hide the player top-down */
   foliage: { k: { value: new Vec4(2.5, 5, 0.9, 1) }, minY: { value: -1e9 }, across: { value: 1 }, whole: { value: 0 }, ramp: WALL_RAMP },
+  /** Several deep rows of trees over the high road. Clear the whole fighting space between camera and hero. */
+  roadWood: { k: { value: new Vec4(5.2, 7.8, 1, 0.4) }, minY: { value: -1e9 }, across: { value: 1 }, whole: { value: 0 }, ramp: WALL_RAMP },
   /** what stands free: a hole round the line to the player, and all of it a ghost while it hides him, in every view but
    *  through the eyes */
   prop: { k: PROP_K, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: { value: GHOST_RAMP } },

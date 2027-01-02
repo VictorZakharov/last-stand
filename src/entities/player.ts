@@ -527,6 +527,7 @@ export class Player {
   walkTo: Vec3 | null = null;
   /** how much of his pace he walks there at: held while he turns his eyes to his way first (game/walkView.ts) */
   walkShare = 1;
+  private pacedWalk?: { to: Vec3; speed: number };
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
   private route: [number, number][] = [];
   private routeFor: Vec3 | null = null;
@@ -633,6 +634,10 @@ export class Player {
   /** a cutscene walking him while he's seized (m/s, the world's: game/chamberWake.ts walks him out of the tunnel on
    *  his own legs), none: he stands */
   sceneStep: Vec3 | null = null;
+  /** Optional focus for a walking cutscene. The normal look solver follows it independently of the feet. */
+  sceneLook: Vec3 | null = null;
+  /** Live eye position of someone this hero chose to talk to. */
+  neighbourLook: Vec3 | null = null;
   /** how far his body is shrunk (0 whole, 1 gone, about his feet) and carried off his place (m in x and z): drawn
    *  into the Waking Stone and thrown out of it (game/trialRise.ts) */
   shrink = 0;
@@ -1161,6 +1166,8 @@ export class Player {
     this.returningFromStone = false;
     this.readyAt = -1;
     this.sceneStep = null;
+    this.sceneLook = null;
+    this.neighbourLook = null;
     this.shrink = 0;
     this.drift.x = this.drift.z = 0;
     this.float = 0;
@@ -1434,10 +1441,12 @@ export class Player {
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
     // (walking of himself to a spot: along its way round what's in it, slowing as his feet can brake)
+    if (!ROOM_HERO && this.pacedWalk && this.pacedWalk.to !== this.walkTo) this.pacedWalk = undefined;
     if (!ROOM_HERO && this.walkTo && !len) {
       const [wx, wz] = this.routeStep(this.walkTo);
       const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz);
-      const v = d > 1e-3 ? this.wayPace(d, speed * WALK_PACE * this.walkShare) / d : 0;
+      const limit = this.pacedWalk ? Math.min(speed, this.pacedWalk.speed) : speed;
+      const v = d > 1e-3 ? this.wayPace(d, limit * WALK_PACE * this.walkShare) / d : 0;
       tx = dx * v;
       tz = dz * v;
     }
@@ -1962,6 +1971,29 @@ export class Player {
     return !!this.dash && (!this.dash.open || !!this.dash.ride);
   }
 
+  /** A particular short walk at up to `speed` m/s. Moving the coordinate
+   * origin preserves the target. Steering or picking a new spot cancels it. */
+  walkAt(to: Vec3, speed: number): void {
+    this.walkTo = to;
+    this.pacedWalk = { to, speed };
+  }
+
+  /** A continuous outdoor crossing. Replant from the pose already on the
+   * screen in the new coordinate system, keeping the stride and heading.
+   * The route's arrays are in the old world even though the target moved. */
+  shiftOutdoorOrigin(dx: number, dz: number): void {
+    for (const v of [this.pos, this.obj.position, this.walkTo]) if (v) {
+      v.x += dx;
+      v.z += dz;
+    }
+    this.routeFor = null;
+    this.route.length = 0;
+    this.routePassed = [NaN, NaN];
+    this.routeAt = -Infinity;
+    this.obj.updateWorldMatrix(true, true);
+    (this.model.joints?.root.userData.legs as LegIK | undefined)?.resume(this.phase);
+  }
+
   /** The spot he walks to moved on to `to`: the pointer's under a held button, or someone he goes to who walks. While it
    *  goes on moving he brakes only for what he gains on it: braked for as a spot that stands, the pointer held 2 m before
    *  him, which the camera takes on with him, slowed the Warrior's run by a third. */
@@ -2412,9 +2444,22 @@ export class Player {
     else if (look !== null && !d && !this.seized) { if (!heroReading.keepsFacing(this) && !(this.local && (flippingGlass() || drawingCup()))) this.facing = look + this.turnIn(look, dt); }
     // (a sidestep keeps its eye on whom it's for: turned to the way he goes, Turnabout's hand closed beside the foe)
     else if (d?.faces !== undefined) this.facing = angleDamp(this.facing, d.faces, 11, dt);
-    if (look !== null && d?.faces !== undefined) this.turnedIn = Math.atan2(Math.sin(this.facing - look), Math.cos(this.facing - look));
+    // In a staged walk the scene turns the body towards its curve. The
+    // normal turn towards yesterday's velocity would fight it every frame.
+    if (this.inScene && this.sceneLook) this.facesWay = true;
+    else if (look !== null && d?.faces !== undefined) this.turnedIn = Math.atan2(Math.sin(this.facing - look), Math.cos(this.facing - look));
     else if (!fighting && this.aimHold > 0) {
       if (!this.combo || t > this.combo.until) this.faceTowards(this.aim);
+    }
+    // A passer-by can move behind a shoulder during the greeting. The
+    // ordinary gaze drops a target there to protect the neck. Turn on
+    // the feet as for a seat, leaving a little of the turn for the head.
+    // Never take control of a first-person camera, a step or a cast.
+    else if (look === null && this.neighbourLook && !this.inScene && !this.seized && !this.casting &&
+      !this.channel && !this.goal.x && !this.goal.z && !this.walkTo && this.looksAbout(this.standsIdle(speed, null))) {
+      const yaw = Math.atan2(this.neighbourLook.x - this.pos.x, this.neighbourLook.z - this.pos.z);
+      const delta = Math.atan2(Math.sin(yaw - this.facing), Math.cos(yaw - this.facing));
+      if (Math.abs(delta) > 0.36) this.facing = turnedTo(this.facing, yaw - Math.sign(delta) * 0.36, dt);
     }
     // (the tavern's ale too, walked as he drinks: held to his aim, he walked sideways with the mug at his lips, his hip
     // 36 degrees out past its range, Kenneth's round 6)
@@ -2723,11 +2768,13 @@ export class Player {
 
   /** where the head looks: the nearest foe within a dozen metres (a training dummy only while he isn't idle) */
   private foeLookedAt(idle: boolean): Vec3 | null {
+    if (this.inScene && this.sceneLook) return this.sceneLook;
+    if (this.neighbourLook && !this.inScene && this.looksAbout(idle)) return this.neighbourLook;
     let best: Enemy | null = null, bd = 144;
     const count = queryFoeRadius(this.pos.x, this.pos.z, 12, _playerFoes);
     for (let i = 0; i < count; i++) {
       const e = _playerFoes[i];
-      if (!e.alive || e.spawning || (idle && e.def.dummy)) continue;
+      if (!e.alive || e.spawning || !e.foeOf(this) || (idle && e.def.dummy)) continue;
       const d = (e.pos.x - this.pos.x) ** 2 + (e.pos.z - this.pos.z) ** 2;
       if (d < bd) { bd = d; best = e; }
     }
@@ -2885,7 +2932,7 @@ export class Player {
     const count = queryFoeRadius(this.pos.x, this.pos.z, STRUCK_REACH, _playerFoes);
     for (let i = 0; i < count; i++) {
       const e = _playerFoes[i];
-      if (!e.alive || e.spawning) continue;
+      if (!e.alive || e.spawning || !e.foeOf(this)) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z;
       const along = dx * fx + dz * fz, across = Math.abs(dx * fz - dz * fx);
       if (along <= 0 || along - e.radius > STRUCK_REACH || across > e.radius || along >= bestAlong) continue;
@@ -3242,7 +3289,7 @@ export class Player {
     for (let i = 0; i < count; i++) {
       const e = _playerFoes[i];
       // (a training dummy threatens nobody: he stood with his guard up in the yard for as long as he was there)
-      if (!e.alive || e.spawning || e.def.dummy) continue;
+      if (!e.alive || e.spawning || e.def.dummy || !e.foeOf(this)) continue;
       if (Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < reach + e.radius) { near = true; break; }
     }
     _playerFoes.length = 0;

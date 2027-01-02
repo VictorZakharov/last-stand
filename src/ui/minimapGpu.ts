@@ -12,6 +12,7 @@ import { TALLEST_SLOT, atlasReady, atlasSide } from './overlay/atlas';
 import { uiScales } from './scale';
 import { MINIMAP_METRES, VILLAGE_ARROW } from './minimapHooks';
 import { plinthMarks, villageMinimapScale } from './villageMinimap';
+import { onRoad } from './roadMap';
 import { askRoomShot, roomFrame, roomMapKey, roomMapped } from './roomMinimap';
 import { paintMap, paintRim, REF_W } from './minimapBackdrop';
 import { glidedAcross, MINIMAP_VIEW, MINIMAP_ZOOM, zoomGliding } from './minimapZoom';
@@ -22,6 +23,7 @@ import { state as props } from '../world/destructible';
 import { villageTrees } from '../world/villageTreesSeen';
 import { minimapNight } from './villageMinimapNight';
 import { lampsKey } from './villageMinimapLamps';
+import { sideOf } from '../game/duelSides';
 import { hollisHasGift } from '../game/challengeReward';
 import { trialsStarted } from '../game/trialsQuest';
 import { hollisAwaits } from './sealedDoorMark';
@@ -238,13 +240,13 @@ export class MinimapGpu {
     const inRun = G.mode === 'run';
     const room = !inRun && roomMapped(G.arena.room) ? G.arena.room : null;
     // (the rooms from above, asked for once he has stood in the house a moment: roomShot.ts)
-    if (room) askRoomShot(room);
+    if (room && room !== 'wagon') askRoomShot(room);
     else forgetRoomShot();
     // (a place with a map of its own: painted a few ms a frame, zoomed as the village is)
     const place = room ? null : placeMapHere();
     if (place) stepPlaceMap(place);
     else forgetPlaceMaps();
-    const yaw = cameraYaw();
+    const yaw = room === 'wagon' ? 0 : cameraYaw();
     const yawBin = Math.round(yaw * YAW_QUANT);
     const frame = room ? roomFrame(room, REF_W) : place ? placeFrame(place, REF_W) : null;
     // (px of the 200 a metre with the whole place on it; zoomed in, round the hero: minimapZoom.ts)
@@ -430,9 +432,11 @@ export class MinimapGpu {
       dotSeen.fill(0);
       let dotCount = 0;
       const enemies = G.enemies;
+      const practice = G.run?.duel?.practice;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
-        if (!e.alive || e.ally) continue;
+        // Each practice fighter already has a directional arrow. A second dot trails it at 30 Hz.
+        if (!e.alive || e.ally || (practice && e.standIn)) continue;
         if (e.inMist) continue;
         // (Invisible Threat's foes no dot: hidden on the field, they'd be found by the map, `Enemy.unseen`)
         if (e.unseen && !e.boss) continue;
@@ -673,6 +677,8 @@ export class MinimapGpu {
     inRun: boolean, place: PlaceMap | null, S: number, yaw: number, toPanel: number, half: number, cos: number, sin: number,
   ): void {
     let used = 0;
+    const practice = inRun && G.run?.duel?.practice ? G.run.duel : null;
+    const mine = practice ? sideOf(G.player, practice) : null;
     const size = quantHalf(this.arrowAcross(inRun, S) * toPanel);
     const maxR = Math.max(0, half - size * 0.35);
     const maxR2 = maxR * maxR;
@@ -680,18 +686,21 @@ export class MinimapGpu {
     for (let i = G.players.length - 1; i >= 0; i--) {
       const p = G.players[i];
       if (p.away || p.out === 'banked' || p.out === 'watching') continue;
-      const mx = (p.pos.x - this.middleX) * S;
-      const mz = (p.pos.z - this.middleZ) * S;
+      const road = !inRun && G.arena.room === 'wagon' ? onRoad(p.pos.x, p.pos.z) : null;
+      const mx = ((road?.x ?? p.pos.x) - this.middleX) * S;
+      const mz = ((road?.z ?? p.pos.z) - this.middleZ) * S;
       const dx = (mx * cos - mz * sin) * toPanel;
       const dy = (mx * sin + mz * cos) * toPanel;
       if (dx * dx + dy * dy > maxR2) continue;
 
       const x = quantQuarter(half + dx - size * 0.5);
       const y = quantQuarter(half + dy - size * 0.5);
-      const angle = yaw - p.facing + Math.PI;
+      const angle = yaw + (road?.turn ?? 0) - p.facing + Math.PI;
       const bin = ((Math.round(angle * (ARROW_BINS / (Math.PI * 2))) % ARROW_BINS) + ARROW_BINS) % ARROW_BINS;
       // (a partner on another floor of the place is there, but dimmer)
-      const color = p.local ? '#6dffb0' : !p.alive ? '#56627a' : place && onOtherFloor(place, p.obj.position) ? '#3f6d99' : '#6ab8ff';
+      const rival = mine !== null && sideOf(p, practice) === 1 - mine;
+      const color = p.local ? '#6dffb0' : !p.alive ? '#56627a' : rival ? FOE.fill
+        : place && onOtherFloor(place, p.obj.position) ? '#3f6d99' : PARTNER.dot;
 
       const idx = used++;
       const existing = this.playerPool[idx];

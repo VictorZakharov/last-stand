@@ -11,7 +11,7 @@ import { safeInsets } from '../../kit/safeArea';
 import { uiScales } from '../../scale';
 import { skipMargin } from '../../holdToSkip';
 import { headingLine, orderButton, selection } from '../../warTableTrim';
-import { FOOT, PIP, banner, footShade, pips, shade } from './talkArt';
+import { FOOT, PIP, banner, footShade, pips, question, shade } from './talkArt';
 import { bannerPlace, choicesIn, leaveLeftOut, margins, orderHigh, pressable, rail, railTop, rowHigh, stacked, tall, tipOf, wide } from './talkLayout';
 import type { Sheet } from '../../kit/sheet';
 
@@ -93,17 +93,17 @@ const QUESTIONS: Sheet = [
   { at: '.tk-label', paint: headingLine, box: () => ({ height: 34, padding: [0, 8, 14, 8], shrink: 0 }),
     text: () => ({ face: 'display', weight: 700, size: SHORT() ? 14 : 16, line: 1.2, spacing: 1.5, color: NOTE, align: 'center' }) },
   { at: '.tk-chat', flex: true, box: { direction: 'column', shrink: 0 } },
-  { at: '.tk-chat .tk-reply', flex: true, box: () => ({ direction: 'row', alignItems: 'center', justify: 'between', height: rowHigh(),
-    padding: [0, 14, 0, 16], border: [0, 0, 1, 0], shrink: 0, minWidth: 0 }),
-    look: { border: 'rgba(195,154,88,.16)' },
-    text: () => ({ size: SHORT() ? 17 : 21, weight: 500, line: 1.1, color: '#f2e8d3', align: 'start', shadows: OVER_ROOM }) },
-  { at: '.tk-chat .heard', text: { color: '#b3a58a' } },
-  { at: '.tk-chat .leave', text: { color: '#a89a80' } },
+  { at: '.tk-chat .tk-reply', flex: true, hits: true, paint: (el, w, h) => question(el, w, h, TOUCH()),
+    box: (el) => ({ direction: 'row', alignItems: 'center', justify: 'between', height: rowHigh(),
+      padding: [0, TOUCH() ? 24 : 9, 0, el.classList.contains('leave') ? 40 : 18], shrink: 0, minWidth: 0 }),
+    text: () => ({ size: SHORT() ? 17 : 21, weight: 500, line: 1.1, color: '#fff2d9', align: 'start', shadows: OVER_ROOM }) },
+  { at: '.tk-chat .heard', text: { color: '#c2bbad' } },
+  { at: '.tk-chat .leave', text: { color: '#c8bda9' } },
   { at: '.tk-chat .leave', when: leaveLeftOut, box: { display: 'none' } },
-  { at: '.tk-chat .focus', when: () => !TOUCH(), paint: selection, box: { border: [0, 0, 1, 3], padding: [0, 14, 0, 13] },
-    look: { border: '#d7ad6b' }, text: { color: '#fff4d6' } },
-  { at: '.tk-chat .k', text: { face: 'display', weight: 700, size: 14, color: '#a88f66', whole: true } },
-  { at: '.tk-chat .focus .k', text: { color: CREAM } },
+  { at: '.tk-chat .focus', when: () => !TOUCH(), text: { color: '#fff4d6' } },
+  { at: '.tk-chat .k', box: { width: 24, shrink: 0 },
+    text: { face: 'display', weight: 700, size: 15, color: '#f7d797', whole: true, align: 'center', shadows: [] } },
+  { at: '.tk-chat .focus .k', when: () => !TOUCH(), text: { color: '#23180e' } },
   { at: '.tk-chat .k', when: TOUCH, box: { display: 'none' } },
   // (two to a row on an upright screen, whose column has the offers over them)
   { at: '.tk-chat', when: stacked, box: { direction: 'row', wrap: true, justify: 'between' } },

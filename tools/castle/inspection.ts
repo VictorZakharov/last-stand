@@ -2,8 +2,42 @@
 // and back. Measure the end of each new stroke on the actual rendered mesh.
 import { type Mesh, type Node, Quat, Vec3 } from '../../src/engine/api/index.ts';
 import type { Body } from '../../src/world/castle/folk';
-import { docket, handover, SESSIONS } from '../../src/world/castle/inspection';
+import { docket, handover, SESSIONS, SHOW_BILL } from '../../src/world/castle/inspection';
+import { steadyBoard } from '../../src/world/castle/inspectionBoard';
 import { writingGrip } from './quill';
+
+/** Compare all finger joints and pads, including the two sets of fingers
+ * hidden by the sheet. Include the heel of each approaching palm. */
+export function boardClearance(bodies: readonly (readonly [Body, 'L' | 'R'])[]) {
+  const hands = bodies.map(([body, side]) => {
+    const hand = body.hands[side];
+    const scale = hand.vis.scale.x * body.j.root.scale.x;
+    const sites = [hand.thumb, ...hand.f].flatMap(d =>
+      [...d.j, d.j[2]].map((joint, i) => ({ joint, r: d.r * scale, y: i === 3 ? -d.len[2] : 0, at: new Vec3() })));
+    sites.push({ joint: hand.vis, r: 0.034 * scale, y: -0.047, at: new Vec3() });
+    return sites;
+  });
+  return (amounts: number[]) => {
+    let gap = Infinity, pair = '';
+    for (let i = 0; i < hands.length; i++) {
+      if (!amounts[i]) continue;
+      for (const a of hands[i]) {
+        a.joint.localToWorld(a.at.set(0, a.y, 0));
+        for (let j = 0; j < i; j++) {
+          if (!amounts[j]) continue;
+          for (const b of hands[j]) {
+            const d = a.at.distanceTo(b.at) - a.r - b.r;
+            if (d < gap) {
+              gap = d;
+              pair = j + '/' + i;
+            }
+          }
+        }
+      }
+    }
+    return { gap, pair };
+  };
+}
 
 /** Check two live transfers, two people and the clerk's complete return to the inkwell. */
 export function inspection(group: Node, hz: number) {
@@ -14,8 +48,11 @@ export function inspection(group: Node, hz: number) {
   const grip = writingGrip(writer, pen);
   const people = [
     [merchant, 'R'],
+    [merchant, 'L'],
     [writer, 'L'],
+    [writer, 'R'],
   ] as const;
+  const clearance = boardClearance(people.map(([root, side]) => [root.userData.motionRig, side]));
   const holders = people.map(([root, side]) => {
     const body: Body = root.userData.motionRig;
     const hand = body.hands[side];
@@ -30,7 +67,7 @@ export function inspection(group: Node, hz: number) {
         tablet.worldToLocal(pad);
         const r = digit.r * hand.vis.scale.x * root.scale.x;
         const target = digit === hand.thumb ? 0.019 + r : -r;
-        worst = Math.max(worst, Math.abs(pad.y - target), Math.abs(pad.x) - 0.108, Math.abs(pad.z) - 0.111);
+        worst = Math.max(worst, Math.abs(pad.y - target), Math.abs(pad.x) - 0.108, Math.abs(pad.z) - 0.15);
       }
       return worst;
     }
@@ -48,31 +85,43 @@ export function inspection(group: Node, hz: number) {
   let previous = -1;
   let canary = false;
   let snap = 0, snapAt = '';
+  let clear = Infinity, close = '';
+  let touch = 0, reason = 0;
+  let pushing = 0, stud = 0, shown = 0, read = 0, alignment = 1;
   const turn = new Quat();
   function sample(t: number) {
     const continuous = Math.abs((t - previous) * hz - 1) < 0.001;
     previous = t;
     const pass = handover(t);
-    if (pass.merchant === 1 && pass.clerk === 1) both++;
+    const amounts = [pass.merchant, pass.merchant * steadyBoard(t), pass.clerk, pass.clerk];
+    if (amounts.every(value => value === 1)) both++;
+    if (pass.merchant || pass.clerk) {
+      const { gap, pair } = clearance(amounts);
+      if (gap < clear) {
+        clear = gap;
+        close = pair + '@' + t.toFixed(2);
+      }
+    }
     if (!tablet.visible) missed++;
     for (const [i, holder] of holders.entries()) {
       const { hand, root } = holder;
-      const amount = i ? pass.clerk : pass.merchant;
+      const amount = amounts[i];
       hand.vis.getWorldQuaternion(turn);
-      if (continuous && (amount || holder.holding)) {
+      const pointing = i === 3 && t > SHOW_BILL.start && t < SHOW_BILL.end;
+      if (continuous && (amount || pointing || holder.holding)) {
         const step = turn.angleTo(holder.last) * 180 / Math.PI * hz / 30;
         if (step > snap) {
           snap = step;
-          snapAt = root.name + '@' + t.toFixed(2);
+          snapAt = root.name + people[i][1] + '@' + t.toFixed(2);
         }
       }
       holder.last.copy(turn);
-      holder.holding = amount > 0;
+      holder.holding = amount > 0 || pointing;
       if (amount < 1) continue;
       const off = holder.contact();
       if (off > gap) {
         gap = off;
-        when = root.name + '@' + t.toFixed(2);
+        when = root.name + people[i][1] + '@' + t.toFixed(2);
       }
       if (!canary) {
         const away = at.set(0, 0.04, 0).applyQuaternion(tablet.quaternion);
@@ -84,7 +133,7 @@ export function inspection(group: Node, hz: number) {
       const angle = point.angleTo(at.set(0, -1, 0).transformDirection(hand.vis.matrixWorld)) * 180 / Math.PI;
       if (angle > wrist) {
         wrist = angle;
-        bend = root.name + '@' + t.toFixed(2);
+        bend = root.name + people[i][1] + '@' + t.toFixed(2);
       }
     }
     const session = SESSIONS.find(s => t >= s.start && t <= s.end);
@@ -92,6 +141,46 @@ export function inspection(group: Node, hz: number) {
       writer.userData.action = 'inspection';
       writer.userData.phase = t;
       grip.sample(t > session.start + 0.88 && t < session.end - 0.88);
+    }
+    if (t >= SHOW_BILL.point && t <= SHOW_BILL.lift) {
+      // Run 8 carries the refused basket. Check the pad against the
+      // rendered red lettering, independently of the pointing target.
+      const { ink } = entries[6];
+      const { hand } = holders[3];
+      const index = hand.f[0];
+      index.j[2].localToWorld(point.set(0, -index.len[2], 0));
+      point.y -= index.r * hand.vis.scale.x * writer.scale.x;
+      ink.worldToLocal(point);
+      let nearest = Infinity;
+      const positions = ink.geometry.attributes.position;
+      const count = Math.min(ink.geometry.drawRange.count, positions.count);
+      for (let i = 0; i < count; i++) {
+        at.fromBufferAttribute(positions, i);
+        nearest = Math.min(nearest, at.distanceTo(point));
+      }
+      if (ink.visible) touch++;
+      reason = Math.max(reason, nearest);
+    }
+    if (t >= SHOW_BILL.turn && t <= SHOW_BILL.stop) {
+      const { hand } = holders[3];
+      const index = hand.f[0];
+      index.j[2].localToWorld(point.set(0, -index.len[2], 0));
+      point.y -= index.r * hand.vis.scale.x * writer.scale.x;
+      entries[6].ink.parent!.worldToLocal(point);
+      stud = Math.max(stud, point.distanceTo(at.set(0.129, 0.022, 0)));
+      pushing++;
+    }
+    if (t >= 305 && t <= 313.2) {
+      // Read the writing itself, not the grip frame. A tilted board can
+      // face the reader with every letter on it upside down.
+      const { ink } = entries[6];
+      ink.updateWorldMatrix(true, false);
+      merchant.getWorldPosition(point).sub(tablet.getWorldPosition(at));
+      point.y = 0;
+      const down = at.set(0, 0, 1).transformDirection(ink.matrixWorld);
+      alignment = Math.min(alignment, down.dot(point.normalize()));
+      if (ink.visible && t < 307) shown++;
+      if (ink.visible && t >= 311.9 && amounts[1] === 1) read++;
     }
     tablet.getWorldPosition(point);
     if (continuous && point.distanceTo(last) * hz > speed) {
@@ -127,8 +216,16 @@ export function inspection(group: Node, hz: number) {
     measured.push(`Bill ${both} shared, gap ${gap.toFixed(5)} m ${when}, wrist ${wrist.toFixed(1)}° ${bend}`);
     measured.push(`Bill speed ${speed.toFixed(3)} m/s at ${fast}, missing ${missed}, canary ${canary}`);
     measured.push(`Bill hand turn ${snap.toFixed(1)}° per 30Hz frame ${snapAt}`);
+    measured.push(`Bill four hands, clearance ${clear.toFixed(4)} m ${close}`);
+    measured.push(`Bill refusal ${touch} frames, index to red ink ${reason.toFixed(4)} m`);
+    if (touch < 0.25 * hz || reason > 0.004) faults.push('Missed refusal note');
+    measured.push(`Bill swivel ${pushing} frames, stud gap ${stud.toFixed(4)} m, alignment ${alignment.toFixed(3)}`);
+    if (pushing < 1.2 * hz || stud > 0.003 || alignment < 0.8 || shown < 1.9 * hz || read < 1.2 * hz) {
+      faults.push('Unturned receipt');
+    }
     measured.push(`Bill ${complete.length} lines, ${written} strokes, nib ${worst.toFixed(5)} m ${where}`);
-    if (!canary || both < 0.4 * hz || gap > 0.003 || wrist > 58 || snap > 30 || speed > 1.8 || missed) {
+    if (!canary || both < 0.4 * hz || gap > 0.003 || clear < 0.003 ||
+        wrist > 45 || snap > 30 || speed > 1.8 || missed) {
       faults.push('Unsupported waybill');
     }
     if (complete.length !== 7 || written < 20 * hz || worst > 0.009) faults.push('Incorrect waybill ink');

@@ -17,6 +17,10 @@ frame on its 60-frame sweep, so the total can vary slightly. The breakdown by ma
 that variation from a change in which materials the engine checks every frame. The spin, flight and GPU parts
 measures skip this count.
 
+Use `perf --village --square --view third --device phone` to measure the first 120 standing and 120 walking
+frames without the 900-frame Hall approach or the indoor phases. The two outdoor phases are unchanged.
+Omit `--square` to include the Hall.
+
 Use `perf --village --view third --spin --threads --frames` to measure camera turns. It times three full turns
 on the spot, compares turning through eight directions with holding them still, then walks forward through a
 full turn. It checks that the hero moved at least a metre and the camera faced back. The last phase needs

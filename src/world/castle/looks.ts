@@ -2,6 +2,7 @@
 // in what colours. What it's cut into: tailoring.ts (the trunk), limbwear.ts, headwear.ts.
 import type { CastleSpeaker, Livery } from '../../data/castle';
 import type { HeadSpec } from './folkHead';
+import { MERCHANTS } from './freightOrigins';
 import { LIVERY } from './livery';
 
 export const LINEN = 0xb9ab8c, OAK_BROWN = 0x5c4128, DARK = 0x2c2620, MAIL = 0x7d838c, PLATE = 0x868d97;
@@ -46,7 +47,10 @@ export const ARCHER: Partial<Look> = { light: true, sleeve: 0x9c8258, boots: OAK
   helm: { plate: 0x5d5148 } };
 
 
-export const LOOKS: Record<CastleSpeaker | Livery, Look> = {
+/** Road residents share the dress and gait without a post on the castle roster. */
+export type Role = CastleSpeaker | Livery | 'rowan' | 'woodcutter';
+const rowan = MERCHANTS[0];
+export const LOOKS: Record<Role, Look> = {
   // sorted
   carrier: { head: { who: 'warrior-northman', hair: 'swept' }, tall: 1, broad: 1.08, tunic: 0x7a6a48, hem: 0.62,
     flare: 0.035, sleeve: 0x7a6a48, rolled: true, hose: 0x4a3f33, boots: OAK_BROWN, belt: DARK },
@@ -76,9 +80,15 @@ export const LOOKS: Record<CastleSpeaker | Livery, Look> = {
     over: { colour: 0x4e3320, wide: 0.9, hem: 0.5, bib: false } },
   recruit: { tall: 0.98, broad: 1, tunic: 0x9a8a66, hem: 0.66, flare: 0.05, sleeve: 0x9a8a66, hose: 0x5a4a38,
     boots: OAK_BROWN, belt: DARK, helm: { plate: 0x7c6a58 } },
+  rowan: { head: { who: 'rowan', hair: 'swept' }, tall: 0.96, broad: 0.92, tunic: rowan.tunic, hem: 0.68,
+    flare: 0.05, sleeve: rowan.sleeve, hose: rowan.hose, boots: 0x4b2e20, belt: 0x3c2518,
+    hat: { kind: 'hood', colour: rowan.hood } },
   smith: { head: { who: 'smith', hair: 'swept' }, tall: 0.98, woman: true, broad: 1.1, tunic: 0x6d3f2c, hem: 0.34,
     flare: 0.1, sleeve: LINEN, rolled: true, hose: 0x3d342b, boots: DARK, belt: DARK,
     over: { colour: 0x4e3320, wide: 0.9, hem: 0.44, bib: true }, hat: { kind: 'kerchief', colour: 0xa8432e } },
   stablehand: { head: { who: 'stablehand', hair: 'short' }, tall: 0.96, broad: 0.92, tunic: 0xa07c3c, hem: 0.68,
     flare: 0.05, sleeve: LINEN, hose: 0x5e4a33, boots: OAK_BROWN, belt: DARK, hat: { kind: 'hood', colour: 0x5d6b41 } },
+  woodcutter: { head: { who: 'mage-sage', hair: 'swept', crop: true }, tall: 0.99, broad: 1.06, tunic: 0x30534f,
+    hem: 0.54, flare: 0.055, sleeve: 0xc19957, hose: 0x3b322a, boots: 0x553627, belt: 0x402418,
+    over: { colour: 0x8d4a2b, wide: 0.8, hem: 0.48, bib: true }, hat: { kind: 'straw', colour: 0x54603a } },
 };

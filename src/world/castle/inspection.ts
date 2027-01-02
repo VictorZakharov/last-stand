@@ -1,10 +1,18 @@
 // All marks use the delayed supply clock. A late arrival must get its own
 // docket back before the next one comes up the lane.
-import { armouryLoad, armouryStock, manifest, RECEIPT, type Goods } from './dayBook.ts';
+import { armouryLoad, armouryStock, manifest, RECEIPT, SENT, type Goods } from './dayBook.ts';
 import { merchantFor } from './freightOrigins.ts';
 import { BAY, easeIn } from './unload.ts';
 
 export const MASS = { chest: 24, sack: 13, barrel: 17, basket: 9 };
+const TARE = { chest: 4, sack: 1, barrel: 7, basket: 3 };
+
+/** Gross weight includes the vessel, even on a part order. Spilt grain
+ * remains on the pan for weighing. A broken seal is discovered afterwards. */
+export function grossWeight(index: number, goods: Goods) {
+  const { kit, sent } = manifest(index, goods);
+  return kit ? MASS.chest : TARE[goods] + (MASS[goods] - TARE[goods]) * sent / SENT[goods];
+}
 export const DESK = { x: BAY.x - 1.54, z: BAY.z - 0.03, wide: 1.26, deep: 0.44 };
 export const CLERK = { x: DESK.x - 0.485, z: DESK.z + 0.155 };
 export const WRITING = { x: DESK.x - 0.05, z: DESK.z + 1.025, top: 0.923 };
@@ -18,7 +26,7 @@ type Mark = typeof home;
 /** One line per weighing, plus discrepancy notes in the margin. */
 export function docket(index: number) {
   const source = merchantFor(index).town;
-  const entry = (load: Goods, what: string) => what + ' ' + MASS[load] + ' kg';
+  const entry = (load: Goods, what: string) => what + ' ' + grossWeight(index, load) + ' kg';
   const grain = manifest(index, 'sack');
   const kit = armouryLoad(index);
   const accepted = kit ? kit + ' lot ' + armouryStock(index, RECEIPT.basket.weigh)[kit] : 'Good order';
@@ -39,29 +47,57 @@ export const SESSIONS = [
   { first: 1, last: 1, start: RECEIPT.chest.weigh + 11, end: 106 },
   { first: 2, last: 3, start: RECEIPT.sack.weigh + 11, end: 172 },
   { first: 4, last: 4, start: RECEIPT.barrel.weigh + 11, end: 228 },
-  { first: 5, last: 6, start: RECEIPT.basket.weigh + 11, end: 289.64 },
+  { first: 5, last: 6, start: RECEIPT.basket.weigh + 11, end: 287.64 },
 ];
 
-function walk(t: number, a: Mark, ...legs: [number, number, number, number, number][]): Mark {
-  for (const [start, end, x, z, yaw] of legs) {
-    if (t < start) break;
-    if (t >= end) a = { x, z, yaw };
+/** After the last entry, point out any refusal and turn the board for the merchant. */
+export const SHOW_BILL = { start: 287.47, point: 287.98, lift: 288.28, turn: 288.84, stop: 290.12, end: 290.69 };
+
+type Leg = [start: number, end: number, x: number, z: number, yaw: number];
+
+/** Spread the two strides around a corner over the turn itself. Never
+ * borrow time from a stationary pickup, weighing or transfer. */
+function turnTime(legs: Leg[], i: number) {
+  if (i <= 0 || i + 1 >= legs.length) return 0;
+  const before = legs[i - 1], after = legs[i + 1];
+  const [start, end, x, z] = legs[i];
+  if (before[1] !== start || end !== after[0] || before[2] !== x || before[3] !== z) return 0;
+  return (end - start) * 0.78;
+}
+
+function walk(t: number, from: Mark, ...legs: Leg[]): Mark {
+  let { x, z, yaw } = from;
+  for (let i = 0; i < legs.length; i++) {
+    const [start, end, tx, tz, face] = legs[i];
+    const entry = start - turnTime(legs, i - 1);
+    if (t < entry) break;
+    if (t >= end) yaw = face;
+    else if (t >= start) {
+      const delta = face - yaw;
+      yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * easeIn(t, start, end);
+    }
+    const ax = i ? legs[i - 1][2] : from.x, az = i ? legs[i - 1][3] : from.z;
+    if (tx === ax && tz === az) continue;
+    const exit = end + turnTime(legs, i + 1);
+    if (t >= exit) { x = tx; z = tz; }
     else {
-      const f = easeIn(t, start, end);
-      const delta = yaw - a.yaw;
-      return { x: a.x + (x - a.x) * f, z: a.z + (z - a.z) * f,
-        yaw: a.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * f };
+      const stride = easeIn(t, entry, exit);
+      x += (tx - ax) * stride;
+      z += (tz - az) * stride;
     }
   }
-  return a;
+  return { x, z, yaw };
 }
 
 // Clear the west end of the counterweight on the way to the drover.
-function visit(t: number): Mark {
+function visit(t: number, returning = false): Mark {
+  // With the signed bill in hand walk a little faster on the straight,
+  // so the clerk has already turned to the merchant when he looks down.
+  const arrive = returning ? 9.25 : 10.29;
   return walk(t, desk, [0, 1.55, desk.x, desk.z, -0.95],
     [1.55, 3.2, lane, -31.72, -0.76], [3.2, 3.95, lane, -31.72, 0],
-    [3.95, 10.29, lane, meet.z, 0], [10.29, 11.3, lane, meet.z, east],
-    [11.3, 12.55, meet.x, meet.z, east], [12.55, 13.34, meet.x, meet.z, meet.yaw]);
+    [3.95, arrive, lane, meet.z, 0], [arrive, arrive + 1.01, lane, meet.z, east],
+    [arrive + 1.01, arrive + 2.26, meet.x, meet.z, east], [arrive + 2.26, arrive + 3.05, meet.x, meet.z, meet.yaw]);
 }
 
 function back(t: number): Mark {
@@ -95,7 +131,7 @@ export function inspectorAt(t: number): Mark {
     if (wait < 27.5 || t > 270) return toDesk(wait);
     return toScale(wait - 27.5);
   }
-  if (t < 311.7) return visit(t - 292.6);
+  if (t < 311.7) return visit(t - 292.6, true);
   if (t < 323) return back(t - 311.7);
   return toScale(t - 323);
 }
@@ -119,8 +155,9 @@ function toScale(t: number) {
 /** Merchant first, both while stationary, then clerk. Reverse after the last decision. */
 export function handover(t: number) {
   const first = t < 200;
-  const u = first ? t : 366.6 - t;
-  const land = first ? t : 360.45 - t;
+  // Leave two seconds to read the signed slip before lowering the board.
+  const u = first ? t : 366.6 - t + Math.max(0, Math.min(2, t - 311.24));
+  const land = first ? t : 361.3 - t;
   const merchant = easeIn(u, 52.49, 53.62) * easeIn(u, 57.88, 56.78);
   const clerk = easeIn(u, 55.45, 56.53) * easeIn(land, 70.61, 69.58);
   const offer = easeIn(u, 53.68, 55.36);

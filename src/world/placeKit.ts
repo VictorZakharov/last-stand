@@ -23,4 +23,6 @@ export interface PlaceKit {
   chimneys: Vec3[];
   /** told each hour the village is lit for: `day` 0 (night) to 1 (day), and how far its lamps are lit (0 to 1) */
   hours: ((day: number, lamps: number) => void)[];
+  /** A moving part drawn over the village's static shadows. */
+  movesInShadows?: (part: Node) => void;
 }

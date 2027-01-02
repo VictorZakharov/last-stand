@@ -14,6 +14,8 @@ import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
 import { hasKept } from './domCache';
 import { HUD_INSET } from './hudLook';
+import { ACCENT, FRAME, HIGHLIGHT, INK } from './kit/theme';
+import { G } from '../state';
 
 const GOLD = '#ffc85a';
 const SHADE: Shadow[] = [{ x: 0, y: 1, blur: 2, color: '#000' }];
@@ -21,6 +23,13 @@ const TITLE: TextStyle = { face: 'display', size: 13, weight: 700, line: 1.25, s
 const COUNT: TextStyle = { face: 'body', size: 12, weight: 700, line: 1.4, color: '#e6dcc8', shadows: SHADE };
 const HINT: TextStyle = { face: 'body', size: 12, italic: true, line: 1.35, color: '#b3a890', shadows: SHADE };
 const NEXT: TextStyle = { face: 'body', size: 12, weight: 700, line: 1.35, color: GOLD, shadows: SHADE };
+const ESCORT: TextStyle = { ...COUNT, size: 14, weight: 600, line: 1.22, color: INK };
+const REWARD: TextStyle = { ...NEXT, size: 13, color: HIGHLIGHT };
+const CONDITION: { color: string; fill: [string, string] }[] = [
+  { color: '#ff9684', fill: ['#fc785d', '#a82c22'] },
+  { color: '#ffd281', fill: ['#ffd071', '#b07221'] },
+  { color: '#c1e7ad', fill: ['#a8df8a', '#478249'] },
+];
 const EDGE_FOUND = 'rgba(255,200,90,.9)';
 /** the card's width (px of the HUD's layout): as the training's tracker beside it, and on a short screen the column's */
 const WIDE = 250;
@@ -43,6 +52,11 @@ interface Drawn {
   root: Panel;
   title: Panel;
   arrow: Panel;
+  meter: Panel;
+  health: Panel;
+  hp: Panel;
+  shownHealth: number;
+  healthAt: number;
   body: Panel;
   count: Panel;
   hint: Panel;
@@ -93,13 +107,25 @@ function build(short: boolean, zoom: number, touch: boolean): Drawn | null {
   const side = (touch ? ARROW_TOUCH : ARROW) * z;
   const arrow = new Panel(header, { width: side, height: side, shrink: 0, margin: touch ? [-4 * z, -2 * z, 0, 0] : 0 });
   pressable({ panel: arrow, mirror: page.fold, shows: (state) => { arrowLit = state !== 'none'; } });
+  // Keep the readout beside the bar. Folded, the number moves to the title
+  // and the bar takes the whole width so damage stays visible either way.
+  const meter = new Panel(root, {
+    direction: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 7 * z, margin: [3 * z, 4 * z, 2 * z, 0],
+  });
+  const track = new Panel(meter, {
+    height: 10 * z, grow: 1, basis: 0, minWidth: 0, border: z, overflow: 'hidden', direction: 'row',
+  }, { fill: '#251311', radius: 3 * z, border: FRAME });
+  const health = new Panel(track, { alignSelf: 'stretch' }, { radius: 2 * z });
+  // Losing a digit must not lengthen the track in the middle of a hit.
+  const hp = new Panel(meter, { width: 71 * z, shrink: 0 });
   const body = new Panel(root, { direction: 'column', alignSelf: 'stretch', padding: [0, 4 * z, 0, 0] });
   // (its words wrapped inside the card as the hint's: said on one line, the Trials' step ran past its edge, cut)
   const count = new Panel(body, { alignSelf: 'stretch', margin: [2 * z, 0, 0, 0] });
   const hint = new Panel(body, { alignSelf: 'stretch', margin: [2 * z, 0, 0, 0] });
   const next = new Panel(body, { alignSelf: 'stretch', margin: [4 * z, 0, 0, 0] });
   standIn(page.root, root);
-  return { short, zoom, touch, root, title, arrow, body, count, hint, next, arrowKey: '' };
+  return { short, zoom, touch, root, title, arrow, meter, health, hp, shownHealth: 1, healthAt: 0,
+    body, count, hint, next, arrowKey: '' };
 }
 
 /** The card brought up to the page's `#quest`. */
@@ -134,12 +160,29 @@ function follow(): void {
     d.arrow.picture(`quest-arrow ${arrowKey}`, side, side, paintArrow(side, folded, lit));
   }
   d.body.show(!folded);
-  d.count.say(page.count.textContent ?? '', zoomed(COUNT, zoom), 'left');
-  d.hint.say(page.hint.textContent ?? '', zoomed(HINT, zoom), 'left');
+  const hp = page.root.dataset.wagonHealth;
+  d.meter.show(hp !== undefined);
+  d.count.show(hp === undefined);
+  if (hp !== undefined) {
+    const target = Number(hp);
+    const dt = Math.max(0, G.time - d.healthAt);
+    d.shownHealth = Math.max(target, d.shownHealth - dt * 0.62);
+    d.healthAt = G.time;
+    const { color, fill } = CONDITION[target <= 0.25 ? 0 : target <= 0.5 ? 1 : 2];
+    d.health.style({ width: `${d.shownHealth * 100}%` }).look({ fill });
+    d.hp.show(!folded).say(page.count.textContent ?? '', zoomed({ ...COUNT, size: 13, color }, zoom), 'right');
+  } else {
+    d.shownHealth = 1;
+    d.count.say(page.count.textContent ?? '', zoomed(COUNT, zoom), 'left');
+  }
+  d.hint.say(page.hint.textContent ?? '', zoomed(hp === undefined ? HINT : ESCORT, zoom), 'left');
   const next = page.next.textContent ?? '';
   d.next.show(next !== '');
-  if (next) d.next.say(`▸ ${next}`, zoomed(NEXT, zoom), 'left');
-  d.root.look({ border: hasKept(page.root, 'found') ? EDGE_FOUND : HUD_INSET.border });
+  if (next) {
+    if (hp !== undefined) d.next.say(next, zoomed(REWARD, zoom), 'left');
+    else d.next.say(`▸ ${next}`, zoomed(NEXT, zoom), 'left');
+  }
+  d.root.look({ border: hp !== undefined ? ACCENT : hasKept(page.root, 'found') ? EDGE_FOUND : HUD_INSET.border });
 }
 
 /** The card drawn by the engine from now on, the page's own out of sight. */
@@ -168,7 +211,8 @@ export function questCardDrawn(): { x: number; y: number; w: number; h: number }
 export function questCardParts(scale: number): CardPart[] {
   const d = drawn;
   if (!d || !d.root.seen) return [];
-  const parts: [string, Panel][] = [['title', d.title], ['arrow', d.arrow], ['count', d.count], ['hint', d.hint],
+  const parts: [string, Panel][] = [['title', d.title], ['arrow', d.arrow], ['meter', d.meter],
+    ['count', d.hp.seen ? d.hp : d.count], ['hint', d.hint],
     ['next', d.next]];
   return parts.filter(([, panel]) => panel.seen).map(([name, panel]) => {
     const words = panel.wordsWide;

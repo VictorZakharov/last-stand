@@ -6,11 +6,12 @@ import { peopleNow } from '../engine/people';
 import type { SpokenLine } from '../engine/pkg-people/people';
 import { clamp } from '../util';
 import bertram from './bertram/lips.json';
+import castle from './castle/lips.json';
 import { rest, type SpeechPose } from './hollis/poses';
 import hollis from './hollis/lips.json';
 import odo from './odo/lips.json';
 
-const TRACKS = { bertram, hollis, odo } as const;
+const TRACKS = { bertram, castle, hollis, odo } as const;
 export type Voice = keyof typeof TRACKS;
 export type TrackOf<V extends Voice> = keyof typeof TRACKS[V] & string;
 

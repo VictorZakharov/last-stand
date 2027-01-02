@@ -49,6 +49,7 @@ normalized to −18 LUFS. Their mouths' tracks (`lips.json`) are made by
 - `ask` — Gear worth as much will do. No change given.
 - `self` — Odo, at your service! Gear for gear and no coin. Coin is for people without taste.
 - `village` — Good people, plain shelves. Hollis has books, Bertram has beer, and I have everything worth looking at.
+- `wagon` — My friend Rowan needs a guard for the road to Highwarden. He’s carrying medicine for the keep. Can you meet us by the east gate?
 - `wares` — A fresh lot every day. What you buy goes to your homestead, to stand where you like.
 - `chess` — Gold and silver on blue stone. My finest set. Shall we play a game here?
 - `boardwhite` — First move's yours. No charge.

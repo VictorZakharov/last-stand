@@ -4,6 +4,8 @@ import test from 'node:test';
 import { bodyAlone } from '../fight/bodies.ts';
 import { bodyTables, gameBodies } from '../fight/gameBodies.ts';
 import { omitPresentation } from './presentation.ts';
+import { FOES as bandits } from '../../src/data/foes/highwaymen.ts';
+import { FOES as wolves } from '../../src/data/foes/roadWolf.ts';
 
 const game = await gameBodies();
 // The build still needs accurate input models. Compare those independently of
@@ -61,7 +63,15 @@ function firstDifference(real, bare) {
   return `joint ${joint} at pose ${pose}: ${real.places[at]} became ${bare.places[at]}`;
 }
 
-test('the Patch build has every foe the game has', () => assert.deepEqual(patch.models, game.models));
+test('the surface swaps work for every foe, including road encounters', () => assert.deepEqual(patch.models, game.models));
+
+test('the shipped arena registry omits only the quest-only road bodies', async () => {
+  const road = Object.values({ ...bandits, ...wolves });
+  assert.ok(road.every(({ def }) => def.questOnly));
+  const excluded = new Set(road.map(({ def }) => def.model));
+  const arena = await gameBodies([omitPresentation(true, false, { arenaOnly: true })], table);
+  assert.deepEqual(arena.models, game.models.filter(id => !excluded.has(id)));
+});
 
 for (const id of game.models) {
   test(`${id} stands, moves and falls on the same joints`, () => {

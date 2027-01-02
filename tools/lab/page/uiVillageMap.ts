@@ -75,7 +75,8 @@ function overlap(a: DOMRect, b: DOMRect): boolean {
 }
 
 /** Each name on the map. */
-const names = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('#vmap .vm-name')];
+const names = (): HTMLElement[] =>
+  [...document.querySelectorAll<HTMLElement>('#vmap .vm-names:not([hidden]) .vm-name')];
 
 /** The map laid flat, painted. */
 export async function openVillageMap(lab: Lab): Promise<void> {

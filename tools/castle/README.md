@@ -21,12 +21,14 @@ npm run castle -- maps                               # the minimap's maps alone,
 npm run castle -- maps sheets                        # its large map (M) as each of them has it
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
 npm run castle -- delivery 30hz                      # cart, receiving crew, clerks and cellar hoist
+npm run castle -- delivery 24hz lead                 # rope length and clearance from the writing board, both journeys
 npm run castle -- delivery 24hz cellar               # boot spacing on the household stair at dawn and closing
 npm run castle -- delivery 60hz cellar               # both lifts, shelf handoffs and the walk past the racks
 npm run castle -- yardshift 60hz                     # last delivery, keep door, seven treads and dawn return
 npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
 npm run castle -- porters attachments                # tag fasteners, seals, slings and the rolling radius alone
 npm run castle -- cartwalk --at 0 --film 52 --hour 10 --clock --hero 0,13 # from the gate to the receiving yard
+npm run castle -- waylead --at 0 --film 9 --hour 10.0125 --clock --hero 0,13 # belt, lead and hitch from the front
 npm run castle -- visitor --at 0 --film 8.5           # hero crosses in front of the inner sentry
 npm run castle -- workshop 30hz water                 # kitchen, stable, forge, break and return
 npm run castle -- harness --hour 10.0175 --clock --at 0.45 --film 6.5 --hero 0,13 # check the strap
@@ -37,6 +39,9 @@ npm run castle -- loadrun --at 56 --film 28 --hour 10 --clock --hero 0,13 # the 
 npm run castle -- weighboard --hour 10.04 --clock --at 0 --film 6 --hero 0,13 # tally the frayed sack
 npm run castle -- weighboard --hour 10.073333333 --clock --at 0 --film 6 --hero 0,13 # reject broken wax
 npm run castle -- --cellars binrun --hour 10 --clock --at 100 --film 20 # chest to cellar
+npm run castle -- --cellars call --hour 10.12333333 --clock --film 19 # dispatch and first crate
+npm run castle -- --keep bramorders --at 57 --hour 10.15 --film 27 # park the sword, sign, collect
+npm run castle -- --keep rearm --hour 9.59 --clock --film 16 # the two handover hooks
 npm run castle -- --keep kitchenrun --clock --hour 10.129166667 --at 1 --film 19 # same chest to pantry
 npm run castle -- workshop 30hz kitchen              # dough, cuffs, palm beside face and stew
 npm run castle -- workshop 30hz closing              # put away the hot tools and shears, recover them at dawn

@@ -51,6 +51,8 @@ export interface DoorHang {
   lining?: number; deep?: number;
   /** an open doorway: its frame alone, no leaf and no stop it would shut against */
   open?: boolean;
+  /** The Homestead leaf swings for paid deliveries. Player entry remains a hold. */
+  courier?: boolean;
 }
 
 /** the frame round the opening: its jambs' width, how far it stands out from the wall, its head's height and how far
@@ -155,6 +157,13 @@ export function buildDoor(M: DoorMats, hang: DoorHang, seed = 1): Door {
   else back(plan, hang.style ?? 'strapped', wood, iron);
   pivot.add(merged(wood, M.leaf, true, DOOR_LOOK.uvs.grain));
   pivot.add(merged(iron, M.iron, true, DOOR_LOOK.uvs.dents));
+  if (hang.courier) {
+    pivot.name = 'Homestead hinge';
+    pivot.traverse(node => {
+      node.userData.noMerge = true;
+      node.userData.noBake = true;
+    });
+  }
   return { group, leaf: pivot, top: inH + (hang.frame ? head : 0) };
 }
 

@@ -34,6 +34,10 @@ export const VALUE_PER_LEVEL = 0.1;
 /** The merchant's cut: what he asks is his piece's worth times this, so trading down and back up loses a fifth. */
 export const CUT = 1.25;
 
+/** The Last Wagon takes 15% off the final asking price, never a deposit.
+ *  Round once in the ledger's integer ten-thousandths, on both sides of an order. */
+export const wagonTicks = (listedTicks: number): number => Math.round(listedTicks * 85 / 100);
+
 /**
  * The best wave a hero must have reached for him to sell each rarity: before it, a run's gear below that rarity is worth
  * more than he asks for each piece of it the run drops, and buying would beat playing for it (a rare asks 5.6; a run to

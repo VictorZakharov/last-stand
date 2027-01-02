@@ -7,6 +7,7 @@ import {
   mail, pbrMaterialMaps, slate, soil, steel, turnery, wood, wool,
 } from '../../core/textures';
 import { STALLS } from '../../data/castle';
+import { rainExposed } from '../wetSlate';
 import { leadedGlass } from './glass';
 import { herGlass } from './herGlass';
 import { paintSigns } from './signs';
@@ -116,7 +117,7 @@ export function castleMats(inside = false) {
     fluted: new LitMaterial({ map: marbleMap(), color: 0xd4c6ac, roughness: 0.5, vertexColors: true }),
     /** blue marble, set in a floor of the pale */
     bluestone: new LitMaterial({ map: marbleMap(), color: 0x2c4877, roughness: 0.55 }),
-    slate: new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: toned('slate', 0x474e5b), userData: { bulk: true } }),
+    slate: rainExposed(new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: toned('slate', 0x474e5b), userData: { bulk: true } })),
     cobbles: new LitMaterial({ ...pbrMaterialMaps(cobblestone(), 1, 2), color: toned('cobbles', 0x857d72), vertexColors: true }),
     earth: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x7f6a4c) }),
     /** the ward's own earth, tinted by what happens on it, and what's dropped on it (`earthworks.ts`); standing water */

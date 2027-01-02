@@ -8,11 +8,14 @@ import { readyMap } from '../../src/core/textures';
 import { initRenderer } from '../../src/core/renderer';
 import { particles } from '../../src/fx/particles';
 import { G } from '../../src/state';
+import { FOES as AMBUSH } from '../../src/data/foes/highwaymen';
 import { envMap } from '../../src/world/props';
+import { setRelief } from '../../src/world/ground';
 import { bossList, piecesReady } from '../../src/entities/models/form/lay';
 import type { PackedPieces } from '../../src/entities/models/form/packed';
 import { giveSculpted, SCULPTED_BOSSES } from '../../src/entities/models/form/sculpts';
 import { FALL } from '../../src/entities/models/fallPose';
+import { built } from '../../src/entities/models/steps';
 import type { AnimState, Model } from '../../src/types';
 import type { Lab } from '../lab/page/lab';
 import { atEase, BOSS_FRAMES, FRAMES, framedFrom, type Frame } from '../lab/page/foeFrames';
@@ -32,6 +35,10 @@ const BUILDERS: Record<string, () => Promise<() => Model>> = {
     await piecesReady('bellghost');
     return (await import('../../src/entities/models/bellWarden')).buildBellWarden;
   },
+  brigand: async () => {
+    const { highwaymanSteps } = await import('../../src/entities/models/highwaymen');
+    return () => built(highwaymanSteps(false));
+  },
   brute: async () => (await import('../../src/entities/models/brute')).buildBrute,
   cantor: async () => (await import('../../src/entities/models/cantor')).buildCantor,
   colossus: async () => {
@@ -46,6 +53,10 @@ const BUILDERS: Record<string, () => Promise<() => Model>> = {
     return (await import('../../src/entities/models/lunaveil')).buildLunaveil;
   },
   mossback: async () => (await import('../../src/entities/models/mossback')).buildMossback,
+  outlaw: async () => {
+    const { highwaymanSteps } = await import('../../src/entities/models/highwaymen');
+    return () => built(highwaymanSteps(true));
+  },
   rootmother: async () => (await import('../../src/entities/models/rootmother')).buildRootmother,
   sentinel: async () => (await import('../../src/entities/models/deepstone')).buildSentinel,
   sporecaller: async () => (await import('../../src/entities/models/sporecaller')).buildSporecaller,
@@ -74,6 +85,7 @@ export interface FoePictured {
   stands: [number, number, number];
   /** how its script's fall differs from its hand pose's, if it does */
   apart: string[];
+  road?: string;
   pieces: { name: string; triangles: number; holes: Hole[]; faults: string[]; ms: number }[];
   took: Record<string, number>;
 }
@@ -132,7 +144,7 @@ const booted = boot();
 
 /** What else a foe is pictured by: the pieces left out, a place to look at close (`Frame.hand`), and the actions it's
  *  pictured through. */
-export interface Asked { without?: string[]; close?: Frame['hand'] | null; acts?: string[] }
+export interface Asked { without?: string[]; close?: Frame['hand'] | null; acts?: string[]; grip?: boolean }
 
 /** the moments of an action pictured (its shares; a blow lands on its `hit`), how long one is played (s), its step */
 const MOMENTS = [0.1, 0.3, 0.45, 0.55, 0.7, 0.92];
@@ -152,7 +164,10 @@ const REACHING = 1.35;
  *  boss's weak spot bared); of the close-up asked for where `near`. */
 async function acted(
   scene: World, model: Model, frame: Frame, act: string, near: boolean, apart: string[],
+  swing?: { windup: number; recover: number },
 ): Promise<Record<string, string>> {
+  const duration = swing ? swing.windup + swing.recover : PLAYED;
+  const hit = swing ? swing.windup / duration : HIT;
   const wider = near ? 1 : REACHING;
   const shot = framedFrom({ ...frame, wide: frame.wide * wider, high: frame.high * wider })
     .filter(({ name }) => name === (near ? 'hand' : 'quarter'));
@@ -165,15 +180,17 @@ async function acted(
   let share = 0;
   const falls = act === 'fell' || act === 'facedown';
   for (const moment of falls ? FALLING : MOMENTS) {
-    for (; share < moment; share += STEP / PLAYED) {
-      if (act === 'walk') step({ move: 1, phase: share * Math.PI * 3 });
-      else if (act === 'fell' || act === 'facedown') {
+    for (; share < moment; share += STEP / duration) {
+      if (act === 'walk') {
+        if (swing) model.root.position.z += STEP * 2.9;
+        step({ move: 1, phase: share * Math.PI * 3 });
+      } else if (act === 'fell' || act === 'facedown') {
         step({ felled: share * FALL.stands, felledWay: act === 'fell' ? 1 : -1 });
       } else if (act === 'die') step({ dead: share });
       else if (act === 'startled') step({ shock: 1 - share });
       else if (act === 'stunned') step({ stunned: Math.min(1, share * 5) });
       else if (act === 'open') step({ boss: { phase: 0, weak: 1, warded: false } });
-      else step({ action: { name: act, t: share, hit: HIT } });
+      else step({ action: { name: act, t: share, hit } });
     }
     if (falls) {
       const told = scriptApart(model, {
@@ -182,26 +199,50 @@ async function acted(
       });
       if (told) apart.push(`${act}: ${told}`);
     }
+    const z = model.root.position.z;
+    if (swing && act === 'walk') model.root.position.z = 0;
     scene.updateMatrixWorld(true);
     pictures[`${act} ${moment}`] = (await shoot({ drawing: false } as Lab, scene, shot)).tiles[0].png;
+    model.root.position.z = z;
+  }
+  if (swing && act === 'walk') {
+    model.root.position.z = 0;
+    model.root.userData.legs.reset();
+    // The walk translated its root and recentered only for the photographs. Return to rest before
+    // measuring another action to avoid including the camera reset in the next wrist speed.
+    atEase(model);
   }
   return pictures;
 }
 
 /** Foe `kind` made and pictured from each of its views, and by what else is `asked`. */
-export async function picture(kind: string, { without = [], close, acts = [] }: Asked = {}): Promise<FoePictured> {
+export async function picture(kind: string, asked: Asked = {}): Promise<FoePictured> {
+  const { without = [], close, acts = [], grip } = asked;
   const marks: [string, number][] = [['start', performance.now()]];
   const mark = (name: string): void => { marks.push([name, performance.now()]); };
   await booted;
   mark('engine');
   const [build, pieces] = await Promise.all([BUILDERS[kind](), sculpted(kind, without)]);
   mark('sculpt');
+  const highway = kind === 'brigand' || kind === 'outlaw';
+  if (highway) setRelief({ half: 1, cell: 1, n: 3, heights: new Float32Array(9), dais: false });
   const model = atEase(build());
+  if (grip && highway) {
+    try {
+      const road = (await import('./road')).checkGrip(model, kind);
+      return { apart: [], pictures: {}, acting: {}, pieces, took: {}, triangles: 0, bytes: 0, stands: [0, 0, 0], road };
+    } finally {
+      model.dispose();
+      setRelief(null);
+    }
+  }
   mark('model');
   const scene = studio(true);
   scene.add(model.root);
   scene.updateMatrixWorld(true);
-  const frame = { ...{ ...FRAMES, ...BOSS_FRAMES }[kind] };
+  const frame: Frame = highway
+    ? { wide: 1.55, high: 1.95, head: [1.67, 0.07], headSize: 0.51 }
+    : { ...{ ...FRAMES, ...BOSS_FRAMES }[kind] };
   if (close) frame.hand = close;
   const { tiles } = await shoot({ drawing: false } as Lab, scene, framedFrom(frame));
   mark('pictures');
@@ -212,10 +253,15 @@ export async function picture(kind: string, { without = [], close, acts = [] }: 
   const bytes = bytesOf(model.root);
   const size = boundsOf(model.root).getSize(new Vec3());
   const apart: string[] = [];
-  for (const act of acts) acting[act] = await acted(scene, model, frame, act, !!close, apart);
+  for (const act of acts) {
+    const swing = highway && (act === 'attack' || act === 'walk') ? AMBUSH[kind]?.def : undefined;
+    acting[act] = await acted(scene, model, frame, act, !!close, apart, swing);
+  }
+  const road = highway && acts.includes('attack') ? (await import('./road')).checkGrip(model, kind) : undefined;
+  if (highway) setRelief(null);
   scene.remove(model.root);
   model.dispose();
-  return { pictures, acting, apart, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };
+  return { pictures, acting, apart, road, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };
 }
 
 /** A villager's triangles by his parts' names (a part nobody named by its joint's), nothing timed

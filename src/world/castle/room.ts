@@ -5,7 +5,7 @@
 // the whole ward. Assembled on the page from worker batches and live pieces.
 import { PLACES, WAY_BACK } from '../../data/castle';
 import { GARDEN } from '../../data/castleGarden';
-import { COURT, FRONT, FRONT_FOOT, groundAt, KEEP, KEEP_ROOF, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
+import { COURT, FRONT, FRONT_FOOT, GATE, groundAt, KEEP, KEEP_ROOF, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
 import { ROOF_LANTERNS } from '../../data/castleRoof';
 import { viewMode } from '../../core/renderer';
 import { RUST } from '../../engine';
@@ -38,6 +38,7 @@ import { CutAway } from './cutaway';
 import { archLanding, LANDING_HIGH } from './archLanding';
 import { cutClothes, finishClothes } from './clothes';
 import { grille } from './gate';
+import { staffBlock } from './freightTraffic';
 import { castleLife } from './life';
 import { castleMats } from './mats';
 import { dressWard } from './provisions';
@@ -55,6 +56,7 @@ import type { Scenery } from './scenery';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { perfClock } from '../../core/perfClock';
 import { landLooks } from './pass/highland';
+import { bindRoad } from './pass/roadJoin';
 import { cullPastWalls } from './pastWalls';
 import { wardMap } from './map/wardMap';
 import { cullAcross, gardenUploads } from './wardSight';
@@ -226,12 +228,23 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   // The cache carries only the turret's corner. Bind its live cutaway state here.
   const bars = grille(group, mats);
   keepApart(bars, true);
+  // A cast can pass a raised grille, but a floor outline is permanent.
+  // Keep the ray hull and close the walk with the actual moving uprights.
+  const uprights = Array.from({ length: 9 }, (_, i) => ({
+    at: { x: bars.position.x + (i - 4) * 0.43, z: bars.position.z },
+    block: staffBlock(obstacles, 0.18, 2.02),
+  }));
+  const closeGate = () => {
+    for (const post of uprights) post.block(post.at, bars.position.y <= 2.02);
+  };
+  closeGate();
   const passages = new Map(ward.windings.map(w => [w.spiral.nth, () => w.open]));
   for (const { geometry, at, name, aloft, line, turret } of ward.solids) {
     const passes = name === 'portcullis' ? () => bars.position.y > 2.02 : turret === undefined ? undefined : passages.get(turret);
     yield;
     const hull = hullOf(geometry);
-    wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft, passes);
+    const use = name === 'portcullis' ? 'beyond' : line ? 'keep' : 'wall';
+    wall.addGeometry(hull.geometry, at, false, use, hull.planes, name, aloft, passes);
   }
   // (a lean-to's roof is the camera's alone: he's under it, and over it the slates were all it saw; and so is the forge's hood)
   const roofs = [roofMet(PLACES.smithy, ...SMITHY_ROOF), roofMet(PLACES.stable, ...STABLE_ROOF)];
@@ -243,6 +256,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   yield* wall.sealing(128);
   yield;
   const sky = buildHourSky();
+  const addRoadPatch = bindRoad(group);
   group.add(sky.mesh);
   keepApart(sky.mesh);
   updaters.push(sky.update);
@@ -309,7 +323,10 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     }
     yield* ladder.find(wood);
     yield* across.prepare();
-    for (const patch of fresh) patch.visible = true;
+    for (const patch of fresh) {
+      patch.visible = true;
+      addRoadPatch(patch);
+    }
     markRoom('castle', 'land planting ready');
   }
   let growing: { plants: Node; share: number } | null = null;
@@ -354,7 +371,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     const hour = hourNow();
     const seen = lookAt(hour);
     // (the air clearer than in the hollow: with the village's, the hills over the walls were one pale shape on the sky)
-    const look = { ...seen, env: VILLAGE_ENV, fog: { ...seen.fog, far: CLEAR_TO } };
+    const look = { ...seen, env: VILLAGE_ENV, fog: { ...seen.fog, far: CLEAR_TO - (135 - seen.fog.far) * 4.3 } };
     sky.set(hour, look);
     const night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
     mats.window.emissiveIntensity = Maths.lerp(GLOW.day, GLOW.night, night);
@@ -401,6 +418,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       for (const update of updaters) update(dt, t);
       const living = import.meta.env.DEV ? perfClock.now() : 0;
       life.update(dt, t);
+      closeGate();
       if (import.meta.env.DEV) {
         wardWork.scenery = living - start;
         wardWork.otherLife = perfClock.now() - living - wardWork.company;
@@ -462,10 +480,15 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
         cutting.thin(upper, !(within || standsAloft() || off > TURRET.r));
       }
       // (near him the camera keeps clear of the walls by itself)
-      if (close) cutting.whole(ward.windings.filter(({ open }) => open).map(({ shell }) => shell));
+      // At street level the camera sees along the vault. Its solid
+      // cutaway hull would otherwise erase the arch behind Rowan.
+      const underArch = G.player?.inScene && Math.abs(him.x - GATE.x) < GATE.half
+        && him.z > GATE.z - 13 && him.z < GATE.z + 10 && G.camera.position.y < 2.95;
+      if (close || underArch) cutting.whole(ward.windings.filter(({ open }) => open).map(({ shell }) => shell));
       else cutting.look(eye, him);
-      life.showGuards(!close && himAt().y < KEEP_ROOF - 1);
-      showUpper(close || standsAloft() || !cutting.now().length);
+      const cuts = cutting.now();
+      life.showGuards(!close && him.y < KEEP_ROOF - 1, cuts.includes('castle gatehouse'));
+      showUpper(close || standsAloft() || !cuts.length);
     },
     camera: wall,
     cutNow: () => cutting.now(),
@@ -473,6 +496,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     showSide() {},
     showAll() {
       cutting.whole();
+      life.showGuards(false, false);
       for (const { upper } of ward.windings) cutting.thin(upper, false);
       showUpper(true);
     },

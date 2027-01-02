@@ -33,8 +33,9 @@ import { BOW_RUN, RANGER_LEGS, RUN_FIST, RUN_FORM } from './runForm';
 import { LightStride } from './lightStride';
 import { moonLeapPose } from './rangerLeap';
 import { reducedMotion } from '../../core/reducedMotion';
-import { fitArm, recall, remembered, solveArm, type ArmMemory } from './armIK';
-import { bodyShape, clampWrist, girdlePlace, GRIPPED_FLEXION } from './anatomy';
+import { fitArm, forgetArm, recall, remembered, solveArm, type ArmGoal, type ArmMemory } from './armIK';
+import { bodyShape, clampWrist, elevationLimit, girdlePlace, GRIPPED_FLEXION, ROM, ROM_ON, rotationRange,
+  shoulderAngles, shoulderExcess, twistAngle } from './anatomy';
 import { buildFlask, drink, holdFlask } from './flask';
 import { buildBoot } from './boot';
 import { Bow, pullAt, arrowGeometry, arrowPieces, fanHold, ARROW, FAN_PITCH, REST_Y, GRIP, GRIP_R } from './bow';
@@ -217,6 +218,9 @@ const stowWay = (k: number): number => smooth(clamp((k - STOW_UP) / (1 - STOW_UP
 /** where the hand passes over the right shoulder on its way back to the quiver (the chest's frame, from the shoulder at rest):
  *  out past the hat's brim (by the shoulder, it went through the brim's back) */
 const LIFT = V(-0.07, 0.22, -0.04);
+// Reach outside the ear before crossing to the quiver. Passing directly
+// over the joint leaves too little room to fold the arm on the way up.
+const FIRST_LIFT = V(-0.16, 0.29, 0.03);
 /** how long the body takes to come round onto a shot and back off it (s) */
 const AIM_IN = 0.3, AIM_OUT = 0.5;
 /** how far the arrow's line may lie off the way the body faces (rad: the shot from the bow beside the body closing on a near
@@ -842,18 +846,27 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
   // and into the coat's hem once a stride, the arm swinging against its leg)
   const ARROW_PTS = 8, arrowPts = Array.from({ length: ARROW_PTS + 1 }, (_, i): [JointPoint, number] => [[bow.arrows[0], new Vec3(0, 0, (i / ARROW_PTS - 0.5) * ARROW)], 0.005]);
   yield;
-  // (and the lower limb's, as it swings past the thigh setting off)
-  const LIMB_PTS = 6, limbPts = Array.from({ length: LIMB_PTS * 2 + 1 }, (_, i): [JointPoint, number] => {
-    const [a, b] = i <= LIMB_PTS ? [bow.lowerLimb[0], bow.lowerLimb[1]] : [bow.lowerLimb[1], bow.lowerLimb[2]];
-    return [[bow.group, new Vec3().lerpVectors(a, b, i <= LIMB_PTS ? i / LIMB_PTS : i / LIMB_PTS - 1)], 0.018];
-  });
+  // Follow the curve actually worn and flexed. Points made just once kept the first bow's shape after a change of gear.
+  const limbLine = bow.limbLine(false);
+  const limbPts = limbLine.map((p): [JointPoint, number] => [[bow.group, p], 0.018]);
+  // Between strides the thigh can be well behind the swinging hem. Keep room for the coat from belt to skirt
+  // (the cut's radii) as well as for the raised knee, or the string can cut through a fold on the way forward.
+  const coatBody = new SkirtLimbs();
+  coatBody.add([j.spine, V(0, BELT_Y, 0)], [hem, V(0, -0.285, 0)], 0.18, 0.25);
   const stringAndArrowPts = [...stringPts, ...arrowPts, ...limbPts], stringAndLimbPts = [...stringPts, ...limbPts];
   /** how far the bow arm is swung out at its shoulder to keep the string off the thigh, as last held (rad) */
   let offThigh = 0;
-  const stringOffThigh = (weight: number) => {
+  const stringOffThigh = (weight: number, move: number) => {
+    bow.limbLine(false, 2, limbLine);
     stringPts.forEach(([[, p]], i) => (i <= STRING_PTS ? p.lerpVectors(bow.tipU, bow.nock, i / STRING_PTS) : p.lerpVectors(bow.nock, bow.tipL, i / STRING_PTS - 1)));
     const posed = j.shoulderL.rotation.z;
-    armOffThigh(hem, j.shoulderL, 1, legBodies.list[0], HAND_GAP, bow.arrows[0].visible ? stringAndArrowPts : stringAndLimbPts, weight);
+    const pts = bow.arrows[0].visible ? stringAndArrowPts : stringAndLimbPts;
+    coatBody.place(hem);
+    armOffThigh(hem, j.shoulderL, 1, coatBody.list[0], HAND_GAP, pts, weight);
+    // The hem is 25 cm wide from the middle, the trouser seam 19 cm out. Leave that difference
+    // and a little room for the folds and the flare as the knee comes through.
+    const flare = smooth(clamp(move * 3, 0, 1));
+    armOffThigh(hem, j.shoulderL, 1, legBodies.list[0], HAND_GAP + 0.085 * flare, pts, weight);
     // (swung out as far as it needs at once, and let back no faster than `OFF_THIGH_BACK`: let go as the bow coming
     // in for a shot cleared the thigh, the arm it had held 10 cm out jumped onto its place in a frame, the bow's tip 24 cm)
     const need = j.shoulderL.rotation.z - posed;
@@ -888,6 +901,28 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
   const restLegs = [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]].map(
     ([thigh, knee, ankle]) => ({ thigh, knee, ankle, foot: new Vec3(), pole: new Vec3(), sole: new Quat() }));
   const vertical = new Vec3(), inverse = new Quat();
+  const inside = Math.sin(ROM['hip.abduction'][0] * Math.PI / 180);
+  // As in the warrior's sidestep, roll over the supporting hip instead
+  // of pulling the planted leg across the pelvis on a sudden reversal.
+  // Counter-rotate both thighs and the spine, keeping the shot level.
+  function followPlantedFoot() {
+    for (const { thigh } of restLegs) {
+      const sign = thigh === j.thighL ? 1 : -1;
+      vertical.set(0, -1, 0).applyQuaternion(thigh.quaternion);
+      const across = vertical.x * sign;
+      if (across >= inside) continue;
+      const radius = Math.hypot(vertical.x, vertical.y);
+      const turn = Math.atan2(vertical.x, -vertical.y) - sign * Math.asin(inside / radius);
+      inverse.setFromAxisAngle(vertical.set(0, 0, 1), clamp(turn, -0.2, 0.2));
+      vertical.copy(thigh.position).applyQuaternion(inverse).sub(thigh.position);
+      j.body.position.sub(vertical.applyQuaternion(j.hips.quaternion).applyQuaternion(j.body.quaternion));
+      j.hips.quaternion.multiply(inverse);
+      inverse.invert();
+      j.thighL.quaternion.premultiply(inverse);
+      j.thighR.quaternion.premultiply(inverse);
+      j.spine.quaternion.premultiply(inverse);
+    }
+  }
   function standTall(weight: number) {
     if (weight < 0.001) return;
     vertical.copy(UP).applyQuaternion(inverse.copy(j.body.quaternion).multiply(j.hips.quaternion).invert());
@@ -912,6 +947,37 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       reachArm(thigh, knee, j.P.thighL, j.P.shinL, foot, pole, -1);
       ankle.quaternion.copy(thigh.quaternion).multiply(knee.quaternion).invert().multiply(sole);
     }
+  }
+  // Follow the target with the chest as the neck runs out of turn. The
+  // same counter-rotation down the shin keeps a pivoting boot planted.
+  // Both child joints lie on their parent's Y axis, so sharing the twist
+  // preserves the end position as well as the direction of the gaze/sole.
+  const chain = new Quat(), share = new Quat();
+  const radians = Math.PI / 180;
+  // Clearance for a passing knee is applied after solving the bow arm.
+  // During a direction change the elbow can still be going the other way.
+  // Keep the swing and axial turn inside the shoulder's envelope, taking
+  // the forearm, fist and bow along together. For a shot do this before
+  // placing the draw hand, so both hands follow the same string.
+  function carryShoulder() {
+    const sh = j.shoulderL;
+    const { plane, elevation, rotation } = shoulderAngles(sh.quaternion, true);
+    const height = elevation > 165 ? elevation : Math.min(elevation, elevationLimit(plane));
+    const [lo, hi] = rotationRange(height);
+    const turn = clamp(rotation, lo, hi);
+    if (turn === rotation && height === elevation) return;
+    const p = plane * radians;
+    sh.quaternion.setFromAxisAngle(_x.set(-Math.sin(p), 0, Math.cos(p)), height * radians)
+      .multiply(_q2.setFromAxisAngle(UP, turn * radians));
+    sh.updateMatrixWorld(true);
+  }
+  function shareTurn(parent: Quat, child: Quat, turn: number, limit: number, above: Quat, spare: number) {
+    const excess = turn - clamp(turn, -limit * radians, limit * radians);
+    if (!excess) return;
+    const used = twistAngle(above, UP);
+    const give = clamp(used + excess, -spare * radians, spare * radians) - used;
+    parent.multiply(share.setFromAxisAngle(UP, give));
+    child.premultiply(share.setFromAxisAngle(UP, -excess));
   }
   root.scale.setScalar(1.08);
   yield;
@@ -986,7 +1052,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
    *  archer holds a bow) and holding it diagonally if the wrist needs; `bp` becomes where the bow went. With `shoulder`
    *  (world; through the eyes) the arm hangs from there, its fist lined up with the forearm its elbow gives it */
   let dtNow = 0;
-  const placeBow = (bp: BowPose, elbowTo: Vec3, shoulder?: Vec3) => {
+  const placeBow = (bp: BowPose, elbowTo: Vec3, shoulder?: Vec3, carrying = 0) => {
     const s = sc();
     _y.set(0, 1, 0).applyQuaternion(bp.q);
     // the wrist where the fist round the grip has it, the hand's length running back towards the shoulder
@@ -998,7 +1064,8 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     fistTurn(handL, _y, _e, _gq);
     const fit = solveArm(j, true, { wrist: _b.copy(_c).sub(_a), hand: _gq, pole: elbowTo, keep: shoulder ? FP_ARM.keep : 20, shoulder: shoulder && j.shoulderL.parent!.worldToLocal(_shoulder.copy(shoulder)), body, roll: { axis: _y, range: 0.6, at: _c }, slant: [-SLANT, BOW_SLANT], glide: 1 - Math.exp(-GLIDE * dtNow), free: fp, wristW: fp ? FP_WRIST : 0,
       // (the bow arm's elbow swung, not jumped, as the bow comes in from the side: free, it went 17 cm in a frame)
-      maxMove: dtNow ? FETCH_V * dtNow : undefined, maxJerk: dtNow ? ELBOW_ACC * dtNow * dtNow : undefined, flexion: GRIPPED_FLEXION });
+      maxMove: dtNow ? FETCH_V * dtNow : undefined, maxJerk: dtNow ? ELBOW_ACC * dtNow * dtNow : undefined,
+      flexion: GRIPPED_FLEXION, inside: 0.1 });
     updateJoints(root);
     // the bow where the fist has it: turned as far as the wrist and the forearm turned the hand (the hand joint against
     // the turn asked of it, its turn about the grip aside), its grip where the fist closes (a slanted fist closes a
@@ -1008,6 +1075,21 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     _y.set(0, 1, 0).applyQuaternion(bp.q);
     _e.set(0, 1, 0).applyQuaternion(j.handL.getWorldQuaternion(_q2));
     fistReach(handL, _y, _e, GRIP_R, _a, fit.slant);
+    // Setting off into a turn, the elbow can swing in across the string. Let the round grip turn in the fist,
+    // keeping both the axis and the contact point. Looking down the grip, the braced string is a point on a circle
+    // and the forearm a line. Roll until the distance along its normal clears the bracer on the usual side.
+    if (carrying > 0) {
+      _q2.copy(bp.q).invert();
+      _d.subVectors(j.elbowL.getWorldPosition(_b), j.handL.getWorldPosition(_c)).applyQuaternion(_q2);
+      const length = Math.hypot(_d.x, _d.z);
+      if (_d.z < -0.01 * s) {
+        const nx = -_d.z / length, nz = _d.x / length;
+        _b.copy(_a).applyQuaternion(_q2);
+        const reach = (0.066 + (_b.x * nx + _b.z * nz) / s) / (bow.brace + GRIP.z);
+        const roll = Math.asin(clamp(reach, -1, 1)) - Math.atan2(nz, nx);
+        if (roll > 0) bp.q.multiply(_q2.setFromAxisAngle(UP, carrying * Math.min(0.45, roll)));
+      }
+    }
     bp.p.copy(j.handL.getWorldPosition(_c)).add(_a).sub(_b.copy(bowGrip.position).multiplyScalar(s).applyQuaternion(bp.q));
     hold(handL, _y, GRIP_R, _e, fit.slant);
     // the bow in the hand's frame
@@ -1204,13 +1286,23 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     // Set the socket first. Letting the solver retract it too gave the elbow extra travel behind the
     // chest as he reached up for the next arrow. Keep the shoulder inside its arc ahead of the pole.
     const socket = !fp && girdlePlace(j.shoulderR.userData.rest, false, DRAW_GIRDLE[0] * drawK, DRAW_GIRDLE[1] * drawK, _shoulder);
-    solveArm(j, false, { wrist: _ra.copy(stringAt).multiplyScalar(s * w).applyQuaternion(_q2).negate().add(at), hand: _q2, ease: w < 1 ? { rest: HANG_R, w } : undefined, pole, keep: DRAW_KEEP, wristW: drawK > 0 ? DRAW_WRIST : 0,
+    const reach: ArmGoal = { wrist: _ra.copy(stringAt).multiplyScalar(s * w).applyQuaternion(_q2).negate().add(at), hand: _q2, ease: w < 1 ? { rest: HANG_R, w } : undefined, pole, keep: DRAW_KEEP, wristW: drawK > 0 ? DRAW_WRIST : 0,
       shoulder: socket || undefined, shoulderW: socket ? 40 : undefined, girdle: fp && girdle,
       girdleSet: fp && drawK > 0.01 ? [DRAW_GIRDLE[0] * drawK, DRAW_GIRDLE[1] * drawK] : undefined, body, maxMove: dt && v ? v * dt : undefined,
       roll: w > 0.5 && HOOK_ROLL ? { axis: _rx.set(1, 0, 0).applyQuaternion(_q2), range: HOOK_ROLL * smooth(clamp((w - ROLL_FADE[0]) / (ROLL_FADE[1] - ROLL_FADE[0]), 0, 1)), at } : undefined, glide: w > 0.5 && HOOK_ROLL ? 1 - Math.exp(-GLIDE * dtNow) : undefined,
-      // On the way over the shoulder, a hard acceleration cap used the full 12° of the solver's
-      // swing allowance. Keep the speed limit, but let the elbow start its turn sooner.
-      maxJerk: dt && v && fp ? ELBOW_ACC * dt * dt : undefined, slack: 0.2 });
+      // Brake before the end of the swing as the hand clears the quiver.
+      maxJerk: dt && v ? (fp ? ELBOW_ACC : 150) * dt * dt : undefined, slack: 0 };
+    solveArm(j, false, reach);
+    // The acceleration limit allows the elbow to trail the hand. If it
+    // trails past the shoulder stop, keep the same wrist target and
+    // advance just the elbow to a reachable position on its circle.
+    // The free hand can pass the ear without a second solve for a
+    // rounding error. On the string keep the tighter aiming tolerance.
+    const precision = v === FETCH_V && !w ? 0.05 : 0.001;
+    if (ROM_ON && !fp && reach.maxJerk && shoulderExcess(j.shoulderR.quaternion, false) > precision) {
+      reach.maxJerk = undefined;
+      solveArm(j, false, reach);
+    }
     updateJoints(root);
   };
 
@@ -1386,8 +1478,17 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       legs.aimHeld = aim;
       legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1);
       if (!fp) standTall(smooth(clamp(1 - st.move * 2, 0, 1)) * (1 - aim) * legW * (1 - leapOwn));
-      groundFeet(j, 0.07);
+      // A late step into the firing stance can carry the pelvis past
+      // the planted foot. Use the same toe roll as the castle landings.
+      groundFeet(j, 0.07, !cross && shooting && !leapOwn);
       stride.plant(dt, !cross);
+      if (ROM_ON && !fp && !st.sit && st.move > 0 && !leapOwn) followPlantedFoot();
+      if (ROM_ON && !cross && aim > 0.01 && !leapOwn) {
+        for (const { knee, ankle } of restLegs) {
+          shareTurn(knee.quaternion, ankle.quaternion, twistAngle(ankle.quaternion, UP), ROM['ankle.twist'][1],
+            knee.quaternion, ROM['knee.twist'][1]);
+        }
+      }
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (drinking && a?.ale ? drinkOut : 0));
@@ -1406,6 +1507,11 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       j.head.getWorldDirection(_a);
       const dy = Math.atan2(Math.sin(yaw - Math.atan2(_a.x, _a.z)), Math.cos(yaw - Math.atan2(_a.x, _a.z)));
       j.neck.rotation.y += dy * 0.4 * aim; j.head.rotation.y += dy * 0.6 * aim; j.head.rotation.x -= pitch * 0.5 * aim;
+      if (ROM_ON && !cross) {
+        const gaze = twistAngle(chain.multiplyQuaternions(j.neck.quaternion, j.head.quaternion), UP);
+        shareTurn(j.chest.quaternion, j.neck.quaternion, gaze, ROM['neck.rotation'][1],
+          chain.multiplyQuaternions(j.spine.quaternion, j.chest.quaternion), ROM['spine.rotation'][1]);
+      }
       updateJoints(root);
     }
     if (cross) {
@@ -1497,7 +1603,10 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     // (and putting the arrow back, the bow comes up before the chest for the hand to take it off the string, then goes down
     // again: reached for at the side, the bow swung back with the walk and the hand went behind the back for it)
     const stowIn = stowE < 0 ? 0 : smooth(clamp(stowE / STOW_UP, 0, 1)) * (1 - smooth(clamp((stowE - 0.45) / 0.2, 0, 1)));
-    const bowIn = Math.max(smooth(clamp(aimT / BOW_IN, 0, 1)), stowIn);
+    // When collecting an arrow, let the elbow lead the grip away from
+    // the coat and take the full lift to bring the bow across the chest.
+    const collecting = !fp && fetchE >= 0;
+    const bowIn = Math.max(smooth(clamp(aimT / (collecting ? 1 : BOW_IN), 0, 1)), stowIn);
     shown.p.lerpVectors(ready.p, shown.p, bowIn); _q.copy(shown.q); shown.q.copy(ready.q).slerp(_q, bowIn);
     // (turned about its length on the way, so the bow arm's elbow stays on its side of the bow: turned straight from the level
     // carry to the upright bow before the chest, the elbow crossed the bow's plane halfway and back, the string through the sleeve)
@@ -1526,7 +1635,8 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     // (the bow arm's elbow carried as it hangs, and on the shot turned out and a little down: its crease upright, the string
     // clears the forearm; and so too with the bow brought up before the chest to put the arrow back: by the shot's ease alone,
     // nothing then, it stayed where it hangs as the bow came up)
-    const elbowTo = _x.set(1, 0, 0).applyQuaternion(shown.q).addScaledVector(UP, -0.35).normalize().lerp(elbowPoleFK.normalize(), 1 - Math.max(aim, stowIn)).clone();
+    const lead = collecting ? smooth(clamp(aimT * 2, 0, 1)) : aim;
+    const elbowTo = _x.set(1, 0, 0).applyQuaternion(shown.q).addScaledVector(UP, -0.35).normalize().lerp(elbowPoleFK.normalize(), 1 - Math.max(lead, stowIn)).clone();
     const sitW = st.sit && !fp && hasBow ? smooth(st.sit.w) : 0, bowDown = sitW > 0 && onFloor(st.sit!);
     if (sitW > 0 && !bowDown) lapBow(shown, sitW);
     // (stood up from the floor, the hold taken up again as he let it go: kept from the carry's elbow and his crouch, it
@@ -1540,7 +1650,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       dirFromEyes(root, _a.fromArray(FP_ARM.elbow).lerp(_b.fromArray(FP_ARM.elbowShot), out).normalize(), elbowTo);
       fromEyes(root, j.neck, _a.fromArray(FP_ARM.rest).lerp(_b.fromArray(FP_ARM.shot), out), shoulderAt);
     }
-    if (hasBow && !bowDown) placeBow(shown, elbowTo, fp ? shoulderAt : undefined);
+    if (hasBow && !bowDown) placeBow(shown, elbowTo, fp ? shoulderAt : undefined, fp ? 0 : (1 - bowIn) * (1 - satBy(st.sit)));
     else if (hasBow) {
       // (the hold he stood with remembered as he begins to sit, for it to be taken up again once he's up)
       holdMemory ??= remembered(j.shoulderL);
@@ -1567,6 +1677,14 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     limbTip.position.copy(bow.tipU);
     arrowHead.position.set(0, 0, ARROW / 2 - HEAD_MIDDLE).applyQuaternion(nocked.quaternion).add(nocked.position);
     updateJoints(root);
+    // While reaching behind the head there is no arrow on the string.
+    // Don't let the moving hem retime the path to the quiver.
+    const clearBeforeDraw = shooting && (!collecting || fetchE >= FETCHED) && hasBow && !fp && !st.sit && st.dead < 0;
+    if (clearBeforeDraw) {
+      legBodies.place(hem);
+      stringOffThigh(1, st.move);
+      if (ROM_ON) carryShoulder();
+    }
     nockW.copy(bow.nock); bow.group.localToWorld(nockW);
 
     // the draw hand: on the string at the nock, or following through and fetching the next arrow (the other skills'
@@ -1607,7 +1725,7 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     const pull = j.chest.localToWorld(_e.copy(shoulderRest).add(PULL)).clone(), rise = j.chest.localToWorld(_e.copy(shoulderRest).add(RISE)).clone();
     const sideUp = j.chest.localToWorld(_e.copy(shoulderRest).add(SIDE_UP)).clone();
     // (up over the shoulder on the way to the quiver: across just above it, the arm folded past its range)
-    const lift = j.chest.localToWorld(_e.copy(shoulderRest).add(LIFT)).clone();
+    const lift = j.chest.localToWorld(_e.copy(shoulderRest).add(collecting ? FIRST_LIFT : LIFT)).clone();
     // (through the eyes the quiver is behind them: the arrow comes up from below)
     if (fp) {
       fromEyes(root, j.neck, FP_LOW, q0); fromEyes(root, j.neck, FP_LOW, rise); rise.addScaledVector(eyeUp, 0.05 * s); fromEyes(root, j.neck, FP_UP, pull); mouthW.copy(q0).addScaledVector(eyeUp, -s);
@@ -1715,10 +1833,10 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
     if (onW === 0 && !shooting && stowT < 0) stride.settle(dt);
-    finishPose(st, drinkOut, drinking);
+    finishPose(st, drinkOut, drinking, clearBeforeDraw);
   }
 
-  function finishPose(st: AnimState, drinkOut: number, drinking: boolean): void {
+  function finishPose(st: AnimState, drinkOut: number, drinking: boolean, cleared = false): void {
     // (the draught's fist over the hook: the draw hand has let go of the string)
     if (flaskOut > 0.01) holdFlask(handR, flask, flaskOut);
     j.chest.worldToLocal(j.handR.getWorldPosition(lastHandC));
@@ -1727,7 +1845,10 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     legBodies.place(hem);
     // Solve the carry before blending away from it. Otherwise the hidden bow
     // pushes the arm off the hourglass, or the elbow jumps when the bow returns.
-    if (!fp && hasBow && !cross) stringOffThigh(1 - satBy(st.sit));
+    if (!fp && hasBow && !cross && !cleared) {
+      stringOffThigh(1 - satBy(st.sit), st.move);
+      if (ROM_ON && !st.sit && !st.action && st.dead < 0) carryShoulder();
+    }
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 1, drinkOut);
     if (st.puts) {
       st.puts.body(drinking ? 'R' : undefined);
@@ -1777,7 +1898,24 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     },
     // (by a fire, the bow let go of on the floor and taken again: `layBow`)
     sitHands: (floor: boolean) => ({ before: 0, after: floor && hasBow && !cross ? BOW_SIT.hands : 0 }),
-    firstPerson(on) { fp = on; }, reset() { legs.reset(); stride.reset(); aimT = 0; raise = 0; strung = 0; fetchFrom = -1; kHook = -1; stowT = -1; },
+    firstPerson(on) {
+      if (on === fp) return;
+      fp = on;
+      // The eyes use a shoulder under the camera. Its elbow and speed aren't
+      // a starting point for the full body's solve, or the reverse. A quick
+      // cycle through the eyes turned the shoulder 13 degrees past its stop.
+      forgetArm(j.shoulderL); forgetArm(j.shoulderR);
+      offThigh = 0;
+    },
+    reset() {
+      legs.reset(); stride.reset();
+      aimT = 0; raise = 0; strung = 0; fetchFrom = -1; kHook = -1; stowT = -1;
+      // Placed afresh (including a return to the village), the bow is already down.
+      // Swinging from a stow's raised elbow to that wrist in one tick twisted the
+      // shoulder 14 degrees too far. Forget the set-down hold and the string's lift too.
+      forgetArm(j.shoulderL); forgetArm(j.shoulderR);
+      holdMemory = null; offThigh = 0;
+    },
     setGear(gear) {
       hasBow = !!gear.weapon;
       const equipped = gear.weapon === 'Crossbow';

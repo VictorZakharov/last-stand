@@ -5,7 +5,7 @@ import { aimedFrom } from './faceView';
 import { DUMMY_SACK_BOTTOM } from '../data/foes/dummy';
 import { keyDeliveryDelay } from './keyDelivery';
 import { G } from '../state';
-import { ARENA, CAMERA } from '../data/balance';
+import { CAMERA } from '../data/balance';
 import { FENCE_IN, yardAcross, yardBinds, yardClearance } from '../game/yardBounds';
 import { tunable } from './tuning';
 import { aloftAt, GROUND_LEVELS, groundHeight, onStorey, upperFloor, upperSeen } from '../world/ground';
@@ -259,7 +259,7 @@ const PAST_IT = 0.05;
 
 /** Whether (x, z) is out past what bounds the place: the yard's fence, or a battleground's walkable floor. */
 const outOfBounds = (x: number, z: number): boolean =>
-  (yardBinds() ? yardClearance(x, z) < 0 : Math.hypot(x, z) > ARENA.radius);
+  (yardBinds() ? yardClearance(x, z) < 0 : Math.hypot(x, z) > G.arena.radius);
 
 /**
  * Where the first thing an arrow would stick in lies along the aim's ray, `far` at the most: the wall's parts, among

@@ -7,7 +7,6 @@ import type { Hand } from '../../data/castle';
 import { INSIDE } from '../../data/castleKeep';
 import type { FloorPlan, PlanRoom } from '../../data/castlePlans';
 import type { TurretDoor } from '../../data/castleStairs';
-import type { RoomId } from '../../data/houses';
 import { Color, LitMaterial, Node, Vec3, type PointLight } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
@@ -40,7 +39,7 @@ export interface FloorLamp extends LightSpec { at: readonly [x: number, z: numbe
 
 /** What a floor is built from. */
 export interface FloorBuild<Id extends string> {
-  id: RoomId;
+  id: 'castleHigh' | 'castleCellars';
   plan: FloorPlan<Id>;
   /** its ceilings' height (m) */
   high: number;
@@ -138,7 +137,7 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
   meetWalls(wall, shell.solids);
   wall.seal();
   yield;
-  const company = new Company({ group, mats, obstacles, storey: group });
+  const company = new Company({ group, mats, obstacles, storey: group, floorId: id });
   const walls = yield* InnerCut.build(plan, [shell.inner], tall, shell.corners);
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   let roofed = true;

@@ -177,6 +177,8 @@ export class Kettle {
     this.free.copy(hand.vis.quaternion);
     hold(hand, this.axis, handle / body.root.scale.x, this.elbow, this.slant);
     hand.vis.quaternion.slerp(this.free, 1 - this.grip);
-    loosen(hand, 1 - this.grip);
+    // Keep a relaxed curl on the way to and from the shaft. Fully
+    // straightening all four fingers on first approach flicked them open.
+    loosen(hand, 0.68 * (1 - this.grip));
   }
 }

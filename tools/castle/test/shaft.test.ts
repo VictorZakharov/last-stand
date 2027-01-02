@@ -8,7 +8,7 @@ import { BAY, PIT } from '../../../src/world/castle/unload.ts';
 
 test('the upper court ends under the iron sill with a clear shaft and guard slots', async () => {
   const vite = await createServer({
-    configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+    configFile: false, server: { middlewareMode: true, ws: false, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true }, appType: 'custom',
   });
   try {

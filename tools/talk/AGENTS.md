@@ -39,4 +39,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - Nothing is played for `--say`: the page's clock is the tool's, so his mouth is asked for by the frame and the voice is
   laid under the film after. The game is told who speaks (`STAGED` in `src/audio/speech.ts`), or he'd look away from the
   hero as he does between lines.
+- `--say castle/falconer-1b8jwy3` stages a Highwarden line on the moving body, using the same clock hook as
+  the game. Verify the interior on the right body. Village speakers use the separate portrait rig.
+- `--say castle/stablehand-1b5owbv` also checks the sightline to Tobin's lips and nose against his posed
+  right forearm on each recorded frame. The room lighting and framing checks alone pass with a sleeve across
+  his mouth because the room test excludes the person speaking.
 - `stage.html`'s `<!-- screens -->` keeps its two leading spaces: `vite.config.ts` finds the line by them.

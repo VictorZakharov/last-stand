@@ -1,5 +1,6 @@
 import { CATALOGUE, type Design } from '../data/joinery';
 import { designCredit, homeKey, storedDesigns } from '../../loot/decor';
+import { showValue } from '../../loot/storeCredit';
 import { tradeLocked } from '../../loot/trade';
 import { G } from '../../state';
 import { picture, pictureOf } from '../../ui/curioPicture';
@@ -25,7 +26,7 @@ export function furnitureCard(id: Design, kind: string, value?: number): Tooltip
       + `<img alt="" data-curio="${id}"${src ? ` src="${src}"` : ''}></div>`
       + `<div class="tt-name" style="color:${color}">${item.name}</div></div>`
       + `<div class="tt-type">${rarityOf(item.cost[1]).name} · ${kind}${rest.length ? ' · ' + theme : ''}</div>`
-      + (value === undefined ? '' : `<div class="tt-stat implicit">Trade-in value ${value}</div>`)
+      + (value === undefined ? '' : `<div class="tt-stat implicit">Trade-in value ${showValue(value)}</div>`)
       + `<div class="tt-desc">${line}</div></div>`,
   };
 }
@@ -43,7 +44,8 @@ export function tradeIn(id: Design, gear: boolean, given: Set<string>, changed: 
     : '<span class="db-icon home-art"></span><span class="db-iname"></span><b class="db-ivalue"></b>';
   picture(b.querySelector<HTMLElement>('.home-art')!, id);
   b.children[1].textContent = item.name;
-  b.querySelector('b')!.textContent = String(designCredit(id, gear ? 'gear' : 'curio'));
+  const value = designCredit(G.profile, id);
+  b.querySelector('b')!.textContent = showValue(value);
   b.onclick = () => {
     hideTooltip();
     sfx.click();
@@ -51,6 +53,6 @@ export function tradeIn(id: Design, gear: boolean, given: Set<string>, changed: 
     else given.add(key);
     changed();
   };
-  bindTooltip(b, () => furnitureCard(id, 'Stored furniture', designCredit(id, gear ? 'gear' : 'curio')));
+  bindTooltip(b, () => furnitureCard(id, 'Stored furniture', value));
   return b;
 }

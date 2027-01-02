@@ -43,7 +43,7 @@ export function cutClothes(keep = false): void {
     order(id, postOf(id, round[0].at[0], up, round.length > 1, keep));
   }
   if (!keep) {
-    order('stablehand', SUPPLY_POST);
+    order('rowan', SUPPLY_POST);
     order('chronicler', SUPPLY_POST);
   }
   for (const id of ['carrier', 'quartermaster'] as const) {

@@ -25,7 +25,7 @@ const STEP = 1 / 90;
 const LAUNCH = { share: 0.55, metres: 4, assist: 1 };
 
 function available(player: Player, e: Enemy, range: number): boolean {
-  return e.alive && !e.ally && !e.spawning && !e.invulnerable && e.struckBy(player)
+  return e.alive && !e.spawning && !e.invulnerable && e.foeOf(player)
     && (e.pos.x - player.pos.x) ** 2 + (e.pos.z - player.pos.z) ** 2 <= range * range
     && !yardAimBlocked(e.pos.x, e.pos.z);
 }

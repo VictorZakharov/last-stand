@@ -25,7 +25,7 @@ export function joined(frames, file, voice = null) {
   const video = ['-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20'];
   // (a lent PC has no ffmpeg: it says so and keeps the pictures, to be joined where there is one)
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...pictures, ...(voice ? heard(voice, frames.length) : []),
-    ...video, file]);
+    ...video, '-movflags', '+faststart', file], { timeout: 60_000 });
   rmSync(folder, { recursive: true, force: true });
 }
 
@@ -33,5 +33,6 @@ export function joined(frames, file, voice = null) {
 function heard({ sound, after }, frames) {
   const late = Math.round(after * 1000);
   const long = (frames / FILM_RATE).toFixed(3);
-  return ['-i', sound, '-af', `adelay=${late}:all=1`, '-c:a', 'aac', '-b:a', '128k', '-t', long];
+  // Mono and stereo takes, including on hosts whose adelay predates "all".
+  return ['-i', sound, '-af', `adelay=${late}|${late}`, '-c:a', 'aac', '-b:a', '128k', '-t', long];
 }

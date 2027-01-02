@@ -114,7 +114,7 @@ export interface OneNow { high: number; reach: number; least: number; tuft: numb
 const AT = { origin: 0, focus: 2, eye: 4, cell: 6, wider: 7, band: 8, combed: 12, side: 13, byStrand: 14, strandsBy: 15,
   time: 16, half: 17, widthInCells: 18, grows: 19, strandCut: 20, strandsRise: 21, cuts: 22, unshaded: 23, plain: 24,
   one: 25, reach: 26, fall: 27, high: 28, least: 29, pixel: 30, tuft: 31, room: 32, solidRange: 33, untufted: 34,
-  held: 35 };
+  held: 35, offset: 36 };
 
 /** a tuft's card as `world/meadow.ts` has it (its `TUFT_*`): the bins across it, two blades rooted in each, how far
  *  a half's blades fan out, a blade's half width at its root as a share of the card's, the card's width against a
@@ -364,7 +364,7 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   (*v).c1 = vec4f(t, side_of, strands, h.x);
   // (a pixel's width across the card where the tuft is rooted: in top-down views use camera height alone so walking
   // never shifts which blades are drawn across the meadow; in low close views use 3D camera distance as before)
-  let cam_dist = length(g.cam_pos.xyz - vec3f(root.x, 0.0, root.y));
+  let cam_dist = length(g.cam_pos.xyz - vec3f(root.x, 0.0, root.y) - vec3f(m.c[9].x, 0.0, m.c[9].y));
   // Distance along the camera's centre ray to the ground. It depends on pitch but not on the
   // position of a particular card on screen, so panning cannot change its strand selection.
   let above_dist = m.c[7].x / max(abs(cross(g.cam_right.xyz, g.cam_up.xyz).y), 0.25);
@@ -394,7 +394,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   // them, short tips standing out of the seat logs' tops seen from above; where its blades are cut already, each
   // point of it is held under the lowest solid over where it is)
   if (m.c[5].z > 0.5) {
-    let solid_here = solid_at(in.world.xz, m.c[4].y);
+    let solid_here = solid_at(in.world.xz - m.c[9].xy, m.c[4].y);
     if (in.world.y > solid_here - 0.005 || solid_here < m.c[8].x) { return false; }
   }
   // (held to the blade: with 4 samples a pixel, a pixel a hair-thin blade covers a sample of is shaded at its
@@ -545,10 +545,13 @@ function bakeSwardMap(mask: Texture, half: number): DataTexture {
 const SWARD: RustShader = rustShader({
   name: 'meadow-sward',
   hooks: SHARED + RELIEF + LANTERN_POOLS + /* wgsl */ `
-fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
+fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
+  // The sward mask belongs to the village, even from beyond the arch.
+  (*v).c0 = vec4f((*v).position.xz, 0.0, 0.0);
+}
 
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
-  let xz = in.world.xz;
+  let xz = in.c0.xy;
   let half = m.c[0].x;
   relief_at(s, in, m.c[1]);
   let pool = lantern_wash(xz, m.c[0].y);
@@ -613,6 +616,7 @@ export function bladeLook(u: BladeUniforms, combed: boolean, numbers: BladeNumbe
     numbers(out) {
       out[AT.origin] = u.uOrigin.value.x; out[AT.origin + 1] = u.uOrigin.value.y;
       out[AT.focus] = u.uFocus.value.x; out[AT.focus + 1] = u.uFocus.value.y;
+      out[AT.offset] = u.offset.x; out[AT.offset + 1] = u.offset.y;
       out[AT.eye] = u.uEye.value.x; out[AT.eye + 1] = u.uEye.value.y;
       out[AT.cell] = u.uCell.value; out[AT.wider] = u.uWider.value;
       u.uBand.value.toArray(out, AT.band);

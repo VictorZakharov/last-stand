@@ -67,7 +67,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#sound-and-camer
   oscillators through their scheduled releases. The shared reverb rings out while completed voices disconnect
   their local feedback paths. Check with `npm run lab -- audio-load --cold`.
 - `autoPace.ts`: Auto's way back up, its pure parts (`npm run lab:test`'s `autoPace.test.mjs`), run by `quality.ts`
-  (#1351, from play: "takes too long to settle on the right resolution"). The level a step down left is tried
+  (#1351, from play: "takes too long to settle on the right resolution"). During background preparation, a playable
+  village below 25 fps with sustained GPU overload can drop a preset temporarily (`warmingRelief`). Keep the saved
+  preset. `lab auto` replays GPU- and CPU-bound preparation at 14 fps. The level a step down left is tried
   again after 8 s of play, then 16, 32 and 64 (`retryWait`), counted only while nothing is tried, till Auto is at it
   again: main tried it once a visit after 30 s, so a desktop's first dip came back 37 s after it and a second never.
   A level held 64 s before its drop starts its count again (`freshDip`): with the count reset at every success, a
@@ -147,6 +149,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#sound-and-camer
   solid face. The Crypt's portal stopped the hero but let the camera back through it by nearly four metres.
   `lab camerawall` holds S at each gate and measures every frame. Keep village and room cameras on their
   own walls, and keep arrow casts free to go over the rim.
+- `renderer.ts` applies an instant camera cut even when a room places the hero with zero time elapsed. Multiplying an infinite glide rate by zero turned the whole highlands shot black. Check the village exit with `lab wagon --film`. `shiftOutdoorOrigin` preserves the camera's lag, zoom and heading across the two Highwarden Road crossings.
 - `renderer.ts`: fit the level's scene resolution before warming Bulwark's pipelines. On Very low at 75%, the
   old engine assumed the output matched the scene until the first window resize and paired a 1440×810 depth
   texture with a 1920×1080 color attachment. Bulwark now tracks both sizes from startup. The game's warm-up

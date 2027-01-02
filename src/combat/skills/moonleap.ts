@@ -76,7 +76,7 @@ export function moonLanding(from: Vec3, radius: number, range: number, target: V
 
 const _foes: Enemy[] = [];
 const markable = (player: Player, e: Enemy): boolean =>
-  e.alive && !e.spawning && !e.ally && e.struckBy(player) && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) <= MOONLEAP.reach;
+  e.alive && !e.spawning && e.foeOf(player) && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) <= MOONLEAP.reach;
 
 /**
  * The foe a moon arrow loosed at `target` seeks: the one whose body the aim is on (her own game's, `aimFoe`), else

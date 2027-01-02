@@ -148,6 +148,162 @@ function elsewhere(page: Page, count: number): void {
   parts['hero.mage'] = { version: version + 1, value: { ...value, [MAGE]: JSON.stringify(hero) }, device: 'laptop' };
 }
 
+test('The Last Wagon changes existing stock once, across heroes and reloads but never slots', async () => {
+  const { page, mage } = await open({ spare: Infinity });
+  page.G.profile = mage;
+  const ware = page.makeItem({ slot: 'ring', rarity: 'rare', ilvl: 1, cls: page.CLASSES.mage });
+  mage.merchant = { stock: [ware], restockedAt: mage.records.runs };
+  const common = () => page.makeItem({ slot: 'ring', rarity: 'common', ilvl: 1, cls: page.CLASSES.mage });
+  mage.inventory = Array.from({ length: 6 }, common);
+  assert.equal(page.hasWagonReward(), false);
+  assert.equal(page.price(ware, mage), 5.625);
+  assert.equal(page.fewestFor(mage, ware).length, 6);
+  page.grantWagonReward();
+  const saved = disk.get(MAGE);
+  page.grantWagonReward();
+  assert.equal(disk.get(MAGE), saved);
+  const p = page.G.profile = page.loadProfile('mage');
+  assert.equal(page.hasWagonReward(), true);
+  assert.equal(page.price(ware, p), 4.7813);
+  assert.equal(page.worth(ware), 4.5);
+  const pay = page.fewestFor(p, ware);
+  assert.equal(pay.length, 5);
+  assert.equal(page.fillReason(p, ware), null);
+  assert.equal(page.trade(p, ware.id, pay.slice(1)), false);
+  assert.equal(page.offer(p, ware, pay).price, 4.7813);
+  assert.equal(page.trade(p, ware.id, pay), true);
+  assert.equal(page.trade(p, ware.id, pay), false);
+  const other = page.G.profile = page.loadProfile('ranger');
+  assert.equal(page.hasWagonReward(), true);
+  assert.equal(page.designCredit(other, 'trestle'), 5.1);
+  // Four first-level commons and one second-level common exactly cover the
+  // reduced price. The delivered table must not buy six units of gear.
+  other.inventory = [...Array.from({ length: 4 }, common),
+    page.makeItem({ slot: 'ring', rarity: 'common', ilvl: 2, cls: page.CLASSES.ranger })];
+  const used = other.inventory.map(it => it.id);
+  assert.equal(page.orderFurniture(other, 'trestle', used.slice(1), 1, 0), false);
+  assert.equal(page.orderFurniture(other, 'trestle', used, 1, 0), true);
+  assert.deepEqual(page.collectDelivery(other, 400000).furniture, ['trestle']);
+  const tradeIn = page.offer(other, ware, [page.homeKey('trestle')]);
+  assert.equal(tradeIn.worth, 5.1);
+  assert.equal(tradeIn.payment.change, 0);
+  other.inventory = Array.from({ length: 10 }, common);
+  const item = page.DECOR.candlesticks;
+  assert.equal(page.askingTag(other, item), '◆ 8.5');
+  const offered = page.offerFor(other, item.price).map(it => it.id);
+  assert.equal(offered.length, 9);
+  assert.equal(page.buyDecor(other, 'candlesticks', offered.slice(1), 2), false);
+  assert.equal(page.buyDecor(other, 'candlesticks', offered, 2), true);
+  page.setSaveSlot(2);
+  page.G.profile = page.loadProfile('ranger');
+  assert.equal(page.hasWagonReward(), false);
+  assert.equal(page.price(ware, page.G.profile), 5.625);
+  assert.equal(page.designCredit(page.G.profile, 'trestle'), 6);
+  assert.equal(page.askingTag(page.G.profile, item), '5 magics');
+});
+
+test('Home courier follows paid receipts by deadline and never grants or spends anything', async () => {
+  const { page, mage } = await open({ spare: Infinity });
+  page.G.profile = mage;
+  page.setShopClock(10);
+  mage.inventory = rings(page, 3);
+  const [table, first, second] = mage.inventory.map(it => it.id);
+  assert.equal(page.orderFurniture(mage, 'trestle', [], 10, 0), false);
+  assert.equal(page.buyDecor(mage, 'candlesticks', [], 10), false);
+  assert.equal(page.nextHomeOrder(), null);
+  assert.equal(page.orderFurniture(mage, 'trestle', [table], 10, 0), true);
+  const furniture = page.nextHomeOrder()!;
+  assert.equal(furniture.kind, 'furniture');
+  assert.equal(furniture.scale, 1);
+  assert.equal(furniture.at, 300010);
+  const read = mock.method(localStorage, 'getItem');
+  for (let frame = 0; frame < 120; frame++) assert.equal(page.nextHomeOrder(), furniture);
+  assert.equal(read.mock.callCount(), 0);
+  read.mock.restore();
+  assert.equal(page.orderFurniture(mage, 'trestle', [first], 10, 0), false);
+  assert.equal(page.buyDecor(mage, 'candlesticks', [first], 10), true);
+  const one = page.nextHomeOrder()!;
+  assert.equal(one.kind, 'curio');
+  assert.equal(one.name, page.DECOR.candlesticks.name);
+  assert.ok(one.scale < furniture.scale);
+  assert.equal(one.at, 120010);
+  page.setShopClock(11);
+  assert.equal(page.buyDecor(mage, 'candlesticks', [second], 11), true);
+  const paid = JSON.stringify(mage);
+  page.finishHomeOrder(one);
+  page.finishHomeOrder(one);
+  const two = page.nextHomeOrder()!;
+  assert.notEqual(two.key, one.key);
+  assert.equal(two.at, one.at + 1);
+  assert.equal(JSON.stringify(mage), paid);
+  assert.deepEqual(page.collectDelivery(mage, one.at - 1), { furniture: [], curios: [] });
+  page.setShopClock(two.at);
+  assert.deepEqual(page.nextHomeOrder(), furniture);
+  assert.deepEqual(page.collectDelivery(mage, two.at).curios, ['candlesticks', 'candlesticks']);
+  page.setShopClock(furniture.at);
+  assert.equal(page.nextHomeOrder(), null);
+  assert.deepEqual(page.collectDelivery(mage, furniture.at).furniture, ['trestle']);
+  assert.deepEqual(page.collectDelivery(mage, furniture.at), { furniture: [], curios: [] });
+});
+
+test('Home courier handoff survives reload and hero changes but never crosses save slots', async () => {
+  const { page, mage } = await open({ spare: Infinity });
+  page.G.profile = mage;
+  page.setShopClock(25);
+  mage.inventory = rings(page, 1);
+  assert.equal(page.buyDecor(mage, 'candlesticks', [mage.inventory[0].id], 25), true);
+  const first = page.nextHomeOrder()!;
+  page.G.profile = page.loadProfile('ranger');
+  assert.deepEqual(page.nextHomeOrder(), first);
+  page.finishHomeOrder(first);
+  assert.equal(page.nextHomeOrder(), null);
+
+  // A second page reads the same browser storage, with fresh module state.
+  const { module: again } = await runnerImport<Page>('./src/loot/fullBrowserPage.ts', {
+    configFile: false, logLevel: 'error',
+  });
+  again.setShopClock(25);
+  again.G.profile = again.loadProfile('mage');
+  assert.equal(again.nextHomeOrder(), null);
+  again.setSaveSlot(2);
+  const other = again.G.profile = again.loadProfile('mage');
+  assert.equal(again.nextHomeOrder(), null);
+  other.inventory = rings(again, 1);
+  assert.equal(again.buyDecor(other, 'candlesticks', [other.inventory[0].id], 25), true);
+  again.finishHomeOrder(first);
+  const second = again.nextHomeOrder()!;
+  assert.notEqual(second.key, first.key);
+  assert.equal(second.slot, 2);
+  assert.equal(second.at, first.at);
+  again.setShopClock(second.at + 1);
+  assert.equal(again.nextHomeOrder(), null);
+  assert.deepEqual(again.collectDelivery(other, second.at).curios, ['candlesticks']);
+  again.setSaveSlot(1);
+  const ranger = again.G.profile = again.loadProfile('ranger');
+  assert.deepEqual(again.collectDelivery(ranger, first.at).curios, ['candlesticks']);
+  again.G.profile = again.loadProfile('mage');
+  assert.deepEqual(again.collectDelivery(again.G.profile, first.at).curios, []);
+});
+
+test('Home courier keeps an early handoff on this page if the browser refuses the marker', async () => {
+  const { page, mage } = await open({ spare: Infinity });
+  page.G.profile = mage;
+  page.setShopClock(30);
+  mage.inventory = rings(page, 1);
+  assert.equal(page.orderFurniture(mage, 'trestle', [mage.inventory[0].id], 30, 0), true);
+  const order = page.nextHomeOrder()!;
+  room = held();
+  const save = disk.get(MAGE);
+  page.finishHomeOrder(order);
+  assert.equal(held(), room);
+  assert.equal(disk.get(MAGE), save);
+  assert.equal(page.nextHomeOrder(), null);
+  assert.equal(page.anyUnstored(), false);
+  room = Infinity;
+  page.setShopClock(order.at);
+  assert.deepEqual(page.collectDelivery(mage, order.at).furniture, ['trestle']);
+});
+
 test('slots are not moved while a hero waits to be stored: he is kept as he stands', async () => {
   const { page, mage } = await open();
   const before = mage.inventory.length;

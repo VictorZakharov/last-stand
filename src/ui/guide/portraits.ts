@@ -128,7 +128,7 @@ let started = false;
 export const portraitTimes = new Map<Who, { compiled: number; sent: number; onCard: number; drawn: number }>();
 /** Every picture the guide shows: the foes', the bosses' and the heroes'. */
 function guides(): Who[] {
-  const foes = (Object.keys(ENEMIES) as EnemyId[]).filter((id) => !ENEMIES[id].dummy);
+  const foes = (Object.keys(ENEMIES) as EnemyId[]).filter((id) => !ENEMIES[id].dummy && !ENEMIES[id].questOnly);
   return [...foes.filter((id) => !ENEMIES[id].boss), ...foes.filter((id) => ENEMIES[id].boss), ...CLASS_IDS.map((id) => `hero:${id}` as Who)];
 }
 /** Every picture the guide makes once it's opened (the folk's are their cards', each made as it asks for it:

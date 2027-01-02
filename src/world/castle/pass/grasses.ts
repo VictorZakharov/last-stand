@@ -10,6 +10,7 @@ import { meadowAt, openAt } from './cover';
 import { meadowGrass } from './highland';
 import { landHigh } from './lie';
 import { gateShows, pieceAt, type Pieces } from './sowing';
+import { roadGroups } from './roadJoin';
 
 /** how far apart the mats are laid (m) */
 const APART = 0.92;
@@ -75,9 +76,8 @@ function* lay(parent: Node, grass: LitMaterial, mats: readonly Geometry[], isWan
       piece.push({ x, y: landHigh(x, z), z, turn, big: 0.85 + big * 0.4 });
     }
   }
-  for (const [n, laid] of pieces.entries()) {
+  for (const [n, patch] of pieces.entries()) for (const [laid, pass] of roadGroups(patch ?? [])) {
     yield;
-    if (!laid?.length) continue;
     // (a plain level draws the first of them alone: dealt all over the piece, not a row at a time)
     const dealt = mulberry(6100 + n);
     for (let k = laid.length - 1; k > 0; k--) {
@@ -92,6 +92,7 @@ function* lay(parent: Node, grass: LitMaterial, mats: readonly Geometry[], isWan
       mesh.setColorAt(k, opened.setRGB(1, 1, openAt(x, z, y)));
     });
     mesh.name = `pass grass ${n}`;
+    if (pass) mesh.userData.roadPart = false;
     mesh.castShadow = false;
     const drawn = cullInCells(mesh, eachInstance);
     parent.add(...asGrass(...drawn));

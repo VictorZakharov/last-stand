@@ -45,7 +45,7 @@ function shield(root: Node, m: CastleMats) {
   }
 }
 
-function bracers(root: Node, m: CastleMats) {
+export function bracers(root: Node, m: CastleMats) {
   for (const s of [-1, 1]) {
     const p = framed(root, s * 0.125, 0, 0);
     for (let i = -2; i <= 2; i++) {

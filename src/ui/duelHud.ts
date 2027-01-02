@@ -3,7 +3,9 @@
 // back to the village, its seconds counted down on it, Back now taking this player alone back sooner. The wave's badge
 // counts the round and the objectives say the duel's turn (ui/hud.ts).
 import { G } from '../state';
-import { duelOn, fighters, quitDuel, sideName, sideOf, type DuelState } from '../game/duel';
+import { PVP } from '../data/balance';
+import { practicePartner } from '../game/duelSides';
+import { duelOn, fighters, quitDuel, sideName, sideOf, winnerByScore, type DuelState } from '../game/duel';
 import { readying } from '../net/role';
 import { cachedId, setIdClass } from './domCache';
 
@@ -11,6 +13,16 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string): T => document.queryS
 
 let shown = '';
 let wasDuel: boolean | null = null;
+
+/** At the War Table, show the calls with the score instead of across the opponent's Health. */
+function noteFor(d: DuelState, left: number): string {
+  if (d.practice) {
+    if (d.phase === 'count' && d.round) return 'Ready · ' + left;
+    if (d.phase === 'fight' && left === PVP.roundTime) return 'Fight!';
+    if (d.phase === 'between') return d.last === 'draw' ? 'Draw' : d.last === 0 ? 'Round won' : 'Round lost';
+  }
+  return d.phase === 'fight' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `First to ${d.setup.wins}`;
+}
 
 /** The duel's bits shown as it stands, or put away when none is fought. */
 export function updateDuelHud(): void {
@@ -28,8 +40,8 @@ export function updateDuelHud(): void {
   }
   if (d.phase === 'done' && d.winner !== null) countBack(d);
   const left = Math.ceil(d.timer);
-  const clock = d.phase === 'fight' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
-  const now = [sideName(d, 0), d.score[0], d.score[1], sideName(d, 1), d.setup.wins, clock, d.round].join('|');
+  const note = noteFor(d, left);
+  const now = [sideName(d, 0), d.score[0], d.score[1], sideName(d, 1), note, d.round].join('|');
   if (now === shown) return;
   shown = now;
   $('.gem-label').textContent = 'Round';
@@ -38,17 +50,19 @@ export function updateDuelHud(): void {
   $('#duel-score .ds-a').textContent = sideName(d, 0);
   $('#duel-score .ds-b').textContent = sideName(d, 1);
   $('#duel-score .ds-points').textContent = `${d.score[0]} : ${d.score[1]}`;
-  $('#duel-score .ds-note').textContent = clock || `First to ${d.setup.wins}`;
+  $('#duel-score .ds-note').textContent = note;
 }
 
 /** The duel's turn in the objectives' line. */
 export function duelObjective(d: DuelState): string {
   const mine = sideOf(G.player, d);
-  if (d.phase === 'done') return 'The duel is over';
+  if (d.phase === 'done' || winnerByScore(d) !== null) return 'The duel is over';
   if (d.round === 0) return readying.guests.length ? 'Waiting for players…' : 'The duel begins…';
   if (d.phase === 'count') return `Round ${d.round} begins in ${Math.ceil(d.timer)}…`;
   if (d.phase === 'between') return 'The next round is coming';
   if (mine === null) return 'You watch the duel';
+  const ally = practicePartner();
+  if (ally) return 'Watching ' + ally.tag;
   return G.player.alive ? (fighters(d, mine).length > 1 ? 'Bring the other side down' : 'Bring your rival down') : 'You are down until the round ends';
 }
 
@@ -81,7 +95,7 @@ function countBack(d: DuelState): void {
   const left = Math.max(0, Math.ceil(d.timer));
   if (left === backIn || (frozen && backIn >= 0)) return;
   backIn = left;
-  $('#duel-result .dr-back').textContent = `Back to the village in ${left}…`;
+  $('#duel-result .dr-back').textContent = `Back to the ${d.practice ? 'War Table' : 'village'} in ${left}…`;
 }
 
 /** The lab's canary: the countdown's line stops counting (`true`) or counts again. */

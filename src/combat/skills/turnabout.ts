@@ -29,7 +29,7 @@ function atHand(player: Player, dir: { x: number; z: number }, reach: number, ar
   for (const foe of near) {
     const x = foe.pos.x - player.pos.x, z = foe.pos.z - player.pos.z, far = Math.hypot(x, z);
     // (a partner's stand-in is no foe: on his partner's game the hand took hold of the hero's own, standing where he does)
-    if (!foe.alive || foe.ally || foe.spawning || foe.buried || foe.invulnerable || foe.concealed || far > reach + foe.radius) continue;
+    if (!foe.alive || !foe.foeOf(player) || foe.spawning || foe.buried || foe.invulnerable || foe.concealed || far > reach + foe.radius) continue;
     const off = far < 0.05 ? 0 : Math.abs(Math.atan2(x * dir.z - z * dir.x, x * dir.x + z * dir.z));
     const score = off + 0.12 * far;
     if (off - Math.asin(Math.min(1, foe.radius / Math.max(far, 0.05))) < arc / 2 && score < best) { best = score; taken = foe; }

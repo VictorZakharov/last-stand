@@ -8,19 +8,21 @@
 // Trade value and store credit are shared with the Gear tab. Auto-fill
 // suggests only enough inventory gear to cover the unpaid balance.
 import { closedFrom, villageObject } from '../../../game/village';
+import { nextHomeOrder } from '../../../game/homeOrders';
 import { shopDay, shopNow, msToNewLot, shopShows, soldFrom, stockOf } from '../../../game/decorShop';
-import { DECOR, newLotIn, rarityCount, type DecorId } from '../../../data/decor';
+import { DECOR, newLotIn, type DecorId } from '../../../data/decor';
+import { askingPrice, askingTag } from '../../../loot/wagon';
 import { cloudCredit } from '../../../loot/cloud';
 import { checkout, creditOf, ordering, quote, showValue as shown } from '../../../loot/storeCredit';
 import { needsLargeCrate } from '../../../furniture/data/delivery';
 import { categories, furnitureLot } from '../../../furniture/data/furnitureLot';
-import { isDesign, CATALOGUE, CURIO_DELIVERY_MS, type Design, type Orders } from '../../../furniture/data/joinery';
+import { isDesign, CATALOGUE, type Design, type Orders } from '../../../furniture/data/joinery';
 import { buyDecor, curioOrdersOf, slotCopies, curioWorth, payableFor, offerFor, orderFurniture, ordersOf, worthOf } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { odoNods } from '../../../entities/models/merchant';
-import { lookingAt, sold } from '../../../audio/odo';
+import { deliveryLine, lookingAt, orderPlaced } from '../../../audio/odo';
 import { itemIconSVG } from '../../itemIcons';
 import { bindTooltip, itemTooltip } from '../../tooltip';
 import { dialog } from '../../dialogs';
@@ -53,8 +55,9 @@ let offered: Design[] = [], day = -1;
 // A bare stand keeps its place in the menu as a receipt.
 let curios: DecorId[] = [];
 const receipts = new Map<DecorId, number>();
+const due = (id: Ware) => isDesign(id) ? orders[id] : receipts.get(id);
 function delivery(id: Ware): string {
-  const at = isDesign(id) ? orders[id] : receipts.get(id);
+  const at = due(id);
   if (at === undefined) return '';
   if (!at) return 'Owned';
   const seconds = Math.ceil((at - shopNow()) / 1000);
@@ -95,11 +98,11 @@ function tile(item: Item): HTMLElement {
 
 /** His price for `id` as his tag says it: a gem of the rarity's colour, the count of that rarity in its colour. */
 export function priceTag(tag: HTMLElement, id: Ware): void {
-  const [count, rarity] = goods(id).cost;
+  const [, rarity] = goods(id).cost;
   const colour = rarityOf(rarity).color;
   tag.style.setProperty('--rc', colour);
   const words = tag.querySelector<HTMLElement>('b')!;
-  words.textContent = rarityCount(count, rarity);
+  words.textContent = askingTag(G.profile, goods(id));
 }
 
 /** A card of the day's list: piece `id` on spot `spot`, its picture, name and price; a click or a tap shows it. */
@@ -220,7 +223,8 @@ function render(): void {
   $('#db-name').textContent = def.name;
   const action = isDesign(open.id) && CATALOGUE[open.id].interaction;
   $('#decor-buy .db-line').textContent = action ? action + '. ' + def.line : def.line;
-  $('#decor-buy .db-value').textContent = shown(def.price);
+  const price = askingPrice(G.profile, def.price);
+  $('#decor-buy .db-value').textContent = shown(price);
   priceTag($('#decor-buy .db-one .db-tag'), open.id);
   const stash = bought ? [] : payableFor(G.profile);
   const stored = bought ? [] : availablePieces();
@@ -239,20 +243,20 @@ function render(): void {
   const { credit } = furniturePayment(G.profile, [...given]);
   showBalance();
   const value = worthOf(pay) + credit;
-  const q = quote(G.profile, def.price, value, [...given]);
+  const q = quote(G.profile, price, value, [...given]);
   $('#decor-buy .db-warn').textContent = cloudCredit(G.profile.classId)
     ? 'Only offers of verified rewards earn change.' : 'Barter gives no change.';
   $('#decor-buy .db-unit').textContent = !cloudCredit(G.profile.classId) || credit
     ? 'Pay with gear or stored furniture' : 'Store credit ◆ ' + shown(creditOf(G.profile))
     + (q.applied ? '  ·  Using ◆ ' + shown(q.applied) : '  ·  Gear or stored furniture');
-  $('#decor-buy .db-one .db-count').textContent = '· ' + shown(value + q.applied) + ' / ' + shown(def.price);
+  $('#decor-buy .db-one .db-count').textContent = '· ' + shown(value + q.applied) + ' / ' + shown(price);
   const enough = q.valid;
   const need = $('#decor-buy .db-need');
   need.classList.toggle('ok', enough);
   need.textContent = bought ? ''
     : !enough ? shown(q.missing) + ' more value needed. Add gear or stored furniture.'
     : q.change ? '+' + shown(q.change) + ' store credit · Balance after order ◆ ' + shown(q.after)
-    : q.applied ? 'Credit left after order ◆ ' + shown(q.after) : value > def.price ? 'Barter gives no change.' : 'Price covered.';
+    : q.applied ? 'Credit left after order ◆ ' + shown(q.after) : value > price ? 'Barter gives no change.' : 'Price covered.';
   $<HTMLButtonElement>('#decor-buy .db-fill').disabled = bought || !stash.length;
   const buy = $<HTMLButtonElement>('#decor-buy .db-buy');
   buy.textContent = credit ? 'Trade in' : 'Order';
@@ -281,7 +285,7 @@ function renderRestock(): void {
       if (time.textContent !== label) time.textContent = label;
       const note = state === 'Owned' ? (furniture ? 'Place it at home with Arrange Home → Furnish.' : 'Place it at home from Curios.')
         : state === 'Ready at home' ? 'Open the crates just inside your Homestead, on the left.'
-          : furniture ? 'Order placed. Look just inside your Homestead door.' : 'Open the fragile crate on the left inside your Homestead.';
+          : nextHomeOrder(id, due(id)) ? 'Odo: “' + deliveryLine(furniture) + '”' : 'Look just inside your Homestead door.';
       const said = $('#decor-buy .db-said');
       if (said.textContent !== note) said.textContent = note;
     }
@@ -385,7 +389,7 @@ async function buy(): Promise<void> {
   if (!open || bought || ordering()) return;
   const card = open, id = card.id, p = G.profile, ids = [...given];
   const pay = payableFor(p).filter(it => given.has(it.id));
-  const price = goods(id).price;
+  const price = askingPrice(p, goods(id).price);
   const payment = quote(p, price, worthOf(pay) + furniturePayment(p, ids).credit, ids);
   if (payment.remote) {
     if (day !== shopDay() || (!isDesign(id) && shopShows()[card.spot] !== id)
@@ -407,12 +411,15 @@ async function buy(): Promise<void> {
   } else {
     const now = shopNow();
     if (!payment.remote && (shopShows()[open.spot] !== id || !buyDecor(G.profile, id, ids, now))) return;
-    receipts.set(id, now + CURIO_DELIVERY_MS);
+    // A cloud checkout keeps its committed deadline, even if the response was delayed.
+    const parcels = Object.values(curioOrdersOf(p));
+    receipts.set(id, Math.max(0, ...parcels.filter(o => o.id === id).map(o => o.at)));
     soldFrom(open.spot, payment.remote);
   }
   sfx.loot(2);
   odoNods();
-  sold();
+  const at = due(id);
+  orderPlaced(furniture, () => G.profile === p && !!nextHomeOrder(id, at));
   scrollToTop($('.mc-pages'));
   bought = true;
   given.clear();

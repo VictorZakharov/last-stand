@@ -4,9 +4,11 @@ import { duty } from '../../data/castleHours';
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { reachArm } from '../../entities/models/rig';
 import { hourNow } from '../../game/clock';
+import { G } from '../../state';
 import { clamp } from '../../util';
 import type { practiceArms } from './acts';
 import type { Body, Doing } from './folk';
+import { wardTalk } from './wardTalk';
 
 // Seconds, high line, wind-up across the body, false lead, blue assignment, red assignment.
 // Partners alternate the lead. Both hands return to guard before the next exchange.
@@ -24,6 +26,7 @@ const DRILLS = [
 ] as const;
 const BEATS = DRILLS.map(([secs]): number => secs);
 const CYCLE = BEATS.reduce((sum, time) => sum + time, 0);
+const ROUND = CYCLE + 8;
 function ease(u: number): number {
   const x = clamp(u, 0, 1);
   return x * x * (3 - 2 * x);
@@ -72,11 +75,50 @@ function plant(body: Body, lead: boolean, attacks: boolean, u: number, forward: 
   ankle.quaternion.copy(thigh.quaternion).multiply(knee.quaternion).invert().multiply(toe.setFromAxisAngle(up, open));
 }
 
+/** Drill a pair through all ten exchanges before offering either recruit a conversation. */
 export class Sparring {
+  private readonly chats: ReturnType<typeof wardTalk>[];
+  private delay = 0;
+  private offered = false;
   private readonly doing: Doing[] = [0, 1].map(() => ({
     speed: 0, goal: null, lean: 0, turn: 0, left: new Vec3(), right: new Vec3(), look: new Vec3(),
   }));
-  constructor(private readonly bodies: readonly Body[], private readonly weapons: readonly ReturnType<typeof practiceArms>[]) {}
+  constructor(private readonly bodies: readonly Body[],
+    private readonly weapons: readonly ReturnType<typeof practiceArms>[]) {
+    this.chats = bodies.map((body, post) => wardTalk(body, 'recruit', {
+      room: 'castle', role: 'recruit', post, caption: post ? 'Rafe · Red plume' : 'Kit · Blue plume',
+    }));
+  }
+
+  private takeBreak(dt: number, phase: number, way: number) {
+    // E on the last offered frame reaches the actor on the following frame.
+    // Read that cue before withdrawing both prompts for the next wind-up.
+    const closing = phase >= ROUND - 0.8;
+    const ready = phase >= CYCLE + 0.6 && (!closing || this.offered);
+    if (!ready) {
+      if (this.offered) for (const chat of this.chats) chat.step(dt, false);
+      this.offered = false;
+      return;
+    }
+    // Approach from the side. Neither address the back of a helmet nor
+    // speak through the nearer recruit. Wait if someone is between them.
+    const hero = G.arena?.room === 'castle' ? G.player?.pos : null;
+    const dx = hero ? hero.x - SPAR.at[0] : 0, dz = hero ? hero.z - SPAR.at[1] : 0;
+    const distance = Math.hypot(dx, dz);
+    const along = dx * Math.sin(way) + dz * Math.cos(way);
+    const across = dx * Math.cos(way) - dz * Math.sin(way);
+    const blocked = Math.abs(along) > SPAR.apart / 2 && Math.abs(across) < 0.7;
+    let hold = !!hero && distance < 1.5;
+    for (let k = 0; k < 2; k++) {
+      const behind = (k ? -along : along) > SPAR.apart / 2;
+      if (this.chats[k].step(dt, distance > 3.7 || (!behind && !blocked))) hold = true;
+    }
+    // Hold the drill clock in neutral, leaving time to face one another
+    // again before the first cut. Breath and gaze keep using real time.
+    this.offered = hold || !closing;
+    if (hold) this.delay += phase - (ROUND - 1.75);
+    else if (closing) for (const chat of this.chats) chat.step(0, false);
+  }
 
   update(dt: number, t: number): void {
     const drilling = duty('recruit', hourNow()) === 'work';
@@ -84,8 +126,14 @@ export class Sparring {
       root.visible = drilling;
       if (!drilling) root.userData.task = '';
     }
+    if (!drilling) this.delay = 0;
+    const clock = t - this.delay, phase = clock % ROUND;
+    const resting = phase >= CYCLE;
+    const lap = Math.floor(clock / ROUND) + (resting ? 1 : 0);
+    const start = lap * ANGLES[BEATS.length];
+    this.takeBreak(dt, drilling ? phase : 0, start);
     if (!drilling) return;
-    let beat = 0, time = t % CYCLE;
+    let beat = 0, time = resting ? 0 : phase;
     while (beat < BEATS.length - 1 && time >= BEATS[beat]) time -= BEATS[beat++];
     const u = time / BEATS[beat];
     const attacker = beat % 2;
@@ -101,7 +149,7 @@ export class Sparring {
     // A step around one another during recovery. Stand firm through the blow.
     const around = ease((u - 0.63) / 0.37);
     const arc = STEPS[beat];
-    const circle = Math.floor(t / CYCLE) * ANGLES[BEATS.length] + ANGLES[beat] + around * arc;
+    const circle = start + ANGLES[beat] + around * arc;
     const [draw, recoil, parry, leanIn, leanOut] = FORMS[beat];
     windUp.set(draw[0], draw[1], draw[2]);
     follow.set(recoil[0], recoil[1], recoil[2]);
@@ -111,7 +159,7 @@ export class Sparring {
     const roll = loaded + 0.42 * cut - 0.54 * release;
     for (let k = 0; k < 2; k++) {
       const body = this.bodies[k], doing = this.doing[k];
-      body.root.userData.task = k === 0 ? blue : red;
+      body.root.userData.task = resting ? 'Catch breath' : k === 0 ? blue : red;
       body.root.userData.phase = u;
       const attacks = k === attacker;
       doing.roll = attacks ? leanIn * roll : leanOut * (fend + 0.45 * early);
@@ -146,7 +194,7 @@ export class Sparring {
         doing.right!.z -= 0.09 * fend;
       }
       doing.look!.set(SPAR.at[0] - Math.sin(way) * out, 1.45, SPAR.at[1] - Math.cos(way) * out);
-      body.pose(dt, t + k * 1.3, doing, false);
+      this.chats[k].pose(dt, t + k * 1.3, doing, false);
       plant(body, true, attacks, u, forward, around, arc);
       plant(body, false, attacks, u, forward, around, arc);
       this.weapons[k].block(attacks ? 0.09 : 0.09 - 0.13 * fend - 0.21 * shock + leanOut * early);

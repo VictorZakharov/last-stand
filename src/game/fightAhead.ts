@@ -40,7 +40,7 @@ function* measured(part: string, steps: Generator<BuildStep, void, undefined>): 
 /** The fight's regular foes, biome `id`'s own first. */
 function foesFor(id: BiomeId): EnemyId[] {
   const own = new Set(BIOMES[id].pool(FIRST_WAVES).map(([foe]) => foe));
-  const all = (Object.keys(ENEMIES) as EnemyId[]).filter((foe) => !ENEMIES[foe].dummy && !isLazyFoe(foe));
+  const all = (Object.keys(ENEMIES) as EnemyId[]).filter((foe) => !ENEMIES[foe].dummy && !ENEMIES[foe].questOnly && !isLazyFoe(foe));
   return [...all.filter((foe) => own.has(foe)), ...all.filter((foe) => !own.has(foe))];
 }
 

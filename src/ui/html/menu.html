@@ -210,6 +210,9 @@
           <div class="war-head war-list-title"><span>Challenges</span><span id="war-progress"></span></div>
           <div class="war-chals" id="war-chals" role="radiogroup" aria-label="Which challenge"></div>
         </div>
+        <div class="biome-row vc-war hidden" id="war-contest"><span class="br-label">Fight</span>
+          <div class="seg"><button id="war-monsters">Foes</button><button id="war-heroes">AI heroes</button></div>
+        </div>
         <div class="biome-row vc-wave"><span class="br-label">Starting wave</span>
           <div class="seg" id="opt-wave">
             <button data-d="-1000" aria-label="First wave">&laquo;</button><button data-d="-1" aria-label="Earlier wave">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="Later wave">&rsaquo;</button><button data-d="1000" aria-label="Best wave">&raquo;</button>
@@ -229,6 +232,13 @@
           <div class="tg-cell"><span class="br-label">Ghostly foes</span>
             <div class="seg" id="opt-ghost"><button data-v="1">On</button><button data-v="0">Off</button></div>
           </div>
+        </div>
+        <div class="war-head vc-war war-match hidden">Duel rules</div>
+        <div class="biome-row vc-war war-match hidden"><span class="br-label">Teams</span>
+          <div class="seg"><button id="war-1v1">1 vs 1</button><button id="war-2v2">2 vs 2</button></div>
+        </div>
+        <div class="biome-row vc-war war-match hidden"><span class="br-label">First to</span>
+          <div class="seg"><button id="war-wins-1">1</button><button id="war-wins-3">3</button><button id="war-wins-5">5</button></div>
         </div>
         <div class="war-how vc-war war-trial hidden">
           <div class="war-head war-list-title" id="war-rules-title">
@@ -254,6 +264,10 @@
               </div>
             </div>
           </div>
+        </div>
+        <div class="war-host vc-war war-match hidden" id="war-lineup">
+          <div class="war-head">AI heroes</div>
+          <div class="seg"><button id="war-easy">Easy</button><button id="war-medium">Medium</button><button id="war-hard">Hard</button><button id="war-expert">Expert</button></div>
         </div>
         <div class="war-host vc-war war-custom hidden">
           <div class="war-head">Enemy forces</div>

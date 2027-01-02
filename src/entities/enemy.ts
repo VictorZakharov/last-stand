@@ -808,7 +808,7 @@ export class Enemy {
     if (hooks?.length) for (const drop of hooks.splice(0)) drop();
   }
 
-  daze(s: number): void {
+  daze(s: number, _by?: Player): void {
     if (!this.alive || this.spawning > 0 || this.def.dummy) return;
     this.dazed = Math.max(this.dazed, s * (1 - (this.def.freezeResist || 0)));
     if (!this.net) this.cancelAction();
@@ -1095,6 +1095,10 @@ export class Enemy {
 
   /** Whether `by`'s shot (none: no hero's known) strikes it: any does a foe (a rival, only the other side's). */
   struckBy(_by?: Player): boolean { return true; }
+
+  /** A deliberate target for this attacker. A partner can be caught in friendly
+   *  fire without being one, and practice opponents have their own side. */
+  foeOf(_by?: Player): boolean { return !this.ally; }
 
   /** Whether it stands in for a partner in a co-op run (friendly fire, game/friendlyFire.ts): his own hero's skills
    *  meet it, but nothing counts it, aims at it or goes round it as a foe */
@@ -1433,12 +1437,11 @@ export class Enemy {
     const speedSq = this.vel.x * this.vel.x + this.vel.z * this.vel.z;
     if (speedSq < 1e-8) return;
     const speed = Math.sqrt(speedSq);
-    const gait = speed * gaitRate(speed, this.unitLegLen) * (this.def.gait ?? 2.3) / 2.3;
-    if (this.inSwarm || !this.hasRig) {
-      this.phase += dt * gait;
-      return;
-    }
-    const legs = this.crowdBodyRef() ?? (this.model.joints?.root.userData.legs as LegIK | undefined);
+    const legs = this.inSwarm || !this.hasRig ? undefined
+      : this.crowdBodyRef() ?? (this.model.joints?.root.userData.legs as LegIK | undefined);
+    // A human rig can jog at a pace where the other foes still walk. Time its stride by the same changeover as its feet.
+    const change = legs && 'runner' in legs ? legs.runner : undefined;
+    const gait = speed * gaitRate(speed, this.unitLegLen, change) * (this.def.gait ?? 2.3) / 2.3;
     this.phase = (legs?.setOff(this.phase) ?? this.phase) + dt * gait * (legs?.cadence ?? 1);
   }
 

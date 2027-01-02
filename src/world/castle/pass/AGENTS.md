@@ -62,6 +62,11 @@ roads, and that one of them is shut, in sight from the walls.
   the trees when every clump of theirs is hidden or out of the view (`strewnPastWalls(meshes)`). From below the walls' tops what's
   hidden climbs with how far off it is.
   Only for what casts nothing. `npm run castle -- culls` stands on every stretch of the walk; `beyondRing.test.ts` holds the sum.
+- `roadJoin.ts` cuts the pass to the forest floor's five edges while the road stands beside the castle. At the
+  bridge match every vertex and chord in `wagonRelief.ts`'s first row. Sampling noise along the bank independently
+  opens gaps between coarse vertices. Keep the old land and its plants for the view from the walls. Only
+  `roadPart` booleans travel from the worker. Bind the switch in `room.ts`, registering late planting as it comes
+  in. `tools/castle/test/bridgeJoin.test.ts` checks the transferred triangles with and without the adjoining road.
 - `rocks.ts`: build both resolutions and the placements with the woods worker. Keep the shape order
   and seeds shared with the studio. `crags.ts` binds the material and registers the clusters on the page.
 - `scrub.ts`: a bush is a lumped dome with sprays standing out of it. Of cards alone it was a heap of big leaves, and the

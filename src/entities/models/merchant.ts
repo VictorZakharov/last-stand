@@ -238,13 +238,21 @@ export function* odoFigure(gloves = false) {
     who: 'odo', root: j.root, head: j.head, spot, hat: { pieces: hat, holds: hatHolds(spot.place) },
     body: { joints: j, hands: [handL, handR], sole: FEET.sole },
   });
-  return { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat, pair, hide, feet: FEET };
+  // (his neck and head turned to what he looks at before they're tipped to it, so bent over and looking aside his
+  // head stays square on his neck: tipped first, then turned, it rolled to the side, about 45 degrees bent over the
+  // crate, from play)
+  j.neck.rotation.order = 'YXZ';
+  j.head.rotation.order = 'YXZ';
+  // The shop and dispatch use his own gait. Outside with the smith his walker supplies one.
+  let gait: FolkGait | undefined;
+  return { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat, pair, hide, feet: FEET,
+    height: BODY_Y, get gait() { return gait ??= new FolkGait(j, FEET); } };
 }
 
 /** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */
 export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   firstShop ??= shop;
-  const { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat } = yield* odoFigure();
+  const { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat, gait } = yield* odoFigure();
   const P = j.P;
 
   yield;
@@ -341,11 +349,6 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   };
   const jarSeat = roundSeat(handL, jarRound, new Vec3());
   const jarGrip = jarSeat.clone().addScaledVector(jarUp, -hold.belly);
-  // (his neck and head turned to what he looks at before they're tipped to it, so bent over and looking aside his
-  // head stays square on his neck: tipped first, then turned, it rolled to the side, about 45 degrees bent over the
-  // crate, from play)
-  j.neck.rotation.order = 'YXZ';
-  j.head.rotation.order = 'YXZ';
   const { eyes } = spot;
   const sides = [
     { s: 1, goal: life.doing.L, shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, fingers: handL, at: new Vec3(), turn: new Quat(), w: 0, counter: 0, curl: 0.15, onJar: null as number[] | null },
@@ -354,7 +357,6 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   /** his legs: the heroes' walk, as every folk figure's (folkGait.ts). On a heel-to-toe walker of his own (odoLife.ts's
    *  `Walker`'s feet, his ankles reached to them), from play: "Use the Same Walking Animations as Player Characters for
    *  All NPCs" (#933); his walker still moves his body, its feet only setting his pace */
-  const gait = new FolkGait(j, FEET);
   const legsOf = [j.thighL, j.kneeL, j.ankleL, j.thighR, j.kneeR, j.ankleR];
   const ankleL = new Vec3(), ankleR = new Vec3();
   const trunk = { bend: 0, crouch: 0, twist: 0 };

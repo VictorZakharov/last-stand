@@ -101,7 +101,7 @@ export class SwordWork {
       hilt.set(0.34, 1.268, 0.377).lerp(side, 1 - lift)
         .lerp(gaze.set(PAD.x, PAD.y, PAD.z), lower);
       direction.set(-1, 0, 0).lerp(low, 1 - lift);
-      direction.z += 0.24 * Math.sin(Math.PI * lift);
+      direction.z += 0.08 * Math.sin(Math.PI * lift);
       direction.normalize();
       doing.gripped = true;
     }
@@ -116,12 +116,15 @@ export class SwordWork {
     if (this.testing) {
       // Press the near arm of the crossguard, then check the peened end of the tang by the hooks.
       const guard = reach > 0.2;
+      // Approach the pommel diagonally across the chest. The index still
+      // lands on the peen without having to fold the wrist back to reach it.
+      forward.addScaledVector(direction, guard ? -0.58 : -0.83).normalize();
       right.copy(hilt).addScaledVector(direction, guard ? 0.09 : -0.09)
         .addScaledVector(this.across, guard ? 0.054 : 0).addScaledVector(normal, guard ? 0.013 : 0.022);
       doing.look = body.root.localToWorld(gaze.copy(right));
       const scale = body.hands.R.vis.scale.x;
       right.addScaledVector(normal, 0.043 * scale).addScaledVector(forward, -0.194 * scale);
-      right.x -= 0.016 * scale;
+      right.addScaledVector(this.pad.normal.crossVectors(forward, normal), 0.016 * scale);
       right.lerp(belt, 1 - this.testing).y += 0.112 * Math.sin(Math.PI * this.testing) + 0.11 * (1 - this.testing);
       doing.right = right;
       doing.turn = 0.31 * this.testing;

@@ -43,6 +43,7 @@ export default {
         'betas',
         'helpers',
         'lodgers',
+        'neighbours',
         'load', 'load-servers',
         'gear-between',
         'hero-fire',
@@ -123,7 +124,9 @@ export default {
         'shows him ' +
         "(--film both screens; its canary the host never told how far it's drawn); " +
         'houses alone: a partner gone into a village house shown to the host outside ' +
-        "(a marker over its door, the minimap, the map); emotes alone: an emote one hero plays in the village " +
+        "(a marker over its door, the minimap, the map); neighbours alone: two visitors take turns " +
+        "talking to Piers by the fountain and both see the storm drive him to cover; emotes alone: an emote " +
+        "one hero plays in the village " +
         "played by his copy on the partner's game and ended there too; seats alone: a log a partner sits on not " +
         "outlined for the " +
         "host to sit on, a free one and the log once he's up outlined; wall-touch alone (a ranger): the host's " +

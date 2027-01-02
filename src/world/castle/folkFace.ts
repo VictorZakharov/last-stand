@@ -874,6 +874,20 @@ const VARIANTS = {
   // Alder Quince the gardener: seventy, lean, brown as a nut from the weather, white hair
   gardener: { base: 'mage', F: { jaw: 41, long: 1.05, noseLen: 56, noseW: 15, brow: 1.1, cheek: 1.1, eyeOpen: 3.0, earFlare: 0.34, iris: [0.26, 0.42, 0.5], neckCol: [52, 61] },
     L: { skin: [0.66, 0.46, 0.35], hair: [0.5, 0.49, 0.46], streak: [0.8, 0.79, 0.76], grey: 0.9, age: 1.15, folds: 0.85, brows: 1.15, flush: 1.5, noseWarm: 0.5, freckles: 0.4 } },
+  // Rowan, the young provisioner. Broaden the chin and angles of the jaw below
+  // the cheekbones, keeping the temple and ear fit of the original skull.
+  rowan: { base: 'mage', F: {
+    mask: { ...BASE_FACES.mage.mask!, half: [21, 35, 46, 54, 59, 62, 64, 66, 67, 67, 66.2, 65.2, 65.1, 65.1, 63, 58, 50], hollow: 0.65 },
+    jaw: 49, chin: 12.5, chinFwd: 7, long: 0.965, neckCol: [55, 64], earFlare: 0.18, earScale: 1,
+    brow: 1.55, browFwd: 6.5, browFrown: 0.2, browDrop: 2.35, eyeOpen: 3.48, eyeW: 15.2, eyeTilt: 0.92,
+    iris: [0.27, 0.45, 0.48], noseLen: 51, noseW: 13.9, nosePro: 1.22, noseRoot: 8, bridgeW: 6.1,
+    lips: 1.02, mouthW: 1.035, beardDepth: 0.64, beardLine: 19, stacheCurve: 6,
+  }, L: {
+    skin: [0.755, 0.543, 0.435], hair: [0.265, 0.136, 0.076], streak: [0.46, 0.257, 0.124],
+    hairDrop: 12, templeDrop: 13, nape: 34, beard: 0.87, stubble: 0.84, beardClump: 0.7,
+    beardHair: [0.18, 0.095, 0.055], brows: 1.04, browArch: 0.78, browFill: 0.6, browLift: 1.2,
+    freckles: 0.29, flush: 1.14, age: 0.12, folds: 0.08, contour: 0.43, cheekShade: 0.28,
+  } },
   // Maud Ferrier the smith: forty-five, broad and ruddy from the forge
   smith: { base: 'mage', F: { ...WOMAN, jaw: 47, chin: 11, lowerW: 62, noseLen: 48, noseW: 14.5, cheek: 1.2, lips: 1.15, iris: [0.3, 0.24, 0.14] },
     L: { skin: [0.76, 0.53, 0.43], hair: [0.16, 0.085, 0.045], streak: [0.3, 0.17, 0.09], age: 0.5, folds: 0.35, brows: 0.85, flush: 1.9, noseWarm: 0.5, lipTint: 1.2 } },

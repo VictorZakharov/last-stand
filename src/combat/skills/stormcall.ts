@@ -106,7 +106,7 @@ const skill: InstantSkill = {
     queryFoeRadius(_at.x, _at.z, SNAP, snapFoes);
     for (let i = 0; i < snapFoes.length; i++) {
       const e = snapFoes[i];
-      if (!e.alive || e.invulnerable) continue;
+      if (!e.alive || e.invulnerable || !e.struckBy(player)) continue;
       const d = Math.hypot(e.pos.x - _at.x, e.pos.z - _at.z) - e.radius;
       if (d < nearest) { nearest = d; middle = e; }
     }
@@ -144,7 +144,7 @@ function land(player: Player, def: Def, power: number, at: Vec3, strike: Vec3, m
     if (middle && middle.alive && !foes.includes(middle)) foes.push(middle);
     for (let i = 0; i < foes.length; i++) {
       const e = foes[i];
-      if (!e.alive) continue;
+      if (!e.alive || !e.struckBy(player)) continue;
       const d = e === middle ? 0 : Math.hypot(e.pos.x - at.x, e.pos.z - at.z) - e.radius * 0.5;
       if (d >= radius) continue;
       const x = Math.max(0, d) / radius, k = 1 - (1 - def.edge) * x * x * (3 - 2 * x);

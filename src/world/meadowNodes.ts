@@ -12,6 +12,7 @@ export interface BladeUniforms {
   /** the tiles drawn, the first cell of each as a pair of floats */
   tiles: Float32Array;
   uFocus: { value: Vec2 };
+  offset: Vec2;
   uEye: { value: Vec2 };
   uBand: { value: Vec4 };
   uByStrand: { value: number };

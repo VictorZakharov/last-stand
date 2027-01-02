@@ -154,7 +154,7 @@ function showRush(player: Player, def: Def, target: Vec3 | null, dt: number): vo
   queryFoeRadius(from.x, from.z, far + REACH, near);
   preview.show(player, def, {
     ground: laneGround({ from, ...run.to(far), half: REACH * 0.8 }),
-    struck: near.filter((foe) => foe.alive && !foe.spawning && metOn(run, foe, far, REACH)),
+    struck: near.filter((foe) => foe.alive && !foe.spawning && foe.struckBy(player) && metOn(run, foe, far, REACH)),
     at: { x: end.x, y: groundHeight(end.x, end.z) + 1.1, z: end.z },
   }, dt);
 }
@@ -230,7 +230,8 @@ const skill: InstantSkill = {
       queryFoeRadius(p.x, p.z, REACH, _bloodFoes);
       for (let i = 0; i < _bloodFoes.length; i++) {
         const e = _bloodFoes[i];
-        if (!e.alive || hit.has(e) || Math.hypot(e.pos.x - p.x, e.pos.z - p.z) > REACH + e.radius) continue;
+        if (!e.alive || hit.has(e) || !e.struckBy(player)) continue;
+        if (Math.hypot(e.pos.x - p.x, e.pos.z - p.z) > REACH + e.radius) continue;
         hit.add(e);
         if (evades(e, player, { kind: 'rush', x: p.x, z: p.z, way: dir, half: REACH })) continue;
         // (struck along the dash as he passes: what it kills is thrown on that way, and one that lives is thrown aside, so the line

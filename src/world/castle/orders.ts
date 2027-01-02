@@ -47,7 +47,7 @@ class MapWork {
     palm(hand, direction, palmUp, 1);
   }
 
-  reach(body: Body, u: number, left: Vec3, doing: Doing): boolean {
+  reach(body: Body, u: number, left: Vec3, doing: Doing): void {
     const { tip, offset, wrist } = this;
     const lift = this.amount = ease(Math.min(u, 1 - u) / 0.268);
     const along = ease((u - 0.295) / 0.41);
@@ -67,7 +67,6 @@ class MapWork {
     // the shoulder over the far bend forces a sharp wrist on the return.
     doing.lean += (0.252 - 0.129 * along) * lift;
     doing.roll = (-0.221 + 0.121 * along) * lift;
-    return lift > 0;
   }
 
   hands(body: Body): void {
@@ -103,7 +102,6 @@ export class Orders {
   private readonly release = new Vec3();
   private tool?: Node;
   private radius = 0;
-  occupied = false;
   private readonly point = new Vec3();
   private readonly axis = new Vec3();
   private readonly elbow = new Vec3(0.3, 0.22, 1);
@@ -117,8 +115,12 @@ export class Orders {
 
   /** A conversation can catch her reaching or releasing while the tool is still on the table. */
   get attending(): boolean {
-    return this.writing || this.tracing || this.turning || this.sealGrip > 0;
+    return this.writing || this.tracing || this.turning || this.lifting || this.sealGrip > 0;
   }
+
+  // The bell cannot split a sheet from its signature. Leave once both
+  // hands have cleared the fresh page and the desk clocks have stopped.
+  get occupied(): boolean { return this.attending; }
 
   constructor(body: Body, ward: Node, mats: CastleMats) {
     this.map = new MapWork();
@@ -143,8 +145,8 @@ export class Orders {
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
-    if (this.occupied) this.park();
-    this.occupied = false;
+    if (this.tool) this.park();
+    this.tool = undefined;
     this.writing = action === 'write' || action === 'read';
     this.support = action === 'write' ? ease(u / 0.065) : 1;
     this.sealGrip = action === 'stamp' ? ease(Math.min(u, 1 - u) / 0.08) : 0;
@@ -175,18 +177,15 @@ export class Orders {
     }
     if (this.tracing) {
       doing.right = body.root.worldToLocal(wrist);
-      this.tool = undefined;
-      this.occupied = this.map.reach(body, u, this.left, doing);
+      this.map.reach(body, u, this.left, doing);
       return true;
     }
     if (this.turning) {
-      this.tool = undefined;
       gaze.copy(this.surface.at);
       this.leaf.move(body, u, this.left, gaze, doing);
       this.leaf.withdraw(body, wrist, -1);
       doing.right = body.root.worldToLocal(wrist);
       this.resting = ease((1 - u) / 0.12);
-      this.occupied = this.leaf.occupied;
       doing.left = body.root.worldToLocal(this.left);
       return true;
     }
@@ -229,7 +228,6 @@ export class Orders {
       this.star.visible = u > 0.584;
       if (u < 0.08 || u > 0.92) this.tool = undefined;
     }
-    this.occupied = !!this.tool;
     if (!stamping) {
       this.quill.reach(body, point, axis, wrist);
       const clear = action === 'read' ? ease((u - 0.39) / 0.22) : 1 - this.pinch;

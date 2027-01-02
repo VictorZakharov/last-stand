@@ -157,6 +157,9 @@ export function growTree(g: Grow): TreeKind {
   const key = JSON.stringify(g);
   let kind = grown.get(key);
   if (!kind) grown.set(key, kind = growAfresh(g));
+  // The village, road and castle instance this same trunk. Releasing a room
+  // must leave the village's lamp casters resident, including a bake in flight.
+  kind.bark.userData.shared = true;
   return kind;
 }
 

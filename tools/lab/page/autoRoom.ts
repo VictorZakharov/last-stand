@@ -45,6 +45,7 @@ interface Stretch {
   slowed?: number;
   cap?: number;
   boots?: boolean;
+  warming?: boolean;
 }
 
 /** A case: a device booted settled on a level with a best frame rate kept, its stretches, and where Auto must be
@@ -56,10 +57,18 @@ interface Case {
   kept: number;
   stretches: Stretch[];
   end: QualityLevel;
+  saved?: QualityLevel;
   tries: boolean;
   targetLeast: number;
   targetMost?: number;
 }
+
+const PREPARING: Case = {
+  label: 'village preparation at 14 fps, 59 ms of GPU, without keeping the drop',
+  device: { gpu: { verylow: 32.8, low: 38, medium: 59.1, high: 120 }, rest: 12.5, screen: 60 }, settled: 'medium',
+  kept: 60, stretches: [{ seconds: 1.4, warming: true }], end: 'verylow', saved: 'medium', tries: false,
+  targetLeast: 50,
+};
 
 const CASES: Case[] = [
   {
@@ -116,6 +125,15 @@ const CASES: Case[] = [
     tries: false,
     targetLeast: 55,
   },
+  // At five frames a second the first window cannot contain the usual eight GPU timestamps.
+  { label: 'a village at 5 fps must not try High before it steps down',
+    device: { gpu: { verylow: 38, low: 92, medium: 196, high: 340 }, rest: 4, screen: 60 }, settled: 'medium',
+    kept: 60, stretches: [{ seconds: 7 }], end: 'verylow', tries: false, targetLeast: 50 },
+  PREPARING,
+  { ...PREPARING, label: 'short burst of GPU pressure', stretches: [{ seconds: 0.7, warming: true }], end: 'medium' },
+  { label: 'village preparation at 14 fps with only 7 ms of GPU',
+    device: { gpu: { verylow: 3, low: 4, medium: 6, high: 7 }, rest: 65, screen: 60 }, settled: 'high',
+    kept: 60, stretches: [{ seconds: 4, warming: true }], end: 'high', tries: false, targetLeast: 50 },
 ];
 
 /** What a case came to: where Auto ended, what it kept for the next boot, its target then, and what it said. */
@@ -136,7 +154,7 @@ function playStretch(device: Device, stretch: Stretch, from: number, said: strin
     const dt = Math.max(gpu + device.rest, least) / 1000;
     at += dt;
     noteGpuFrame(gpu);
-    const step = sampleQuality(dt);
+    const step = sampleQuality(dt, stretch.warming);
     if (step) said.push(`${at.toFixed(1)} s: ${step}`);
   }
   return at;
@@ -182,7 +200,8 @@ function problemsOf(one: Case, p: Played): string[] {
   const problems: string[] = [];
   const tried = p.said.filter((step) => step.includes('trying'));
   if (p.end !== one.end) problems.push(`${one.label}: Auto ended at ${p.end}, not ${one.end}`);
-  if (p.saved !== one.end) problems.push(`${one.label}: Auto kept ${p.saved} for the next boot, not ${one.end}`);
+  const saved = one.saved ?? one.end;
+  if (p.saved !== saved) problems.push(`${one.label}: Auto kept ${p.saved} for the next boot, not ${saved}`);
   if (!one.tries && tried.length) problems.push(`${one.label}: ${TRIED} (${tried.join('; ')})`);
   if (p.target < one.targetLeast) {
     problems.push(`${one.label}: ${HOLDS_LESS} ${p.target.toFixed(0)} fps, under ${one.targetLeast}`);
@@ -209,6 +228,8 @@ export function roomCases(canary: boolean, problems: string[]): string[] {
   if (!canary) return lines;
   // (no say of the GPU's room: the level above tried at every boot, the best lowered by a slowed GPU's frames)
   const blind = { gpuRoom: Infinity };
+  const stuck = played(PREPARING, blind);
+  if (stuck.end !== 'medium') problems.push('canary: failed to reproduce a village stuck on Medium');
   const triedAsEver = played(CASES[0], blind);
   const caughtTrial = problemsOf(CASES[0], triedAsEver).some((problem) => problem.includes(TRIED));
   lines.push(line('canary, the phone with no say of the GPU\'s room', triedAsEver));

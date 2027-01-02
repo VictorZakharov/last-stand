@@ -42,7 +42,7 @@ export interface HeadshotsOptions {
 /** the views shot in by default */
 const SHOT_VIEWS: ViewMode[] = ['third', 'top'];
 /** the ranger's aimed shots, the ones that can headshot (Hailfletch's rain can't) */
-const AIMED = ['nockShot', 'fanShot', 'piercingShot', 'powderhead'];
+const AIMED = ['nockShot', 'fanShot', 'piercingShot'];
 /** where the hero stands (m), with room before him for a boss: a crypt's beacon stands 1.4 m behind him, between him
  *  and the over-the-shoulder camera, which the crosshair's aim must pass (#1010) */
 const SPOT: [number, number] = [12, 12];
@@ -505,7 +505,9 @@ async function shootKind(
 /** One view's shots: every foe's pairs, as lines and problems. */
 async function shotsIn(lab: Lab, view: ViewMode, options: HeadshotsOptions, first: boolean): Promise<Report> {
   await lab.setup({ at: SPOT, ...options.fixture, view });
-  const named = options.skills.length ? options.skills : AIMED;
+  // Powderhead swaps with Hailfletch on key 2. A regular bow cannot bind the bolt.
+  const bolt = [...G.player.known.values()].some(s => s.def.impl === 'powderhead' && G.player.usable(s.def));
+  const named = options.skills.length ? options.skills : bolt ? [...AIMED, 'powderhead'] : AIMED;
   for (const name of named) bindKnown(name);
   G.player.stats.crit = 0;
   const skills = named.map(skillNamed);

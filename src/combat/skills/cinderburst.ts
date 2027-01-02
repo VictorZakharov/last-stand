@@ -35,7 +35,7 @@ function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: 
   if (struck && struck.alive && !foes.includes(struck)) foes.push(struck);
   for (let i = 0; i < foes.length; i++) {
     const e = foes[i];
-    if (!e.alive) continue;
+    if (!e.alive || !e.struckBy(player)) continue;
     const d = e === struck ? 0 : Math.hypot(e.pos.x - at.x, e.pos.z - at.z) - e.radius * 0.5;
     if (d >= def.radius) continue;
     const x = Math.max(0, d) / def.radius, k = 1 - (1 - def.edge) * x * x * (3 - 2 * x);

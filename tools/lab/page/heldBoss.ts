@@ -7,6 +7,7 @@ import { Node, Vec3 } from './sceneApi.ts';
 import type { Fixture, Lab, Pictured } from './lab';
 import type { HeldOptions } from './held';
 import type { Enemy } from '../../../src/entities/enemy';
+import { loadFoe } from '../../../src/entities/bosses';
 import type { ViewMode } from '../../../src/core/renderer';
 import type { SkillKey } from '../../../src/types';
 import { G } from '../../../src/state';
@@ -52,8 +53,10 @@ export async function bossWithSmall(lab: Lab, fixture: Fixture, view: ViewMode):
   hero.cooldowns.clear();
   hero.energy = hero.stats.maxEnergy;
   const kind = BIOMES[G.arena.biome].bosses[0].id;
-  const boss = lab.spawnFoe(kind, hero.pos.clone().addScaledVector(cameraAhead(), AHEAD).setY(0));
   const small = (ENEMIES[kind].summon ?? 'thornling') as EnemyId;
+  // This fixture spawns the boss directly, bypassing the wave's loading screen.
+  await Promise.all([loadFoe(kind), loadFoe(small)]);
+  const boss = lab.spawnFoe(kind, hero.pos.clone().addScaledVector(cameraAhead(), AHEAD).setY(0));
   const toHero = hero.pos.clone().sub(boss.pos).setY(0).normalize();
   const round = (kind: EnemyId, way: number) => {
     const at = toHero.clone().applyAxisAngle(new Vec3(0, 1, 0), way);

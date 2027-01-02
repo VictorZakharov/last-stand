@@ -7,6 +7,7 @@ import { viewMode } from '../../core/renderer';
 import { RUST } from '../../engine';
 import { Maths, Node, type Box3, type Material, type Mesh, type Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
+import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
 import { showUpper, standAt } from '../ground';
 import { hullOf } from '../hull';
@@ -17,6 +18,7 @@ import { RoomLadder } from '../roomLadder';
 import { keepApart, type Room } from '../rooms';
 import { FloorWall } from './floorWall';
 import { keepAhead, stoneAhead } from './ahead';
+import { armourDetail } from './armourDetail';
 import { kitchenDelivery } from './cellarDeliveryLift';
 import { Company } from './company';
 import { cutClothes, finishClothes } from './clothes';
@@ -294,6 +296,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       try { yield* company.seating(KEEP_HANDS, KEEP_FOLK); }
       finally { finishClothes(true); }
       updaters.push(yield* kitchenDelivery(group, mats, obstacles));
+      const detail = yield* armourDetail(yard);
+      updaters.push((dt, t) => detail(dt, t, hourNow()));
       yield* ladder.find();
     },
   };

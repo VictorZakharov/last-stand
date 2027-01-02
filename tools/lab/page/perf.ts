@@ -152,6 +152,8 @@ export interface PerfOptions {
   canary: boolean;
   /** in the lobby's village instead: standing and walking, no foes, no casts */
   village?: boolean;
+  /** Stop after the first two outdoor phases when profiling villagers. */
+  square?: boolean;
   threads?: boolean;
   /** with `village`, the hero in his Homestead instead (`perfHome.ts`) */
   home?: boolean;
@@ -996,18 +998,21 @@ function edgesPast(seen: Seen): string {
 
 /** The hero standing in the village, then walking ahead and to his side, each a phase; with `breakdown`, each
  *  phase's last frame broken down on the GPU after it. */
-async function villagePhases(lab: Lab, breakdown: boolean): Promise<Phase[]> {
+async function villagePhases(lab: Lab, breakdown: boolean, square = false): Promise<Phase[]> {
   const half = VILLAGE_FRAMES / 2;
   const phases = [
     await brokenDown(await timePhase(lab, 'standing', VILLAGE_FRAMES, () => ({})), breakdown),
     await brokenDown(await timePhase(lab, 'walking', VILLAGE_FRAMES, (f) => ({ keys: f < half ? ['w'] : ['a'] })),
       breakdown),
+  ];
+  if (square) return phases;
+  return [
+    ...phases,
     await brokenDown(await intoTheHall(lab), breakdown),
     // (stood at the dais, the other heroes before him: the hall's own frame, the walk's frames left out)
     await brokenDown(await timePhase(lab, 'in the hall', VILLAGE_FRAMES, () => ({})), breakdown),
     await brokenDown(await lookingOut(lab), breakdown),
   ];
-  return phases;
 }
 
 /** how many times the phase's last frame is drawn again, nothing stepped, each timed whole by the engine's clock */
@@ -1511,7 +1516,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
                 uncast: [],
               }
             : options.village
-              ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
+              ? { phases: await villagePhases(lab, Boolean(options.breakdown), options.square), uncast: [] }
               : crowdOf && !options.casts.length
                 ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
                 : await castPhases(lab, options, aim);

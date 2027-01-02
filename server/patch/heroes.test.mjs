@@ -20,10 +20,9 @@ function apart(real, bare) {
   const off = [];
   for (const [weapon, tips] of Object.entries(real.tips)) {
     const palm = real.palms[weapon];
-    if (between(bare.palmByWeapon?.[weapon] ?? bare.palm, palm) > CLOSE) off.push(weapon + ': the free hand is at ' + show(palm));
-    for (const [action, place] of Object.entries(bare.tips)) {
-      const expected = action === 'rest' ? bare.restByWeapon?.[weapon] ?? place : place;
-      if (between(expected, tips[action]) > WEAPON) off.push(`${weapon}, ${action}: at ${show(tips[action])}`);
+    if (between(bare.palms[weapon], palm) > CLOSE) off.push(weapon + ': the free hand is at ' + show(palm));
+    for (const [action, place] of Object.entries(bare.tips[weapon])) {
+      if (between(place, tips[action]) > WEAPON) off.push(`${weapon}, ${action}: at ${show(tips[action])}`);
     }
   }
   return off;
@@ -41,12 +40,19 @@ for (const id of heroes) {
 }
 
 test('the crossbow grip is checked even with other bows in the same run', () => {
-  const bare = { ...onServer.ranger, palmByWeapon: {} };
+  const bare = structuredClone(onServer.ranger);
+  bare.palms.Crossbow = Object.entries(bare.palms).find(([weapon]) => weapon !== 'Crossbow')[1];
   assert.deepEqual(apart(inGame.ranger, bare).map(note => note.split(':')[0]), ['Crossbow']);
 });
 
 test('a staff held elsewhere is caught', () => {
-  const { point, ...tips } = onServer.mage.tips;
-  const moved = { ...onServer.mage, tips: { ...tips, point: [point[0], point[1] + 0.5, point[2]] } };
+  const moved = structuredClone(onServer.mage);
+  for (const { point } of Object.values(moved.tips)) point[1] += 0.5;
   assert.match(apart(inGame.mage, moved)[0], /^\w+, point: at /);
+});
+
+test('a crossbow resting in the low bow position is caught', () => {
+  const moved = structuredClone(onServer.ranger);
+  moved.tips.Crossbow.rest = Object.entries(moved.tips).find(([weapon]) => weapon !== 'Crossbow')[1].rest;
+  assert.match(apart(inGame.ranger, moved)[0], /^Crossbow, rest: at /);
 });

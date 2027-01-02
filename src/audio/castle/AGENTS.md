@@ -1,7 +1,18 @@
 # Highwarden voices
 
-The nine people in [castleTalk.ts](../../data/castleTalk.ts) have 57 recordings across first meetings, return greetings
-and answers. New or edited answers without a matching recording stay text-only.
+Rowan's opening and the later warnings and thanks use the same Sound voice.
+The two-second pause in the loss take is deliberate. Use the original pitch and
+pace, a 75 Hz high-pass and −20 to −22 LUFS after encoding. Measure both formats
+including the short calls, which single-pass normalization can leave 10 dB low.
+Leave a short lead and tail on each line.
+The timing and script
+are in `data/wagonSpeech.ts`, his thanks in `game/wagon.ts`, and the matching
+mouth shapes in `world/castle/freightDriver.ts`. Keep the leading silence on each
+take. The opening borrows Odo's shop recordings and their existing lip tracks.
+
+The nine people in [castleLines.ts](../../data/castleLines.ts) share a timing file for greetings and answers.
+Run `npm run lips -- make castle` and `npm run lips:test` after adding a take. Old captions describing the
+blocked road and former rooms are silent where the new script has no matching recording.
 Keep the display text as the script. [line.ts](line.ts) names a take from the speaker id and that exact caption,
 including punctuation. Reordering the replies is safe. If the words change, record the new line and replace the old
 pair. The card still works without audio. From the repository root, get the stem for a line with Node:

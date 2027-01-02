@@ -6,11 +6,12 @@ import { doughPress, ROLLER } from './acts';
 import { Flour } from './flour';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
+import { kitchenHand } from './kitchenHand';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { Seam } from './seam';
 
-const contact = () => ({ at: new Vec3(), normal: new Vec3(), forward: new Vec3(), wrist: new Vec3() });
+const contact = () => ({ at: new Vec3(), normal: new Vec3(), forward: new Vec3(), wrist: new Vec3(), towards: new Vec3() });
 const ease = (u: number) => smooth(clamp(u, 0, 1));
 const stroke = (u: number) => clamp((u - 0.15) / 0.7, 0, 1);
 const sides = ['L', 'R'] as const;
@@ -19,19 +20,20 @@ export class Bread {
   private readonly L = contact();
   private readonly R = contact();
   private readonly centre = new Vec3();
-  private readonly towards = new Vec3();
   private readonly roller: Node;
   private readonly barrel: Node;
   private readonly rest: Vec3;
   private amount = 0;
   readonly flour: Flour;
   private readonly seam: Seam;
+  private readonly unpinch;
 
   get occupied(): boolean { return this.amount > 0 || this.flour.occupied; }
 
   constructor(private readonly dough: Node, mats: CastleMats, body: Body) {
     this.flour = new Flour(dough, mats, body);
     this.seam = new Seam(dough as Mesh);
+    this.unpinch = { L: kitchenHand(body.hands.L), R: kitchenHand(body.hands.R) };
     this.roller = dough.parent!.getObjectByName('rolling pin')!;
     this.barrel = this.roller.getObjectByName('maple barrel')!;
     this.rest = this.roller.position.clone();
@@ -69,7 +71,9 @@ export class Bread {
       const lift = ease(step / 0.109), over = ease((step - 0.062) / 0.088);
       // Keep the fingers aimed down the forearm as the hands travel from
       // the worktop to the hooks. Roll over the handles only at the hooks.
-      this.towards.set(0, 1.4 * amount ** 1.5 - 0.86 * lift, -1);
+      // The elbow drops below the wrist as the pin clears the hooks.
+      // Let the handle roll in both fists before bearing down on the loaf.
+      const roll = 1.4 * amount ** 1.5 - lift * (1.26 + 0.49 * (1 - over));
       roller.position.copy(rest);
       roller.position.z += (dough.position.z + z - rest.z) * over;
       roller.position.y += (dough.position.y + y - rest.y + 0.052 * ease((0.15 - step) / 0.064)) * lift;
@@ -77,11 +81,19 @@ export class Bread {
       roller.getWorldPosition(centre);
       for (const side of sides) {
         const pad = this[side];
-        fistReach(body.hands[side], ROLLER[side], this.towards, ROLLER.grip / body.root.scale.x, pad.forward);
+        // The dusting hand starts a forearm higher than the one on the dough.
+        const high = action === 'flour' && side === 'L';
+        const clear = Math.sin(Math.PI * amount);
+        pad.towards.set(0, high ? 1.4 * amount ** 4 - 0.32 * clear : roll, -1);
+        fistReach(body.hands[side], ROLLER[side], pad.towards, ROLLER.grip / body.root.scale.x, pad.forward);
         pad.wrist.set(side === 'L' ? 0.205 : -0.205, 0, 0).add(centre).sub(pad.forward);
         body.root.worldToLocal(pad.wrist);
         const from = side === 'L' ? doing.left : doing.right;
-        if (from && amount < 1) pad.wrist.lerp(from, 1 - amount).y += 0.094 * Math.sin(Math.PI * amount);
+        if (from && amount < 1) {
+          // Withdraw the fingertips past the bench's front edge before dropping to the hooks.
+          pad.wrist.lerp(from, 1 - amount).y += (high ? 0 : 0.152) * clear;
+          pad.wrist.z -= 0.13 * clear;
+        }
       }
       doing.turn *= 1 - amount;
       doing.lean = rolling ? 0.61 - 0.12 * lift + 0.102 * over * (z + 0.073) / 0.146
@@ -117,12 +129,20 @@ export class Bread {
     if (this.amount) {
       for (const side of sides) {
         const hand = body.hands[side];
-        hold(hand, ROLLER[side], ROLLER.grip / body.root.scale.x, this.towards);
+        hold(hand, ROLLER[side], ROLLER.grip / body.root.scale.x, this[side].towards);
         loosen(hand, 1 - this.amount);
       }
       return;
     }
     if (routine.action === 'pin') return this.seam.hands(body);
+    if (routine.action === 'press' && routine.u < 0.09) {
+      // The dough contact solver would curl the fingers down to the loaf
+      // while both hands are still raised from pinching the last fold.
+      this.seam.hands(body);
+      const weight = ease(routine.u / 0.09);
+      for (const side of sides) this.unpinch[side](this[side].forward, this[side], weight);
+      return;
+    }
     if (routine.action === 'flour') this.flour.scatter(body, routine);
     else restOn(body.hands.L, this.L.forward, this.L);
     restOn(body.hands.R, this.R.forward, this.R);

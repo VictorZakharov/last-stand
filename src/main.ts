@@ -94,7 +94,7 @@ import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
 import { HOUSES, HOUSE_OBJECTS } from './data/houses';
-import { backToWarTable, castleBarUp, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
+import { backToWarTable, castleBarUp, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, readyHighroad, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
 import { beginKeepFrame, buildingWard, updateRoomsAhead } from './game/roomsAhead';
 import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
@@ -107,15 +107,21 @@ import { seenShareAt } from './core/sight';
 import { inVillageYard } from './game/yardBounds';
 import { TRIAL } from './game/trialState';
 import {
-  initVillageMap, layOutMapAhead, mapHere, setVillageMap, showVillageMapSheet, villageMapOpen, updateVillageMap,
+  canOpenVillageMap, initVillageMap, layOutMapAhead, setVillageMap, showVillageMapSheet,
+  villageMapOpen, updateVillageMap,
 } from './ui/villageMap';
 import { initTraining, completeStep, restartTraining } from './game/training';
 import { chooseWarTable, choosingChallenge } from './game/warTable';
+import { aiDuelSetup, isAiDuel } from './game/aiDuel';
+import { duelOrders } from './ui/warDuel';
 import { revealingBattle, stepTableTransition, tableTransition } from './ui/warTableTransition';
 import { talkCamera } from './game/talkCam';
 import { talkDrawnSharp } from './game/talkShare';
 import { initTrainingTracker, updateTrainingTracker } from './ui/training';
 import { updateTrial } from './game/trialFight';
+import { updateWagon, walkHighroad } from './game/wagon';
+import { updateWeather } from './game/weather';
+import { meetingNeighbour, updateNeighbours } from './game/neighbourTalk';
 import { keyScenePlaying, poseKeyReach } from './game/keyScene';
 import { stepPr1286Go } from './game/pr1286Go'; // PR 1286's test shortcut: to remove, unbind these lines only
 import { stepChairField } from './game/chairFieldStep'; // the chair field's ways in and out, PR 1537's demonstration
@@ -405,7 +411,8 @@ async function boot() {
 
   initHud();
   initTouch({
-    active: villageActive, near: objectNear, use: goUse, holds: usedByHolding, hold: holdUse, held: holdShare, map: () => { if (mapHere()) setVillageMap(!villageMapOpen()); },
+    active: villageActive, near: objectNear, use: goUse, holds: usedByHolding, hold: holdUse, held: holdShare,
+    map: () => { if (canOpenVillageMap()) setVillageMap(!villageMapOpen()); },
     inventory: () => {
       if (G.mode === 'run') toggleGearBetweenWaves();
       else openPanels(panelsOpen() ? null : 'inventory');
@@ -420,7 +427,7 @@ async function boot() {
   // the hero walked into the yard, 1.2 s of a first visit's GPU process in some walks)
   updateHud();
   initRun({ intro: beginIntro, banner, showDecision, hideDecision, resetDecision, showSummary, hideSummary });
-  initDuel({ banner, name: nameOf, face: faceCamera, result: showDuelResult, back: () => toMenu(), waiting: showDuelWait });
+  initDuel({ banner, name: nameOf, face: faceCamera, result: showDuelResult, back: () => leaveBattle(), waiting: showDuelWait });
   // (the lobby shows before the fight's programs are warm: pressed early, what needs them goes ahead once they are)
   initMenus({ startSolo, start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
     abandon, profileChanged, changeHero, summaryDone, lobbyChanged: sendLobbyChoice, panels: panelsChanged, guide:
@@ -504,6 +511,9 @@ async function boot() {
   await loadingStep('Conjuring spells');
   const firstVisit = !introBiome && !hasSavedClass();
   enterMenu(false, firstVisit);
+  // The woodland is visible through the open gate from the first village frame.
+  // Build, seat and upload it while the lobby and hero are still under cover.
+  const highroadReady = readyHighroad();
   await painted();
   initTraining(firstVisit);
   // Prepare the logo blow during `warmLobby` on first visits too (passing `firstVisit` so it doesn't look for
@@ -565,6 +575,7 @@ async function boot() {
     try { await sceneReady(render, undefined, false); }
     finally { cancelAnimationFrame(coveredFrame); }
   });
+  await highroadReady;
   let showVillage!: () => void;
   const shown = new Promise<void>(resolve => { showVillage = resolve; });
   warmAfterReveal(shown, loadingLeft);
@@ -836,11 +847,12 @@ villageUse('enter', {
   use(o) {
     clearForUse();
     if (offersHomes(o)) showHomestead('door');
+    else if (o.id === 'castleArch') walkHighroad();
     else if (o.into) enterRoom(o.into, '', o.comes);
   },
   shows: () => false,
 });
-villageUse('leave', { use() { clearForUse(); leaveRoom(); }, shows: () => false });
+villageUse('leave', { use() { clearForUse(); if (G.arena.room === 'wagon') walkHighroad(); else leaveRoom(); }, shows: () => false });
 villageUse('records', cardUse((o) => { openPanels(null); writeRecords(); showVillageCard(o); }));
 villageUse('guide', { use() { clearForUse(); showGuide(); }, shows: () => guideOpen() });
 
@@ -929,6 +941,19 @@ function start() {
   if (isGuest() || (isHost() && partnerInRun()) || (trainingSelected() && choosingChallenge())) return;
   // (its battleground built and warmed first, under the fight's bar, before the guests are told: game/biomeReady.ts)
   if (!biomeReady(G.arena.biome)) { void readyBiome(G.arena.biome, nextSeed).then(() => { if (G.mode === 'menu') start(); }); return; }
+  if (portal?.use === 'warTable' && duelOrders()) {
+    const ground = G.arena.biome;
+    tableTransition(() => {
+      const order = duelOrders();
+      if (!order || G.mode !== 'menu' || villageCardOf()?.use !== 'warTable' || G.arena.biome !== ground) return;
+      const seed = nextSeed;
+      const setup = aiDuelSetup({ ...order, ground, seed });
+      if (!setup) return;
+      nextSeed = Math.floor(Math.random() * 2 ** 31);
+      beginRun(1, seed, false, setup);
+    });
+    return;
+  }
   const training = trainingSelected(), topts = selectedTrainingOpts();
   const wave = training && topts.trial ? 1 : selectedWave();
   // Keep the party start, seed and local scene switch together, after the table is covered.
@@ -1072,9 +1097,10 @@ function beginRun(wave: number, seed: number, training = false, duel: DuelSetup 
   runBegun(G.arena.biome, seed, training, !!duel, topts);
   endTrades('a run started');   // a trade in the lobby is off, nothing moved (net/trade.ts)
   clearGround();   // what's left on the lobby floor is lost
-  fromDuel = !!duel;
+  const practice = !!duel && isAiDuel(duel);
+  fromDuel = !!duel && !practice;
   // (a battle begun at the Homestead's war table, a timed mode's or a custom one: left, back to the table)
-  fromTable = tableBattle(training, topts);
+  fromTable = practice || tableBattle(training, topts);
   cameThrough = G.arena.biome;
   showVillageCard(null);
   closedFrom();
@@ -1650,7 +1676,7 @@ function handleGlobalKeys() {
   if (wasPressed('escape') && gearOpenBetweenWaves() && !G.menuOpen) { setGearBetweenWaves(false); return; }
   // (the map of where he is, M again or Esc folding it away; Tab too while he plays alone: in a party it's the scoreboard, and Alt+Tab is another window)
   const asksForMap = wasPressed('m') || (wasPressed('tab') && !isCoop() && !isDown('altleft') && !isDown('altright'));
-  if (asksForMap && G.mode === 'menu' && !G.menuOpen && G.arena.place === 'village' && mapHere()) setVillageMap(!villageMapOpen());
+  if (asksForMap && G.mode === 'menu' && !G.menuOpen && canOpenVillageMap()) setVillageMap(!villageMapOpen());
   if (villageMapOpen() && wasPressed('escape')) { setVillageMap(false); return; }
   // (and Play together or how to play, wherever they were opened from: from play, "esc on play together should close
   // play together, not open keys menu")
@@ -1809,11 +1835,14 @@ function update(dt: number, draw = true): void {
   updateHourglass(dt);
   updateStill(dt);
   updateBiomeIntro(fightCovered() ? 0 : dt);
+  updateNeighbours(dt, villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf());
   updateVillage(dt);
   stepWalkView(dt);
   updateRooms();
   updateRoomsAhead(villageMapOpen() && !G.arena.room);
   updateTrial(dt);
+  updateWagon(dt);
+  updateWeather(dt, draw);
   stepPr1286Go(dt); // PR 1286's test shortcut
   stepChairField(dt); // the chair field's way in, and back past its tape (a chunk of its own, fetched when wanted)
   // (the village's ground a hero can stand on, for his walks to a spot, made behind it once it shows: game/village.ts
@@ -1833,7 +1862,8 @@ function update(dt: number, draw = true): void {
       && (!G.arena.room || roomMapped(G.arena.room) || !!placeMapHere());
     const indoors = villageActive() && !villageCardOf() && !!G.arena.room && !idOpen('wordwatch') && !idOpen('talk') && (!panelsOpen() || besideBag);
     updateVillageMinimap(dt, villageOut || (besideBag && !G.arena.room), indoors);
-    updateCrestBlow(dt, revealed && G.mode === 'menu' && G.arena.place === 'village' && !heroSelectOpen(), villageMapOpen());
+    const inVillage = revealed && G.mode === 'menu' && G.arena.place === 'village' && !heroSelectOpen();
+    updateCrestBlow(dt, inVillage, villageMapOpen() || meetingNeighbour());
   }
   // (its own stage: in the player's, a report from the hall of heroes couldn't tell the lamps and the dais's heroes
   // from the hero's own pose)

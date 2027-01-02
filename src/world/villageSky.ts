@@ -4,6 +4,7 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
 import { villageSkyMaterial } from './skyNodes';
 import { NIGHT, NOON, TWILIGHT, villageDaylight } from './villageLook';
+import { weather } from '../game/weatherState';
 import type { BiomeLook, RGB, Updater } from './props';
 
 /** how much of the day it is at `hour` (0 the night, 1 the day), by the sun's height */
@@ -18,12 +19,13 @@ export function buildHourSky(): { mesh: Mesh; update: Updater; set(hour: number,
     uDay: { value: 0 }, uDaylight: { value: 0 }, uVisible: { value: 0 }, uTime: { value: 0 },
   };
   const mesh = new Mesh(shapes.sphere(150, 32, 16), villageSkyMaterial(uniforms));
+  mesh.name = 'Outdoor sky';
   mesh.renderOrder = 100;
   mesh.frustumCulled = false;
   return {
     mesh,
     update: (_dt, t) => { uniforms.uTime.value = t; },
-    set(hour, look, cloud = 0) {
+    set(hour, look, cloud = weather.cloud) {
       uniforms.uHorizon.value.set(look.fog.color);
       const k = Maths.smoothstep(sunHeight(hour), -0.3, 0.4);
       uniforms.uZenith.value.setRGB(...(k < 0.5 ? lerpRGB(NIGHT.sky, TWILIGHT.sky, k * 2) : lerpRGB(TWILIGHT.sky, NOON.sky, k * 2 - 1)));

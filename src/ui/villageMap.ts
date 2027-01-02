@@ -16,7 +16,10 @@ import { sfx } from '../core/audio';
 import { completeStep } from '../game/training';
 import { input, isDown } from '../core/input';
 import { viewMode, viewSettled } from '../core/renderer';
-import { VILLAGE_SHEET } from './villageMapArt';
+import { KEEP_SHEET } from '../world/castle/map/sheet';
+import { betaOn } from '../core/betaFeatures';
+import { localMap, mapMark, type MapPage } from './roadMap';
+import { ROAD_SHEET, VILLAGE_SHEET } from './villageMapArt';
 import { drawVillageAhead, floorHere, isSheetDrawn, placeSheetHere, sheetFor, sheetHere, stepPlaceSheet, type SheetPicture } from './placeSheets';
 import { dropShapes, putShapes, SHAPES, shapesReady, slowShapes } from '../engine/shapePictures';
 import { offSheet, onSheet } from './mapSheetArt';
@@ -119,6 +122,73 @@ const STICK_WALKS = 0.1;
 /** Whether the player is walking him now: a walking key held, or the touch stick pushed. */
 const walking = (): boolean => WALK_KEYS.some(isDown) || Math.hypot(input.stick.x, input.stick.y) > STICK_WALKS;
 
+const zooms = new Map<MapPage, HTMLButtonElement>();
+let requested: MapPage | null = null;
+const localPage = (): MapPage => G.arena?.room === 'castleCellars' ? 'castle' : localMap(G.arena?.room);
+const pageShown = (): MapPage => betaOn('castle') ? requested ?? localPage() : 'village';
+
+/** The selected region uses the normal sheet cache and the same fold as the local floor. */
+function otherSheet(): OnSheet | null {
+  const page = pageShown();
+  if (page === 'region') return { place: ROAD_SHEET, floor: 0 };
+  if (page === localPage()) return null;
+  if (page === 'village') return { place: VILLAGE_SHEET, floor: 0 };
+  return KEEP_SHEET.levels!.all().find(level => level.place.id === 'castle')!;
+}
+
+function changeMap() {
+  const page = pageShown();
+  root.dataset.map = page;
+  for (const spot of sheet.querySelectorAll<HTMLElement>('.vm-settlement')) spot.hidden = page !== 'region';
+  for (const [target, b] of zooms) b.hidden = !betaOn('castle') || (target === 'region') === (page === 'region');
+}
+
+function zoom(to: MapPage) {
+  if (!betaOn('castle') || !wanted || open < 1 || pageShown() === to || mapDragged()) return;
+  sfx.click();
+  dropLevel();
+  requested = to === localPage() ? null : to;
+  changeMap();
+  followPlace();
+}
+
+function addMapViews() {
+  // A finger can tap the painted roofs as well as the label. Only the labelled buttons take keyboard focus.
+  for (const target of ['castle', 'village'] as const) {
+    const spot = document.createElement('button');
+    spot.className = 'vm-settlement';
+    spot.dataset.place = target;
+    spot.tabIndex = -1;
+    spot.setAttribute('aria-hidden', 'true');
+    spot.addEventListener('click', e => { e.stopPropagation(); zoom(target); });
+    sheet.append(spot);
+  }
+  for (const [to, title, x, y] of [
+    ['castle', 'Highwarden  +', 43, 25], ['village', 'Wardenhollow  +', 24, 46], ['region', '−  Full map', 0, 0],
+  ] as const) {
+    const b = document.createElement('button');
+    b.className = 'vm-zoom';
+    b.dataset.zoom = to;
+    b.textContent = title;
+    b.setAttribute('aria-label', to === 'region' ? 'Show full map' : 'Zoom to ' + title.split(' ')[0]);
+    if (x) {
+      b.style.left = x + '%';
+      b.style.top = y + '%';
+    }
+    b.addEventListener('click', e => { e.stopPropagation(); zoom(to); });
+    zooms.set(to, b);
+    sheet.append(b);
+  }
+  changeMap();
+}
+
+/** A hero indoors stands at his house on the region view, or at the floor's location in the keep. */
+function regionMark() {
+  const { pos } = G.player, house = hisHouse();
+  const room = G.arena.room;
+  return mapMark('region', room === 'castleCellars' ? 'castleKeep' : room, house?.x ?? pos.x, house?.z ?? pos.z)!;
+}
+
 /** The map's markup filled in: its names, its mark. */
 export function initVillageMap(h: VillageMapHooks): void {
   hooks = h;
@@ -133,6 +203,7 @@ export function initVillageMap(h: VillageMapHooks): void {
   named = villages = villageNames(pick);
   namesOn.append(...villages.all);
   you = sheet.querySelector<HTMLElement>('.vm-you')!;
+  addMapViews();
   root.querySelector<HTMLElement>('.vm-close')!.addEventListener('click', () => setVillageMap(false));
   // (a click on the parchment's margin, off the sheet, folds it away)
   root.addEventListener('click', (e) => { if (e.target === root) setVillageMap(false); });
@@ -147,6 +218,7 @@ export function initVillageMap(h: VillageMapHooks): void {
 
 /** What a click on the map asks for set about, and the map put away for it; with no way there it stays open, and says so. */
 function pick(goes: SheetGoes | null): void {
+  if (pageShown() !== localPage()) return;
   if (!goes || !setsOut(goes)) {
     sfx.denied('target');
     return;
@@ -164,6 +236,7 @@ function setsOut(goes: SheetGoes): boolean {
 
 /** Where the spot of the open sheet under `at` leads, if anywhere. */
 function spotUnder(at: { clientX: number; clientY: number }): SheetGoes | null {
+  if (pageShown() !== localPage() || pageShown() === 'region') return null;
   const { x, y } = onMapAt(at);
   if (!shown || Math.min(x, y) < 0 || Math.max(x, y) > 1) return null;
   return shown.place.spotAt(...offSheet(shown.place.view, x, y), shown.floor);
@@ -171,6 +244,7 @@ function spotUnder(at: { clientX: number; clientY: number }): SheetGoes | null {
 
 /** A click on the sheet itself: he walks to what's shown there. */
 function pickSpot(event: MouseEvent): void {
+  if (pageShown() === 'region' || pageShown() !== localPage()) return;
   const onName = (event.target as Element).closest('.vm-name');
   if (!onName && root.classList.contains('flat') && !mapDragged()) pick(spotUnder(event));
 }
@@ -181,7 +255,7 @@ const hisLevel = (): OnSheet => ({ place: sheetHere(), floor: floorHere() });
 /** The map of where he is, or of the level he looks at, put on the sheet as it's drawn now, or the best there is till it's drawn. Whether
  *  it's of another place or floor. */
 function putHereOn(): boolean {
-  const { place, floor } = levelShown(hisLevel(), isSheetDrawn), picture = sheetFor(place, floor), before = shown;
+  const { place, floor } = levelShown(otherSheet() ?? hisLevel(), isSheetDrawn), picture = sheetFor(place, floor), before = shown;
   if (picture.shapes) putShapes(SHAPES.map, picture.shapes);
   paper.dataset.sheet = picture.shapes ? picture.key : '';
   if (before?.place === place && before.floor === floor && before.picture === picture) return false;
@@ -220,6 +294,7 @@ function standAt(name: HTMLElement, [across, down]: readonly [number, number]): 
 
 /** With the map open: laid again as he comes to another floor or looks at one, and its own drawing put on it as that's done. */
 function followPlace(): void {
+  if (root.dataset.map !== pageShown()) changeMap();
   if (putHereOn()) nameHere();
 }
 
@@ -235,7 +310,8 @@ function nameHere(): void {
 const hisHouse = (): ReturnType<typeof houseInVillage> => (G.arena.room ? houseInVillage(G.arena.room) : null);
 
 /** Whether there's a map to unfold where he is: the village's out of doors and in its houses, or a place's own. */
-export const mapHere = (): boolean => !G.arena.room || !!placeSheetHere() || !!hisHouse();
+export const mapHere = (): boolean => !G.arena.room || !!placeSheetHere() || !!hisHouse() || G.arena.room === 'wagon';
+export const canOpenVillageMap = (): boolean => G.arena.place === 'village' && !G.player.inScene && mapHere();
 
 /** The names laid clear of each other for the size they're shown at. */
 function layNames(): void {
@@ -255,6 +331,8 @@ export function setVillageMap(on: boolean): void {
   wanted = on;
   dropLevel();
   if (on) {
+    requested = null;
+    changeMap();
     completeStep('map');
     sfx.click();
     putHereOn();
@@ -345,7 +423,7 @@ export function showVillageMapSheet(): void {
 
 /** The map's frame: its fold stepped toward open or away, the hero's mark where he stands. */
 export function updateVillageMap(dt: number): void {
-  stepPlaceSheet(dt, wanted, levelPicked());
+  stepPlaceSheet(dt, wanted, levelPicked() ?? (wanted ? otherSheet() : null));
   if (!wanted && open === 0) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const handsOn = inHands();
@@ -420,12 +498,17 @@ function layTools(): void {
 function sayHow(): void {
   const { touchMode } = input;
   const closer = isZoomed(mapView()) ? 'Drag to move' : touchMode ? 'Pinch to zoom' : 'Scroll to zoom';
-  const says = `${touchMode ? 'Tap' : 'Click'} to walk · ${closer}`;
+  const says = pageShown() === 'region' || pageShown() !== localPage() ? closer : `${touchMode ? 'Tap' : 'Click'} to walk · ${closer}`;
   if (hint.textContent !== says) hint.textContent = says;
 }
 
 /** Where he is on the map of where he stands, shares of its sheet: on the house he's in, in the village. */
 function whereHeIs(): OnBox {
+  if (pageShown() === 'region') {
+    const { u: x, v: y } = regionMark();
+    return { x, y };
+  }
+  if (pageShown() !== localPage()) return { x: 0.5, y: 0.5 };
   const { pos } = G.player, house = hisHouse(), place = sheetHere();
   const [x, y] = onSheet(place.view, ...(house ? [house.x, house.z] as const : place.at(pos.x, pos.z)));
   return { x, y };
@@ -434,13 +517,18 @@ function whereHeIs(): OnBox {
 /** The hero's mark where he stands on the map that's shown, faint on a level he isn't on. */
 function markHim(): void {
   // (gone through a door as it folds away: he stands on another land, and his mark stays where he left)
-  if (!shown || namesToLay || sheetHere().view !== shown.place.view) return;
+  if (!shown || namesToLay) return;
+  const region = shown.place === ROAD_SHEET;
+  const away = !region && sheetHere().view !== shown.place.view;
+  if (you.hidden !== away) you.hidden = away;
+  if (away) return;
+  const turn = region ? regionMark().turn : 0;
   you.classList.toggle('elsewhere', looksElsewhere());
   const him = whereHeIs(), house = hisHouse();
   const [x, y] = [him.x * laidSheet.w, him.y * laidSheet.h];
   you.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` +
-    ` rotate(${(180 - (G.player.facing + (house?.facing ?? 0)) * 180 / Math.PI).toFixed(1)}deg)`;
-  if (shown.place === VILLAGE_SHEET) return;
+    ` rotate(${(180 - (G.player.facing + (house?.facing ?? 0) - turn) * 180 / Math.PI).toFixed(1)}deg)`;
+  if (region || shown.place === VILLAGE_SHEET) return;
   clearOfHim(x, y);
   const map = looksElsewhere() ? null : placeMapHere();
   lightHisRoom(key, map && placeTitle(map));

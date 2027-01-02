@@ -73,6 +73,10 @@ export default {
       help: 'in the lobby\'s village instead, no skills: the hero standing on its square, then walking (--at, '
         + '--facing where he stands)',
     },
+    square: {
+      kind: 'switch',
+      help: 'with --village, time standing and walking outdoors only, without the Hall of Heroes tour',
+    },
     home: {
       kind: 'switch',
       help: 'with --village, the hero in his Homestead: standing, walking, '
@@ -270,6 +274,9 @@ export default {
     if (options.home && !options.village) throw labError('perf --home: with --village');
     if (options.tavern && !options.village) throw labError('perf --tavern: with --village');
     if (options.fly && options.spin) throw labError('perf --fly: without --spin');
+    if (options.square && (!options.village || options.home || options.tavern || options.spin || options.fly)) {
+      throw labError('perf --square: use with --village alone, without a different route');
+    }
   },
   each(side, options) {
     const device = options.device ? DEVICES[options.device] : undefined;
@@ -317,6 +324,7 @@ export default {
       film: options.film === undefined ? undefined : Math.round(options.film),
       canary: Boolean(options.canary),
       village: Boolean(options.village),
+      square: Boolean(options.square),
       home: Boolean(options.home),
       tavern: Boolean(options.tavern),
       parts: Boolean(options.parts),

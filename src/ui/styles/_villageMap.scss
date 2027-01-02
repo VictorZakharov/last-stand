@@ -5,6 +5,11 @@
 #vmap { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center; pointer-events: auto;
   background: rgba(10, 8, 6, calc(0.55 * var(--vm-flat, 0) * var(--vm-lit, 0))); }
 #vmap.hidden { display: none; }
+/* The HUD buttons still receive touches on the page even when the map covers them on the canvas.
+   At 844×390 the fullscreen button sat directly under Close. Leave the movement pad alone. */
+body.touch #hud.under-map :is(#btn-pause, #btn-full, #btn-view, #btn-scores) {
+  visibility: hidden;
+}
 /* (rehearsed over the loading screen, unseen: ui/villageMap.ts layOutMapAhead) */
 #vmap.ahead { z-index: 101; opacity: .004; }
 #vmap.ahead, #vmap.ahead .vm-names { pointer-events: none; }
@@ -17,6 +22,18 @@
 .vm-names, .vm-you { opacity: var(--vm-names, 0); pointer-events: none; }
 #vmap.flat .vm-names { pointer-events: auto; }
 .vm-names { position: absolute; inset: 0; }
+.vm-settlement { position: absolute; display: none; background: transparent; border: none; cursor: $cursor-hand; }
+#vmap.flat .vm-settlement:not([hidden]) { display: block; }
+.vm-settlement[data-place="castle"] { left: 57%; top: 9%; width: 35%; height: 36%; }
+.vm-settlement[data-place="village"] { left: 10%; top: 53%; width: 29%; height: 35%; }
+.vm-zoom { position: absolute; display: none; translate: -50% -50%; font-family: var(--font-display);
+  font-size: ui(16px); font-weight: 700; white-space: nowrap; padding: ui(7px) ui(14px); border: 1px solid;
+  color: #ffe5a6; background: #3d2618; cursor: $cursor-hand; }
+#vmap.flat .vm-zoom:not([hidden]) { display: block; }
+#vmap .vm-names[hidden], #vmap .vm-you[hidden] { display: none; }
+.vm-zoom[data-zoom="region"] { top: ui(12px); left: ui(14px); translate: none; }
+body.touch .vm-zoom { min-height: touch(44px); }
+#vmap .vm-name:disabled, #vmap .vm-landmark { pointer-events: none; cursor: default; }
 /* (moved aside from its neighbours by ui/villageMap.ts `layNames`, its pointer kept at its place; small, so the map
    shows round them: from play, "we need smaller labels on map") */
 .vm-name { position: absolute; translate: calc(-50% + var(--aside, 0px)) calc(-100% - #{ui(8px)} + var(--down, 0px)); padding: ui(2px) ui(6px); white-space: nowrap; min-width: ui(60px); text-align: center; box-sizing: border-box;

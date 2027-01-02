@@ -1,11 +1,11 @@
 // Blocking for the receiving crew. Start and finish every empty-handed walk
 // at the exact marks used by the grip solver, including the return of sealed goods.
 import { COURT } from '../../data/castlePlan';
-import { COOK, GOODS, ROUND, type Goods } from './dayBook';
+import { GOODS, type Goods } from './dayBook';
 import { DELIVERY } from './freightRoute';
 import { carryHeight, porterMark, type Portage, type PorterMark } from './porter';
 import { MILL_POSTS } from './porterMill';
-import { BAY, carryAt, easeIn, PIT, startOf, unloading } from './unload';
+import { BAY, carryAt, easeIn, millingAt, PIT, startOf, unloading } from './unload';
 
 type Mark = Pick<PorterMark, 'x' | 'z' | 'yaw'>;
 const south = 0, east = Math.PI / 2, north = Math.PI, west = -east;
@@ -48,16 +48,8 @@ function errand(time: number, i: number): PorterMark | undefined {
       [2.6, 11.4, { ...at, yaw: heading }], [11.4, 13, at]);
     return { ...point, floor: COURT };
   }
-  // End each short spell with the crank parked at the near side. Leave
-  // both hands free at a delayed handover and at the next half-hour.
-  const cycle = i ? 29 : 26;
-  const elapsed = time < from ? time - (i ? 1 : 3) : time - YARD_WORK_END - (i ? 2 : 6);
-  const phase = elapsed % cycle;
-  const start = time - phase;
-  if (phase < 0 || phase >= 17 || start + 17 > ROUND + DELIVERY.begins || (start < COOK && start + 17 > COOK)) return post;
-  const grip = easeIn(phase, 0, 1.52) * easeIn(phase, 17, 15.52);
-  const angle = Math.PI * 12 * easeIn(phase, 1.61, 15.45);
-  return { ...post, mill: { grip, angle } };
+  const mill = millingAt(time, i);
+  return mill ? { ...post, mill } : post;
 }
 
 function approach(load: Goods, u: number, i: number): Mark {

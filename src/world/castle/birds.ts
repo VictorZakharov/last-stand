@@ -75,6 +75,7 @@ export function needle(parent: Node, bird = studioFalcon(), sound?: Sound): { up
   FIST.held = false;
   FIST.call = 0;
   FIST.away = false;
+  FIST.airborne = false;
   FIST.whistle = 0;
   FIST.feed = 0;
   const block = V(FALCON_AT.x, groundAt(FALCON_AT.x, FALCON_AT.z) + BLOCK_TOP, FALCON_AT.z);
@@ -168,6 +169,8 @@ export function needle(parent: Node, bird = studioFalcon(), sound?: Sound): { up
         if (!divert) home.copy(start).lerp(perch, clamp((k - 0.48) / 0.33, 0, 1));
       }
       else home.copy(perch);
+      // The glove rises on approach. Keep Wren outside until the feet land.
+      FIST.airborne = flying;
       FIST.away = flying && k < 0.7;
       FIST.call = flying ? clamp((k - 0.7) / 0.08, 0, 1) : damp(FIST.call, 0, 3, dt);
       if (!flying) {

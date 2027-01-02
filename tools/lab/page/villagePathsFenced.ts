@@ -5,6 +5,7 @@
 // (`fenceRuns`). `canary` moves a gap 12 m along the palisade, off its road, and draws the minimap's ring closed:
 // each must be found.
 import { COTTAGES, ENTRANCES, GAP_HALF } from '../../../src/data/village';
+import { VILLAGE_ARCH } from '../../../src/data/villageGrown';
 import { BIOME_IDS } from '../../../src/data/biomes';
 import { footpathOf, palisadePolygon, roadLines, toPolyline } from '../../../src/world/villagePlan';
 import type { LightsChecked } from './villageLights';
@@ -36,6 +37,7 @@ function pathsOf(): PathLine[] {
 /** The gaps' middles, the first moved along the palisade's line for the canary. */
 function gapsOf(fence: readonly Point[], canary: boolean): Point[] {
   const gaps = BIOME_IDS.map((id): Point => ENTRANCES[id].gap);
+  gaps.push([VILLAGE_ARCH.x, VILLAGE_ARCH.z]);
   if (!canary) return gaps;
   const fromFirst = (p: Point): number => Math.hypot(p[0] - gaps[0][0], p[1] - gaps[0][1]);
   const nearest = fence.reduce((best, p, index) => (fromFirst(p) < fromFirst(fence[best]) ? index : best), 0);
@@ -79,11 +81,16 @@ async function minimapRuns(canary: boolean, fence: readonly Point[]): Promise<Po
   return minimap.fenceRuns ? minimap.fenceRuns() : null;
 }
 
-/** Every road and footpath meets the palisade only in a gap, and the minimap draws no logs over one. */
-export async function pathsInside(canary: boolean): Promise<LightsChecked> {
+/** Check the actual paths and openings independently of the browser's minimap. */
+export function planCrossings(canary: boolean): { paths: PathLine[]; found: Crossing[] } {
   const fence = palisadePolygon(360).map(([x, z]): Point => [x, z]);
   const paths = pathsOf();
-  const found = crossings(paths, fence, gapsOf(fence, canary));
+  return { paths, found: crossings(paths, fence, gapsOf(fence, canary)) };
+}
+
+/** Every road and footpath meets the palisade only in a gap, and the minimap draws no logs over one. */
+export async function pathsInside(canary: boolean): Promise<LightsChecked> {
+  const { paths, found } = planCrossings(canary);
   const said = (crossing: Crossing): string => `${crossing.name} runs into the palisade at `
     + `(${crossing.at[0].toFixed(1)}, ${crossing.at[1].toFixed(1)}), ${crossing.fromGap.toFixed(1)} m from a gap`;
   const runs = await minimapRuns(canary, palisadePolygon(120).map(([x, z]): Point => [x, z]));

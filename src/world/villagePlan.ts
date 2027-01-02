@@ -9,7 +9,7 @@ import {
   type Cottage, type Spot,
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
-import { VILLAGE_ARCH } from '../data/castle';
+import { VILLAGE_ARCH } from '../data/villageGrown';
 import { BACK_GROUND, BACK_WAYS } from '../data/sunkenTrials';
 import { mulberry } from '../util';
 
@@ -56,7 +56,8 @@ const outline = palisadePolygon();
 
 /** How far (x, z) is from the nearest gap in the palisade (m, from the gap's middle). */
 export function fromGap(x: number, z: number): number {
-  return Math.min(...BIOME_IDS.map((id) => Math.hypot(x - ENTRANCES[id].gap[0], z - ENTRANCES[id].gap[1])));
+  return Math.min(Math.hypot(x - VILLAGE_ARCH.x, z - VILLAGE_ARCH.z),
+    ...BIOME_IDS.map((id) => Math.hypot(x - ENTRANCES[id].gap[0], z - ENTRANCES[id].gap[1])));
 }
 
 /** Whether (x, z) is inside the palisade's line, at least `margin` m in from it. */
@@ -90,7 +91,7 @@ export function windingLine(points: readonly Spot[], step = 0.4): Spot[] {
 }
 
 /** each road's line, every 0.4 m */
-export const roadLines = ROADS.map((r) => ({ line: windingLine(r.points), width: r.width }));
+export const roadLines = ROADS.map((r) => ({ line: windingLine(r.points), width: r.width, fork: r.fork }));
 
 /** Where cottage `c`'s door is (the middle of its face, on the ground). */
 export function doorOf(c: Cottage): Spot {
@@ -193,8 +194,8 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
   if (Math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) < 3.8 + pad) return true;
   if (Math.hypot(x - NOTICE.x, z - NOTICE.z) < 1.6 + pad) return true;
   if (Math.hypot(x - RACK.x, z - RACK.z) < 2.4 + pad) return true;
-  // (the arch up to the castle, data/places/castle.ts: temporary)
-  if (Math.hypot(x - VILLAGE_ARCH.x, z - VILLAGE_ARCH.z) < 2.4 + pad) return true;
+  // Keep the gateposts and the two approaches free of lamps and trees.
+  if (inBox(x, z, VILLAGE_ARCH.x, VILLAGE_ARCH.z, 6.5, 3, VILLAGE_ARCH.facing, pad)) return true;
   // (the old ruins behind the hall, its sunken stair, and the ways round either side of the hall to them: from
   // Kenneth, "make sure accesible from both sides", where three trees stood in the east way, data/trials.ts)
   const ground = BACK_GROUND, ways = BACK_WAYS, within = (v: number, lo: number, hi: number) => v > lo - pad && v < hi + pad;

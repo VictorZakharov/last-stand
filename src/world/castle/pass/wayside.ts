@@ -262,13 +262,16 @@ export function* wayside(parent: Node, mats: CastleMats): Generator<void> {
   bridge(apart(parent, 'pass bridge'), mats);
   yield;
   const lower = apart(parent, 'pass road walls');
+  lower.userData.roadPart = false;
   // (between the two, and down the far side of the pass road as far as its bar)
   drystone(lower, besideRoad(northRoad, northRoad.long - 34, northRoad.long - 15, -3.9), mats, 51);
   drystone(lower, besideRoad(passRoad, 23, 38, 3.9), mats, 52);
   drystone(lower, besideRoad(passRoad, 66, 86, 3.9), mats, 53);
   fingerpost(lower, mats);
   yield;
-  diggings(apart(parent, "diggers' camp"), mats);
+  const camp = apart(parent, "diggers' camp");
+  camp.userData.roadPart = false;
+  diggings(camp, mats);
   yield;
   const upper = apart(parent, 'north road walls');
   const { long } = northRoad;

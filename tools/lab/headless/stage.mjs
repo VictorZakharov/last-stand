@@ -14,6 +14,7 @@ function standInHero(api) {
   return {
     local: true,
     pos: new api.Vec3(),
+    local: true,
     facing: 0,
     inScene: true,
     obj: root,

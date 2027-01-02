@@ -1,9 +1,9 @@
 // A round keeps its source on both sides of midnight and across room changes.
-// The village faces already have ward portraits. Only their hair and clothes
-// are dyed here. Hide and mane colours multiply the donkey's own markings.
+// Rowan has his own portrait. Other rounds reuse faces from the ward.
+// Hide and mane colours multiply the donkey's own markings.
 export const MERCHANTS = [
   {
-    name: 'Rowan', town: 'North farm', armoury: false, role: 'stablehand', hair: [0.22, 0.15, 0.12],
+    name: 'Rowan', town: 'North farm', armoury: false, role: 'rowan', hair: [0.265, 0.136, 0.076],
     tunic: 0x943f26, sleeve: 0x754127, hood: 0x304939, hose: 0x484033,
     hide: 0xffffff, mane: 0xf5eddd,
   },

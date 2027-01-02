@@ -92,6 +92,7 @@ export class Donkey {
   private readonly v2 = new Vec3();
   private readonly v3 = new Vec3();
   private readonly upright = new Quat();
+  private readonly origin = new Vec3();
 
   constructor(parts: DonkeyParts) {
     this.root.name = 'donkey';
@@ -113,6 +114,11 @@ export class Donkey {
       mesh.castShadow = casts;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
+      // The bind pose doesn't follow the cart. These skin nodes stay at
+      // the donkey's feet, with room for raised ears and a stretched neck.
+      // Keep casting parts for the same off-camera margin as the people.
+      mesh.userData.drawnOn = mesh;
+      mesh.userData.reach = 3 + (casts ? 8 : 0);
       this.root.add(mesh);
       mesh.updateMatrixWorld(true);
       mesh.bind(skeleton);
@@ -160,10 +166,32 @@ export class Donkey {
   /** Stood where its root is at once, its hooves under it. */
   placed(): void {
     this.root.updateMatrixWorld(true);
+    this.frameOrigin(this.origin);
     for (const leg of this.legs) {
       this.restOf(leg, leg.at);
       leg.now.copy(leg.at);
+      leg.from.copy(leg.at);
+      leg.pitch = 0;
       leg.step = -1;
+    }
+  }
+
+  private frameOrigin(out: Vec3): Vec3 {
+    return this.root.parent?.getWorldPosition(out) ?? out.set(0, 0, 0);
+  }
+
+  /** The same road changes coordinate frames at the east gate. The bones
+   *  follow their parent, but the planted soles and both ends of an ongoing
+   *  step are in world coordinates. Move them together without resetting gait. */
+  private followOrigin(): void {
+    const here = this.frameOrigin(this.v);
+    if (here.equals(this.origin)) return;
+    const offset = this.w.subVectors(here, this.origin);
+    this.origin.copy(here);
+    for (const leg of this.legs) {
+      leg.at.add(offset);
+      leg.from.add(offset);
+      leg.now.add(offset);
     }
   }
 
@@ -187,6 +215,7 @@ export class Donkey {
     if (!walking && this.walks < 0.05 && !this.legs.some((leg) => leg.step >= 0)) this.round = p.speed < 0 ? 0.02 : WALK.down - 0.03;
     this.round = (((this.round + (p.speed * dt) / WALK.stride) % 1) + 1) % 1;
     root.updateMatrixWorld(true);
+    this.followOrigin();
     this.stepLegs(dt, p.speed, walking);
     // its trunk: dipping as each fore leg takes it, rolling a little to the leg that bears it, breathing
     const beat = this.round * Math.PI * 2, breath = Math.sin(t * 1.55), w = this.walks;

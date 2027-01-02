@@ -18,6 +18,7 @@ export const ALLOWED = [
   { where: /^src\/audio\/forge\/(odo|smith)[1-5]\.(mp3|webm)$/, why: 'sword delivery dialogue', most: 100 * KB },
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.mp3$/, why: 'Highwarden dialogue', most: 100 * KB },
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.webm$/, why: 'Highwarden dialogue', most: 52 * KB },
+  { where: /^src\/audio\/street\/[a-zA-Z]+-[a-z0-9]+\.(mp3|webm)$/, why: 'street dialogue', most: 100 * KB },
   { where: /^src\/audio\/bertram-welcome\.(mp3|webm)$/, why: 'the requested first greeting (#1462)', most: 180 * KB },
   { where: /^src\/audio\/music\//, why: 'the music (npm run check:music holds its files)', most: null },
   { where: /^src\/audio\/sfx\/sfx-dove-(coo|flutter)\.(mp3|webm)$/, why: 'Dove pavilion effects', most: 12 * KB },

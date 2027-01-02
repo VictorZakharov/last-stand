@@ -1,5 +1,5 @@
 // The ward's trodden earth: a sheet of it on either court, tinted by what happens on it (paler where its folk walk their rounds, dark by
-// the water, black by the forge, green at the walls' feet), the ruts a cart's wheels pressed, hooves' and boots' prints, and
+// the water, black by the forge, green at the walls' feet), hooves' and boots' prints, and
 // what's dropped on it: straw by the horses, chips by the wood, clinker by the forge, stones along the ways' edges.
 import { valueNoise3 } from '../../core/patterns';
 import { PLACES, SAND_R, type WardSpot } from '../../data/castle';
@@ -8,7 +8,7 @@ import { Attribute, Bezier2Curve3, Geometry, Vec3 } from '../../engine/api/index
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import { DELIVERY } from './freightRoute';
-import { impress, wheelTracks } from './freightRuts';
+import { wheelTracks } from './freightRuts';
 import type { CastleMats } from './mats';
 import { BAY, PIT } from './unload';
 import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, pavedByOne, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
@@ -33,10 +33,6 @@ const WET: readonly (readonly [number, number, number])[] = [
 const DRIVEN: readonly (readonly [WardSpot, WardSpot, WardSpot])[] = [
   [[5.4, 15.4], [-2, 4.2], [-9.6, 3.4]], [[8, 17.8], [14, 13], inFrame(PLACES.stable, 1.5, 7.4)], [[-24.3, -3.4], [-24.6, -6], [-26.6, -8.4]],
 ];
-/** half the way between a cart's wheels (m) */
-const GAUGE = 0.8;
-/** across a rut: how far out, how high, and how light against the earth there: its lips pressed up, its bottom dark */
-const RUT = [[-0.21, 0.003, 1], [-0.12, 0.022, 1.16], [-0.062, 0.005, 0.5], [0.062, 0.005, 0.46], [0.12, 0.02, 1.13], [0.21, 0.003, 1]] as const;
 
 /** What's laid with a colour of its own at every corner. */
 class Tinted {
@@ -138,25 +134,6 @@ function* sheet(tint: (x: number, z: number) => Tint, up: boolean): Generator<vo
 }
 
 const darker = (tint: Tint, by: number): Tint => [Math.min(1, tint[0] * by), Math.min(1, tint[1] * by), Math.min(1, tint[2] * by)];
-
-/** A wheel's rut along `line`, `side` of its middle, gone where the ground's hard. */
-function rut(laid: Tinted, line: Bezier2Curve3, side: number, tint: (x: number, z: number) => Tint): void {
-  const steps = Math.round(line.getLength() / 0.24);
-  let last: number[] | null = null;
-  for (let k = 0; k <= steps; k++) {
-    const ahead = line.getTangentAt(k / steps), at = line.getPointAt(k / steps);
-    const beside = new Vec3(-ahead.z, 0, ahead.x);
-    at.addScaledVector(beside, side * GAUGE + 0.025 * Math.sin(k * 0.8 + side));
-    const deep = Math.min(1, Math.max(0, 0.72 + 0.6 * Math.sin(k * 0.29 + side * 1.4))) * Math.min(1, k / 3, (steps - k) / 3);
-    const wide = 0.9 + 0.22 * Math.sin(k * 0.53 + side * 2);
-    const row = RUT.map(([out, high, light]) => {
-      const spot = at.clone().addScaledVector(beside, out * wide).setY(0.003 + (high - 0.003) * deep);
-      return laid.corner(spot, darker(tint(spot.x, spot.z), 1 + (light - 1) * deep));
-    });
-    if (last && !covered(at.x, at.z)) for (let c = 1; c < row.length; c++) laid.quad(last[c - 1], last[c], row[c], row[c - 1]);
-    last = row;
-  }
-}
 
 /** Whether a mark at a spot is clear (m) of every one made before it, which it then joins: two in one plane flicker. */
 function clearMarks(): (mark: readonly WardSpot[], clear: number) => boolean {
@@ -340,7 +317,7 @@ function* stones(laid: Tinted): Generator<void> {
   }
 }
 
-/** The same splash patches darken both the soil and its wheel marks. */
+/** Candidate tyre contacts retained for the clearance check only. */
 export const pressedTracks = () => wheelTracks(WET);
 
 /** The ward's earth, all of it. */
@@ -348,28 +325,6 @@ export interface EarthPiece { geometry: Geometry; material: keyof Pick<CastleMat
 export function* earthworks(): Generator<void, EarthPiece[]> {
   const tint = earthTint;
   const pressed = new Tinted(), dropped = new Tinted(), sand = new Tinted();
-  for (const [from, by, to] of DRIVEN) {
-    const line = new Bezier2Curve3(new Vec3(from[0], 0, from[1]), new Vec3(by[0], 0, by[1]), new Vec3(to[0], 0, to[1]));
-    for (const side of [-1, 1]) rut(pressed, line, side, tint);
-  }
-  yield;
-  // Each lip rises off the same sheet, its normal following the slope
-  // where the tyre pushed mud up. The flattened centre stays under the iron.
-  for (const strip of pressedTracks()) {
-    let last: number[] | undefined;
-    for (const [i, mark] of strip.entries()) {
-      const section = impress(mark, eased(Math.min(i, strip.length - i - 1) / 2));
-      const row = section.map(({ x, y, z, light }, j) => {
-        const a = section[Math.max(0, j - 1)], b = section[Math.min(section.length - 1, j + 1)];
-        const slope = (a.y - b.y) / Math.hypot(a.x - b.x, a.z - b.z);
-        const normal = new Vec3(slope * mark.nx, 1, slope * mark.nz).normalize();
-        return pressed.corner(new Vec3(x, y, z), darker(tint(x, z), light), normal);
-      });
-      if (last) for (let k = 1; k < row.length; k++) pressed.quad(last[k - 1], last[k], row[k], row[k - 1]);
-      last = row;
-    }
-    yield;
-  }
   prints(pressed, LEGS, tint);
   yield;
   scuffed(sand);

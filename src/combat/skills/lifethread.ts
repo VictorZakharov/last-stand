@@ -12,6 +12,7 @@ import { Attribute, Geometry, Material, Mesh, Vec3 } from '../../engine/api/inde
 import { G } from '../../state';
 import { additive } from '../../core/materials';
 import { healsHere } from '../../net/role';
+import { sideOf } from '../../game/duelSides';
 import { particles, col } from '../../fx/particles';
 import { flash, release } from '../../fx/lights';
 import { rand } from '../../util';
@@ -165,7 +166,7 @@ export function threadTarget(player: Player, def: Pick<Def, 'range' | 'arc'>): P
   if (al < 1e-3) return player;
   let best: Player = player, nearest = Infinity;
   for (const p of G.players) {
-    if (p === player || !p.alive || p.away) continue;
+    if (p === player || !p.alive || p.away || (G.run?.duel && sideOf(p) !== sideOf(player))) continue;
     const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
     if (d > def.range || d < 1e-3) continue;
     const off = Math.acos(Math.min(1, Math.max(-1, (dx * ax + dz * az) / (d * al))));

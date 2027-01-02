@@ -98,6 +98,12 @@ export default {
     nobody: { kind: 'switch', help: 'every body on a skeleton hidden (heroes, ghost, dummies): what they cost' },
     blended: { kind: 'switch', help: 'the blended meshes shown, by how the engine draws them and what they are' },
     parts: { kind: 'switch', help: 'the frame\'s GPU time by its parts, each timed within the one frame' },
+    backdrop: { kind: 'switch', help: 'with --realtime, isolate the adjoining road’s cost between village samples' },
+    depths: { kind: 'switch', help: 'with --realtime, compare opaque and depth passes on one loaded page' },
+    realtime: {
+      kind: 'switch',
+      help: 'after the village picture, count actual scene draws at the browser’s pace for five seconds',
+    },
     census: { kind: 'switch', help: 'the shown meshes\' materials by kind, and what each asks beyond the engine' },
     capture: {
       kind: 'number',
@@ -120,6 +126,12 @@ export default {
   },
   check(options) {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
+    if (options.depths && !options.realtime) throw labError('rust --depths needs --realtime');
+    if (options.backdrop && !options.realtime) throw labError('rust --backdrop needs --realtime');
+    if (options.backdrop && options.depths) throw labError('use one comparison at a time');
+    if (options.realtime && (!options.village || options.routes || options.motion || options.heroes || options.cast)) {
+      throw labError('rust --realtime needs a standing view with --village');
+    }
     if (options.crowd !== undefined && (!options.action || !(options.crowd > 0) || !Number.isInteger(options.crowd))) {
       throw labError('rust --crowd needs a positive integer and --routes --action');
     }
@@ -177,6 +189,9 @@ export default {
       census: Boolean(options.census),
       detailWorker: Boolean(options['detail-worker']),
       parts: Boolean(options.parts),
+      realtime: Boolean(options.realtime),
+        backdrop: Boolean(options.backdrop),
+      depths: Boolean(options.depths),
       blended: Boolean(options.blended),
       nobody: Boolean(options.nobody),
       capture: Math.round(options.capture ?? 0),

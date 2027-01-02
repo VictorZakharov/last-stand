@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { FRONT_FOOT } from '../../../src/data/castlePlan.ts';
 import { DoorWatch, Sentry, visitorAngle, watchTurn } from '../../../src/world/castle/sentry.ts';
 
 test('the sentry holds each glance and spends most of the watch looking ahead', () => {
@@ -44,8 +45,36 @@ test('a delayed relief walks back to the gate, leaving the third guard on watch'
     assert.deepEqual([...nods], [first, other]);
     assert.equal(first.target, post);
     assert.equal(other.target, home);
-    assert.deepEqual(other.route, [[0, 6], [-4, 11]]);
+    assert.deepEqual(other.route, post.at[0] < 0 ? [[-4, 11]] : [[0, 6], [-4, 11]]);
     assert.equal(third.target, held);
+  }
+});
+
+test('the western relief does not double back across the foot of the stairs', t => {
+  const { west, east, gate } = landing();
+  const foot = FRONT_FOOT + 0.65;
+  const watch = new DoorWatch(west, east, 0, gate, [[-4.8, -5.2], [-2.65, FRONT_FOOT + 1.2], [0, foot]]);
+  for (const [arrival, departure] of [[gate, east], [east, west]]) {
+    watch.update(151, true, true, true);
+    arrival.arrived = true;
+    watch.update(1 / 30, true, true, true);
+    departure.arrived = true;
+    watch.update(1.5, true, true, true);
+    const from = departure.target.at;
+    assert.equal(from[1], foot);
+    departure.arrived = true;
+    watch.update(1 / 30, true, true, true);
+    const corners = departure.route!;
+    const [x, z] = corners[0];
+    assert.ok(corners.length > 1);
+    if (from[0] < 0) {
+      const [nx, nz] = corners[1];
+      const bend = Math.atan2(z - from[1], x - from[0]) - Math.atan2(nz - z, nx - x);
+      t.diagnostic('turn at first corner ' + (Math.acos(Math.cos(bend)) * 180 / Math.PI).toFixed(1) + ' degrees');
+      assert.ok(x < from[0] && Math.cos(bend) > 0);
+    } else assert.equal(x, 0, 'east post still crosses the centre');
+    arrival.arrived = departure.arrived = true;
+    watch.update(1 / 30, true, true, true);
   }
 });
 
@@ -132,6 +161,26 @@ test('the night watch waits for a clear threshold and an actual replacement', ()
   assert.ok(!watch.usesStairs(gate));
 });
 
+test('the relief waits for a returning patrol before opening onto the landing at two', () => {
+  const { watch, west, east } = landing();
+  watch.update(0, false, true, true);
+  // A resumed visit can put the patrol far down the ward, before it can
+  // claim a place in the stair queue. The landing itself is still empty.
+  for (let frame = 0; frame < 120; frame++) watch.update(1 / 30, true, false, true, false);
+  assert.equal(watch.open, 0);
+  assert.equal(west.awake, false);
+  assert.equal(east.awake, true);
+  const trip = watch.admit(east.target, false)!;
+  assert.ok(trip);
+  watch.update(1, true, false, true, false);
+  trip.arrived = true;
+  watch.update(2, true, false, true, false);
+  assert.ok(trip.finished);
+  watch.update(0.1, true, false, true);
+  watch.update(0.5, true, false, true);
+  assert.ok(west.awake && watch.open > 0);
+});
+
 test('doors follow a departing worker, keeping a reservation through a halted last stride', () => {
   const { watch, west } = landing();
   const run = (dt: number) => watch.update(dt, true, true, true);
@@ -179,6 +228,45 @@ test('at curfew the gate guard walks up after the landing clears and only disapp
   assert.ok(!gate.awake && watch.open === 0);
   watch.update(1, false, true, true);
   assert.ok(watch.admit(at, false));
+});
+
+test('a sentry clears the keep piers on the way to and from either post', () => {
+  // The landing fixture has the same dimensions as FRONT, with its wall at z = 0.
+  // Test the whole 30 cm body against keepOutside's two pillar boxes, including
+  // the segment between marks. Both endpoints of the old diagonal were clear.
+  function clear(start: readonly number[], guard: Sentry) {
+    let [x, z] = start;
+    for (const [endX, endZ] of [...(guard.route ?? []), guard.target.at]) {
+      for (let i = 0; i <= 100; i++) {
+        const side = Math.abs(x + (endX - x) * i / 100);
+        const depth = z + (endZ - z) * i / 100;
+        const distance = Math.hypot(Math.max(0, 1.4 - side, side - 2.7), Math.max(0, depth - 1.07));
+        assert.ok(distance >= 0.3, 'guard clips the pier at ' + [side, depth]);
+      }
+      [x, z] = [endX, endZ];
+    }
+  }
+  for (const westOff of [true, false]) {
+    const { watch, west, east } = landing();
+    const guard = westOff ? west : east;
+    const post = guard.target.at;
+    watch.update(0, true, true, true);
+    watch.update(1, !westOff, westOff, true);
+    assert.ok(!guard.arrived);
+    clear(post, guard);
+
+    const dawn = landing();
+    const relief = westOff ? dawn.west : dawn.east;
+    dawn.watch.update(0, !westOff, westOff, true);
+    dawn.watch.update(1, true, true, true);
+    dawn.watch.update(1, true, true, true);
+    assert.equal(dawn.watch.open, 1);
+    const door = relief.target.at;
+    relief.advance(0);
+    dawn.watch.update(1 / 30, true, true, true);
+    assert.deepEqual(relief.target.at, post);
+    clear(door, relief);
+  }
 });
 
 test('the watch follows a visitor across the post without looking behind or between floors', () => {

@@ -132,28 +132,82 @@ let lastClear = BELL;
 
 /** True on returning to a day of work already in progress in another room. */
 export function returningToYard(): boolean {
-  return active?.queue.inside ?? false;
+  return (arrival ?? active)?.queue.inside ?? false;
+}
+
+// The forest convoy joins the same queue on the far bank. Run off game
+// time while it is in sight, including during an evening or a held hour.
+// Keep all four handovers, the cellar and kitchen on this one clock.
+let arrival: { elapsed: () => number; queue: BayQueue; time: number } | undefined;
+export interface EscortThanks {
+  alarm?: import('../../data/wagonSpeech').WagonCry;
+  opening?: boolean;
+  toLead?: boolean;
+  hero: { x: number; z: number };
+  elapsed: number;
+  /** Restore the borrowed portrait even if the room closes on a word. */
+  stop?: () => void;
+}
+export let rowanThanks: EscortThanks | undefined;
+
+/** Zero holds his attention during the approach. The line then runs on
+ * the conversation clock while the delivery clock stands still. */
+export function escortThanks(hero?: { x: number; z: number }, elapsed = 0) {
+  if (!hero) {
+    rowanThanks?.stop?.();
+    rowanThanks = undefined;
+  } else if (rowanThanks) {
+    rowanThanks.hero = hero;
+    rowanThanks.elapsed = elapsed;
+  } else rowanThanks = { hero, elapsed };
+}
+
+export function escortDelivery(elapsed?: () => number) {
+  escortThanks();
+  arrival = elapsed && { elapsed, queue: new BayQueue(), time: elapsed() };
+}
+export function deliveryTime() { return arrival?.time; }
+
+/** An escort has already been seen on the forest road. Even if the
+ * crew is still walking out, let it cross the bridge. The queue holds it
+ * just inside the gate until they are ready to start the yard route. */
+export function visibleFreight(round: ReturnType<typeof caravanRound>, crewReady: boolean) {
+  return round.open && (crewReady || arrival !== undefined) ? round.time : DELIVERY.gone;
 }
 
 /** Seconds since the final handover or the evening bell, whichever was later.
  * The crew stays at work until then, even if the queue crosses midnight. */
 export function closedFor(round: ReturnType<typeof supplyRound>): number {
-  return round.open ? -1 : Math.max(0, clockSeconds(round.index * ROUND + round.time - lastClear));
+  if (round.open) return -1;
+  const now = round.index * ROUND + round.time;
+  return Math.max(0, clockSeconds(now - (round.closing ?? BELL)));
 }
 
 /** The yard reports gate occupancy. The kitchen and cellar commit each
  * visible handover. Omit the visit for a forecast, such as waterWait or
  * preparing an unopened room, which must leave live brakes alone. */
-export function supplyRound(hour: number, visit?: Visit, brake?: Brake) {
+export function supplyRound(hour: number, visit?: Visit, brake?: Brake): ReturnType<typeof roundAt> & { closing?: number } {
+  if (arrival) {
+    const clock = arrival.elapsed();
+    const time = visit === undefined ? arrival.queue.projected(clock)
+      : clock < 0 ? clock : arrival.queue.sample(clock, visit, manifest(0, 'basket').rejected, brake);
+    if (visit !== undefined) arrival.time = time;
+    if (time < CLEAR) return { index: 0, time, open: true };
+    // A forecast can outrun a held escort after a long frame. Only the
+    // room actually advancing the queue may retire that delivery.
+    if (visit !== undefined) arrival = undefined;
+  }
   const at = roundAt(hour);
   const now = at.index * ROUND + at.time;
-  // A backward seek or the start of another supply day.
+  // Only a room advancing its crew can seek or begin another supply day.
+  // Previews can read a slightly earlier or later clock than the live yard.
   if (now < previous) {
+    if (visit === undefined) return at;
     active = undefined;
     lastClear = BELL;
   }
-  previous = now;
-  if (!active && (!at.open || visit === undefined)) return at;
+  if (visit !== undefined) previous = now;
+  if (!active && (!at.open || visit === undefined)) return lastClear > BELL ? { ...at, closing: lastClear } : at;
   let index = active?.index ?? at.index;
   let start = active?.start ?? index * ROUND;
   let queue = active?.queue;
@@ -181,9 +235,11 @@ export function supplyRound(hour: number, visit?: Visit, brake?: Brake) {
     start = Math.max(index * ROUND, clear);
     queue = undefined;
   }
-  lastClear = start;
-  if (visit !== undefined) active = undefined;
-  return at;
+  if (visit !== undefined) {
+    lastClear = start;
+    active = undefined;
+  }
+  return start > BELL ? { ...at, closing: start } : at;
 }
 
 /** Only the ward can see the next delivery on the pass. Preserve the

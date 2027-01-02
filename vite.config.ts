@@ -1,4 +1,4 @@
-import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Plugin } from 'vite';
+import { defineConfig, normalizePath, transformWithOxc, type IndexHtmlTransformContext, type Plugin } from 'vite';
 import { minifySync } from 'rolldown/utils';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
@@ -189,7 +189,14 @@ export default defineConfig({
   plugins: [browserBindings(true), htmlParts(), keptStyles(), screenStyles(), landingSkills(),
     bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
-    bulwarkTrees(), buildStamp(), buildVersion(), landingArt(), pwa()],
+    bulwarkTrees(), buildStamp(), buildVersion(), landingArt(), pwa(),
+    {
+      name: 'street-recording-urls', apply: 'serve', enforce: 'pre',
+      resolveId(id, importer) {
+        if (id === './streetFiles' && importer?.endsWith('/src/audio/streetClip.ts'))
+          return normalizePath(fileURLToPath(new URL('./src/audio/streetFiles.dev.ts', import.meta.url)));
+      },
+    }],
   resolve: { alias: treeAliases },
   worker: { format: 'es', plugins: () => [browserBindings(false), bulwarkTrees(), workerTurn()] },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)

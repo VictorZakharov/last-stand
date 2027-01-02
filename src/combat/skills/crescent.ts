@@ -147,7 +147,7 @@ const skill: InstantSkill = {
         queryFoeRadius(fx, fz, R * 0.85, _crescentFoes);
         for (let i = 0; i < _crescentFoes.length; i++) {
           const e = _crescentFoes[i];
-          if (!e.alive || hit.has(e)) continue;
+          if (!e.alive || hit.has(e) || !e.struckBy(player)) continue;
           if (Math.hypot(e.pos.x - fx, e.pos.z - fz) > R * 0.85 + e.radius) continue;
           hit.add(e);
           // (one that sees it coming may blink out of its way: behind it, or off its sides)

@@ -19,12 +19,16 @@ const ms = (seconds: number): string => `${Math.round(seconds * 1000)} ms`;
  *  `CANARY` must be told. */
 function proved(fitted: ReadonlyMap<Line, Found>): boolean {
   const all = [...fitted].map(([line, { said, heard }]) => ({ line, heard, said: trimmed(said, heard) }));
-  const key = all.find(({ line }) => nameOf(line) === 'hollis/key')!.said;
-  const words = wordsOff(key);
-  console.log(`the key's scene: its words ${ms(words)} off in the middle (at most ${ms(MOST.words)})`);
-  let right = words <= MOST.words;
+  let right = true;
+  const key = all.find(({ line }) => nameOf(line) === 'hollis/key');
+  if (key) {
+    const words = wordsOff(key.said);
+    console.log(`the key's scene: its words ${ms(words)} off in the middle (at most ${ms(MOST.words)})`);
+    right = words <= MOST.words;
+  }
   for (const speaker of SPEAKERS) {
     const his = all.filter(({ line }) => line.speaker === speaker);
+    if (!his.length) continue;
     const off = soundsOff(his);
     const late = soundsOff(his, CANARY);
     console.log(`${speaker}: ${his.length} recordings, his sounds ${ms(off)}`
@@ -38,8 +42,10 @@ function proved(fitted: ReadonlyMap<Line, Found>): boolean {
 }
 
 /** Every recording's track made anew, and kept if its times are right. */
-async function make(): Promise<boolean> {
-  const fitted = await fitLines(everyLine());
+async function make(castle: boolean): Promise<boolean> {
+  const lines = everyLine().filter(({ speaker }) => (speaker === 'castle') === castle);
+  if (!lines.length) throw new Error('No matching recordings');
+  const fitted = await fitLines(lines);
   if (!proved(fitted)) return false;
   const tracks = new Map([...fitted].map(([line, { said, heard }]) => [line, trackOf(said, heard)]));
   keep(tracks, readWords());
@@ -69,8 +75,14 @@ async function picture(names: readonly string[]): Promise<boolean> {
 
 /** `npm run lips -- <command>`. */
 export async function main([command, ...rest]: readonly string[]): Promise<void> {
-  if (command !== 'make' && command !== 'picture') throw new Error('lips: make, or picture <who>/<line> (README.md)');
-  const right = await (command === 'make' ? make() : picture(rest));
+  if (command === 'script') {
+    if (rest.length > 1) throw new Error('lips script [folder]');
+    const { writeScript } = await import('./lines.ts');
+    return writeScript(rest[0] ?? OUT);
+  }
+  if (command !== 'make' && command !== 'picture') throw new Error('lips: make, script or picture (README.md)');
+  if (command === 'make' && rest.length && rest.join(' ') !== 'castle') throw new Error('lips make [castle]');
+  const right = await (command === 'make' ? make(rest[0] === 'castle') : picture(rest));
   if (!right) {
     console.log('FAILED');
     process.exitCode = 1;

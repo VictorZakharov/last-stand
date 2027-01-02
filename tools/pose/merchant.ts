@@ -1,7 +1,7 @@
 // The shop's merchant on the pose studio's page: Odo at a task of his in his shop alone, the moments of it pictured
 // from any side of him, and what his hands and his legs went into on the way read. `npm run lab -- odo` reads his whole
 // day in the game.
-import { Vec3 } from '../../src/engine/api/index.ts';
+import { Node, Vec3 } from '../../src/engine/api/index.ts';
 import type { Odo } from '../../src/entities/models/merchant';
 import type { CrateOf, OdoTask } from '../../src/entities/models/odoLife';
 import { placeLife } from '../../src/net/placeLife';
@@ -61,7 +61,7 @@ export interface MerchantPlayed {
 interface Room {
   update: (dt: number, t: number) => void;
   cutAway: (eye: Vec3, whole: boolean) => void;
-  group: { localToWorld: (at: Vec3) => Vec3 };
+  group: Node;
   odo: () => Odo;
 }
 
@@ -83,9 +83,46 @@ export async function playMerchant(asked: MerchantAsked): Promise<MerchantPlayed
   const were = asked.sets.map(({ path }) => ({ path, value: window.__tuned!(path) }));
   for (const { path, value } of asked.sets) window.__tune!(path, value);
   try {
+    if (asked.task === 'dispatch') return await dispatch(asked, room, frame);
     return await played(asked, room, frame);
   } finally {
     for (const { path, value } of were) window.__tune!(path, value);
+  }
+}
+
+/** Use the same neutral light and floor for the gate pose, without the wagon or forest. */
+async function dispatch(asked: MerchantAsked, room: Room, frame: number): Promise<MerchantPlayed> {
+  const { wagonOdo } = await load('/src/world/wagonOdo.ts') as typeof import('../../src/world/wagonOdo');
+  const stand = new Node();
+  room.group.add(stand);
+  const original = room.odo().root;
+  const shown = original.visible;
+  original.visible = false;
+  try {
+    const building = wagonOdo(stand);
+    let result = building.next();
+    while (!result.done) {
+      await result.value;
+      result = building.next();
+    }
+    const pose = result.value;
+    const root = stand.children[0].children[0];
+    const pictures: Record<string, string[]> = Object.fromEntries(asked.views.map(v => [v, []]));
+    const moments = [...(asked.moments ?? [])];
+    const every = asked.film ? Math.round(1 / frame / asked.film) : 1;
+    for (let k = 0; k <= Math.round(asked.seconds / frame); k++) {
+      const at = k * frame;
+      G.time += frame;
+      const look = -0.92 + 1.54 * Math.min(1, Math.max(0, (at - 0.8) / 2));
+      pose(0, 1.85, 0, frame, -1, undefined, 0, look);
+      if (asked.film ? k % every : !moments.length || at + 1e-6 < moments[0]) continue;
+      moments.shift();
+      for (const view of asked.views) pictures[view].push(await shoot({ root, room }, view, facingOf(root)));
+    }
+    return { pictures, steps: [{ at: 0, step: 'Waiting at the cart' }], read: [] };
+  } finally {
+    room.group.remove(stand);
+    original.visible = shown;
   }
 }
 

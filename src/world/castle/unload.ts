@@ -2,7 +2,7 @@
 // on the paving. A load stays in one frame from the last roller to the hoist.
 import { COURT } from '../../data/castlePlan.ts';
 import { clamp, smooth } from '../../util.ts';
-import { GOODS, manifest, RECEIPT, type Goods } from './dayBook.ts';
+import { COOK, GOODS, ISSUE, manifest, RECEIPT, ROUND, type Goods } from './dayBook.ts';
 import { DELIVERY } from './freightRoute.ts';
 
 export const BAY = { x: -19.86, z: -33.26, bar: -31.65, floor: 0.66 };
@@ -43,6 +43,22 @@ export function startOf(load: Goods) {
 
 export function loadAt(t: number): Goods {
   return GOODS[clamp(Math.floor((t - startOf('chest')) / 60), 0, 3)];
+}
+
+/** While at the bench, park the handle on the near side between spells.
+ * Leave both hands free for the kitchen call and the next delivery. */
+export function millingAt(time: number, i: number) {
+  const cycle = i ? 29 : 26;
+  // BayQueue can skip up to 18 s after the cart leaves. Keep the handles
+  // parked through that break and start the next spells at kitchen issue.
+  const elapsed = time < DELIVERY.arrives ? time - (i ? 1 : 3) : time - ISSUE - (i ? 2 : 6);
+  if (elapsed < 0) return;
+  const phase = elapsed % cycle;
+  const start = time - phase;
+  if (phase >= 17 || start + 17 > ROUND + DELIVERY.begins || (start < COOK && start + 17 > COOK)) return;
+  const grip = easeIn(phase, 0, 1.52) * easeIn(phase, 17, 15.52);
+  const angle = Math.PI * 12 * easeIn(phase, 1.61, 15.45);
+  return { grip, angle };
 }
 
 /** Place the two men on opposite ends before lifting. The one going

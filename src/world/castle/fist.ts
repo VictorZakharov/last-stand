@@ -14,7 +14,7 @@ import type { Routine } from './routine';
 
 /** where the glove's top is (m, the ward's), which way Wren faces, whether there's a Wren to hold it yet, how far
  *  it's held up for Needle coming in (0 to 1), and whether she's up over the ward */
-export const FIST = { at: new Vec3(), facing: 0, held: false, call: 0, away: false, whistle: 0, feed: 0 };
+export const FIST = { at: new Vec3(), facing: 0, held: false, call: 0, away: false, airborne: false, whistle: 0, feed: 0 };
 
 /** where Wren's left wrist is with a falcon on it, before Wren (m) */
 export const FIST_HELD = new Vec3(0.3, 1.17, 0.315);

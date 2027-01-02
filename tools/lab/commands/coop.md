@@ -237,6 +237,15 @@ guest lies on a bed of the Ember & Oak's upper floor, then sits on a stool there
 laid back on the bed alone, and at that floor's height, and from the hall below must not show him. `--canary` stands
 the host in the hall for the first reading.
 
+`coop --scenarios neighbours` runs alone with two players (`node/coopNeighbours.mjs`, `page/coopNeighbours.ts`).
+The visitor whose game follows the village lead presses E near Piers. Both games check his gaze and only the
+visitor gets his reply. The other player tries E while he is occupied, then takes a turn once the visitor steps
+out of reach. The lead's sky advances to a downpour. Both games must show Piers breaking off the conversation
+to seek cover and agree on the weather after the next regular sky report. With `--canary`, one reading turns
+the other game's copy of Piers away from the visitor. The same gaze check must catch him.
+Then both players walk into Highwarden. The bridge guard must face the first visitor on both screens
+while only that visitor gets a dialogue card. The same check runs again after trading places.
+
 `coop --scenarios helpers --party 3` (or `--party 4`) runs alone (`node/coopHelpers.mjs`, `page/coopHelpers.ts`;
 #1033 and its review: "should only raise where you're pointing at... it should be possible to move view away from
 helped partner, while raise key is held"), at the choice after a wave, the host's game logging each downed partner's raise frame by frame.

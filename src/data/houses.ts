@@ -36,6 +36,8 @@ export interface House {
   /** its way out: its name and verb, and where it stands and is stood at to use (`at`, `stand`, the room's frame), at the
    *  middle of its front wall unless given */
   out?: { name: string; verb: string; at?: [number, number]; stand?: [number, number] };
+  /** The way out is continuous terrain. No door to hold, click or highlight. */
+  walkOut?: true;
   /** where a hero coming in stands and faces (the room's frame), `ENTER_IN` in from its front wall unless given */
   inside?: { x: number; z: number; facing: number };
   /** the top view's zoom held inside it (game/rooms.ts' `ROOM_ZOOM` unless set: a cavern wants more of it seen), and
@@ -221,7 +223,8 @@ export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
     };
   };
   const inside = ROOM_IDS.flatMap((id) => (HOUSES[id].objects?.(HOUSES[id].half) ?? []).map((o) => ({ ...o, room: id })));
-  return [...doors, ...[...ROOM_IDS.filter((id) => !HOUSES[id].within).map(way), ...inside].map(placedInScene)];
+  const exits = ROOM_IDS.filter(id => !HOUSES[id].within && !HOUSES[id].walkOut).map(way);
+  return [...doors, ...[...exits, ...inside].map(placedInScene)];
 })();
 
 /** A room's object placed in its room's scene (the world's frame while it's shown), from its room's frame. */

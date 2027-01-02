@@ -178,14 +178,21 @@ export function* birdSteps(plumage: Plumage): Generator<void, Bird> {
       sculpt.add(shapes.sphere(1, 8, 4).scale(0.038, 0.006, 0.019), k % 2 ? M.sheen : M.crown, near, [side * (0.026 + k * 0.023), 0.01, -0.039 + 0.022 * v],
         [0, side * 0.62, 0]);
     }
-    for (let k = 0; k < 6; k++) {
-      const length = 0.132 - k * 0.009;
+    for (let k = 0; k < (falcon ? 6 : 8); k++) {
+      const length = falcon ? 0.132 - k * 0.009 : 0.136 - 0.0018 * (k - 1.6) ** 2;
       sculpt.add(shapes.sphere(1, 8, 4).scale(length, 0.004, 0.013), k % 2 ? M.back : M.crown, far, [side * (length + 0.04), -0.002, -0.026 - 0.018 * k],
-        [0, side * (0.09 + k * 0.063), 0]);
+        [0, side * (0.09 + k * (falcon ? 0.063 : 0.079)), 0]);
     }
     // --- her eye under its brow ---
     sculpt.add(shapes.sphere(0.0078, 10, 7), M.eye, head, [side * 0.0335, 0.012, 0.034]);
-    sculpt.add(shapes.sphere(0.0016, 6, 4), falcon ? M.glint : M.sheen, head, [side * 0.0392, 0.0155, 0.039]);
+    sculpt.add(shapes.sphere(0.0016, 6, 4), M.glint, head, [side * 0.0392, 0.0155, 0.039]);
+    if (!falcon) {
+      // Bristles at the bill base and the pale seam between mandibles.
+      sculpt.add(shapes.sphere(1, 8, 4).scale(0.003, 0.0011, 0.031), M.sheen, head,
+        [side * 0.011, -0.006, 0.083], [0.03, -side * 0.15, 0]);
+      sculpt.add(shapes.sphere(1, 8, 4).scale(0.007, 0.006, 0.017), M.crown, head,
+        [side * 0.014, 0.014, 0.054], [0.21, -side * 0.24, 0]);
+    }
     if (falcon) sculpt.add(shapes.torus(0.0078, 0.0011, 5, 14), M.feet, head, [side * 0.0365, 0.012, 0.036], [0, side * 0.87, 0]);
     sculpt.add(shapes.sphere(1, 8, 5).scale(0.011, 0.005, 0.022), M.crown, head, [side * 0.0335, 0.0205, 0.028], [0.12, -side * 0.52, 0]);
     // --- her thigh in its feathers, her shank and her toes, a talon to each ---

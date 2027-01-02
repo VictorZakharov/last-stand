@@ -14,6 +14,7 @@
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import * as hall from '../../../src/game/hall';
+import { shoulderExcess } from '../../../src/entities/models/anatomy';
 import { sfx } from '../../../src/core/audio';
 import { makeItem } from '../../../src/loot/items';
 import type { WeaponStyle } from '../../../src/loot/loadout';
@@ -246,6 +247,8 @@ export async function hallMoves(lab: Lab, options: HallOptions): Promise<Report>
   const hero = hall.hallHeroes()[hall.hallFocus()];
   if (!hero) throw new Error('lab: hall: no hero in focus');
   const model = hero.player.model;
+  const bow = hero.id === 'ranger' && model.joints;
+  let leftPeak = 0, rightPeak = 0, leftFrame = 0, rightFrame = 0;
   // (each frame's action as the model is given it, for the frames listed)
   let acting = 'no action';
   let held = false;
@@ -287,6 +290,20 @@ export async function hallMoves(lab: Lab, options: HallOptions): Promise<Report>
     sinceHeld = held ? 0 : sinceHeld + 1;
     const plantedNear = options.canary && frame >= CANARY_FRAME && frame <= CANARY_FRAME + 2;
     const judged = frame >= 3 && !plantedNear && sinceHeld > 2;
+    // The showcase is a remote player. The local hero's anatomy warnings
+    // don't cover the arm bringing the first arrow over this hero's head.
+    if (bow && judged) {
+      const left = shoulderExcess(bow.shoulderL.quaternion, true);
+      const right = shoulderExcess(bow.shoulderR.quaternion, false);
+      if (left > leftPeak) {
+        leftPeak = left;
+        leftFrame = frame;
+      }
+      if (right > rightPeak) {
+        rightPeak = right;
+        rightFrame = frame;
+      }
+    }
     if (acting.startsWith(`${BLOW} `)) {
       const tipY = placeOf(model, 'tip', now).y;
       lowest = lowest === null ? tipY : Math.min(lowest, tipY);
@@ -327,6 +344,12 @@ export async function hallMoves(lab: Lab, options: HallOptions): Promise<Report>
   model.animate = animate;
   if (shownAt < 0) throw new Error('lab: hall: the hero never showed off his skill');
   const report = reportOf(hero.id, hero.player.gear.weapon, shownAt, points, canaryJerk);
+  if (bow) {
+    const range = 'Ranger shoulder excess, left ' + leftPeak.toFixed(2) + '° at ' + leftFrame
+      + ', right ' + rightPeak.toFixed(2) + '° at ' + rightFrame;
+    report.text += '\n  ' + range;
+    if (!(leftPeak <= 5 && rightPeak <= 5)) report.problems.push('hall: ' + range);
+  }
   const landing = landingReport(lowest, !!options.canary);
   report.text += landing.text;
   report.problems.push(...landing.problems);

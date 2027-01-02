@@ -26,11 +26,14 @@ function handlingLabel() {
   pen.fillText('FRAGILE', 192, 91, 321);
   return new LitMaterial({ map: textureFromCanvas(paper), roughness: .83 });
 }
-let present: ((room: Room, boxes: CaseSize[], animate: boolean) => void) | undefined;
+let present: ((room: Room, boxes: CaseSize[], animate: boolean, carried?: Node) => void) | undefined;
 let unpack: (() => void) | undefined;
 let cancel: (() => void) | undefined;
 export function leaveShipment() { cancel?.(); }
 export let unpacking = false;
+// Existing orders may still be waiting when the courier returns. Leave
+// space beside them instead of lowering the next case through a lid.
+export let freeParcelOffset = 0;
 export function openShipment() { unpack?.(); }
 const ease = (t: number) => {
   const k = Math.max(0, Math.min(1, t));
@@ -38,8 +41,8 @@ const ease = (t: number) => {
 };
 export const UNPACK_SECONDS = 1.54;
 
-export function showShipment(room: Room, boxes: CaseSize[], animate: boolean) {
-  present?.(room, boxes, animate);
+export function showShipment(room: Room, boxes: CaseSize[], animate: boolean, carried?: Node) {
+  present?.(room, boxes, animate, carried);
 }
 
 function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial, label: LitMaterial, index: number) {
@@ -189,6 +192,18 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
   });
   keepApart(stack);
   let levels = 0, opening = -1, elapsed = 0;
+  let placed: Node | undefined;
+  const beside: { node: Node; base: typeof foot }[] = [];
+  function onFloor(carried: Node, offset: number) {
+    const handoff = carried.clone();
+    handoff.name = 'Delivered by hand';
+    handoff.visible = true;
+    handoff.position.set(0, 0, offset / scale);
+    handoff.rotation.y = -Math.PI / 2;
+    handoff.scale.setScalar(1 / scale);
+    stack.add(handoff);
+    return handoff;
+  }
   let queued: [CaseSize[], boolean] = [[], false];
   function begin(i: number) {
     opening = i;
@@ -200,7 +215,7 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
     // Accept E even during a landing. Save the receipt immediately and play the reveal separately.
     for (const part of cases.slice(0, levels)) {
       part.age = Infinity;
-      part.node.visible = true;
+      part.node.visible = !placed;
       part.node.scale.setScalar(part.size);
       part.node.position.y = part.y;
       part.node.rotation.y = part.turn;
@@ -215,15 +230,40 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
     queued = [[], false];
     present?.(active, [], false);
   };
-  present = (room, boxes, animate) => {
+  present = (room, boxes, animate, carried) => {
     if (opening >= 0) { queued = [boxes, animate]; return; }
+    // Items packed on the same journey share their case. The pickup
+    // still reads all due receipts and can outlive this room.
+    if (levels && boxes.length && carried) {
+      const offset = carried.position.z - foot.z;
+      if (Math.abs(offset) > .5 && !beside.some(o => Math.abs(o.base.z - carried.position.z) < .2)) {
+        const base = { ...foot, z: foot.z + offset, r: .24, h: .398 };
+        room.obstacles = [...room.obstacles, base];
+        beside.push({ node: onFloor(carried, offset), base });
+        freeParcelOffset = beside.length === 1 ? -.72 : 0;
+        AHEAD.propsRev++;
+      }
+      return;
+    }
+    if ((placed || beside.length) && boxes.length) return;
+    if (carried && !levels) boxes = boxes.slice(0, 1);
     const next = boxes.length;
     if (levels === next && boxes.every((box, i) => cases[i].size === box.scale
       && cases[i].stamps[0].visible === box.fragile)) return;
-    if (!next) room.obstacles = room.obstacles.filter(o => o !== foot);
-    else {
+    placed?.removeFromParent();
+    placed = undefined;
+    // Keep the very same case on the floor as the porter releases it.
+    // The scene can be retired separately from the worker and his donkey.
+    if (next === 1 && carried) placed = onFloor(carried, carried.position.z - foot.z);
+    freeParcelOffset = next ? .72 : 0;
+    if (!next) {
+      room.obstacles = room.obstacles.filter(o => o !== foot && !beside.some(p => p.base === o));
+      for (const { node } of beside) node.removeFromParent();
+      beside.length = 0;
+    } else {
       foot.h = boxes.reduce((h, box) => h + CASE_STEP * box.scale, 0) * scale;
-      foot.r = .38 * boxes[0].scale;
+      if (placed) foot.h = .398;
+      foot.r = placed ? .24 : .38 * boxes[0].scale;
       room.obstacles = levels ? [...room.obstacles] : [...room.obstacles, foot];
     }
     active = next ? room : undefined;
@@ -240,9 +280,9 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
       y += CASE_STEP * box.scale;
       if (unchanged) continue;
       for (const stamp of part.stamps) stamp.visible = box.fragile;
-      const drop = animate && i >= levels;
+      const drop = animate && !carried && i >= levels;
       part.age = drop ? -(i - levels) * .47 : Infinity;
-      node.visible = !drop;
+      node.visible = !drop && !placed;
       node.position.y = part.y;
       node.scale.setScalar(box.scale);
       node.rotation.y = turn;
@@ -262,6 +302,14 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
       const { node, hinge, clasps, parcel, rest, y, size } = cases[opening];
       const prev = elapsed;
       elapsed += dt;
+      if (placed) {
+        placed.position.y = .22 * ease((elapsed - .42) / .7);
+        placed.scale.setScalar(Math.max(.001, 1 - ease((elapsed - .82) / .52)) / scale);
+      }
+      if (opening === 0) for (const { node: side } of beside) {
+        side.position.y = .22 * ease((elapsed - .42) / .7);
+        side.scale.setScalar(Math.max(.001, 1 - ease((elapsed - .82) / .52)) / scale);
+      }
       for (const [i, clasp] of clasps.entries()) {
         clasp.rotation.z = 1.24 * ease((elapsed - i * .077) / .105);
       }

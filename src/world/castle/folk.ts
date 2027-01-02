@@ -3,7 +3,6 @@
 // to what they're at (acts.ts). The guards and the recruits wear closed helms, so no face is made for them: a head's
 // paint and hair cost as much as all their clothes.
 import { createKit } from '../../core/materials';
-import type { CastleSpeaker, Livery } from '../../data/castle';
 import { FRONT, FRONT_FOOT } from '../../data/castlePlan';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { atHeroDetail, heroDetail } from '../../entities/models/detail';
@@ -19,8 +18,8 @@ import { buildNeck, handSkin, headSteps, type Head } from './folkHead';
 import { dressHead, dressHelm } from './headwear';
 import { lighten, readyLighter } from './lighter';
 import { CASTLE_BOOT, dressLimbs } from './limbwear';
-import { DARK, LOOKS } from './looks';
-import { outfit, proportions } from './outfit';
+import { DARK, LOOKS, type Role } from './looks';
+import { outfit, proportions, type Palette } from './outfit';
 import { portrait } from './portrait';
 import { stairSwing } from './stairSwing';
 import { dressTrunk, smooth, V } from './tailoring';
@@ -74,7 +73,7 @@ const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
 const SOLE = CASTLE_BOOT.sole;
 
 /** What `id` is built of that's made off the page: their head's shape and face, the hands, the thinner. */
-export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
+export function readyFolk(id: Role): Promise<void> {
   const pending = preparations.get(id);
   if (pending) return pending;
   const { head } = LOOKS[id];
@@ -88,13 +87,13 @@ export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
   void making.catch(() => preparations.delete(id));
   return making;
 }
-const headDetail = new Map<CastleSpeaker | Livery, number>();
-const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
-const prepared = new Set<CastleSpeaker | Livery>();
+const headDetail = new Map<Role, number>();
+const preparations = new Map<Role, Promise<void>>();
+const prepared = new Set<Role>();
 
 /** A ward portrait bound to the existing neck and head joints. A visiting
  * merchant can change with the round without building another body. */
-export function* folkPortrait(j: Joints, kit: ReturnType<typeof createKit>, id: CastleSpeaker | Livery) {
+export function* folkPortrait(j: Joints, kit: ReturnType<typeof createKit>, id: Role) {
   if (!prepared.has(id)) yield readyFolk(id);
   const spec = LOOKS[id].head!;
   const head = yield* atHeroDetail(headSteps(j.head, kit, spec.who, spec), headDetail.get(id)!);
@@ -109,8 +108,9 @@ export function* folkPortrait(j: Joints, kit: ReturnType<typeof createKit>, id: 
 
 /** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
  *  first. */
-export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, post = 0): Generator<void | PromiseLike<unknown>, Body, undefined> {
-  const look = outfit(id, practiceColour, post);
+export function* folkSteps(id: Role, practiceColour?: number, post = 0,
+  dyes?: Palette): Generator<void | PromiseLike<unknown>, Body, undefined> {
+  const look = outfit(id, practiceColour, post, dyes);
   // A resolved promise resumes in the same task, but builtInSlices starts a new time
   // budget at every await. Keep one budget across the whole row of prepared guards.
   if (!prepared.has(id)) yield readyFolk(id);
@@ -160,7 +160,8 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   poseHand(R, 0.45, 0.1);
   yield;
   const dress = new Dress(j.root);
-  const cut = takeClothes(id, post, practiceColour);
+  // Pre-cut garments already have the castle worker's colours in their vertices.
+  const cut = !dyes && takeClothes(id, post, practiceColour);
   if (cut) dress.fromCut(j, cut);
   else {
     dressTrunk(dress, j, look, id);
@@ -170,7 +171,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   yield;
   if (head) { dressHead(dress, j, head, look); yield; }
   if (look.helm && (!cut || head)) { dressHelm(dress, j, look.helm, look.light); yield; }
-  yield* dress.hang(dressMaterials(), look.head || practiceColour ? undefined : id + post);
+  yield* dress.hang(dressMaterials(), look.head || practiceColour || dyes ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
   j.root.userData.folk = true;
   yield;

@@ -15,13 +15,14 @@ import { atTail, BAY, PIT, startOf, unloading } from '../../src/world/castle/unl
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { inspection } from './inspection';
+import { leadClearance } from './leadClearance';
 import { pausedGate } from './pausedGate';
 import { bodyProbes } from './porterObstacles';
 import { receivingClearance } from './receivingClearance';
 import { receivingHoist } from './receivingHoist';
 
 /** Take a short delivery and a sound one past the same clerk and scales. */
-export async function deliveryCheck(hz: number) {
+export async function deliveryCheck(hz: number, leadOnly = false) {
   G.scene = new World();
   const floor = wardRelief();
   let at = floor.next();
@@ -37,6 +38,19 @@ export async function deliveryCheck(hz: number) {
   }
   const { step, train, bearers, hoist, clerk } = built.value;
   const faults: string[] = [], measured: string[] = [];
+  if (leadOnly) {
+    const test = leadClearance(group);
+    for (const [start, end] of [[DELIVERY.begins, 62], [305, DELIVERY.gone]]) {
+      for (let i = start * hz; i < end * hz; i++) {
+        const t = i / hz;
+        G.time = t;
+        step(1 / hz, 8, t);
+        test.sample(t);
+      }
+    }
+    test.report(measured, faults);
+    return { measured, faults };
+  }
   const base = obstacles.length;
   const blocked = (x: number, z: number) => obstacles.some(body =>
     body.moves && Math.hypot(body.x - x, body.z - z) < body.r + 0.075);

@@ -4,6 +4,7 @@ import * as betaFeatures from '../../../src/core/betaFeatures';
 import * as betaOptions from '../../../src/ui/betaOptions';
 import { G } from '../../../src/state';
 import type { Lab } from './lab';
+import { gateOpen } from './roadGate';
 
 /** This game's own choice made out of a party, as its menu makes it. */
 export function coopChooseCastle(_lab: Lab, { on }: { on: boolean }): void {
@@ -27,8 +28,8 @@ export function coopCastleUnheld(): void {
 export interface CastleSeen {
   on: boolean;
   own: boolean;
-  /** the arch's swirl drawn */
-  lit: boolean;
+  /** Whether the two leaves stand open, when the village is shown. */
+  open: boolean | null;
   /** what the menu has it as, whether it can be changed there, and why it can't as the menu says it ('' if it can) */
   menu: 'on' | 'off';
   locked: boolean;
@@ -42,7 +43,7 @@ export function coopCastleSeen(): CastleSeen {
   return {
     on: betaFeatures.betaOn('castle'),
     own: betaFeatures.betaWanted('castle'),
-    lit: G.scene.getObjectByName('arch swirl')?.visible ?? false,
+    open: G.arena.room ? null : gateOpen(),
     menu: button('on').classList.contains('active') ? 'on' : 'off',
     locked: button('on').disabled,
     why: why.classList.contains('hidden') ? '' : why.textContent!,

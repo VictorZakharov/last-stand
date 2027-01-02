@@ -29,14 +29,14 @@ export function rigPointLights(_scene: World, groups: Node[]): void {
  * candles, hearth and chandelier lit nothing (`lab rust --village --room library`: "0 point lights").
  */
 export function shownPointLights(): readonly PointLight[] {
-  const shown = rigPlaces.groups.find((group) => group.visible);
+  const shown = shownPlace();
   return (shown && rigPlaces.lightsOf.get(shown)) || NO_LIGHTS;
 }
 const NO_LIGHTS: readonly PointLight[] = [];
 
 /** The place shown now, of those whose lights are kept (the Rust engine draws its lights' shadows of
  *  what stands still in it: engine/lampShadows.ts). */
-export const shownPlace = (): Node | undefined => rigPlaces.groups.find((group) => group.visible);
+export const shownPlace = (): Node | undefined => rigPlaces.groups.find(group => group.visible && !group.userData.roadBackdrop);
 
 /** the places whose lights are kept, each with its point lights (`rigPointLights`, `rigMorePointLights`) */
 const rigPlaces = { groups: [] as Node[], lightsOf: new Map<Node, PointLight[]>() };

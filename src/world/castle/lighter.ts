@@ -1,7 +1,9 @@
 // The folk's hands (and necks) on fewer triangles: a hand is sculpted for a hero's, seen close through his own eyes, 12,500
 // triangles of it, and twenty folk's were half of all the castle drew. Each hand's shape is thinned once, its vertices
 // kept as they are, and shared by every hand of that side.
-import { Attribute, Geometry, Mesh, mergeVertices, type Node } from '../../engine/api/index.ts';
+import {
+  AttachedBindMode, Attribute, Geometry, Mesh, mergeVertices, SkinnedMesh, type Node,
+} from '../../engine/api/index.ts';
 import { simplifiedIndex, type Simplifier } from '../../entities/models/simplifyIndex';
 
 /** the share of a hand's triangles kept, and how far off its surface they may lie (m) */
@@ -45,6 +47,14 @@ function thin(asMade: Geometry): Geometry {
 export function lighten(hand: Node): void {
   hand.traverse((node) => {
     const mesh = node as Mesh;
-    if (mesh.isMesh) mesh.geometry = thin(mesh.geometry);
+    if (!mesh.isMesh) return;
+    mesh.geometry = thin(mesh.geometry);
+    if (mesh instanceof SkinnedMesh && mesh.bindMode === AttachedBindMode) {
+      // The engine otherwise submits every finger, nail and neck behind
+      // the camera. Keep each on its own node so swapping a glove still
+      // hides its bare skin. Only casters need the long shadow allowance.
+      mesh.userData.drawnOn = mesh;
+      mesh.userData.reach = 0.5 + (mesh.castShadow ? 8 : 0);
+    }
   });
 }

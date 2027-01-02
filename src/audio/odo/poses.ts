@@ -43,6 +43,7 @@ const takes = {
   ask: [0.76, 0.62],
   self: [0.76, 0.62],
   village: [0.76, 0.62],
+  wagon: [0.49, 0.22],
   wares: [0.76, 0.62],
   chess: [0.76, 0.62],
   boardwhite: [0.76, 0.62, 'calm'],
@@ -69,10 +70,12 @@ const takes = {
 } satisfies Record<string, Take>;
 
 export type OdoLine = keyof typeof takes;
-const urls = import.meta.glob<string>('./*.{mp3,webm}', { eager: true, query: '?url&no-inline', import: 'default' });
+// The dispatch is shared with the street index. Only its URLs load here.
+const urls = import.meta.glob<string>(['./*.{mp3,webm}', '../street/odo-ngy5hg.{mp3,webm}'],
+  { eager: true, query: '?url&no-inline', import: 'default' });
 export const odoLines = Object.keys(takes) as OdoLine[];
 export const recording = (line: OdoLine): Recording => ({
-  ...audioFiles(urls, `./${line}`),
+  ...audioFiles(urls, line === 'wagon' ? '../street/odo-ngy5hg' : `./${line}`),
   mood: (takes[line] as Take)[2],
   said: said('odo', line, takes[line]),
 });

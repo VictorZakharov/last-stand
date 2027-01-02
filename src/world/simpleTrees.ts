@@ -412,6 +412,8 @@ let simple = false;
 
 function put(swap: Swap): void {
   const geometry = simple ? (swap.simple ??= swap.make()) : swap.full;
+  // The low-detail bark and crown are cached by tree kind across rooms too.
+  if (simple) geometry.userData.shared = true;
   for (const mesh of swap.meshes) mesh.geometry = geometry;
 }
 

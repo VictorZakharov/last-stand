@@ -38,10 +38,12 @@ const sorted = (all: Record<string, string>): string =>
 
 /** `tracks`, by line, written where the game reads them, and what they were made from. */
 export function keep(tracks: ReadonlyMap<Line, string>, words: ReadonlyMap<string, unknown>): void {
-  for (const speaker of SPEAKERS) {
+  const fingerprints = readMade();
+  for (const speaker of new Set([...tracks.keys()].map(({ speaker }) => speaker))) {
+    for (const key of Object.keys(fingerprints)) if (key.startsWith(speaker + '/')) delete fingerprints[key];
     const his = [...tracks].filter(([line]) => line.speaker === speaker).map(([{ id }, track]) => [id, track]);
     writeFileSync(join(folderOf(speaker), 'lips.json'), sorted(Object.fromEntries(his)));
   }
-  writeFileSync(MADE,
-    sorted(Object.fromEntries([...tracks.keys()].map((line) => [nameOf(line), printOf(line, words)]))));
+  for (const line of tracks.keys()) fingerprints[nameOf(line)] = printOf(line, words);
+  writeFileSync(MADE, sorted(fingerprints));
 }

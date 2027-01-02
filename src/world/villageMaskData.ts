@@ -5,11 +5,11 @@ import {
   CAMPFIRE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, portalPlace, RACK, TERRACE, YARD, YARD_DUMMIES,
   yardToWorld, type Spot,
 } from '../data/village';
-import { VILLAGE_ARCH } from '../data/castle';
 import { FLOOR, FORGE, forgeToWorld } from '../data/forge';
 import { WORN as CART_TRACKS } from '../data/swordPickup';
+import { atGate, grown, VILLAGE_ARCH } from '../data/villageGrown';
+import { EAST_SILL, roadCut, roadHalf, roadLimits, roadX } from '../data/wagon';
 import { YARD_DRESSING } from '../data/yardDressing';
-import { grown } from '../data/villageGrown';
 import type { BiomeId } from '../data/biomes';
 import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, RUINS_BARE, stairHole } from '../data/sunkenTrials';
@@ -18,10 +18,11 @@ import { inVillage, TAVERN_COTTAGE, TAVERN_WORN } from '../data/tavernYard';
 import { TAU } from '../util';
 import {
   builtAt, COTTAGE, footpathOf, fromGap, groveTrees, insidePalisade, inWay, palisadeCurve, palisadePolygon, PODIUM,
-  roadLines, TOMB,
+  roadLines, toPolyline, TOMB,
 } from './villagePlan';
 import { CURB, curbLines, roadEdges, squareOutline } from './villageCurbs';
 import { MeadowMask } from './meadowMask';
+import { homeCourierPath } from './homeCourierPath';
 
 export const VILLAGE_MEADOW_HALF = 56;
 export const VILLAGE_MEADOW_SIZE = 600;
@@ -37,6 +38,26 @@ const GROVES: readonly [number, number, number][] = ([
 ] as const).map(([x, z, n]) => [...grown([x, z]), n]);
 
 const WOOD = { n: 130, near: 2.4, far: 30, low: 9, high: 20 };
+const forestBend = [atGate(0, -9.8), atGate(5.5, -17), atGate(11, -22)];
+
+// Same offset as game/highroad, without importing the game into the worker.
+const townX = VILLAGE_ARCH.x - roadX(EAST_SILL), townZ = VILLAGE_ARCH.z - EAST_SILL;
+/** The entire footprint of the neighbouring room, in village space. The
+ * first three points follow the cut across the arch and out to the east. */
+export function villageRoadCut(): Spot[] {
+  const { left, right, near, far } = roadLimits;
+  const corner = roadX(EAST_SILL) + (near - EAST_SILL) * 0.75;
+  return [[left, roadCut(left)], [corner, near], [right, near], [right, far], [left, far]]
+    .map(([x, z]): Spot => [x + townX, z + townZ]);
+}
+
+function inRidgeWood({ x, z }: TreeSpot) {
+  const across = x - townX, along = z - townZ;
+  if (across < roadLimits.left || across > roadLimits.right || along < roadLimits.far) return false;
+  if (along <= roadCut(across) + 1) return true;
+  // Keep the west bend clear right up to the palisade.
+  return along <= roadLimits.near && Math.abs(across - roadX(along)) < roadHalf(along) + 2 && !insidePalisade(x, z);
+}
 
 export interface TreeSpot { x: number; z: number; kind: number; height: number; turn: number; colour: Color }
 
@@ -69,10 +90,27 @@ export function villageTreeSpots(rng: () => number): TreeSpot[] {
     const past = WOOD.near + Math.pow(r(0, 1), 1.3) * (WOOD.far - WOOD.near);
     const x = p.x * (1 + past / len), z = p.z * (1 + past / len);
     if (insidePalisade(x, z) || inWay(x, z, 2.5) || fromGap(x, z) < 8 || !clear(x, z, 3.5)) continue;
+    if (toPolyline(x, z, roadLines[0].line) < 4 || toPolyline(x, z, forestBend) < 3.6) continue;
     add(x, z, Math.min(WOOD.high, WOOD.low + past * 0.5) * r(0.85, 1.15));
     n++;
   }
-  return spots.filter((spot) => !notGrown.has(spot));
+  // Beyond the last cobbles the road bends right. Bank the other side
+  // with saplings under tall crowns so the gate frames woods to ground level.
+  for (const [across, out] of [[-5, 6], [5.7, 7], [-4, 10], [7.8, 11], [-2.5, 14], [-7, 15],
+    [0, 16], [-4.5, 18], [1.8, 20], [-9, 20], [-1.4, 21], [4, 23], [-6, 23], [0.3, 25]]) {
+    const [x, z] = atGate(across, -out);
+    if (!clear(x, z, 2.25) || toPolyline(x, z, forestBend) < 3.6) continue;
+    add(x, z, r(7.5, 12.5));
+    const [a, b] = atGate(across - 0.65, 1.4 - out);
+    if (clear(a, b, 1.2) && toPolyline(a, b, forestBend) >= 3.6 && toPolyline(a, b, roadLines[0].line) >= 4) {
+      add(a, b, r(2.2, 4.1));
+    }
+  }
+  // Thin after planting. The palisade and cottage shutters continue the
+  // same random stream, even when the ridge road replaces the backdrop.
+  // The worker cannot read the player's switch. The same floor and clear
+  // verge must work when they open the road without rebuilding the village.
+  return spots.filter((spot) => !notGrown.has(spot) && !inRidgeWood(spot));
 }
 
 function wearYard(mask: MeadowMask): void {
@@ -117,6 +155,21 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
     mask.clearPolygon([...left, ...right.reverse()]);
   });
   for (const { line } of curbLines()) mask.clearPath(line, CURB.w * 2 + 0.1);
+  // The porter and the donkey walk abreast. Wear a single soft verge
+  // between their feet, with less wear on the occasional return loop.
+  for (const way of [homeCourierPath.outbound, homeCourierPath.returning]) {
+    const line: [number, number][] = [];
+    for (let d = 0; d <= way.length; d += .48) {
+      const p = way.at(d);
+      line.push([p.x + Math.cos(p.yaw) * .28, p.z - Math.sin(p.yaw) * .28]);
+    }
+    mask.clearPath(line, 2.12, .83);
+    mask.clearPath(line, 1.48, .64);
+    mask.clearPath(line, .94, .77);
+  }
+  const post = homeCourierPath.pack;
+  mask.clearCircle(post.x, post.z, 1.54, .71);
+  mask.clearCircle(post.x, post.z, 1.08, .32);
   for (const c of COTTAGES) {
     const path = footpathOf(c);
     if (!path) continue;
@@ -145,10 +198,12 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.57, 0.71);
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.26, 0.51);
   mask.clearCircle(NOTICE.x, NOTICE.z, 1.3, 0.4);
-  // (the ground before the castle's arch trodden, its foot bare)
-  const { x: archX, z: archZ, facing } = VILLAGE_ARCH;
-  mask.clearCircle(archX, archZ, 1.7, 0.3);
-  mask.clearCircle(archX + Math.sin(facing) * 1.5, archZ + Math.cos(facing) * 1.5, 1.4, 0.45);
+  // Bare earth under the two gateposts and their open leaves.
+  for (const side of [-1, 1]) mask.clearPath([atGate(side * 2.7, 0), atGate(side * 2.7, 3)], 0.6, 0.24);
+  const cut = villageRoadCut();
+  mask.clearPolygon(cut);
+  // Allow for the soft mask edge and the shader's irregular verge.
+  mask.clearPath(cut.slice(0, 3), 2.8);
   for (const [x0, z0, x1, z1, keep] of RUINS_BARE) mask.clearRect(x0, z0, x1, z1, keep, 0);
   for (const way of BACK_PATHS) for (const [x, z] of alongPath(way, 0.5)) mask.clearCircle(x, z, 0.75, 0.3);
   const [hx0, hz0, hx1, hz1] = stairHole();

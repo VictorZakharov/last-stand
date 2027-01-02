@@ -6,11 +6,12 @@ import { cameraStaged, stageCamera, stagedOn, takeZoom, viewSettled, type Shot }
 import { CAMERA } from '../data/balance';
 import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
-import { PerspectiveCamera, Vec3, type Node } from '../engine/api/index.ts';
+import { PerspectiveCamera, Ray, Vec3, type Node } from '../engine/api/index.ts';
 import { HOUSES } from '../data/houses';
 import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';
 import { damp } from '../util';
+import { castleBodies } from '../world/castle/talking';
 import { firstBetween, gatherNear, type Near } from '../world/drawnNear';
 import { headOf, walkerOf } from './folkPlaces';
 import { broughtNearer, nearest, settledIn } from './talkZoom';
@@ -79,6 +80,22 @@ function clearTo(near: Near, from: Vec3, to: Vec3, sides = ROOM_BESIDE): boolean
   return sides.every((beside) => !firstBetween(near, from.clone().addScaledVector(across, beside), to.clone().addScaledVector(across, beside), 0));
 }
 
+/** Tobin keeps the brush against the horse while he talks. Allow the sleeve
+ * and its swing room between his mouth and the eye, even on a low stroke. */
+function pastSleeve(root: Node, head: Node): ((eye: Vec3) => boolean) | undefined {
+  const wrist = root.getObjectByName('right wrist');
+  if (!wrist?.parent) return;
+  const elbow = wrist.parent.getWorldPosition(new Vec3()), hand = wrist.getWorldPosition(new Vec3());
+  const mouth = head.getWorldPosition(new Vec3()).add(new Vec3(0, 0.045, 0));
+  if (Math.max(hand.y, elbow.y) < mouth.y - 0.18) return;
+  const ray = new Ray(mouth);
+  const sleeve = [0, 0.25, 0.5, 0.75, 1].map(u => elbow.clone().lerp(hand, u));
+  return eye => {
+    ray.lookAt(eye);
+    return sleeve.every(point => ray.distanceToPoint(point) > 0.13);
+  };
+}
+
 /** His shot: his own at his place, or away from it (and for one with no place of his own, as Highwarden's folk) one from before him, from the hero's side as far as his room lets it. */
 function shotOf(him: VillageObject, group: Node): TalkShot {
   const own = TALK_SHOTS[him.id] as TalkShot | undefined, root = walkerOf(him);
@@ -86,6 +103,13 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
   if (own && Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
   const hero = group.worldToLocal(G.player.pos.clone());
   const toHero = Math.atan2(hero.x - x, hero.z - z);
+  // A worker at the desk, forge or stable can't turn their hips to a
+  // visitor behind them without dragging their hands through the job.
+  // Stay on the visitor's side where possible, within an easy head turn.
+  const worker = root && castleBodies.get(him.id) === root;
+  const yaw = worker ? root.rotation.y : toHero;
+  const delta = Math.atan2(Math.sin(toHero - yaw), Math.cos(toHero - yaw));
+  const bearing = yaw + Math.max(-0.62, Math.min(0.37, delta));
   const { half: [hx, hz], bounds: { x0, x1, z0, z1 } = { x0: -hx, x1: hx, z0: -hz, z1: hz } } = HOUSES[him.room!];
   // (Highwarden's courts, walls and upper floor lie over its rooms' own level: read from that, a talk showed their legs)
   const floor = root?.position.y ?? him.floor ?? 0;
@@ -93,8 +117,10 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
   const high = joint ? group.worldToLocal(joint.getWorldPosition(new Vec3())).y + AWAY.face : floor + AWAY.high;
   const face: Place = [x, high, z];
   const kept = (v: number, from: number, to: number): number => Math.max(from + OFF_WALL, Math.min(to - OFF_WALL, v));
-  const shots = [AWAY.far, NEARER].flatMap((far) => ROUND.map((round): TalkShot => {
-    const fx = Math.sin(toHero + round), fz = Math.cos(toHero + round);
+  const sleeve = worker && him.id === 'stablehand' && joint ? pastSleeve(root, joint) : undefined;
+  const angles = sleeve ? [...ROUND, 0.22, -0.22, 0.68, -0.68, 1.12, -1.12] : ROUND;
+  const shots = [AWAY.far, NEARER].flatMap((far) => angles.map((round): TalkShot => {
+    const fx = Math.sin(bearing + round), fz = Math.cos(bearing + round);
     const beside = (d: number, y: number): Place => [x + fx * d + fz * AWAY.side, y, z + fz * d - fx * AWAY.side];
     const [ex, ey, ez] = beside(far, high);
     return { reach: AWAY.reach, met: [x, floor, z], within: 0, ...own, eye: [kept(ex, x0, x1), ey, kept(ez, z0, z1)], at: beside(0, high - AWAY.under), fov: 42, face,
@@ -103,7 +129,29 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
   const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
   const far = shots.filter((shot) => off(shot) > NEARER - 0.05), from = group.localToWorld(new Vec3(...face));
   const [near] = gatherNear(group, [from], ABOUT_FACE, root);
-  const clear = (sides?: number[]) => far.find(({ eye }) => clearTo(near, from, group.localToWorld(new Vec3(...eye)), sides));
+  // Try both distances within the worker’s field of view before moving
+  // to a more oblique angle to see past a post or another character.
+  if (worker) {
+    const oblique = ({ eye }: TalkShot) =>
+      Math.cos(Math.atan2(eye[0] - x, eye[2] - z) - yaw) < 0.65 ? 1 : 0;
+    far.sort((a, b) => oblique(a) - oblique(b));
+  }
+  const clear = (sides?: number[], free?: (to: Vec3) => boolean) => far.find(({ eye }) => {
+    const to = group.localToWorld(new Vec3(...eye));
+    return (!free || free(to)) && clearTo(near, from, to, sides);
+  });
+  if (sleeve) {
+    // He cannot pivot his body away from the horse. Prefer a clear
+    // sightline near his forward axis to a wide shot around the stall.
+    const front = ({ eye }: TalkShot) => Math.cos(Math.atan2(eye[0] - x, eye[2] - z) - yaw);
+    far.sort((a, b) => front(b) - front(a));
+    const open = far.find(shot => {
+      if (front(shot) < 0.78) return false;
+      const to = group.localToWorld(new Vec3(...shot.eye));
+      return sleeve(to) && clearTo(near, from, to, [0, 0.14, -0.14]);
+    }) ?? clear(undefined, sleeve) ?? clear([0], sleeve);
+    if (open) return open;
+  }
   return clear() ?? clear([0]) ?? shots[0];
 }
 

@@ -1,5 +1,6 @@
 // Highwarden's supply run. The village donkey and its harness are the ones
 // from Odo's sword run (#1706). The route, bodywork and keeper are the ward's.
+import { deliveryTime, rowanThanks } from './bayQueue';
 import { COURT } from '../../data/castlePlan';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { circle, torus } from '../../engine/api/shapes/index.ts';
@@ -8,6 +9,7 @@ import { NECK, onHead } from '../../entities/models/donkeyForm';
 import { askDonkey } from '../../entities/models/donkeyParts';
 import { markRoom } from '../roomMarks';
 import { G } from '../../state';
+import { donkeySounds } from '../../core/sounds/highroad';
 import type { Obstacle } from '../../types';
 import { clamp, smooth } from '../../util';
 import { groundHeight } from '../ground';
@@ -16,9 +18,10 @@ import { folkSteps, type Body } from './folk';
 import { CART, freightCart } from './freightCart';
 import { freightDriver } from './freightDriver';
 import { merchantLooks } from './freightMerchant';
-import { merchantFor } from './freightOrigins';
+import { MERCHANTS, merchantFor } from './freightOrigins';
 import { DELIVERY, freightAt, gateHeight, TUB } from './freightRoute';
 import { CART_TUGS } from './freightStrap';
+import { freightTalk } from './freightTalk';
 import { trainObstacles } from './freightTraffic';
 import { BRIDGE } from './gate';
 import { framed } from './joinery';
@@ -27,6 +30,7 @@ import type { CastleMats } from './mats';
 import { SUPPLY_POST } from './outfit';
 import { passWatch, WATCHMAN } from './passWatch';
 import { coopered } from './stores';
+import { easeIn, startOf } from './unload';
 
 export interface Freight {
   root: Node;
@@ -89,11 +93,12 @@ function watering(parent: Node, mats: CastleMats, donkey: Donkey) {
 export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[]):
   Generator<void | PromiseLike<unknown>, Freight, undefined> {
   const waiting = askDonkey(CART_TUGS.x);
-  const driver = yield* folkSteps('stablehand', undefined, SUPPLY_POST);
+  const driver = yield* folkSteps(MERCHANTS[0].role, undefined, SUPPLY_POST);
   markRoom('castle', 'driver seated');
   yield waiting;
   markRoom('castle', 'cart harness joined');
   const donkey = yield* donkeySteps(CART_TUGS.x);
+  const footsteps = donkeySounds('castle');
   const dress = yield* merchantLooks(driver, donkey);
   const root = new Node();
   root.name = 'supply train';
@@ -101,7 +106,9 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   root.add(donkey.root);
   const cart = freightCart(root, mats, donkey);
   yield;
-  const lead = freightDriver(root, mats, donkey, driver);
+  const chat = freightTalk(driver);
+  const lead = freightDriver(root, mats, donkey, driver, cart.bed, chat.pose);
+  const ear = donkey.bone('earR'), thud = startOf('chest') + 24.15;
   const water = watering(parent, mats, donkey);
   const tail = ['tail', 'tailMid', 'tailTip'].map(name => donkey.bone(name));
   yield;
@@ -117,6 +124,7 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   function update(dt: number, t: number, index = 0): void {
     const merchant = merchantFor(index);
     if (root.userData.merchant !== merchant) {
+      chat.clear();
       dress(merchant);
       root.userData.merchant = merchant;
     }
@@ -127,10 +135,18 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
       const hero = G.player?.pos;
       const occupied = hero && Math.abs(hero.x - bars.position.x) < 2.3 && hero.z > bars.position.z - 0.62
         && hero.z < BRIDGE.centre + BRIDGE.span / 2 && (G.player.obj?.position.y ?? 0) < 2.1;
-      bars.position.y = gateHeight(t, bars.position.y, dt, !!occupied);
+      // A pedestrian approaches from the bridge too. The guard checks
+      // an escorted load first. Never lock a trailing visitor outside.
+      const arriving = deliveryTime();
+      const leaving = hero && Math.abs(hero.x - bars.position.x) < 1.9 &&
+        hero.z > bars.position.z - 4.7 && hero.z < bars.position.z && (G.player.obj?.position.y ?? 0) < 2.1;
+      const letIn = (occupied || leaving) && (arriving === undefined || arriving >= DELIVERY.admitted);
+      const height = gateHeight(t, bars.position.y, dt, !!occupied);
+      bars.position.y = letIn ? Math.max(height, Math.min(2.64, bars.position.y + dt * 1.55)) : height;
     }
     if (t < DELIVERY.begins || t >= DELIVERY.gone) {
       if (root.visible) {
+        chat.clear();
         water(0, 0);
         occupy?.(false);
       }
@@ -168,6 +184,15 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     const speed = rate * p.speed * Math.hypot(1, curve * CART.axle);
     donkey.pose(fresh && drink ? 3 : dt,
       { speed, bend: bend * 0.55, led: Math.min(1, Math.abs(speed) * 2), graze: 0.635 * drink, look: null });
+    footsteps(donkey.legs, donkey.root.position, fresh);
+    // The crate hits the pan. Swivel the near ear back towards the cart
+    // after a short reaction, then let the donkey resume listening at rest.
+    const listen = easeIn(t - thud, 0.08, 0.32) * easeIn(t - thud, 0.98, 0.49);
+    if (listen > 0) {
+      const { x, y, z } = ear.rotation;
+      ear.rotation.set(x + (-0.49 - x) * listen, y + (-1.35 - y) * listen, z + (0.355 - z) * listen);
+      ear.updateWorldMatrix(false, true);
+    }
     // The hitched donkey has less room to swat flies. Keep the small
     // flicks and the lag at the tip but ease out of a big swish before
     // the tuft reaches a shaft, especially on the inside of a bend.
@@ -181,7 +206,13 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     const pace = Math.min(1, Math.abs(speed) / 0.9);
     const bump = pace * (0.003 * Math.sin(distance * 5.1) + 0.002 * Math.sin(distance * 11.7 + 1));
     cart.draw(axle, distance, yaw, hoof - axle + donkey.saddle() * pace + bump, bank, t);
-    lead(t, dt, p, fresh);
+    // The escort can lag behind even after the bend. Distinguish this
+    // pause from the scheduled stop to talk to the gate guard.
+    const escorted = deliveryTime() !== undefined;
+    const thanks = escorted && index === 0 ? rowanThanks : undefined;
+    const waiting = !thanks && escorted && t < 0 ? (dt && rate < 0.5 ? G.player.pos : null) : undefined;
+    chat.step(dt, t, merchant, escorted, fresh);
+    lead(t, dt, p, fresh, undefined, waiting, thanks);
     occupy?.(true);
   }
   return { root, bed: cart.bed, driver, update };

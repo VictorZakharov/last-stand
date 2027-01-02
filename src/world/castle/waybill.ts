@@ -3,13 +3,15 @@
 import { COURT } from '../../data/castlePlan';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import { cylinder } from '../../engine/api/shapes/index.ts';
+import { poseHand } from '../../entities/models/hands';
 import { keepApart, mergeRoom } from '../rooms';
 import { feather } from './clothing';
 import { Laid } from './eased';
 import type { Body, Doing } from './folk';
+import { palm } from './handwork';
 import { type Mark, row } from './ink';
 import { RUNS } from './dayBook';
-import { docket, SESSIONS, WRITING } from './inspection';
+import { docket, SESSIONS, SHOW_BILL, WRITING } from './inspection';
 import { board, framed } from './joinery';
 import { add, drum } from './kit';
 import type { CastleMats } from './mats';
@@ -21,10 +23,15 @@ const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 const turn = -Math.PI / 2, up = V(0, 1, 0);
 const writing = V(-0.35, -1, -0.39).normalize().applyAxisAngle(up, turn);
 const parked = V(0.16, -1, 0.19).normalize().applyAxisAngle(up, turn);
+const finger = V(0.84, -0.435, -0.43).normalize();
+const back = up.clone().projectOnPlane(finger).normalize().applyAxisAngle(finger, -0.48);
 const { x, z, top } = WRITING;
 // Off centre by nine millimetres, the nib rests on the floor of the well
 // while the shaft touches the near rim. Lift vertically before crossing it.
-const well = V(x + 0.0249, COURT + top + 0.023, z + 0.2163);
+// Clear the outer corners while the board turns on its four feet.
+const pot = 0.266;
+const well = V(x + 0.0249, COURT + top + 0.023, z + pot - 0.0057);
+const stud = V(0.129, 0.022, 0);
 export const PAPER = 0.019;
 const line = (i: number) => -0.067 + 0.025 * i;
 
@@ -57,13 +64,18 @@ function entry(tablet: Node, mats: CastleMats, text: string, i: number) {
   const laid = new Laid();
   const width = Math.min(i ? 0.208 : 0.178, 0.0138 * text.length);
   row(text, width / 0.52, line(i), path, laid, true);
-  const ink = add(tablet, laid.geometry().toNonIndexed(), i === 3 || i === 6 && text[0] === 'R' ? mats.madder : mats.dark);
+  const refused = i === 6 && text[0] === 'R';
+  const ink = add(tablet, laid.geometry().toNonIndexed(), i === 3 || refused ? mats.madder : mats.dark);
   ink.name = 'receipt ' + text;
   ink.position.set(-0.106 - width * 0.22 / 0.52, PAPER + 0.00056, 0);
   ink.castShadow = ink.visible = false;
   keepApart(ink);
+  // Indicate an actual stroke in the reason for refusal, clear of
+  // the earlier lines and of the quill standing in the pot.
+  const mark = refused && path.find(p => !p.lift && p.x + ink.position.x > 0.035);
+  const reason = mark && V(mark.x, 0, mark.z).add(ink.position);
   return {
-    text,
+    text, reason,
     show(share: number, point?: Vec3) {
       const { count, x, z, lift } = path[Math.round(share * (path.length - 1))];
       ink.visible = count > 0;
@@ -82,8 +94,8 @@ function stationery(ward: Node, mats: CastleMats, tablet: Node, body: Body) {
     for (const end of [-1, 1]) board(desk, 0.068, top - 0.052, 0.069, end * 0.17, 0, 0.27 * s, mats.beams);
   }
   vessel(desk, [[0, 0], [0.044, 0], [0.047, 0.04], [0.031, 0.062], [0.021, 0.062], [0.031, 0.023], [0, 0.023]],
-    0.018, top, 0.222, mats.iron, 16);
-  drum(desk, 0.023, 0.03, 0.017, 0.018, top + 0.023, 0.222, mats.dark);
+    0.018, top, pot, mats.iron, 16);
+  drum(desk, 0.023, 0.03, 0.017, 0.018, top + 0.023, pot, mats.dark);
   mergeRoom(desk);
 
   const paper = framed(tablet, 0, 0, 0);
@@ -92,11 +104,17 @@ function stationery(ward: Node, mats: CastleMats, tablet: Node, body: Body) {
   parchment.color.multiplyScalar(0.58);
   board(paper, 0.251, 0.003, 0.204, 0, 0.016, 0, parchment);
   board(paper, 0.122, 0.004, 0.014, 0, PAPER, -0.098, mats.copper);
+  drum(paper, 0.007, 0.009, 0.006, stud.x, 0.016, stud.z, mats.copper, 12);
   drum(paper, 0.013, 0.014, 0.004, 0.099, PAPER, -0.081, mats.madder, 12);
   for (let i = 0; i < 7; i++) board(paper, 0.221, 0.00023, 0.0008, 0, PAPER, line(i) + 0.009, mats.leather);
   mergeRoom(paper);
+  return deskQuill(ward, mats, body, 'inspection quill');
+}
+
+/** A matching feather and nib at both ends of the stores run. */
+export function deskQuill(ward: Node, mats: CastleMats, body: Body, name: string) {
   const pen = framed(ward, 0, 0, 0);
-  pen.name = 'inspection quill';
+  pen.name = name;
   pen.scale.setScalar(body.root.scale.y);
   const plume = framed(pen, 0, 0, 0);
   plume.rotation.z = -Math.PI / 2;
@@ -118,6 +136,16 @@ export function waybill(ward: Node, mats: CastleMats, tablet: Node, body: Body) 
   let words: string[] = [];
   let pinch = 0;
   let lift = 0;
+  let pointing = 0;
+  const offset = new Vec3(), home = new Vec3();
+  function indicate(amount: number) {
+    const hand = body.hands.R;
+    // The shared pointing pose extends the middle finger too. Fold all
+    // three behind the index so only the refused entry is indicated.
+    poseHand(hand, 0.43 + amount * 0.88, 0.11);
+    for (const joint of hand.f[0].j) joint.rotation.x += (0.218 - joint.rotation.x) * amount;
+    palm(hand, finger, back, amount);
+  }
   function park() {
     pen.position.copy(well).addScaledVector(parked, -0.16 * pen.scale.y);
     pen.quaternion.setFromUnitVectors(up, parked);
@@ -125,7 +153,7 @@ export function waybill(ward: Node, mats: CastleMats, tablet: Node, body: Body) 
   park();
   function reach(run: number, t: number, doing: Doing) {
     if (index !== run) words = docket(index = run);
-    pinch = lift = 0;
+    pinch = lift = pointing = 0;
     park();
     for (const session of SESSIONS) {
       const { first, start, end } = session;
@@ -165,9 +193,40 @@ export function waybill(ward: Node, mats: CastleMats, tablet: Node, body: Body) 
       doing.lean = 0.41 * easeIn(near, 0, 0.62);
       doing.turn = -0.04 * pinch;
     }
+    const { start, point: show, lift: leave, turn: begin, stop, end } = SHOW_BILL;
+    if (t <= start || t >= end) return;
+    const reason = lines[6].find(line => line.text === words[6])?.reason;
+    // On a refusal touch the red ink first. Then press the brass stud
+    // on the dry margin and push it through a half turn, keeping the
+    // other fingers curled clear of the wet lettering.
+    const arrive = easeIn(t, start, reason ? show : begin);
+    const across = reason ? easeIn(t, leave, begin) : 1;
+    const away = easeIn(t, stop, end);
+    pointing = arrive * (1 - away);
+    quill.reach(body, well, parked, home, 0.063, turn);
+    home.x -= 0.12;
+    home.y += 0.048;
+    tablet.localToWorld(point.copy(reason || stud).lerp(stud, across));
+    indicate(1);
+    const indexFinger = body.hands.R.f[0];
+    indexFinger.j[2].localToWorld(offset.set(0, -indexFinger.len[2], 0));
+    offset.sub(body.j.handR.getWorldPosition(wrist));
+    wrist.copy(point).sub(offset);
+    wrist.y += indexFinger.r * body.hands.R.vis.scale.x * body.root.scale.x;
+    wrist.lerp(home, 1 - arrive);
+    wrist.y += 0.067 * Math.sin(Math.PI * arrive) + 0.037 * Math.sin(Math.PI * across);
+    // Lift clear first. Blending the lift out with the reach drags the
+    // middle knuckle through the near edge while drawing the hand back.
+    body.root.worldToLocal(wrist).lerp(scratch.set(-0.17, 1.08, 0.105), away);
+    wrist.y += 0.067 * Math.sin(Math.PI * away);
+    doing.right = wrist;
+    doing.look = point;
+    doing.lean = (0.16 + 0.16 * across) * pointing + 0.09 * (1 - arrive) + 0.034 * away;
+    doing.gripped = true;
   }
   function hands() {
     if (pinch) quill.pose(body, lift ? pen : undefined, axis, pinch, 0.063);
+    if (pointing) indicate(pointing);
   }
   return { reach, hands };
 }

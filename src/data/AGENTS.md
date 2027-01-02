@@ -35,6 +35,9 @@ in its alphabetical place (the root's Workflow).
 - `talk.ts`: Hollis's offers are listed as their banners stand across his desk, left to right (`TALK_SHOTS`' pins):
   the number keys and the arrows take them as listed, and with the hunt listed before the ruins they went 2, 1 past wave
   15. The one chosen as he speaks is `TalkReply.first`, wherever it stands. `lab talk` holds the numbers as drawn.
+- `talk.ts`: Odo's “Why the wait?” follows `nextHomeOrder()` and the shop clock. Keep it out of heard
+  topics. A handoff or deadline can change the first case or remove the question while the card is open.
+  `tools/castle/test/odoDelivery.test.ts` checks both, including another purchase during a visit.
 - `tavern.ts`: `KEEPER_WELCOME` times the subtitles of a hero’s first talk with Bertram.
   The camera and his face in `ui/screens/talk/keeperWelcome.ts` follow the recording. The ordinary drink
   choices follow on their own or on Skip. `lab keeperwelcome` checks both paths and the return visit.
@@ -54,3 +57,8 @@ in its alphabetical place (the root's Workflow).
   by a quarter metre at a time (`STREET.shifts`), not dropped: dropped, the Thornwood road's next lamp stood 0.3 m
   off where it stood, and `village --only heroShadowBetweenLamps` read a pair of lamps with one shadow missing between
   them (moved a whole step, the stair's pair's middle had no paving left to read).
+- `wagon.ts` controls the team and the ground together. The cart follows the slope and the donkey leans with the
+  curvature, so match both derivatives where the first bend meets each straight. Interpolating just the line
+  turned the loaded wagon on a 1.22 m radius. Keep the last curb, grit and grass together at `PAVED_APRON`,
+  measured outward along the lane from the sill. Check the departure with `tools/castle/test/wagon.test.ts`
+  and `tools/castle/test/villageGate.test.ts`.

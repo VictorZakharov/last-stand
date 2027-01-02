@@ -5,7 +5,7 @@
 // (first: it and the labels' layer import each other, and only this way round is either made in time)
 import '../../src/ui/overlay/glyphs';
 import { TALK_SHOTS } from '../../src/data/talkShots';
-import { HemisphereLight, Vec2, Vec3, World, type Node } from '../../src/engine/api/index.ts';
+import { HemisphereLight, Mesh, Ray, Vec2, Vec3, World, type Node } from '../../src/engine/api/index.ts';
 import { particles } from '../../src/fx/particles';
 import { updateLights } from '../../src/fx/lights';
 import { useQuality } from '../../src/core/quality';
@@ -676,11 +676,15 @@ const ROUND_HEAD = 0.22;
  *  half of Odo's looks were of his hat, as he read his ledger */
 const FACES_US = { most: 900, turned: 0.94, shut: 0.35 };
 
-function facesUs(): boolean {
-  const head = headJoint(), him = wornBy()!;
+function faceDirection(): number {
+  const head = headJoint();
   const ahead = new Vec3(0, 0, 1).transformDirection(head.matrixWorld);
   const toUs = G.camera.position.clone().sub(head.getWorldPosition(new Vec3())).normalize();
-  return ahead.dot(toUs) > FACES_US.turned && him.face.blink < FACES_US.shut;
+  return ahead.dot(toUs);
+}
+
+function facesUs(): boolean {
+  return faceDirection() > FACES_US.turned && wornBy()!.face.blink < FACES_US.shut;
 }
 
 /** who the game has speaking in a talk with each: told so, he looks at the hero, as he does while he speaks */
@@ -724,31 +728,88 @@ const SAYS = { before: 30, after: 60, round: 0.4 };
  *  of his talk it was taken for, and what a picture lacks. */
 export interface Spoke { pictures: string[]; before: number; url: string; text: string | null; faults: string[] }
 
+/** The room test leaves out the speaker. Trace back through his own sleeves
+ * to the moving lips, leaving out only his head. Closed lips have no interior. */
+function groomObstruction(): string | null {
+  const body = talkedTo('stablehand');
+  const lips = body.getObjectByName('stablehand mouth interior');
+  const head = headJoint();
+  const mouth = head.localToWorld(new Vec3(0, 0.045, 0.1));
+  if (lips instanceof Mesh && lips.visible) {
+    lips.geometry.computeBoundingBox();
+    lips.localToWorld(lips.geometry.boundingBox!.getCenter(mouth));
+  }
+  const hand = body.getObjectByName('right wrist');
+  if (!hand?.parent) throw new Error('Missing grooming arm');
+  const elbow = hand.parent.getWorldPosition(new Vec3()), wrist = hand.getWorldPosition(new Vec3());
+  const eye = G.camera.getWorldPosition(new Vec3());
+  const up = new Vec3(0, 1, 0).transformDirection(head.matrixWorld);
+  const sleeve = Array.from({ length: 11 }, (_, i) => elbow.clone().lerp(wrist, i / 10));
+  for (const height of [0, 0.045]) {
+    const ray = new Ray(mouth.clone().addScaledVector(up, height)).lookAt(eye);
+    const gap = Math.min(...sleeve.map(point => ray.distanceToPoint(point)));
+    if (gap > 0.075) continue;
+    const offset = body.worldToLocal(eye);
+    const angle = Math.atan2(offset.x, offset.z);
+    return `arm across ${height ? 'nose' : 'mouth'} during ${body.userData.action}, angle ${angle.toFixed(2)}`
+      + `, line ${(gap * 1000).toFixed(1)} mm from sleeve axis`;
+  }
+  return null;
+}
+
 /** `voice`'s recording `line`, whose words are `spoken`, said to the hero of the talk `name`, as near as the wheel
  *  brings him. */
 async function say(name: string, voice: Voice, line: string, spoken: string): Promise<Spoke> {
   await show(name, false);
-  const him = wornBy()!, { speaker, hero } = SCENES[name];
+  const him = wornBy(), { speaker, hero } = SCENES[name];
   const saying = await sayingOf(voice, line, spoken, speaker, hero);
+  if (voice === 'castle' && saying.text) {
+    writeLines(document.getElementById('talk')!, [saying.text], null, null);
+  }
   const { duration } = await new OfflineAudioContext(1, 1, 48_000)
     .decodeAudioData(await (await fetch(saying.url)).arrayBuffer());
   const last = SAYS.before + Math.ceil(duration * 60) + SAYS.after;
   const pictures: string[] = [], faults: string[] = [];
-  him.mood = null;
-  STAGED.speaker = SPEAKING[speaker];
-  const part = squareRound(SAYS.round);
+  if (him) him.mood = null;
+  const savedVoice = castleTalk.voice;
+  let sample = rest;
+  if (voice === 'castle') castleTalk.voice = (who) => who === speaker ? sample : rest;
+  STAGED.speaker = SPEAKING[speaker] ?? null;
+  // Leave the nameplate outside the close-up on the larger castle heads.
+  const part = squareRound(voice === 'castle' ? 0.18 : SAYS.round);
   for (let k = 0; k < last && !faults.length; k++) {
     const seconds = (k - SAYS.before) / 60;
-    him.say(saying.pose(seconds));
-    him.mood = seconds > -MOOD_FIRST && seconds < duration + MOOD_KEPT ? saying.mood(seconds) : null;
+    sample = saying.pose(seconds);
+    him?.say(sample);
+    if (him) him.mood = seconds > -MOOD_FIRST && seconds < duration + MOOD_KEPT ? saying.mood(seconds) : null;
     run();
     if (k % 2) continue;
+    // A broad straw brim hides Alder's eyes well before the face points
+    // entirely away. Include how far off he looked in the failure.
+    const limit = speaker === 'stablehand' ? 0.945 : speaker === 'gardener' ? 0.9 : 0.66;
+    if (voice === 'castle' && faceDirection() < limit) {
+      const off = Math.acos(Math.max(-1, faceDirection())) * 180 / Math.PI;
+      const toward = headJoint().worldToLocal(G.camera.position.clone());
+      const yaw = Math.atan2(toward.x, toward.z) * 180 / Math.PI;
+      const pitch = Math.atan2(-toward.y, Math.hypot(toward.x, toward.z)) * 180 / Math.PI;
+      faults.push(`${speaker} spoke ${off.toFixed(1)} degrees off camera at ${seconds.toFixed(2)} s`
+        + ` (local yaw ${yaw.toFixed(1)}, pitch ${pitch.toFixed(1)})`);
+      break;
+    }
+    if (speaker === 'stablehand' && voice === 'castle') {
+      const obstruction = groomObstruction();
+      if (obstruction) faults.push(`${speaker} ${obstruction} at ${seconds.toFixed(2)} s`);
+    }
     faults.push(...await drawnWhole());
     pictures.push(pictured('image/jpeg', part));
     await pause();
   }
-  him.say(rest);
-  him.mood = null;
+  if (voice === 'castle' && !castleBodies.get(speaker)?.getObjectByName(speaker + ' mouth interior')) {
+    faults.push('The recording played without opening ' + speaker + '’s mouth');
+  }
+  castleTalk.voice = savedVoice;
+  him?.say(rest);
+  if (him) him.mood = null;
   STAGED.speaker = null;
   return { pictures, before: SAYS.before / 60, url: saying.url, text: saying.text, faults };
 }

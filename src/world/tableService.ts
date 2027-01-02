@@ -1,7 +1,7 @@
 // One order per occupied stool. The host assigns a free spot on the rim,
 // then sends it with the mug ledger so all hands reach for the same place.
 import { TABLES, type BrewId } from '../data/tavern';
-import type { MugLedger } from '../game/mugs';
+import type { MugLedger, MugPlace } from '../game/mugs';
 import { TOP_THINGS } from './tavernTables';
 import { occupiedSeat } from './wordwatchSeats';
 
@@ -24,6 +24,27 @@ export class TableService {
   forHero(who: string) { return this.orders.get(who); }
   forMug(id: number) {
     for (const o of this.orders.values()) if (o.id === id) return o;
+  }
+
+  /** The outline, E, click and touch must all offer the same mugs. */
+  waiting(sliding?: number) {
+    return this.ledger.mugs.filter(m => (m.place.at === 'bar' || m.place.at === 'table') &&
+      m.full > 0.5 && sliding !== m.id && !this.forMug(m.id));
+  }
+
+  /** Recheck on the host. Two presses can arrive before either reply. */
+  take(id: number, who: string, sliding?: number) {
+    const m = this.ledger.get(id);
+    if (!m || this.forMug(id) || sliding === id || (m.place.at !== 'bar' && m.place.at !== 'table') || m.full <= 0.5) return;
+    if (this.ledger.mugs.some(mug => mug.place.at === 'hero' && mug.place.who === who)) return;
+    const from = m.place;
+    this.ledger.move(id, { at: 'hero', who }, { full: m.full, held: true, for: who });
+    return from;
+  }
+
+  /** A drink interrupted after the last sip still leaves a cup for Bertram to wash. */
+  putBack(id: number, place: Extract<MugPlace, { at: 'bar' | 'table' }>, full: number) {
+    this.ledger.move(id, place, { full, dirty: full <= 0.5, held: false });
   }
 
   reserve(who: string, brew: BrewId, right: boolean) {

@@ -16,6 +16,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   beyond the end. Project the index down its last joint to check the nine peg tips in order.
   Sample the full blade on the turns past the bench and brazier. Checking the tip height alone missed
   a strike 115 mm into the bench. Follow the knee and shin at the same time as the weapon comes forward.
+  Check parked steel in world coordinates. Turning across the room moves a bench through Bram's
+  local space. Seek to the last order for the bracer inspection and the far column of the book.
 - `blade.ts` clips the blade centre and four long edges to the shield rim. A tip outside the rim says
   nothing about the rest of the blade. Measure the spear foot from the guard's world origin, which
   already includes the gallery height. Subtracting that floor again read a planted spear as 4.5 m low.
@@ -30,6 +32,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   check all four weights against the fingers. Check the right hand resting on the table as she
   reads, traces and turns the duty sheet, then every fingertip as she lifts to take the seal.
 - `delivery.ts` follows the load in the actual bed, out onto the scale and back for a refused basket.
+  Run `delivery 24hz lead` for the approach, tying up, exchange and departure. A check of the
+  handoff alone missed the halter through the board on turns and the tail during the reach.
+  The `waylead` view follows the team from ahead, keeping the hip and the hitch in frame.
   Check the scale's two sliding grips together. The old far stop took the hand 13 cm off the receipt slide.
   `loadrun` follows the parcel. Use `--clock --hour 10` to get both a split sack and refused oil.
   The men start with the chest at second 57, the other loads follow at one minute intervals.
@@ -43,7 +48,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `drill.ts` runs both practice fighters alone through two rounds. `workshop drill` checks wrist bend, rate of roll, hilt contact and blade clearance. Use `workshop 24hz drill` and `workshop 60hz drill` on either side of the studio rate.
 - `freight.ts` reads the vertices of the two actual tug loops and checks against the shafts as they change
   angle. A reading at the bone alone missed 28 mm on the return turn. Also check the lead, strap keeper,
-  water level under the muzzle and both wheels. Use `draught` as the donkey drinks at second 54.
+  water level under the muzzle and both wheels. During unloading follow the eye against the moving
+  shaft pin and the rope against the merchant's legs. Measure the actual fingers when he lets go.
+  Sample the ear tip relative to the poll after the chest lands. Use `draught` as the donkey drinks at second 54.
 - `gestures.ts` checks the guard's elbow and seven points down the forearm against a padded chest ellipse.
   Also check mail topology. A 720×450 view hid a missing elbow that showed at 480×300.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after
@@ -151,6 +158,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   to jump 23 cm on resuming work. In `--keep motion` check the return as well as the outward reach.
   A second base pose without the leg solver moved a hand by 79 mm. Count moving actors too.
   For freight check the driver and both porters separately, including during a pivot with the chest.
+  In `porters 30hz`, the basket gate holds the job clock for ten seconds. Run the pose clock
+  continuously and measure all four palms over the catch-up frame and both grips after kitchen issue.
 - `transitions.ts` checks the whole round at 30 Hz, including unlabelled walks and task changes.
   For both writers, check all ten fingertips against the desk and front moulding through the next
   approach. Starting at the book missed hands swinging through the wood on the return from the aisle.

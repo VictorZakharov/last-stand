@@ -103,16 +103,17 @@ function landsAt(player: Player, way: Vec3): { at: Vec3; reach: number } {
 }
 
 /** Everyone within `round` of `at` with nothing between (m). */
-function foesRound(at: Vec3, round: number): Enemy[] {
+function foesRound(player: Player, at: Vec3, round: number): Enemy[] {
   const near: Enemy[] = [];
   queryFoeRadius(at.x, at.z, round, near);
-  return near.filter((foe) => foe.alive && Math.hypot(foe.pos.x - at.x, foe.pos.z - at.z) <= round + foe.radius
+  return near.filter((foe) => foe.alive && foe.struckBy(player)
+    && Math.hypot(foe.pos.x - at.x, foe.pos.z - at.z) <= round + foe.radius
     && lineClear(at.x, at.z, foe.pos.x, foe.pos.z, 0, 0.85));
 }
 
 /** Everyone a blow round him takes in: `arc` in all (rad), out to `reach` from his middle (m), a foe's side counted. */
 function foesAcross(player: Player, arc: number, reach: number, from = player.pos, facing = player.facing): Enemy[] {
-  return foesRound(from, reach).filter((foe) => {
+  return foesRound(player, from, reach).filter((foe) => {
     const x = foe.pos.x - from.x, z = foe.pos.z - from.z, side = Math.asin(Math.min(1, foe.radius / Math.max(0.01, Math.hypot(x, z))));
     return angleBetween(Math.atan2(x, z), facing) <= arc / 2 + side;
   });
@@ -125,7 +126,7 @@ function breakGround(player: Player, def: SkillDef, way: Vec3, struck: ReadonlyS
   blastCorpses(at, 3.4, 7, { lift: 1.1 });
   sfx.strike(size);
   const { round, share } = POWER.quake, { damage, knock } = powerBlow(player, 'overhead');
-  const shaken = foesRound(at, round).filter((foe) => !struck.has(foe));
+  const shaken = foesRound(player, at, round).filter((foe) => !struck.has(foe));
   for (const foe of shaken) {
     const dealt = hitEnemy(foe, damage * share, { by: player, skill: def, tags: def.tags, type: 'physical', knock: knock * 0.5,
       from: at, blow: { lift: 0.5 } });
@@ -147,12 +148,13 @@ function laneAhead(player: Player, facing = player.facing): Lane {
 }
 
 /** Everyone a thrust down `lane` runs through: what's shown before it's let go is what it strikes. */
-function foesInLane({ from, way, half }: Lane): Enemy[] {
+function foesInLane(player: Player, { from, way, half }: Lane): Enemy[] {
   const { far } = POWER.lane, found: Enemy[] = [];
   queryFoeRadius(from.x, from.z, far, found);
   return found.filter((foe) => {
     const x = foe.pos.x - from.x, z = foe.pos.z - from.z, along = x * way.x + z * way.z;
-    if (!foe.alive || along <= 0 || along > far + foe.radius || Math.abs(x * way.z - z * way.x) > half + foe.radius) return false;
+    if (!foe.alive || !foe.struckBy(player)) return false;
+    if (along <= 0 || along > far + foe.radius || Math.abs(x * way.z - z * way.x) > half + foe.radius) return false;
     return lineClear(from.x, from.z, foe.pos.x, foe.pos.z, 0, 0.85);
   });
 }
@@ -171,8 +173,8 @@ export function weaponTakes(player: Player, strike: Strike, goes: Reach): Enemy[
   const { reach, rises, arc, foe, from = player.pos, facing, promised = [] } = goes;
   const under = strike === 'under', far = under ? rises : reach;
   const met = new Set(foesAcross(player, under ? arc : POWER.each.across, far, from, facing));
-  if (under && foe && foesRound(from, far).includes(foe)) met.add(foe);
-  const near = promised.length ? foesRound(from, far + SLACK) : [];
+  if (under && foe && foesRound(player, from, far).includes(foe)) met.add(foe);
+  const near = promised.length ? foesRound(player, from, far + SLACK) : [];
   for (const marked of promised) if (near.includes(marked)) met.add(marked);
   return [...met];
 }
@@ -183,11 +185,11 @@ function shownOf(player: Player, strike: Strike, goes: Reach): { shown: Shown; s
   const told = (ground: Shown['ground'], struck: Enemy[], met = struck) => ({ shown: { ground, targets: struck }, struck, met });
   if (strike === 'poke') {
     const lane = laneAhead(player, facing);
-    return told(laneGround(lane), foesInLane(lane));
+    return told(laneGround(lane), foesInLane(player, lane));
   }
   if (strike === 'overhead') {
     const { at } = landsAt(player, way);
-    return told(roundGround(at, POWER.quake.round), foesRound(at, POWER.quake.round));
+    return told(roundGround(at, POWER.quake.round), foesRound(player, at, POWER.quake.round));
   }
   if (strike === 'under') {
     const met = weaponTakes(player, strike, goes);
@@ -229,7 +231,7 @@ export function showPower(player: Player, strike: Strike, gathering: number, rea
 function runThrough(player: Player, def: SkillDef, struck: ReadonlySet<Enemy>): Enemy[] {
   const { damage, knock } = powerBlow(player, 'poke'), lane = laneAhead(player), way = new Vec3(lane.way.x, 0, lane.way.z);
   const from = player.pos.clone(), through: Enemy[] = [], shown: Through[] = [];
-  for (const foe of foesInLane(lane)) {
+  for (const foe of foesInLane(player, lane)) {
     const along = (foe.pos.x - from.x) * way.x + (foe.pos.z - from.z) * way.z, chest = foe.worldY + foe.height * 0.6;
     const { radius } = foe, near = new Vec3(foe.pos.x - way.x * radius, chest, foe.pos.z - way.z * radius);
     const beyond = new Vec3(foe.pos.x + way.x * radius, chest, foe.pos.z + way.z * radius), on = foe.model.joints?.chest ?? foe.obj;
@@ -308,7 +310,7 @@ export function throwAside(player: Player, foe: Enemy, way: { x: number; z: numb
 
 /** The small foes pressed to those an upswing meets, thrown up with them. */
 const thrownWith = (player: Player, met: readonly Enemy[]): Enemy[] =>
-  met.flatMap((foe) => foesRound(foe.pos, POWER.each.throws).filter((near) => isLight(player, near)));
+  met.flatMap((foe) => foesRound(player, foe.pos, POWER.each.throws).filter((near) => isLight(player, near)));
 
 /** (those pressed to them go up as it lands: asked again as it came to each, one that had walked up since went too, unmarked) */
 const NOBODY: ReadonlySet<Enemy> = new Set();

@@ -164,7 +164,7 @@ export function passingRain(field: RainField, surface: RainSurfaces) {
       walk.advance(dt);
       manual = Math.min(1, manual + dt * intensity / 9);
     },
-    set(strength: number, daylight: number, wet: number, fill: number | null) {
+    set(strength: number, daylight: number, wet: number, fill: number | null, driving = false) {
       intensity = strength;
       day = daylight;
       if (fill !== null || !intensity) manual = 0;
@@ -173,7 +173,8 @@ export function passingRain(field: RainField, surface: RainSurfaces) {
       barrel.scale.setScalar(0.273 - 0.019 * level);
       field.wet = Math.sqrt(wet);
       field.pooled = Math.min(1, wet * 0.57 + Math.min(wet, level) * 0.75);
-      const layers = intensity > 0.012 ? Math.ceil(intensity * LAYERS) : 0;
+      // The wind-driven layer already draws the squall. Keep the boot spray.
+      const layers = !driving && intensity > 0.012 ? Math.ceil(intensity * LAYERS) : 0;
       mesh.visible = layers > 0 || field.waves[3] > 0 || field.waves[7] > 0;
       geometry.instanceCount = 2 * BEADS + GRID * GRID * layers;
     },

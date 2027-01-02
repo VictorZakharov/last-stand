@@ -1,6 +1,5 @@
 // What the castle's people wear on their trunks: the tunic or gown, its pleats, its trimmings, an apron, a cloak, and what
 // hangs from the belt. (looks.ts says who wears what; dress.ts makes one mesh of it.)
-import type { CastleSpeaker, Livery } from '../../data/castle';
 import { floats, Geometry, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { oval, rowsSurface } from '../../entities/models/rowSurface';
@@ -8,7 +7,7 @@ import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
 import { FOLD_SHADE, type Dress, type Weights } from './dress';
 import { DARK, inPlate, LINEN } from './looks';
-import type { Outfit } from './outfit';
+import type { Outfit, Role } from './outfit';
 import { LIVERY } from './livery';
 
 export const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -146,7 +145,7 @@ function closeSeam(made: Geometry, across: number): void {
 
 /** The trunk's clothes: the skirt from its hem to the belt, following the legs as they swing, and the tunic up to the
  *  neck, bending with the back. */
-export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpeaker | Livery): void {
+export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: Role): void {
   const { broad: b, hem, flare, woman } = look;
   const carrier = id === 'carrier' || look.porter;
   const hips = 0.95, waist = 1.07;
@@ -302,7 +301,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   // The shoulder mantle flares over the seam. Raised cords and fitted plates use the
   // same blended chest weights as the doublet, including at the bottom of a stroke.
   const facing = armed ? 0x334459 : look.light ? 0x6b4a2e : id === 'cook' ? look.hat!.colour : id === 'gardener' ? 0x345142
-    : id === 'smith' ? 0x883a25 : id === 'stablehand' ? 0x45573b : id === 'chronicler' ? 0x663841
+    : id === 'smith' ? 0x883a25 : id === 'stablehand' || id === 'rowan' ? 0x45573b : id === 'chronicler' ? 0x663841
     : id === 'castellan' ? 0x762a3c : id === 'page' ? 0x894132 : id === 'housekeeper' ? 0x33485b
     : id === 'falconer' ? 0x35402d : id === 'quartermaster' && !look.porter ? 0x743920 : 0x474d3b;
   const field = armed ? 'metal' : 'cloth';
@@ -385,7 +384,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   dress.add(shapes.sphere(1, 10, 6).scale(0.056, 0.031, 0.014).translate(bagX, 1.011, bagZ + 0.025),
     0x82502e, at, 'cloth', follow);
   dress.add(shapes.sphere(0.009, 7, 4).translate(bagX, 1.004, bagZ + 0.038), thread, at, 'metal', follow);
-  if (id === 'chronicler' || id === 'gardener' || id === 'falconer' || carrier || id === 'stablehand') {
+  if (id === 'chronicler' || id === 'gardener' || id === 'falconer' || carrier || id === 'stablehand' || id === 'rowan') {
     const sling = body.filter(([y]) => y >= 1 && y < 1.47).map(([y, w, d, rise]) => {
       const a = (y - 1.254) * 4.4;
       const [x, z] = oval(a, w + 0.01, d + 0.011, 2.3);
@@ -416,7 +415,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
       fitting(shapes.sphere(1, 6, 5).scale(0.015, 0.062, 0.005).translate(0, 0.103, 0).rotateZ(a)
         .translate(i * 0.016, 0, 0.035), id === 'gardener' ? 0x849046 : i ? 0xbd915d : 0xebe0bf);
     }
-  } else if (id === 'smith' || (id === 'quartermaster' && !look.porter) || id === 'cook') {
+  } else if (id === 'smith' || (id === 'quartermaster' && !look.porter) || id === 'cook' || id === 'woodcutter') {
     // A welted sheath and a carved handle.
     fitting(shapes.roundedBox(0.066, 0.202, 0.044, 1, 0.015).translate(0, -0.105, 0.026), DARK);
     fitting(shapes.box(0.082, 0.013, 0.044).translate(0, 0, 0.027), 0xba935b, true);

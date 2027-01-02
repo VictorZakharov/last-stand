@@ -5,6 +5,8 @@ import { type InstancedMesh, Mat4, Node, Quat, Vec3, World } from '../../src/eng
 import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Body } from '../../src/world/castle/folk';
+import { BayQueue } from '../../src/world/castle/bayQueue';
+import { ISSUE } from '../../src/world/castle/dayBook';
 import { CART } from '../../src/world/castle/freightCart';
 import { DELIVERY, droverAt, freightAt } from '../../src/world/castle/freightRoute';
 import { lading, YARD_POSTS, YARD_WORK_END } from '../../src/world/castle/lading';
@@ -256,13 +258,24 @@ function milling(pair: Porters, hz: number, measured: string[], faults: string[]
   }));
   let bench = Infinity, where = '';
   let gap = 0, held = 0, turn = 0, pairGap = Infinity, cart = Infinity, speed = 0, wrong = 0;
-  const check = [[0, DELIVERY.arrives - 2], [DELIVERY.leaves - 1, YARD_WORK_END + 1]];
+  // A late basket shortens the break. Keep the animation clock running
+  // normally while the job clock catches up, as receivingDay does.
+  const wait = 10, gate = new BayQueue(), stop = startOf('basket') + 30;
+  gate.sample(stop, true, true);
+  gate.sample(stop + wait, true, true);
+  const resumed = [0, 0], previous = new Vec3();
+  let recovery = 0, jump = 0;
+  const check = [[0, DELIVERY.arrives - 2], [DELIVERY.leaves - 1 + wait, ISSUE + 24]];
   for (const [from, to] of check) {
     pair.pose(0, 0, null);
+    let lastTime = from;
     for (let i = 0; i <= hz * (to - from); i++) {
-      const t = from + i / hz;
+      const clock = from + i / hz;
+      const t = from ? gate.sample(clock, false, true) : clock;
+      const skipped = t - lastTime > 1;
+      lastTime = t;
       const job = lading(unloading(0, t));
-      pair.pose(1 / hz, t, job);
+      pair.pose(1 / hz, clock, job);
       const team = freightAt(t), man = droverAt(t, team);
       const grips = pair.contacts();
       let hand = 0;
@@ -277,7 +290,12 @@ function milling(pair: Porters, hz: number, measured: string[], faults: string[]
         }
         last.copy(node.position);
         for (const probe of member.probes) {
+          if (skipped) previous.copy(probe.pos);
           const p = probe.joint.localToWorld(probe.pos.copy(probe.local));
+          if (skipped && probe.name === 'palm') {
+            recovery++;
+            jump = Math.max(jump, previous.distanceTo(p));
+          }
           for (const mill of YARD_POSTS) {
             const x = Math.abs(p.x - mill.x), z = Math.abs(p.z - mill.z + MILL_REACH), y = p.y - COURT;
             // The men stand with their toes under the table. Probe the
@@ -311,6 +329,7 @@ function milling(pair: Porters, hz: number, measured: string[], faults: string[]
           }
           gap = Math.max(gap, Math.hypot(c.off, c.along));
           turn = Math.max(turn, c.wrist * degrees);
+          if (t >= ISSUE) resumed[index]++;
           held++;
         }
       }
@@ -320,6 +339,8 @@ function milling(pair: Porters, hz: number, measured: string[], faults: string[]
   measured.push(`Mills ${held} samples, wrong ${wrong}, gap ${gap.toFixed(5)}, wrist ${turn.toFixed(1)}°, `
     + `crew ${pairGap.toFixed(3)}, cart ${cart.toFixed(3)} m, speed ${speed.toFixed(2)} m/s`);
   measured.push(`Table margin ${bench.toFixed(3)} m at ${where}`);
+  measured.push(`Break recovery: ${recovery} palms, step ${(jump * 1000).toFixed(1)} mm, grips ${resumed.join('/')}`);
+  if (recovery !== 4 || !(jump < 0.01) || resumed.some(n => n < 25 * hz)) faults.push('Mill restart after delay');
   if (!(bench >= 0)) faults.push('Miller hit table');
   if (full.some(p => p.sweep < 0.24 || p.steps < 10 * hz) || held < 50 * hz || wrong || gap > 0.003 || turn > 45)
     faults.push('Quern grip or stroke');

@@ -158,9 +158,13 @@ export class Register {
       // Cross the bronze lip above it, then lower the nib vertically into the ink.
       const cross = ease(u / 0.31), dip = ease((u - 0.33) / 0.13) * ease((0.71 - u) / 0.14);
       const away = ease((u - 0.74) / 0.26);
-      nib.set(x + 0.22 + 0.15 * cross - 0.103 * away,
-        0.945 + 0.106 * ease(u / 0.21) - 0.089 * dip + 0.038 * away,
-        z + 0.309 - 0.019 * cross + 0.154 * away);
+      // Start where the last stroke ended, including the curved page and
+      // the point's lift. A fixed guess jumped a nib width after a pause.
+      this.leaf.ink.write(nib, 1);
+      nib.lerp(this.gaze.set(x + 0.37, nib.y, z + 0.29), cross);
+      nib.y += (1.051 - nib.y) * ease(u / 0.21) - 0.089 * dip + 0.038 * away;
+      nib.x -= 0.103 * away;
+      nib.z += 0.154 * away;
       axis.set(-0.35 + 0.28 * cross, -1, -0.39 + 0.34 * cross).normalize();
     } else {
       // Keep the wet point off the spread while the left hand follows the text.

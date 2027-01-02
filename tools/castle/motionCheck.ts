@@ -726,6 +726,9 @@ export function motionCheck({ room, inside, run }: Day, shiftsOnly = false): { m
   // Play an entire round, including departures and the walk back. Each copy of a livery
   // is a separate walker, including the guards on the wall and both pages.
   const hands = inside ? KEEP_HANDS : CASTLE_HANDS;
+  // At 11:39 the Ironbridge load has been weighed and Bram visits both
+  // the bracers and the order book. Exercise both sides of the aisle.
+  if (inside) holdHour(11.65);
   const walkers: { node: Node; round: ReturnType<typeof visits>; last: Vec3 }[] = [];
   const assigned = new Set<Node>();
   function follow(id: string, round: readonly Stop[], upper: boolean) {
@@ -733,6 +736,7 @@ export function motionCheck({ room, inside, run }: Day, shiftsOnly = false): { m
     const node = parent.children.find(child => child.name === 'castle ' + id && !assigned.has(child));
     if (!node) throw new Error('Missing walker ' + id);
     assigned.add(node);
+    if (node === bram) round = round.map((s, i) => i === 4 ? { ...s, via: round[5].via } : s);
     if (inside && round.length > 1) {
       const { gap, leg, x, z } = freeSpace(round, upper, room.obstacles);
       const run = `Round ${upper ? 'upper' : 'lower'} ${id}, leg ${leg
@@ -986,7 +990,10 @@ export function motionCheck({ room, inside, run }: Day, shiftsOnly = false): { m
   gestures.check(faults, measured);
   const unique = new Set<string>();
   for (const [node, seen] of tasks) {
-    if (seen.size !== 10) faults.push(node.name + ' performed ' + seen.size + ' tasks: ' + [...seen].join(', '));
+    if (node === bram && (!seen.has('Inspect Ironbridge bracers') || !seen.has('Sign the stores order')))
+      faults.push('Missed the inspection or requisition');
+    if (seen.size !== (node === bram ? 12 : 10))
+      faults.push(node.name + ' performed ' + seen.size + ' tasks: ' + [...seen].join(', '));
     for (const task of seen) {
       if (unique.has(task)) faults.push('Repeated task ' + task);
       unique.add(task);

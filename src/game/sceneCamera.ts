@@ -18,6 +18,13 @@ class Follower {
   private readonly midSpeed = new Vec3();
   private readonly speed = new Vec3();
 
+  translate(dx: number, dz: number) {
+    for (const v of [this.at, this.mid]) {
+      v.x += dx;
+      v.z += dz;
+    }
+  }
+
   /** put at `at`, still */
   set(at: Vec3): void {
     this.at.copy(at);
@@ -86,6 +93,13 @@ export class SceneCamera {
     stageCamera(this.staged, true);
   }
 
+  /** Keep the shot and both spring velocities across an outdoor origin shift. */
+  translate(dx: number, dz: number) {
+    this.place.translate(dx, dz);
+    this.look.translate(dx, dz);
+    this.copyOut();
+  }
+
   /** Follow motion within the shot. Only a scene's own travel transition can darken the frame. */
   follow(k: number, pos: Vec3, look: Vec3, fov: number, dt: number, under = 0): void {
     if (k !== this.shot) {
@@ -116,6 +130,11 @@ export class SceneCamera {
   private publish(under: number): void {
     this.copyOut();
     stageCamera(this.staged);
+    this.shade(under);
+  }
+
+  /** The live view can fade out before we stage the first shot, including from first person. */
+  shade(under: number): void {
     if (under > 0 || this.darkened) darkenFrame(under);
     this.darkened = under > 0;
   }

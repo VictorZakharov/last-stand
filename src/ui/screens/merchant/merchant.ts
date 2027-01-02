@@ -10,6 +10,7 @@ import './delivery';
 import { screen } from '../../screenKit';
 import { G } from '../../../state';
 import { fewestFor, fillReason, offer, price, runsToRestock, stockOf, takes, trade, worth } from '../../../loot/merchant';
+import { wagonEarned } from '../../../loot/wagon';
 import { cloudCredit } from '../../../loot/cloud';
 import { checkout, creditOf, eligible, ordering, quote, showValue as shown } from '../../../loot/storeCredit';
 import { rarityIndex, rarityOf } from '../../../loot/items';
@@ -205,7 +206,8 @@ function render(): void {
   const left = runsToRestock(p);
   $('#merchant .mc-restock').textContent = `New wares in ${left} ${left === 1 ? 'run' : 'runs'}`;
   const wares = $('#merchant .mc-wares');
-  wares.replaceChildren(...stock.map((it) => tile(it, 'Price', price(it), it.id === wanted, () => {
+  const label = wagonEarned(p) ? '−15%' : 'Price';
+  wares.replaceChildren(...stock.map((it) => tile(it, label, price(it, p), it.id === wanted, () => {
     wanted = wanted === it.id ? null : it.id;
     lookingAt(wanted ? 'gear' : null);
     fillNote = null;

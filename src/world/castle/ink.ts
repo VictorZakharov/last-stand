@@ -12,11 +12,13 @@ import type { CastleMats } from './mats';
 // (across, down), baseline 8. Each new stroke starts with the pen lifted.
 type Glyph = readonly (readonly number[])[];
 const letters: Record<string, Glyph> = {
+  '.': [[1,7.2, 1,8]],
   0: [[2,0, 4,0, 5,2, 5,6, 4,8, 2,8, 1,6, 1,2, 2,0]],
   1: [[0,2, 2,0, 2,8], [0,8, 4,8]],
   2: [[0,2, 1,0, 4,0, 5,2, 4,4, 0,8, 5,8]],
   3: [[0,1, 2,0, 4,0, 5,2, 4,4, 2,4, 4,4, 5,6, 4,8, 1,8, 0,7]],
   4: [[4,8, 4,0, 0,5, 6,5]],
+  5: [[5,0, 1,0, 0,4, 3,3, 5,4, 5,7, 4,8, 1,8, 0,7]],
   6: [[5,1, 4,0, 2,0, 0,3, 0,7, 1,8, 4,8, 5,6, 4,4, 1,4, 0,6]],
   7: [[0,0, 5,0, 1,8]],
   8: [[2,4, 0,2, 1,0, 4,0, 5,2, 3,4, 0,6, 1,8, 4,8, 5,6, 2,4]],
@@ -64,7 +66,7 @@ export interface Mark { x: number; z: number; lift: number; count: number }
 
 /** Lay down tapered strokes in order, one short segment per millimetre.
  * Travel between strokes uses the same samples without adding triangles. */
-export function row(text: string, width: number, down: number, marks: Mark[], laid: Laid, flat = false): void {
+export function row(text: string, width: number, down: number, marks: Mark[], laid: Laid, flat = false, left = width * 0.22): void {
   const path: { x: number; z: number; start: boolean }[] = [];
   let cursor = 0;
   for (const letter of text) {
@@ -86,7 +88,7 @@ export function row(text: string, width: number, down: number, marks: Mark[], la
     laid.corner(tip.set(x, flat ? 0 : page(x / width) - swell(0), z), up, 0, 0);
   let lastX = 0, lastZ = 0;
   for (const p of path) {
-    const x = width * 0.22 + p.x * unit, z = down + (p.z - 7) * 0.0021;
+    const x = left + p.x * unit, z = down + (p.z - 7) * 0.0021;
     const dx = x - lastX, dz = z - lastZ, length = Math.hypot(dx, dz);
     if (!lastX) marks.push({ x, z, lift: 0, count });
     else if (length > 0) {

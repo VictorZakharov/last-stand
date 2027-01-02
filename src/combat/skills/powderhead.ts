@@ -45,7 +45,7 @@ function goOff(player: Player, def: Def, at: Vec3): void {
   queryFoeRadius(at.x, at.z, def.radius, foes);
   let singed = 0;
   for (const e of foes) {
-    if (!e.alive) continue;
+    if (!e.alive || !e.struckBy(player)) continue;
     const d = Math.max(0, Math.hypot(e.pos.x - at.x, e.pos.z - at.z) - e.radius);
     if (d >= def.radius) continue;
     const x = d / def.radius, k = 1 - (1 - def.edge) * x * x * (3 - 2 * x);

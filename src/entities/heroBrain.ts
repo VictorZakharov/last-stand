@@ -16,7 +16,7 @@ import { controlFor } from './possessed';
 import { widestSwing, type Body } from '../combat/blowReach';
 import { stareDue, type Stare } from '../combat/stares';
 import { shotWorth, type Shot } from '../combat/shotReach';
-import { COOP } from '../data/balance';
+import { COOP, PVP } from '../data/balance';
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
 import { SKILL_KEYS } from '../loot/loadoutFit';
 import type { Player, KnownSkill } from './player';
@@ -80,9 +80,16 @@ export class HeroBrain {
     this.keys.frameDone();
     this.letGo.clear();
     const p = this.hero;
-    if (!p.active) {
+    if (!p.active || p.truce) {
       this.letAll();
       this.keys.walk(0, 0);
+      this.keys.foe = null;
+      this.triedAt.clear();
+      this.aimHeldUntil = this.heldShut = this.turned = 0;
+      this.swingWay = null;
+      this.foe = this.mark = null;
+      this.thinkIn = 0;
+      this.low = this.skillWanted = false;
       p.raising = -1;
       return;
     }
@@ -180,7 +187,10 @@ export class HeroBrain {
     const { back, most } = AI_HERO.retreat;
     const life = this.hero.life / this.hero.stats.maxLife;
     const was = this.low;
-    this.low = life < (was ? Math.min(most, heals + back) : heals);
+    // A duel grants one draught. Once it's spent, keep fighting instead of
+    // retreating to wait for a cooldown that lasts the entire round.
+    const canDrink = (G.run?.duel?.drunk.get(this.hero.slot) ?? 0) < PVP.draughts;
+    this.low = canDrink && life < (was ? Math.min(most, heals + back) : heals);
     if (this.low && !was) {
       this.letAll();
       this.skillWanted = false;
@@ -219,14 +229,14 @@ export class HeroBrain {
   /** What a drawn shot does a second, aimed at `foe`, or where a level that lines its shots up would aim it. */
   private worthAt(def: SkillDef, foe: Enemy): number {
     if (this.level.lines) return this.bestMark(def).worth;
-    return shotWorth(def as Shot, this.sight.wayTo(foe), G.enemies.filter(fightable).map((e) => this.sight.bodyOf(e)));
+    return shotWorth(def as Shot, this.sight.wayTo(foe), G.enemies.filter(e => fightable(e, this.hero)).map((e) => this.sight.bodyOf(e)));
   }
 
   /** The foe a skill does the most aimed at, and how much: the foes a beam or an area put down on him takes, or what a drawn shot
    *  deals a second (`combat/shotReach.ts`: the most foes in line for an arrow that goes through them, the most
    *  arrows home for a fan). */
   private bestMark(def: SkillDef): { foe: Enemy | null; worth: number } {
-    const foes = G.enemies.filter(fightable);
+    const foes = G.enemies.filter(e => fightable(e, this.hero));
     const range = rangeOf(def), roll = rollOf(def);
     let bodies: Body[] | undefined;
     const best: { foe: Enemy | null; worth: number } = { foe: null, worth: 0 };
@@ -234,7 +244,7 @@ export class HeroBrain {
       if (this.sight.distanceTo(e) > range || this.cover.blocks(def, e)) continue;
       let worth = def.length ? this.sight.lineWorth(e, def.length, (def.width ?? 0) / 2)
         : roll ? this.sight.lineWorth(e, roll, def.radius!)
-        : isArea(def) ? areaWorth(e.pos, def.radius)
+        : isArea(def) ? areaWorth(e.pos, def.radius, this.hero)
         : shotWorth(def as Shot, this.sight.wayTo(e), bodies ??= foes.map(other => this.sight.bodyOf(other)));
       if (e === this.mark) worth *= AI_HERO.keepMark;
       if (worth > best.worth) { best.foe = e; best.worth = worth; }
@@ -252,9 +262,9 @@ export class HeroBrain {
     const reach = range + 2;
     const strike = first?.impl === 'cleave' && this.level.picks ? strikeReach(range) : Infinity;
     for (const e of G.enemies) {
-      if (!e.alive || e.spawning > 0 || e.standIn || e.ally || e.def.dummy) continue;
+      if (e.spawning > 0 || !fightable(e, p)) continue;
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
-      if (d > AI_HERO.sees) continue;
+      if (!e.standIn && d > AI_HERO.sees) continue;
       let score = d;
       // Prefer wounded and player-driven foes. After a knockback, don't chase
       // one past a target the Warrior could hit where he stands.
@@ -455,7 +465,7 @@ export class HeroBrain {
   private raiseDowned(): boolean {
     const p = this.hero;
     p.raising = -1;
-    if (!this.level.raises || this.sight.nearestFoe() < 5) return false;
+    if (G.run?.duel || !this.level.raises || this.sight.nearestFoe() < 5) return false;
     let down: Player | null = null, dd = 12;
     for (const q of G.players) {
       if (q === p || !q.downed || !q.inRun) continue;
@@ -544,7 +554,7 @@ export class HeroBrain {
     if (def.length || rollOf(def)) return (aimed ?? this.bestMark(def)).worth >= AI_HERO.beamFor;
     if (isArea(def)) return (aimed ?? this.bestMark(def)).worth >= AI_HERO.areaFor;
     if (!def.radius) return true;
-    const count = foesRound(this.hero.pos, def.radius);
+    const count = foesRound(this.hero.pos, def.radius, this.hero);
     // (a spin deals each foe what a blow does, a second: it's for the foes a blow would miss, those behind him and
     // not at his elbows, whom a blow strikes too. Counted by the blow's arc alone, a crowd round him asked for a spin
     // each time he decided: 570 to 720 a second dealt, where his blows dealt 850)
@@ -557,7 +567,7 @@ export class HeroBrain {
     const inHand = this.inHand();
     const def = inHand?.arc ? inHand : this.hero.skillAt('mouse0')?.def;
     if (!def?.arc) return { turn: 0, foes: 0 };
-    const others = G.enemies.filter(fightable).map((e) => this.sight.bodyOf(e));
+    const others = G.enemies.filter(e => fightable(e, this.hero)).map((e) => this.sight.bodyOf(e));
     const blow = { range: rangeOf(def), arc: def.arc };
     return widestSwing(blow, this.sight.bodyOf(foe), others, this.swingWay, AI_HERO.swing);
   }

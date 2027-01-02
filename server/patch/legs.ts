@@ -10,6 +10,9 @@ export class LegIK {
   rooted = false;
   readonly feet: Real.LegIK['feet'] = [];
   readonly walking = false;
+  // An inactive LegIK never enters a run. Leaving this undefined makes
+  // walkCycle infer a sprint from movement even on an unplanted body.
+  readonly running = 0;
   readonly pelvisYaw = 0;
 
   constructor(joints: Joints) { joints.root.userData.legs = this; }

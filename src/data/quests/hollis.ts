@@ -28,7 +28,7 @@ const LAID: readonly ParchmentSpot[] = [
   { id: 'campfire', hint: 'where parties gather', at: [-8.0, 9.2] },
   // (on the road before the gate: moved out with the village, it lay across the road's end, half of it off the cobbles)
   { id: 'yardgate', hint: 'by the yard where shades spar', at: yardToWorld(YARD.gateAt - 0.6, -YARD.halfZ - 0.9), stays: true },
-  { id: 'cryptway', hint: 'on the road to the crypt', at: [16.0, -6.4] },
+  { id: 'cryptway', hint: 'on the road to the crypt', at: [-2.45, 15.8], stays: true },
   { id: 'forestway', hint: 'on the road to the thornwood', at: [-15.2, 5.4] },
   { id: 'hallstair', hint: 'at the foot of the great stair', at: [2.2, -5.7] },
   { id: 'library', hint: 'among Hollis’s own shelves', room: 'library', at: [3.4, -2.2] },

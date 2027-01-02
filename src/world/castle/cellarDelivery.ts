@@ -10,6 +10,7 @@ import { BINS, carryInside, HOME, putAway, RAIL, runAt } from './cellarDeliveryP
 import type { Seating } from './company';
 import { callAt, dayBook, GOODS, ISSUE, manifest, pickupAt, RUNS, TRANSFER } from './dayBook';
 import { staffBlock } from './freightTraffic';
+import { storesBell } from './storesBell';
 import { indoorShift } from './indoorShift';
 import { framed } from './joinery';
 import type { CastleMats } from './mats';
@@ -20,7 +21,8 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   const station = framed(parent, 0, 0, 0);
   station.name = 'larder transfer bay';
   const pallet = channel(station, mats, obstacles);
-  const count = racks(station, mats, obstacles);
+  const bins = racks(station, mats, obstacles);
+  const ring = storesBell(station, mats);
   mergeRoom(station);
   keepApart(station);
   yield;
@@ -46,7 +48,7 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
       stock = dayBook(index, time);
       tallies.set(key, stock);
     }
-    for (const load of GOODS) count(load, stock[load].stored);
+    for (const load of GOODS) bins.count(load, stock[load].stored);
   };
 
   function step(dt: number, index: number, time: number, closed?: number, clock = time) {
@@ -57,7 +59,9 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
     }
     const run = runAt(index, time);
     const job = run ? carryInside(run) : idle;
+    job.call = ring(index, time, dt);
     job.split = manifest(index, 'sack').split;
+    bins.wind(run);
     phase(index, time);
     pallet(run?.u ?? -5);
     pose(dt, clock, job, index, time, closed);
@@ -72,7 +76,8 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
     }
     for (const [i, porter] of team.crew.entries()) {
       men[i](porter.position, porter.visible && !porter.userData.householdStair);
-      if (import.meta.env.DEV) porter.userData.task = run ? (run.out ? 'Issue ' : 'Store ') + run.load : 'Stand by';
+      if (import.meta.env.DEV) porter.userData.task = job.call ? 'Answer the stores bell'
+        : run ? (run.out ? 'Issue ' : 'Store ') + run.load : 'Stand by';
     }
     carried(team.cargo[job.load].position, job.lift > 0.01);
     return run;

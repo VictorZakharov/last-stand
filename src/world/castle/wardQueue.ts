@@ -46,7 +46,15 @@ export class WardQueue {
       return false;
     }
     const d = along(who, approach);
-    if (d > 7) return false;
+    if (d > 7 && !this.climbing.has(who)) {
+      // Extend the line only for someone close behind its tail. Walkers
+      // on the far side of the flight need no reservation this far out.
+      let joining = false;
+      for (const p of this.climbing.keys()) {
+        if (Math.hypot(p.x - who.x, p.z - who.z) < gap) { joining = true; break; }
+      }
+      if (!joining) return false;
+    }
     this.climbing.set(who, approach);
     if ((changing || this.descending.size) && d < 1.32 + dt) return true;
     // Those already climbing go first. On the paving, prefer the nearest

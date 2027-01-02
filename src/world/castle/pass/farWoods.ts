@@ -10,6 +10,7 @@ import { put } from '../wallwork';
 import { LAND } from './lie';
 import { farTrees, type Stood } from './planted';
 import { LEAF_LOOK } from './treeTones';
+import { roadGroups } from './roadJoin';
 
 /** in how many pieces round they're drawn: those behind him aren't */
 const PIECES = 8;
@@ -69,12 +70,13 @@ export function* farWoods(parent: Node, mats: CastleMats): Generator<void> {
     const way = Math.atan2(tree.x - LAND.x, tree.z - LAND.z) / TAU + 1;
     pieces[Math.floor((way % 1) * PIECES)].push(tree);
   }
-  for (const trees of pieces) {
+  for (const patch of pieces) for (const [trees, pass] of roadGroups(patch)) {
     yield;
     if (!trees.length) continue;
     // (the nearest first, so those behind are hidden before they're shaded)
     trees.sort((a, b) => Math.hypot(a.x - LAND.x, a.z - LAND.z) - Math.hypot(b.x - LAND.x, b.z - LAND.z));
     const node = piece(parent, 'far woods');
+    if (pass) node.userData.roadPart = false;
     // (the garden is lifted onto the court: the land lies by the ward's own zero)
     node.position.y = -COURT;
     node.userData.mergeApart = true;
