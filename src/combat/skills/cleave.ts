@@ -286,6 +286,9 @@ const standsOff = (p: Player, foe: Enemy) => ((p.gear.twoHanded ? 1.2 : p.weapon
 const ELBOW_ROOM = 1;
 /** ...and with a weapon in each hand: at 1.05 his front shin stood in a dummy's foot, and his back hid the blow */
 const PAIR_ROOM = 1.2;
+// The paired descent projects both heads past the fists. A narrow target
+// needs the same room for the swing as a broad one or both heads land behind it.
+const PAIR_DROP = 1.43;
 /** how many times its own weight a one-handed poke lands with; how much further off it is driven from (m), and the pace he steps in with a strike let go (m/s): the foe before him
  *  may just have been knocked back */
 const BEHIND_POKE = 3.5, POKE_FURTHER = 0.25, LUNGE = 4.4;
@@ -673,9 +676,12 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     // A short step carries the edge into him. From where he stood
     // it passed 20 cm in front of the body.
     const poke = c.motion?.strike === 'poke';
-    const step = gapTo(p, foe) - (pair ? PAIR_MIDDLE - foe.radius : chainReach(foe)) - furtherBy(p) - (poke ? POKE_FURTHER : 0);
+    const distance = Math.hypot(foe.pos.x - p.pos.x, foe.pos.z - p.pos.z);
+    const step = pair ? distance - Math.max(PAIR_DROP, PAIR_MIDDLE + furtherBy(p))
+      : gapTo(p, foe) - chainReach(foe) - furtherBy(p) - (poke ? POKE_FURTHER : 0);
     // (and back from one at his chest, whose ribs he lunged through)
-    const close = (pair ? PAIR_ROOM : ELBOW_ROOM) + bulk(foe) + standsOff(p, foe) + Math.max(0, furtherBy(p)) - Math.hypot(foe.pos.x - p.pos.x, foe.pos.z - p.pos.z);
+    const room = (pair ? PAIR_ROOM : ELBOW_ROOM) + bulk(foe) + standsOff(p, foe) + Math.max(0, furtherBy(p));
+    const close = (pair ? Math.max(PAIR_DROP, room) : room) - distance;
     if (close > 0 && goal.lengthSq() < 0.001) {
       goal.set(-x, 0, -z).multiplyScalar(Math.min(3, close * 14));
       return;
@@ -982,7 +988,7 @@ function sampleCut(player: Player): boolean {
     // is still high. Conversely a leaning foe can meet the edge outside it.
     if (!held && !player.gear.twoHanded && (dual || chained)) {
       const touch = edgeTouch(foe, blades?.[i]);
-      if (touch) return touch.gap <= 0;
+      if (touch) return touch.gap <= 0 && (c.form !== DRIVE || edgeIn(foe, blades?.[i]));
     }
     return edgeIn(foe, blades?.[i]);
   };

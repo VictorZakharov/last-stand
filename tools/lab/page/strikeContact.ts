@@ -5,16 +5,17 @@ import type { Enemy } from '../../../src/entities/enemy';
 import { partsOf } from '../../../src/combat/cleaveProfile';
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import { syncCrowdUnder } from '../../../src/entities/models/crowdSync';
-import { nearestLink } from '../../../src/entities/models/cleaveBody';
+import { nearestLink, silhouette } from '../../../src/entities/models/cleaveBody';
 import { dummyLinks } from '../../../src/combat/edgeTouch';
 
 /** The attacking hand, signed clearance in metres and closest position in the target's frame. */
 export interface ContactReading { hand: string; gap: number; at: string }
 
-/** Distance to the closest patch of the dummy under each attacking edge, signed in metres. */
+/** Distance to the closest patch of the target under each attacking edge, signed in metres. */
 export function atDamage(hero: Player, foe: Enemy, form: number): ContactReading[] {
   syncCrowdUnder(foe.model.root);
-  const links = dummyLinks(foe), { weapon, offWeapon } = hero.gear;
+  const links = foe.model.joints ? silhouette(foe.model.joints) : dummyLinks(foe);
+  const { weapon, offWeapon } = hero.gear;
   const hands = !offWeapon ? [0] : form === 2 ? [0, 1] : [form === 1 ? 1 : 0];
   return hands.map(i => {
     const name = i ? offWeapon : weapon;

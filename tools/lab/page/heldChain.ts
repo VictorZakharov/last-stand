@@ -101,7 +101,7 @@ export class HeldChain {
       now.nearAt = now.rises.length;
     }
     now.rises.push(bladeAsked(this.hero));
-    if (this.foe.def.dummy && !this.hero.eyes && !this.hero.gear.twoHanded &&
+    if ((this.foe.def.dummy || this.foe.model.joints) && !this.hero.eyes && !this.hero.gear.twoHanded &&
         (now.landedAt === undefined || now.rises.length - now.landedAt <= 3)) {
       const edges = atDamage(this.hero, this.foe, now.form);
       (now.gaps ??= []).push(edges.map(({ gap }) => Math.round(gap * 100)));
