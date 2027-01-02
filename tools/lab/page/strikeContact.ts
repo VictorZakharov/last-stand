@@ -5,26 +5,15 @@ import type { Enemy } from '../../../src/entities/enemy';
 import { partsOf } from '../../../src/combat/cleaveProfile';
 import { Vec3 } from '../../../src/engine/api';
 import { syncCrowdUnder } from '../../../src/engine/crowd';
-import { nearestLink, type Link } from '../../../src/entities/models/cleaveBody';
-
-/** The two stuffed volumes on the moving post in models/dummy.ts. */
-function sack(foe: Enemy): Link[] {
-  syncCrowdUnder(foe.model.root);
-  const head = foe.model.head!, sway = head.parent!;
-  const centre = head.getWorldPosition(new Vec3());
-  const scale = head.getWorldScale(new Vec3()).x;
-  return [
-    { name: 'head', a: centre, b: centre, r: 0.19 * scale },
-    { name: 'sack', a: sway.localToWorld(new Vec3(0, 0.98, 0)),
-      b: sway.localToWorld(new Vec3(0, 1.15, 0)), r: 0.29 * scale },
-  ];
-}
+import { nearestLink } from '../../../src/entities/models/cleaveBody';
+import { dummyLinks } from '../../../src/combat/bladeContact';
 
 export interface ContactReading { hand: string; gap: number; at: string }
 
 /** Distance to the closest patch of the dummy under each attacking edge, signed in metres. */
 export function atDamage(hero: Player, foe: Enemy, form: number): ContactReading[] {
-  const links = sack(foe), { weapon, offWeapon } = hero.gear;
+  syncCrowdUnder(foe.model.root);
+  const links = dummyLinks(foe), { weapon, offWeapon } = hero.gear;
   const hands = !offWeapon ? [0] : form === 2 ? [0, 1] : [form === 1 ? 1 : 0];
   return hands.map(i => {
     const name = i ? offWeapon : weapon;
@@ -41,7 +30,7 @@ export function atDamage(hero: Player, foe: Enemy, form: number): ContactReading
         const distance = body.distanceTo(edge) - link.r - part.radius * scale;
         if (distance >= gap) continue;
         gap = distance;
-        const dx = edge.x - foe.pos.x, dz = edge.z - foe.pos.z, c = Math.cos(hero.facing), s = Math.sin(hero.facing);
+        const dx = edge.x - body.x, dz = edge.z - body.z, c = Math.cos(hero.facing), s = Math.sin(hero.facing);
         const xyz = [dx * c - dz * s, edge.y - foe.worldY, dx * s + dz * c].map(m => Math.round(m * 100));
         at = link.name + ' ' + xyz.join('/');
       }
