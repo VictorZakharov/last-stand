@@ -251,7 +251,9 @@ export function drawCrest(): void {
     // Preserve the settled picture across a hidden menu. Reading checkVisibility
     // after the bag's writes forced a style pass over the whole page.
     if (menu?.classList.contains('hidden') || (SHORT_OR_UPRIGHT() && !menu?.classList.contains('stowed'))
-      || document.body.hasAttribute('data-kit-screen') || document.body.classList.contains('gear-between')) {
+      || document.body.hasAttribute('data-kit-screen') || document.body.classList.contains('gear-between')
+      // (a tour asked for as the wind takes the crest: the rest of its blow was drawn over the flight)
+      || document.body.classList.contains('tour')) {
       cut.show(false);
       return;
     }

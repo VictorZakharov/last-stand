@@ -211,14 +211,16 @@ test('assets: every standalone recording needs both formats, including existing 
 });
 
 test('assets: a streamed MP3 needs its Opus chunks and manifest', () => {
-  const track = 'src/audio/music/theme.mp3';
-  const manifest = 'src/audio/music/theme/chunks.json';
-  const first = 'src/audio/music/theme/theme.00.webm';
-  assert.deepEqual(audio([track, manifest, first]), []);
-  assert.match(audio([track])[0].message, /Opus/);
-  assert.match(audio([track, manifest])[0].message, /Opus/);
-  assert.match(audio([track, first])[0].message, /Opus/);
-  assert.match(audio([manifest, first])[0].message, /MP3/);
+  for (const stem of ['src/audio/music/theme', 'src/audio/tour/theme']) {
+    const track = stem + '.mp3';
+    const manifest = stem + '/chunks.json';
+    const first = stem + '/theme.00.webm';
+    assert.deepEqual(audio([track, manifest, first]), []);
+    assert.match(audio([track])[0].message, /Opus/);
+    assert.match(audio([track, manifest])[0].message, /Opus/);
+    assert.match(audio([track, first])[0].message, /Opus/);
+    assert.match(audio([manifest, first])[0].message, /MP3/);
+  }
 });
 
 test('assets: a renamed file, empty file or another WebM codec cannot pass for Opus', () => {
@@ -241,6 +243,12 @@ test('assets: villagers use Opus in WebM with a separate MP3 fallback', () => {
   assert.equal(assetProblem('src/audio/hollis/check.mp3', 100 * 1024), null);
   assert.match(assetProblem('src/audio/odo/self.mp3', 100 * 1024 + 1), /over 100 KB/);
   assert.match(assetProblem('src/audio/bertram/self.wav', 1000), /where none may be/);
+});
+
+test('assets: the tour voice and its streamed chunks have separate limits', () => {
+  assert.equal(assetProblem('src/audio/tour/tour-voice.mp3', 280 * 1024), null);
+  assert.match(assetProblem('src/audio/tour/tour-voice/tour-voice.03.webm', 21 * 1024), /over 20 KB/);
+  assert.match(assetProblem('src/audio/tour/extra.mp3', 1000), /where none may be/);
 });
 
 test('assets: a binary file outside the allowed folders, or over its folder\'s size, is named', () => {

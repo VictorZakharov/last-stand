@@ -23,6 +23,11 @@ import { WAR_TABLE_SEA } from '../warTableMap';
 /** each living trophy's life by its boss (world/trophies/lives/), what's built of it found by name */
 const LIVES = import.meta.glob<(trophy: Node) => TrophyLife>('../trophies/lives/*.ts', { eager: true, import: 'live' });
 
+/** The delivery cases by the living room's door, built before the room's life in pieces of their own. */
+export function before(made: Built<RecordsBuilt>): Generator<void, void, undefined> {
+  return deliveryCases(made.b);
+}
+
 export function life(made: Built<RecordsBuilt>): ReturnType<RoomLife> {
   const { b, life: built } = made;
   const { places, livesAt, glassAt, cardsAt } = built;
@@ -42,7 +47,6 @@ export function life(made: Built<RecordsBuilt>): ReturnType<RoomLife> {
   b.updaters.splice(cardsAt, 0, cards(places));
   b.updaters.splice(glassAt, 0, glass.advance);
   b.updaters.splice(livesAt, 0, ...lives);
-  deliveryCases(b);
   const shown = recordsShown(built);
   const trophyPlacesShown = (): TrophyPlaceShown[] => places.map((p) => ({
     place: p.id, kind: p.kind, boss: p.boss, shown: p.trophy?.visible ?? false,

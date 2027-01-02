@@ -152,6 +152,20 @@ export {
 } from './coopCastleMap';
 export { coopChess } from './coopChess';
 export { coopHousehold } from './households';
+
+/** Visit each spoken cue while the other player watches the viewer's hero. */
+export async function coopTour(_lab: Lab, { action }: { action?: string }) {
+  const { startTour, skipTour, tourOn, tourSeek } = await import('../../../src/game/tour');
+  const { CLIPS } = await import('../../../src/data/tour');
+  if (action === 'begin') startTour({ manual: true, silent: true });
+  else if (action === 'skip') skipTour();
+  else if (action === 'stash') tourSeek(9.3);
+  else if (action) tourSeek(CLIPS.find(c => c.id === action)!.start + 0.2);
+  const partner = G.players.find(p => !p.local)!;
+  const cuts = CLIPS.flatMap(c => c.id === 'home' ? [c.id, 'stash'] : [c.id]);
+  return { cuts, on: tourOn(), room: G.arena.room,
+    x: partner.pos.x, z: partner.pos.z, visible: partner.obj.visible, away: partner.away };
+}
 export {
   coopEnterHouse,
   coopFaceHouse,
@@ -185,6 +199,8 @@ export { coopLadderSeen, coopLadderUnheard, coopStandByLadder, coopTakeLadder, c
 export { coopPointAtSeat, coopSeatsSeen, coopSitOn, coopStandBySeat, coopStandUp } from './coopSeats';
 import { wallTouchInput } from './coopWallTouch';
 import { loadInput, watchLoadFrame } from './coopLoad';
+import { tourAttack, takePartyFrame } from './coopTourFilm';
+export { coopTourFilm } from './coopTourFilm';
 export {
   coopLoadBegin,
   coopLoadCrowd,
@@ -2077,6 +2093,10 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (touch) return touch;
     const moving = loadInput(play.frame + frame);
     if (moving) return moving;
+    if (tourAttack.active) {
+      const host = play.role === 'host';
+      return { aim: new Vec3(1, 0, -1.75), m2: host, m0: !host, keys: ['1'] };
+    }
     // (the party's other heroes stand where they were put)
     if (!scenario || play.extra !== null) return {};
     const at = Math.floor((play.frame + frame - SETTLE_FRAMES) * 60 / motionHz);
@@ -2128,6 +2148,7 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
   play.turnFrame = 0;
   if (coopChairWatched() || filmingResponses || checkPose) await stepPosed(lab, turn.frames, inputOf, record);
   else await lab.step(turn.frames, inputOf, record);
+  if (tourAttack.filming) takePartyFrame();
   play.frame += turn.frames;
   play.turnFrame = 0;
   return { sent: wire.outbox.splice(0), state: stateNow() };

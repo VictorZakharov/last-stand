@@ -46,7 +46,9 @@ import { SAYS } from './readyingWords';
 import { readyingWhile, whenWarm, type Progress } from './warm';
 import { offered, onBetaChange } from '../core/betaFeatures';
 import { furnitureLeft } from '../furniture/game/furnitureAhead';
+import { atHeroDetail } from '../entities/models/detail';
 import { builtInSlices } from '../entities/models/steps';
+import { levelDetail } from '../core/quality';
 import { painted } from '../world/arena';
 import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
@@ -204,7 +206,11 @@ export const OPENING_TIMED: Partial<Record<RoomId, { phase: string; at: number }
 /** the rooms whose folk are seated (kept as a room is let go: they're built once a page), and the scenes being
  *  readied now (by each scene's room, `sceneOf`) */
 const seated = new Set<RoomId>();
-const readying = new Map<RoomId, Promise<void>>();
+type RoomUse = 'visit' | 'greeting';
+/** What a room is readied for, `handed` called once its meshes are the engine's (its pipelines still compiling, off the
+ *  page: the next room can be begun), and how long a frame works at it (ms). */
+interface RoomOptions { use: RoomUse; handed?: () => void; sliceMs?: number }
+const readying = new Map<RoomId, { use: RoomUse; promise: Promise<void> }>();
 let castleBar = false;
 export const castleBarUp = (): boolean => castleBar;
 
@@ -219,11 +225,18 @@ export const castleBarUp = (): boolean => castleBar;
  * over here with the rest: met first by the engine's walk of the scene in play, it compiled as the hero walked the
  * village (`lab tutorial`).
  */
-function roomComing(id: RoomId, bar = true, enterWhileFull?: () => void): Promise<void> | null {
+export function roomComing(id: RoomId, bar = true, report?: Progress,
+  { use, handed, sliceMs = ROOM_SLICE_MS }: RoomOptions = { use: 'visit' }, enterWhileFull?: () => void): Promise<void> | null {
   const at = sceneOf(id);
   if (roomReady(at)) return null;
-  let coming = readying.get(at);
-  if (coming) return coming;
+  const existing = readying.get(at);
+  if (existing) {
+    // A door opened during the tour still needs its scenery after the resident is ready.
+    if (existing.use === 'greeting' && use === 'visit') {
+      return existing.promise.then(() => roomComing(id, bar, report, { use, handed, sliceMs }, enterWhileFull) ?? undefined);
+    }
+    return existing.promise;
+  }
   const from = perfClock.now();
   const phases: { phase: string; at: number }[] = [];
   OPENING_TIMED[at] = phases;
@@ -247,7 +260,7 @@ function roomComing(id: RoomId, bar = true, enterWhileFull?: () => void): Promis
     else progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
     const resume = measured ? castlePause() : painted;
     const pause = measured ? () => { report(); return resume(); } : painted;
-    await sayingStep(SAYS.room, () => finishRoom(at, pause, sliceOf(at)));
+    await sayingStep(SAYS.room, () => finishRoom(at, pause, measured ? sliceOf(at) : sliceMs));
     timed('built');
     if (measured) progress(ROOM_BUILT.share, 900);
     // The ward's people join as new children. Upload the finished scenery while their bodies are
@@ -263,13 +276,16 @@ function roomComing(id: RoomId, bar = true, enterWhileFull?: () => void): Promis
       if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
       if (scenery) timed('scenery uploaded');
     };
-    const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, resume); });
+    const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, resume, measured ? sliceOf(room) : sliceMs); });
     await Promise.all([seating.then(() => timed('folk seated')), upload()]);
     // Indoor workers already have the decor, chess and portraits in flight.
     // Let the page start on it once the two outdoor queues no longer compete.
     if (at === 'castle') prepareKeep();
     progress(ROOM_COMPILED.from);
-    if (scenery) await AHEAD.handOver?.(group.children.filter((child) => !scenery.has(child)), WARD_SLICE_MS, resume);
+    const room = G.arena.roomOf(id);
+    const resident = use === 'greeting' ? room.keeper?.() ?? room.odo?.() ?? room.folk?.() : null;
+    if (resident) await AHEAD.handOver?.([resident.root]);
+    else if (scenery) await AHEAD.handOver?.(group.children.filter((child) => !scenery.has(child)), WARD_SLICE_MS, resume);
     // The keep seats people under the upper storey as well as the root.
     // Send both floors together after seating, yielding between upload slices.
     else if (at === 'castleKeep') {
@@ -277,13 +293,14 @@ function roomComing(id: RoomId, bar = true, enterWhileFull?: () => void): Promis
     }
     else await AHEAD.handOver?.([group]);
     timed('handed over');
+    handed?.();
     // Both static scenery and the people now have their final positions.
     if (at === 'castle') {
       prepareWardWalks(destination, HERO_RADIUS, insideOf('castle'), HOUSES.castleKeep.back!);
     }
     await compiled(progress);
     timed('compiled');
-    roomMadeReady(at);
+    if (!resident) roomMadeReady(at);
   };
   // (held till its bar is down and he's in it, `withRoom`: no door of the village's is near the castle's rooms to hold
   // them by, and held only as it was readied, the ward and the keep were let go in the moment their full bar showed,
@@ -294,6 +311,7 @@ function roomComing(id: RoomId, bar = true, enterWhileFull?: () => void): Promis
   const working = build((share, glideMs) => {
     told.share = share;
     told.glideMs = glideMs;
+    report?.(share, glideMs);
     told.to?.(share, glideMs);
   });
   // (under the bar, shown full for a moment before the room: gone the moment its work was done, a short wait's bar was
@@ -333,11 +351,11 @@ function roomComing(id: RoomId, bar = true, enterWhileFull?: () => void): Promis
     }
   };
   const barred = bar && !(G.arena.roomIsBuilt(at) && roomHanded(at) && seatedAll(at));
-  coming = (barred ? barLater() : working).finally(() => {
+  const coming = (barred ? barLater() : working).finally(() => {
     readying.delete(at);
     roomOpening(at, false);
   });
-  readying.set(at, coming);
+  readying.set(at, { use, promise: coming });
   return coming;
 }
 
@@ -349,18 +367,24 @@ export const roomOpeningNow = (): boolean => readying.size > 0;
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Room `id`'s folk seated, the first time its scene is readied (its room built: they stand in it). */
-async function seatFolk(id: RoomId, pause: () => Promise<void>): Promise<void> {
+async function seatFolk(id: RoomId, pause: () => Promise<void>, sliceMs: number): Promise<void> {
   const room = G.arena.roomOf(id);
   if (!room.seatFolk || seated.has(id)) return;
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), pause, sceneOf(id) === 'castleKeep' ? WARD_SLICE_MS : sliceOf(id));
+  await builtInSlices(atHeroDetail(folkOf(id), levelDetail()), pause, sceneOf(id) === 'castleKeep' ? WARD_SLICE_MS : sliceMs);
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */
 const seatedAll = (id: RoomId): boolean =>
   roomsOfScene(id).every((room) => !G.arena.rooms[room]?.seatFolk || seated.has(room));
+
+/** Seated residents survive the release of their room's meshes. Wait for any
+ *  opening in progress, since seatFolk marks its work before its first yield. */
+export function residentsReady(id: RoomId): boolean {
+  return seated.has(id) && !readying.has(sceneOf(id));
+}
 
 /** The pipelines compiling waited for, the bar told how many of them are done. */
 async function compiled(progress: Progress): Promise<void> {
@@ -397,7 +421,7 @@ function withRoom(id: RoomId, go: () => void): void {
     }).then(go);
     else go();
   };
-  const coming = roomComing(id, true, furnished);
+  const coming = roomComing(id, true, undefined, { use: 'visit' }, furnished);
   if (coming) void coming.then(furnished, (error: unknown) => cannotOpen(id, error));
   else furnished();
 }

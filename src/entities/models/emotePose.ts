@@ -9,7 +9,7 @@
 import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { recall, remembered, solveArm } from './armIK';
 import { bodyShape, wristAngles, wristTurn, type BodyShape } from './anatomy';
-import { poseHand, type Hand } from './hands';
+import { poseHand, type HandJoints } from './hands';
 import { reachArm, type Joints } from './rig';
 import type { EmoteId } from '../../data/emotes';
 import { lerp, smooth } from '../../util';
@@ -139,8 +139,8 @@ function reach(j: Joints, left: boolean, wrist: Vec3, fingers: Vec3, palm: Vec3,
 }
 
 /** the nodes of a hand its fingers' pose turns (the hand as drawn and each finger's and the thumb's bones), made once */
-const handNodes = new WeakMap<Hand, { nodes: Node[]; was: Quat[] }>();
-function nodesOf(h: Hand): { nodes: Node[]; was: Quat[] } {
+const handNodes = new WeakMap<HandJoints, { nodes: Node[]; was: Quat[] }>();
+function nodesOf(h: HandJoints): { nodes: Node[]; was: Quat[] } {
   let kept = handNodes.get(h);
   if (!kept) {
     const nodes = [h.vis, ...h.f.flatMap((f) => f.j), ...h.thumb.j];
@@ -151,7 +151,7 @@ function nodesOf(h: Hand): { nodes: Node[]; was: Quat[] } {
 }
 
 /** A hand's fingers posed (`poseHand`), eased in from how his model left them by `k`. */
-function fingers(h: Hand | undefined, curl: number, spread: number, k: number): void {
+function fingers(h: HandJoints | undefined, curl: number, spread: number, k: number): void {
   if (!h) return;
   const { nodes, was } = nodesOf(h);
   const offset = _mid.copy(h.vis.position);
@@ -169,7 +169,7 @@ function fingers(h: Hand | undefined, curl: number, spread: number, k: number): 
  * Emote `id` at `t` s into it laid over `j`'s pose (his hands `hands`), as far as `w` (0 none, 1 whole). `still`: his back
  * and head kept as his model posed them (through his eyes, where the camera rides his head).
  */
-export function emotePose(j: Joints, hands: { L: Hand; R: Hand } | undefined, id: EmoteId, t: number, w: number,
+export function emotePose(j: Joints, hands: { L: HandJoints; R: HandJoints } | undefined, id: EmoteId, t: number, w: number,
   still = false): void {
   if (w <= 0 || id === 'sit') return;
   const k = smooth(Math.min(1, w)), P = EMOTE_POSE;

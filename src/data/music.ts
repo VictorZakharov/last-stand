@@ -65,14 +65,19 @@ export const RUINS_WAIT: TrackId = 'ruins-waiting';
 /** A track's chunks, as `npm run music -- make` lays them out (`src/audio/music/<id>/chunks.json`, the chunks beside
  *  it): Opus in WebM at `rate`, each holding its span of the track and `pad` frames of the music either side, which
  *  the player crossfades `fade` frames of at each join, centred on it. */
-export interface ChunkManifest {
+export interface ChunkLayout {
   rate: number;
   pad: number;
   fade: number;
   /** the loop's first frame and the frame past its last, each a join (`TRACKS`' loop, lined up to the sample) */
-  loop: [number, number];
+  loop: [number, number] | null;
   /** each chunk's span [from, to) in the track's frames, in playing order: the intro's, then the loop's */
   chunks: [number, number][];
+}
+
+/** Background music loops. A spoken recording uses the same layout with a null loop. */
+export interface ChunkManifest extends ChunkLayout {
+  loop: [number, number];
 }
 
 /** how the music fades where it plays (s): in from silence, and out to it */
