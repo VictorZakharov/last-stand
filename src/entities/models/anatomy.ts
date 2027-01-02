@@ -102,8 +102,7 @@ const rel = (a: Node, b: Node, out: Quat) => out.copy(a.getWorldQuaternion(_p).i
  * the chest against the pelvis...). `hands` are the posed hands' turned nodes when a model turns them (`Hand.vis`).
  * Call with the world matrices up to date.
  */
-export function measureBody(j: Joints, hands?: { L?: Node; R?: Node }): BodyAngles {
-  const out: BodyAngles = {};
+export function measureBody(j: Joints, hands?: { L?: Node; R?: Node }, out: BodyAngles = {}): BodyAngles {
   const q = new Quat(), s = new Quat();
   for (const side of ['L', 'R'] as const) {
     const left = side === 'L', sh = j[`shoulder${side}`], el = j[`elbow${side}`], hand = hands?.[side] ?? j[`hand${side}`];
@@ -166,12 +165,22 @@ const _gz = new Vec3(0, 0, 1);
 /** one angle outside its range */
 export interface Breach { name: string; value: number; min: number; max: number; by: number }
 
+// The same joint names recur every pose. Keep the side-independent keys for the range check.
+const rangeKeys = new Map<string, RangeName>();
+
 /** the angles of `a` outside their ranges, the worst first (the shoulder's raise by its plane, as `shoulderX.excess`) */
 export function breaches(a: BodyAngles, tolerance = 0): Breach[] {
   const out: Breach[] = [];
-  for (const [name, value] of Object.entries(a)) {
+  for (const name in a) {
+    if (!Object.hasOwn(a, name)) continue;
+    const value = a[name];
     if (name.endsWith('.excess')) { if (value > tolerance) out.push({ name, value, min: 0, max: 0, by: value }); continue; }
-    const key = name.replace(/[LR]\./, '.') as RangeName, r = ROM[key];
+    let key = rangeKeys.get(name);
+    if (key === undefined) {
+      key = name.replace(/[LR]\./, '.') as RangeName;
+      if (Object.hasOwn(ROM, key)) rangeKeys.set(name, key);
+    }
+    const r = ROM[key];
     // (the shoulder's raise and turn are judged together, as its excess)
     if (!r || key === 'shoulder.elevation' || key === 'shoulder.rotation') continue;
     const by = Math.max(r[0] - value, value - r[1]);
@@ -353,10 +362,12 @@ const reported = new Set<string>();
 /** Dev builds: every angle and action told of afresh from here on (the lab, as each command begins: a page runs many,
  *  and a later one heard nothing of a joint an earlier one had taken past its range) */
 export const forgetReported = (): void => reported.clear();
+// measureBody overwrites every angle. Only the synchronous watcher may reuse this record.
+const watchedAngles: BodyAngles = {};
 /** Dev builds: tell the console of each joint the body takes past its range (by more than `tol` degrees), once per angle and action */
 export function watchBody(j: Joints, action: string, tol = 5): void {
   j.root.updateMatrixWorld(true);
-  for (const b of breaches(measureBody(j, { L: drawnHand(j.handL), R: drawnHand(j.handR) }), tol)) {
+  for (const b of breaches(measureBody(j, { L: drawnHand(j.handL), R: drawnHand(j.handR) }, watchedAngles), tol)) {
     const key = `${b.name} ${action}`;
     if (reported.has(key)) continue;
     reported.add(key);

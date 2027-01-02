@@ -37,7 +37,9 @@ export async function partnerInBattle(pair, lines, { canary, pictures }) {
     await pair.resync();
     await host('coopOutlineBattle', { aim: true });
     await host('coopOutlineSetting', { on: true });
-    await pair.run(FADE_FRAMES);
+    // A camera cut can land just after the old view switched the outline off.
+    // Allow the full hold and fade, then check the very next draw at full strength.
+    await pair.run(Math.ceil(battle.settleMs / pair.frameMs));
     for (const on of [true, false]) {
       if (!on) await host('coopOutlineSetting', { on });
       if (pictures) lines.push(...await pair.picture(`battle-${view}-${on ? 'on' : 'off'}`));

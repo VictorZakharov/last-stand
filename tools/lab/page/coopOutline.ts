@@ -70,6 +70,7 @@ export function coopOutlineBattle(_lab: Lab, { aim }: { aim?: boolean }) {
   const prop = PARTY_OUTLINE.samples.some(h => behindProp(new Vec3(x, groundHeight(x, z) + h, z)));
   return {
     ...partyOutlined(),
+    settleMs: 1000 * (PARTY_OUTLINE.dwell + PARTY_OUTLINE.fade),
     prop,
     slot: partner.slot,
     dye: partner.colour,

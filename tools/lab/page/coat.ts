@@ -10,7 +10,8 @@ import { Geometry, Mesh, Node, Vec3 } from './sceneApi.ts';
 import * as armor from '../../../src/entities/models/armor';
 import type { WeaponStyle } from '../../../src/loot/loadout';
 import type { Joints } from '../../../src/entities/models/rig';
-import type { Fixture, Lab, Report } from './lab';
+import type { Fixture, Lab, Pictured, Report } from './lab';
+import { asFrame } from './clipFrame';
 
 /** The cloth's rest (models/armor.ts `CLOTH_REST`, #590), or none in a tree from before it. */
 interface ClothRest { on: boolean; rested: number; laid: number }
@@ -59,6 +60,7 @@ export interface CoatOptions {
   weapon?: string;
   /** how long he stands (s) */
   seconds?: number;
+  film?: boolean;
   /** list every frame a point jerked */
   frames?: boolean;
   /** the frame rates (Hz) he stands at, once each */
@@ -101,6 +103,41 @@ export interface Followed {
 
 /** Format a distance in metres as centimetres. */
 export const cm = (metres: number): string => (metres * 100).toFixed(1);
+
+/** With --frames, distinguish a jump in the laid cloth from a later contact correction.
+ *  Compare a vertex at the same stage of consecutive lays, even when the cloth rests between them. */
+function traceLays() {
+  const proto = armor.Skirt.prototype as unknown as Record<string, (this: armor.Skirt, ...args: unknown[]) => void>;
+  const restore: (() => void)[] = [];
+  for (const stage of ['drape', 'ease', 'spansOff']) {
+    const original = proto[stage];
+    if (!original) continue;
+    proto[stage] = function (...args) {
+      original.apply(this, args);
+      let stages = lays.get(this.geo);
+      if (!stages) lays.set(this.geo, stages = new Map());
+      const pos = this.geo.attributes.position.array as Float32Array;
+      let buffers = stages.get(stage);
+      if (!buffers) stages.set(stage, buffers = { last: pos.slice(), delta: new Float32Array(pos.length) });
+      for (let i = 0; i < pos.length; i++) buffers.delta[i] = pos[i] - buffers.last[i];
+      buffers.last.set(pos);
+    };
+    restore.push(() => { proto[stage] = original; });
+  }
+  return () => {
+    for (const reset of restore) reset();
+    lays.clear();
+  };
+}
+const lays = new Map<Geometry, Map<string, { last: Float32Array; delta: Float32Array }>>();
+
+function layReport(geometry: Geometry, point: number): string {
+  const stages = lays.get(geometry);
+  if (!stages) return '';
+  const i = point * 3;
+  const steps = Array.from(stages, ([name, { delta: d }]) => name + ' ' + cm(Math.hypot(d[i], d[i + 1], d[i + 2])));
+  return ' last lay (cm), ' + steps.join(', ');
+}
 /** a frame's length at `rate` Hz (ms), in steps the clock adds exactly */
 const frameMs = (rate: number): number => Math.round((1000 / rate) * 1024) / 1024;
 
@@ -175,7 +212,9 @@ export function follow(skirt: Followed, frame: number, judged: boolean, listing:
   if (!judged || largest <= JERK_FROM) return largest;
   skirt.frames++;
   const at = `frame ${frame}, ${placeOf(largestAt, cols, rows)}, ${nearestHand(skirt, largestAt, joints)}`;
-  if (listing && skirt.listed.length < LISTED) skirt.listed.push(`  ${skirt.name} ${cm(largest)} cm (${at})`);
+  if (listing && skirt.listed.length < LISTED) {
+    skirt.listed.push(`  ${skirt.name} ${cm(largest)} cm (${at})` + layReport(skirt.geometry, largestAt));
+  }
   if (largest > skirt.worst) {
     skirt.worst = largest;
     skirt.worstAt = at;
@@ -203,11 +242,30 @@ function facingOut(cloth: Followed, turned: boolean): number {
 export async function coat(lab: Lab, options: CoatOptions): Promise<Report> {
   const reports: Report[] = [];
   for (const rate of options.rates ?? RATES) reports.push(await standAt(lab, options, rate));
-  return { text: reports.map((each) => each.text).join('\n'), problems: reports.flatMap((each) => each.problems) };
+  const moments = options.film ? await filmHem(lab, options) : undefined;
+  const text = reports.map((each) => each.text).join('\n');
+  return { text, problems: reports.flatMap((each) => each.problems), moments };
 }
 
-/** He stands at `rate` Hz, every frame of his cloth followed. */
-async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Report> {
+/** Replay the same idle from behind, keeping the player's view for the cloth detail choice. */
+async function filmHem(lab: Lab, options: CoatOptions): Promise<Pictured[]> {
+  await dress(lab, options);
+  await lab.step(SETTLE);
+  const frames = Math.round((options.seconds ?? SECONDS) * 60), moments: Pictured[] = [];
+  for (let first = 0; first < frames; first += 20) {
+    const batch: Promise<Pictured>[] = [];
+    await lab.step(Math.min(20, frames - first), undefined, frame => {
+      if (frame % 2) return;
+      const at = lab.player.pos.clone();
+      at.y += lab.model.height * 0.45;
+      batch.push(asFrame(lab.picture(`hem-${first + frame}`, ['back'], [], { at }), 540));
+    });
+    moments.push(...await Promise.all(batch));
+  }
+  return moments;
+}
+
+async function dress(lab: Lab, options: CoatOptions): Promise<void> {
   await lab.setup({
     at: [14, 17],
     facing: 0,
@@ -216,12 +274,19 @@ async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Re
     weapon: options.weapon,
     wear: ['helm', 'chest'],
   });
+}
+
+/** He stands at `rate` Hz, every frame of his cloth followed. */
+async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Report> {
+  await dress(lab, options);
   const clock = window.__labClock;
   const wasFrame = clock.frame;
   clock.frame = frameMs(rate);
+  const restore = options.frames ? traceLays() : undefined;
   try {
     return await stand(lab, options, rate);
   } finally {
+    restore?.();
     clock.frame = wasFrame;
   }
 }

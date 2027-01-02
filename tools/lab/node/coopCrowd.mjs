@@ -1,4 +1,4 @@
-// Keep guest allocation profiling in a separate tail, including when tracing the host.
+// Keep allocation profiling on both pages outside the timed frames.
 import { beginFrameTrace, threadTimes } from './frameThreads.mjs';
 import { splitCpu, cpuParts } from './turnCpu.mjs';
 import { responses } from './coopResponse.mjs';
@@ -41,6 +41,10 @@ export function hostCost({ marks, sections, events }, expected) {
     return [0.5, 0.95, 0.99, 1].map(q => (values[Math.ceil(values.length * q) - 1] / 1000).toFixed(2)).join('/');
   };
   const desc = (name, rows, read) => name + ' ' + stats(rows.filter(r => !r.overrun).map(read));
+  const pauses = events.filter(e => (e.name === 'MajorGC' || e.name === 'MinorGC') &&
+    e.tdur >= 500 && e.tdur <= e.dur &&
+    frames.some(r => r.pid === e.pid && r.tid === e.tid && e.ts >= r.from && e.ts + e.dur <= r.to));
+  const gc = kind => pauses.filter(e => e.name === kind);
   const lines = [
     'host ' + expected + ' frames, ' + sent.length + ' snapshots, p50/p95/p99/max ms',
     'elapsed ' + stats(frames.map(r => r.elapsed)), desc('thread', valid, r => r.cpu),
@@ -72,11 +76,47 @@ export function hostCost({ marks, sections, events }, expected) {
     '#' + r.label + ' ' + (time(r, 'prepare') / 1000).toFixed(2)).join(', ') || 'none'));
   const peaks = key => [...(key === 'cpu' ? valid : frames)].sort((a, b) => b[key] - a[key]).slice(0, 3);
   const slowPose = valid.reduce((a, b) => cost(a) >= cost(b) ? a : b);
+  lines.push('GC events >= 0.5 ms CPU, major ' + gc('MajorGC').length + ', minor ' + gc('MinorGC').length +
+    ', peak ' + (pauses.reduce((max, e) => Math.max(max, e.tdur), 0) / 1000).toFixed(2) + ' ms');
   const text = [...new Set([...peaks('elapsed'), ...peaks('cpu'), slowPose])].map(frame =>
     '  host #' + frame.label + ' elapsed ' + (frame.elapsed / 1000).toFixed(2) + ', thread ' +
     (frame.overrun ? 'unavailable (clock exceeds elapsed)' :
       (frame.cpu / 1000).toFixed(2) + ' ms, ' + cpuParts(parts.get(frame.label), events)));
   return [lines.join(', '), ...text].join('\n');
+}
+
+/** V8 charges a sample to one leaf. Attribute builtins to the closest caller, and
+ * stop at lab wrappers so the trace itself is never billed to the interrupted game. */
+export function hostBytes(root) {
+  const sites = new Map(), paths = new Map();
+  let total = 0, game = 0;
+  function visit({ callFrame: { url, functionName, lineNumber }, selfSize, children }, owner, caller) {
+    const source = url.split('?')[0];
+    if (source.includes('/tools/lab/')) owner = caller = '';
+    if (source.includes('/src/')) {
+      caller = owner;
+      owner = source.split('/src/').at(-1) + ':' + (lineNumber + 1) + ' ' + (functionName || '(anonymous)');
+    }
+    total += selfSize;
+    if (owner && selfSize) {
+      game += selfSize;
+      sites.set(owner, (sites.get(owner) ?? 0) + selfSize);
+      const path = owner + (caller ? ' from ' + caller : '');
+      paths.set(path, (paths.get(path) ?? 0) + selfSize);
+    }
+    for (const child of children) visit(child, owner, caller);
+  }
+  visit(root, '', '');
+  return { total, game, sites, paths };
+}
+
+function hostReport(root) {
+  const { total, game, sites, paths } = hostBytes(root);
+  if (!game) throw new Error('missing host game allocation samples');
+  const top = map => [...map].sort((a, b) => b[1] - a[1]).slice(0, 12)
+    .map(([site, bytes]) => Math.round(bytes / TAIL) + ' ' + site).join(', ');
+  return 'host sampled bytes/frame over ' + TAIL + ' frames, page ' + Math.round(total / TAIL) +
+    ', game ' + Math.round(game / TAIL) + '\n  host sites ' + top(sites) + '\n  host callers ' + top(paths);
 }
 
 /** Keep the same input sequence throughout and include objects that die during the sample. */
@@ -87,20 +127,23 @@ export async function runCrowd(pair, guest, name, total, traced = 0) {
   try { await pair.run(total - TAIL, name); }
   finally { if (finish) trace = await finish(); }
   const report = trace ? hostCost(trace, traced - TAIL) + '\n' : '';
-  const session = await guest.context().newCDPSession(guest);
+  const pages = traced ? [guest, pair.pages[0]] : [guest];
+  const sessions = [];
   try {
-    await session.send('HeapProfiler.startSampling', {
+    for (const page of pages) sessions.push(await page.context().newCDPSession(page));
+    await Promise.all(sessions.map(session => session.send('HeapProfiler.startSampling', {
       samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true,
-    });
+    })));
     await pair.run(TAIL, name);
-    const { profile } = await session.send('HeapProfiler.stopSampling');
+    const [{ profile }, host] = await Promise.all(sessions.map(session => session.send('HeapProfiler.stopSampling')));
     const sites = new Map();
     const bytes = worldBytes(profile.head, sites);
     const top = [...sites].sort((a, b) => b[1] - a[1]).slice(0, 6);
-    return report + `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
+    return report + (host ? hostReport(host.profile.head) + '\n' : '') +
+      `${name} guest world allocations over ${TAIL} frames (sampled): ${bytes} bytes` +
       top.map(([fn, size]) => `, ${fn} ${size}`).join('');
   } finally {
-    await session.detach();
+    await Promise.all(sessions.map(session => session.detach()));
   }
 }
 

@@ -9,6 +9,8 @@ import {
 import { drawText, measure, roundRect, type Shadow, type TextStyle } from './overlay/paint';
 import { uiScales } from './scale';
 import { groundHeight } from '../world/ground';
+import { hiddenSamples } from './overlay/sight';
+export { OWN_PROP } from './overlay/sight';
 import type { Player } from '../entities/player';
 import { qualityLevel } from '../core/quality';
 
@@ -285,29 +287,11 @@ export function anchorLabel(order: number, at: () => WorldPos | null, edge: bool
   return label;
 }
 
-/** how far round a thing a prop is taken as its own (its stand, the dummy's own post), past the prop's circle (m) */
-export const OWN_PROP = 0.4;
+const labelHeight = [0];
 
-/**
- * Whether a prop stands between the camera and `to`: the line to it passes through a prop's column (its circle, from
- * the floor under it up its height). The props round `to` (its own) and round the camera (dissolved round the hero,
- * `seeThrough`) don't hide it. Labels are drawn over the frame, so nothing in the scene hides them by itself.
- */
+/** A label has one sample at its anchor. Its own prop and the one around the camera do not hide it. */
 export function behindProp(to: WorldPos): boolean {
-  const from = G.camera.position;
-  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, a = dx * dx + dz * dz;
-  if (a < 1e-6) return false;
-  for (const o of G.arena.obstacles) {
-    if (Math.hypot(to.x - o.x, to.z - o.z) < o.r + OWN_PROP || Math.hypot(from.x - o.x, from.z - o.z) < o.r) continue;
-    const ox = from.x - o.x, oz = from.z - o.z, b = ox * dx + oz * dz, c = ox * ox + oz * oz - o.r * o.r;
-    const disc = b * b - a * c;
-    if (disc <= 0) continue;
-    const t0 = Math.max(0, (-b - Math.sqrt(disc)) / a), t1 = Math.min(1, (-b + Math.sqrt(disc)) / a);
-    if (t0 >= t1) continue;
-    const top = groundHeight(o.x, o.z) + o.h;
-    if (Math.min(from.y + dy * t0, from.y + dy * t1) < top) return true;
-  }
-  return false;
+  return hiddenSamples(G.camera.position, to.x, to.y, to.z, labelHeight, G.arena.obstacles, groundHeight) !== 0;
 }
 
 /** a hero's body on the screen as a label hides behind it: his joints' outline (`BODY_JOINTS`), each this far round

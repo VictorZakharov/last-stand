@@ -14,7 +14,7 @@ import { queryFoeRay } from '../../world/foeGrid';
 import { heroColour } from '../../data/heroColours';
 import type { Enemy } from '../../entities/enemy';
 import { readCookie, writeCookie } from '../../core/cookies';
-import { behindProp } from '../floaters';
+import { hiddenSamples } from './sight';
 import type { OutlineTarget } from './outline';
 
 /** the player's choice (On by default), and the quality level's (`partyOutline` in data/quality.ts) */
@@ -58,49 +58,21 @@ export const PARTY_OUTLINE = {
 };
 
 /** What each partner's outline is now: its state, its dwell, its strength. */
-interface Seen { hidden: boolean; since: number; strength: number }
-const seen = new Map<object, Seen>();
+type Partner = (typeof G.players)[number];
+interface Seen { who: Partner; hidden: boolean; since: number; strength: number; faded: number; frame: number }
+const seen = new Map<Partner, Seen>();
+let frame = 0;
 
 const from = new Vec3();
-const to = new Vec3();
 const _outlineFoes: Enemy[] = [];
 
-/** Whether a foe stands between the camera and `to` (m): the line to it passes a foe's column, from its feet up. */
-function behindFoe(at: Vec3): boolean {
-  const o = G.camera.position;
-  const dx = at.x - o.x, dy = at.y - o.y, dz = at.z - o.z, a = dx * dx + dz * dz;
-  if (a < 1e-6) return false;
-  const count = queryFoeRay(o.x, o.z, dx, dz, 0.2, _outlineFoes);
-  let hidden = false;
-  for (let i = 0; i < count; i++) {
-    const e = _outlineFoes[i];
-    if (e.deadT >= 0 || !e.obj.visible) continue;
-    const r = e.radius;
-    if (Math.hypot(at.x - e.pos.x, at.z - e.pos.z) < r + PARTY_OUTLINE.own) continue;
-    const ox = o.x - e.pos.x, oz = o.z - e.pos.z, b = ox * dx + oz * dz, c = ox * ox + oz * oz - r * r;
-    if (c < 0) continue;   // (the camera inside it)
-    const disc = b * b - a * c;
-    if (disc <= 0) continue;
-    const t0 = Math.max(0, (-b - Math.sqrt(disc)) / a), t1 = Math.min(1, (-b + Math.sqrt(disc)) / a);
-    if (t0 >= t1) continue;
-    const top = e.worldY + e.height;
-    if (Math.min(o.y + dy * t0, o.y + dy * t1) < top && Math.max(o.y + dy * t0, o.y + dy * t1) > e.worldY) {
-      hidden = true;
-      break;
-    }
-  }
-  _outlineFoes.length = 0;
-  return hidden;
-}
-
-/** How many of the partner's sample points the camera can't see (0 to the number of samples). */
+/** The head, chest and hips share one ground projection and one foe grid query. */
 function hiddenPoints(x: number, z: number): number {
-  const base = groundHeight(x, z);
-  let n = 0;
-  for (const h of PARTY_OUTLINE.samples) {
-    to.set(x, base + h, z);
-    if (behindProp(to) || behindFoe(to)) n++;
-  }
+  const eye = G.camera.position;
+  queryFoeRay(eye.x, eye.z, x - eye.x, z - eye.z, 0.2, _outlineFoes);
+  const n = hiddenSamples(eye, x, groundHeight(x, z), z, PARTY_OUTLINE.samples,
+    G.arena.obstacles, groundHeight, _outlineFoes, PARTY_OUTLINE.own);
+  _outlineFoes.length = 0;
   return n;
 }
 
@@ -115,7 +87,6 @@ const tint = new Color();
 
 /** the outline handed on: kept as one object, its targets rebuilt only when who's hidden changes */
 const look = { targets: [] as OutlineTarget[], given: {} as object, color: new Color(), strength: 0 };
-let lastKey = '';
 
 /** The distance fade: 1 near, `farStrength` past `far`. */
 function reach(m: number): number {
@@ -124,28 +95,30 @@ function reach(m: number): number {
 }
 
 /** The strengths, the partners' states stepped by `dt` seconds; fills `shown` with those outlined (strength > 0). */
-const shown: { who: (typeof G.players)[number]; strength: number }[] = [];
+const shown: Seen[] = [];
 function step(dt: number, now: number): void {
-  shown.length = 0;
-  const live = new Set<object>();
-  counts.length = 0;
+  frame++;
+  let live = 0, visible = 0;
   const eye = G.camera.position;
   for (const p of G.players) {
     if (p.local || !p.active || !p.obj.visible || !p.obj.parent) continue;
-    live.add(p);
     let s = seen.get(p);
-    if (!s) seen.set(p, s = { hidden: false, since: now - PARTY_OUTLINE.dwell, strength: 0 });
+    if (!s) seen.set(p, s = { who: p, hidden: false, since: now - PARTY_OUTLINE.dwell, strength: 0, faded: 0, frame });
+    s.frame = frame;
     const n = hiddenPoints(p.pos.x, p.pos.z);
-    counts.push(n);
+    counts[live++] = n;
     const want = n >= PARTY_OUTLINE.hideAt ? true : n === 0 ? false : s.hidden;
     if (want !== s.hidden && now - s.since >= PARTY_OUTLINE.dwell) { s.hidden = want; s.since = now; }
     const goal = s.hidden ? 1 : 0;
     s.strength += Math.sign(goal - s.strength) * Math.min(Math.abs(goal - s.strength), dt / PARTY_OUTLINE.fade);
     if (s.strength <= 0.001) continue;
     from.set(p.pos.x, p.pos.y, p.pos.z);
-    shown.push({ who: p, strength: s.strength * reach(from.distanceTo(eye)) });
+    s.faded = s.strength * reach(from.distanceTo(eye));
+    shown[visible++] = s;
   }
-  for (const key of [...seen.keys()]) if (!live.has(key)) seen.delete(key);
+  shown.length = visible;
+  counts.length = live;
+  if (seen.size > live) for (const s of seen.values()) if (s.frame !== frame) seen.delete(s.who);
 }
 
 let before = 0;
@@ -154,21 +127,29 @@ const counts: number[] = [];
 
 /** The outline the partners hidden from the camera are given this frame, or null: none are (or it's off). */
 export function partyOutlineLook(): { targets: OutlineTarget[]; given: object; color: Color; strength: number } | null {
-  if (!partyOutlineOn() || G.players.length < 2 || !G.camera) { seen.clear(); shown.length = 0; return null; }
+  if (!partyOutlineOn() || G.players.length < 2 || !G.camera) {
+    seen.clear();
+    shown.length = counts.length = look.targets.length = 0;
+    return null;
+  }
   const now = performance.now() / 1000;
   const dt = before ? Math.min(0.1, now - before) : 0;
   before = now;
   step(dt, now);
-  if (!shown.length) return null;
-  const key = shown.map((s) => s.who.slot).join(',');
-  if (key !== lastKey) {
-    lastKey = key;
+  if (!shown.length) { look.targets.length = 0; return null; }
+  let changed = look.targets.length !== shown.length;
+  let strength = 0;
+  for (let i = 0; i < shown.length; i++) {
+    changed ||= look.targets[i].root !== shown[i].who.obj;
+    strength = Math.max(strength, shown[i].faded);
+  }
+  if (changed) {
     look.targets = shown.map((s) => ({ root: s.who.obj }));
     look.given = {};
   }
   if (shown.length === 1) colourOf(shown[0].who.colour, look.color);
   else look.color.set(PARTY_OUTLINE.shared);
-  look.strength = shown.reduce((m, s) => Math.max(m, s.strength), 0);
+  look.strength = strength;
   tint.copy(look.color);
   return look;
 }
@@ -177,7 +158,7 @@ export function partyOutlineLook(): { targets: OutlineTarget[]; given: object; c
 export function partyOutlined(): { slots: number[]; strengths: number[]; color: number; hiddenPoints: number[] } {
   return {
     slots: shown.map((s) => s.who.slot),
-    strengths: shown.map((s) => s.strength),
+    strengths: shown.map((s) => s.faded),
     color: look.color.getHex(LinearSRGBColorSpace),
     hiddenPoints: [...counts],
   };
