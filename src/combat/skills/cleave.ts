@@ -67,6 +67,8 @@ interface Swing {
   line?: number;
   path?: SwingPath;
   crossing?: SwingPath;
+  /** Clearance on the previous tick of a paired side cut, in metres. */
+  edgeGap?: number;
   confirmed?: boolean;
   /** how much of its lunge there is room for, as it landed */
   room?: number;
@@ -970,8 +972,15 @@ function sampleCut(player: Player): boolean {
     return angleBetween(bearing(player, e.pos), mid) <= arc / 2 + side;
   };
   if (settled && !swing.due && c.t >= c.fireAt) swing.due = settle(player, def, held!, swing);
+  // A short head can still be closing as the centre key passes, especially
+  // while cutting through a crowd. Give it the first part of the existing
+  // follow-through to get there. Never hold up an edge already going by.
+  const approach = COMBAT_VIEW && !player.eyes && dual && across && beat > PASSES_FROM && beat < 1.3
+    && swing.foe && !swing.struck?.has(swing.foe) ? edgeTouch(swing.foe, blades?.[hand]) : undefined;
+  const closing = approach && approach.gap > 0.025 && approach.gap < (swing.edgeGap ?? Infinity);
+  swing.edgeGap = approach?.gap;
   pass?.advance(blades ?? [], beat, nearby, active, e =>
-    inArc(e) && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85),
+    !(closing && e === swing.foe) && inArc(e) && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85),
     swing.stroke && swing.foe ? { plan: swing.stroke, foe: swing.foe, time: c.t - (c.run ?? 0) } : undefined);
   // The chain lands on its strike on every foe before him: whether the edge met the body by then turned on the
   // foe's shape and where it leaned, and cut after cut passed a hand's breadth in front of a training dummy.
@@ -985,8 +994,8 @@ function sampleCut(player: Player): boolean {
     // The haft can already be inside the navigation circle while the head
     // is still high. Conversely a leaning foe can meet the edge outside it.
     if (!held && !player.gear.twoHanded && (dual || chained)) {
-      const touch = edgeTouch(foe, blades?.[i]);
-      if (touch) return touch.gap <= 0 && (c.form !== DRIVE || edgeIn(foe, blades?.[i]));
+      const touch = approach ?? edgeTouch(foe, blades?.[i]);
+      if (touch) return c.form === DRIVE ? touch.gap <= 0 && edgeIn(foe, blades?.[i]) : touch.gap <= (dual ? 0.025 : 0);
     }
     return edgeIn(foe, blades?.[i]);
   };
@@ -1005,7 +1014,7 @@ function sampleCut(player: Player): boolean {
     const way = c.motion!.cut === 'overhead' ? new Vec3(s * 0.4, -1, k * 0.4) : new Vec3(k * side + s * 0.4, 0, -s * side + k * 0.4);
     const sweeps = c.motion!.cut === 'overhead' || c.motion!.strike === 'poke' || c.motion!.strike === 'under' ? 0 : side;
     for (const e of nearby) {
-      if (struck.has(e) || (!COMBAT_VIEW && (!e.alive || e.spawning || e.buried || e.ally))) continue;
+      if (struck.has(e) || (closing && e === swing.foe) || (!COMBAT_VIEW && (!e.alive || e.spawning || e.buried || e.ally))) continue;
       const on = sweeps * delta(bearing(player, e.pos), player.facing);
       // (by the head itself, as others see it: by the clock, a maul held up in the first foe hurt the next a head's swing
       // before it got there. Before his own eyes it's by the clock, his arms not in the view yet)
