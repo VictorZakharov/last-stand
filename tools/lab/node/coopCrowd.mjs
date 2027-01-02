@@ -42,7 +42,8 @@ export function hostCost({ marks, sections, events }, expected) {
   };
   const desc = (name, rows, read) => name + ' ' + stats(rows.filter(r => !r.overrun).map(read));
   const pauses = events.filter(e => (e.name === 'MajorGC' || e.name === 'MinorGC') &&
-    e.tdur >= 500 && e.tdur <= e.dur && frames.some(r => r.pid === e.pid && r.tid === e.tid && e.ts >= r.from && e.ts + e.dur <= r.to));
+    e.tdur >= 500 && e.tdur <= e.dur &&
+    frames.some(r => r.pid === e.pid && r.tid === e.tid && e.ts >= r.from && e.ts + e.dur <= r.to));
   const gc = kind => pauses.filter(e => e.name === kind);
   const lines = [
     'host ' + expected + ' frames, ' + sent.length + ' snapshots, p50/p95/p99/max ms',
