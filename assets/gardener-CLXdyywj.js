@@ -1,0 +1,1 @@
+import{t as e}from"./cottageRoom-CzUvWIHz.js";const t=t=>e(`gardener`,t);export{t as build};

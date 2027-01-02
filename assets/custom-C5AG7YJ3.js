@@ -1,0 +1,1 @@
+var e=[];function t(t){return e.push(t),t}var n=new WeakMap,r=new Float32Array(192);function i(e){let t=e.numbersUsed??192,n=new Float32Array(t).fill(NaN);return{...e,moved(){r.fill(0,0,t),e.numbers(r);let i=!1;for(let e=0;e<t;e++)r[e]!==n[e]&&(n[e]=r[e],i=!0);return i}}}function a(e,t){return n.set(e,t),e}var o=e=>n.get(e);export{t as a,a as i,o as n,i as r,e as t};

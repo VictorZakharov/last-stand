@@ -1,0 +1,1 @@
+import{t as e}from"./cottageRoom-CzUvWIHz.js";const t=t=>e(`apiary`,t);export{t as build};
