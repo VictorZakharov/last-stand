@@ -8,11 +8,12 @@ import { Vec3 } from './sceneApi.ts';
 
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
-import { boomStandsBehind, cameraTargetBoom, faceCamera, lookBy, viewMode, zoomBy } from '../../../src/core/renderer';
+import { boomStandsBehind, cameraTargetBoom, faceCamera, viewMode } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
 import { CHEST, CHRONICLE, HALL, TERRACE } from '../../../src/data/village';
 import { groundHeight } from '../../../src/world/ground';
 import * as world_ from '../../../src/world/village';
+import { boomTo, lookDown } from './villageCameraWall';
 import { viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
 
@@ -55,7 +56,7 @@ export async function cameraStaysInHall(lab: Lab, canary: boolean): Promise<Ligh
     const way = Math.atan2(-window.out.x, -window.out.z);
     G.player.place(at, way);
     await viewBy(lab, 'third');
-    zoomBy(Math.log(CAMERA.third.maxBoom / cameraTargetBoom()) / Math.log(CAMERA.zoomStep));
+    boomTo(CAMERA.third.maxBoom);
     faceCamera(way);
     await lab.step(SETTLE);
     const past = G.camera.position.x - GLASS_X;
@@ -64,14 +65,15 @@ export async function cameraStaysInHall(lab: Lab, canary: boolean): Promise<Ligh
     const problems = past > 0 ? [`${line}: it backed out through the window`] : [];
     const lines = [line];
     const moments = canary ? [] : [await lab.screen('camera in the hall', [line])];
-    zoomBy(Math.log(CAMERA.third.boom / cameraTargetBoom()) / Math.log(CAMERA.zoomStep));
+    boomTo(CAMERA.third.boom);
     for (const { name, x, z, facing, down } of FRONT) {
       G.player.place(new Vec3(x, groundHeight(x, z), z), facing);
       faceCamera(facing);
-      lookBy(0, -Math.PI / CAMERA.lookSpeed);
-      lookBy(0, (down - CAMERA.third.minPitch) / CAMERA.lookSpeed);
+      lookDown(down);
       await lab.step(SETTLE);
-      if (Math.hypot(G.player.pos.x - x, G.player.pos.z - z) > 0.1) throw new Error(`lab: moved off the spot at ${name}`);
+      if (Math.hypot(G.player.pos.x - x, G.player.pos.z - z) > 0.1) {
+        throw new Error(`lab: moved off the spot at ${name}`);
+      }
       const eye = G.camera.position.z;
       const gap = z < HALL.inFront ? HALL.inFront - eye : eye - HALL.door;
       const said = `camera at ${name}: ${gap.toFixed(2)} m clear of the Hall's front wall`;
@@ -83,7 +85,7 @@ export async function cameraStaysInHall(lab: Lab, canary: boolean): Promise<Ligh
     return { lines, problems, caught: null, moments };
   } finally {
     boomStandsBehind(false);
-    zoomBy(Math.log(boom / cameraTargetBoom()) / Math.log(CAMERA.zoomStep));
+    boomTo(boom);
     await viewBy(lab, view);
   }
 }

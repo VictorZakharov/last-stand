@@ -17,7 +17,7 @@ import type { Lab } from './lab';
 import type { Pictured } from './lab';
 import { G } from '../../../src/state';
 import {
-  cameraClearsHead, cameraTargetBoom, faceCamera, lookBy, updateCamera, zoomBy,
+  cameraClearsHead, faceCamera, lookBy, updateCamera,
 } from '../../../src/core/renderer';
 import { hideBodyNearCamera } from '../../../src/entities/viewModel';
 import { HIDDEN_LAYER } from '../../../src/core/layers';
@@ -25,6 +25,7 @@ import { CAMERA } from '../../../src/data/balance';
 import { HALL, TERRACE } from '../../../src/data/village';
 import { groundHeight } from '../../../src/world/ground';
 import { resolveWorld } from '../../../src/world/collision';
+import { boomTo, lookDown } from './villageCameraWall';
 import { viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
 
@@ -103,21 +104,6 @@ function headHidden(): boolean {
     if ((object as Mesh).isMesh && object.layers.isEnabled(HIDDEN_LAYER)) hidden = true;
   });
   return hidden;
-}
-
-/** The view turned to look `down` rad under the horizon, as `villageCameraWall.ts` turns it. */
-function lookDown(down: number): void {
-  const { minPitch, maxPitch } = CAMERA.third;
-  lookBy(0, -(maxPitch - minPitch) / CAMERA.lookSpeed);
-  lookBy(0, (down - minPitch) / CAMERA.lookSpeed);
-}
-
-/** The boom wheeled to `length` m, as the mouse's wheel does. */
-function boomTo(length: number): void {
-  // A second wheel-in at the minimum enters face inspection. Stop at the shoulder every time.
-  const before = cameraTargetBoom();
-  if (Math.abs(length - before) > 1e-6) zoomBy(Math.log(length / before) / Math.log(CAMERA.zoomStep));
-  if (Math.abs(length - cameraTargetBoom()) > 1e-5) throw new Error('lab: could not set the shoulder camera distance');
 }
 
 /** The camera worked out as the game's frame does, for him where he stands. */

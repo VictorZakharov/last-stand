@@ -1203,7 +1203,8 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
   // their own: cut away with the roof over the hero inside, as from above they hid the room)
   const { doorHalf: dh, doorHigh: high } = HALL, wing = half - dh;
   const frontWall = new Node();
-  const facade = (M.ashlar as LitMaterial).clone();
+  // Cloning keeps transparency but drops the mark that tells Wall.add this is solid masonry.
+  const facade = seeThrough((M.ashlar as LitMaterial).clone(), 'built');
   facade.normalScale.set(2.1, 2.1);
   facade.color.set(0xe5d7be);
   scene.add(frontWall);
