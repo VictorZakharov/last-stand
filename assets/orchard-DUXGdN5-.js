@@ -1,1 +1,0 @@
-import{t as e}from"./cottageRoom-CzUvWIHz.js";const t=t=>e(`orchard`,t);export{t as build};

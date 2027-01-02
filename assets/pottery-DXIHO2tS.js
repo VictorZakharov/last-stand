@@ -1,1 +1,0 @@
-import{t as e}from"./cottageRoom-CzUvWIHz.js";const t=t=>e(`pottery`,t);export{t as build};

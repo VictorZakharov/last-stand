@@ -1,0 +1,1 @@
+import{t as e}from"./cottageRoom-C4YzlzK0.js";const t=t=>e(`dyehouse`,t);export{t as build};
