@@ -1,5 +1,6 @@
 // `npm run lab -- coat`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, problemsIn } from '../commandKit.mjs';
+import { filmWritten } from '../sceneFilm.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab coat`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -12,6 +13,7 @@ export default {
   options: {
     seconds: { kind: 'number', usage: 's', help: 'how long he stands (5 by default)' },
     frames: { kind: 'switch', help: 'list the frames a point jerked, with where on the cloth' },
+    film: { kind: 'switch', help: 'also film the idle cloth from behind at normal speed in out/coat/film' },
     rates: { kind: 'list', usage: 'a,b', help: 'the frame rates he stands at, once each (60,144 by default)' },
     canary: { kind: 'switch', help: 'plant a fault the measure must catch: a point kicked out for a frame' },
     ...SETUP_OPTIONS,
@@ -23,11 +25,16 @@ export default {
       gear: options.gear,
       weapon: options.weapon,
       seconds: options.seconds,
+      film: Boolean(options.film),
       frames: Boolean(options.frames),
       rates: options.rates?.map(Number),
       canary: Boolean(options.canary),
     };
     return side.command('coat', command);
+  },
+  finish(results, options, session) {
+    const text = results.map(([side, result]) => `${side.name}\n${asText(result)}`).join('\n\n');
+    return options.film ? text + '\n' + filmWritten(results, session.outFor('coat'), 30) : text;
   },
   textOf: asText,
   problemsOf: problemsIn,

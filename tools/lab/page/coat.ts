@@ -10,7 +10,8 @@ import { Geometry, Mesh, Node, Vec3 } from './sceneApi.ts';
 import * as armor from '../../../src/entities/models/armor';
 import type { WeaponStyle } from '../../../src/loot/loadout';
 import type { Joints } from '../../../src/entities/models/rig';
-import type { Fixture, Lab, Report } from './lab';
+import type { Fixture, Lab, Pictured, Report } from './lab';
+import { asFrame } from './clipFrame';
 
 /** The cloth's rest (models/armor.ts `CLOTH_REST`, #590), or none in a tree from before it. */
 interface ClothRest { on: boolean; rested: number; laid: number }
@@ -59,6 +60,7 @@ export interface CoatOptions {
   weapon?: string;
   /** how long he stands (s) */
   seconds?: number;
+  film?: boolean;
   /** list every frame a point jerked */
   frames?: boolean;
   /** the frame rates (Hz) he stands at, once each */
@@ -122,7 +124,10 @@ function traceLays() {
     };
     restore.push(() => { proto[stage] = original; });
   }
-  return () => { for (const reset of restore) reset(); lays.clear(); };
+  return () => {
+    for (const reset of restore) reset();
+    lays.clear();
+  };
 }
 const lays = new Map<Geometry, Map<string, { last: Float32Array; delta: Float32Array }>>();
 
@@ -237,11 +242,30 @@ function facingOut(cloth: Followed, turned: boolean): number {
 export async function coat(lab: Lab, options: CoatOptions): Promise<Report> {
   const reports: Report[] = [];
   for (const rate of options.rates ?? RATES) reports.push(await standAt(lab, options, rate));
-  return { text: reports.map((each) => each.text).join('\n'), problems: reports.flatMap((each) => each.problems) };
+  const moments = options.film ? await filmHem(lab, options) : undefined;
+  const text = reports.map((each) => each.text).join('\n');
+  return { text, problems: reports.flatMap((each) => each.problems), moments };
 }
 
-/** He stands at `rate` Hz, every frame of his cloth followed. */
-async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Report> {
+/** Replay the same idle from behind, keeping the player's view for the cloth detail choice. */
+async function filmHem(lab: Lab, options: CoatOptions): Promise<Pictured[]> {
+  await dress(lab, options);
+  await lab.step(SETTLE);
+  const frames = Math.round((options.seconds ?? SECONDS) * 60), moments: Pictured[] = [];
+  for (let first = 0; first < frames; first += 20) {
+    const batch: Promise<Pictured>[] = [];
+    await lab.step(Math.min(20, frames - first), undefined, frame => {
+      if (frame % 2) return;
+      const at = lab.player.pos.clone();
+      at.y += lab.model.height * 0.45;
+      batch.push(asFrame(lab.picture(`hem-${first + frame}`, ['back'], [], { at }), 540));
+    });
+    moments.push(...await Promise.all(batch));
+  }
+  return moments;
+}
+
+async function dress(lab: Lab, options: CoatOptions): Promise<void> {
   await lab.setup({
     at: [14, 17],
     facing: 0,
@@ -250,6 +274,11 @@ async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Re
     weapon: options.weapon,
     wear: ['helm', 'chest'],
   });
+}
+
+/** He stands at `rate` Hz, every frame of his cloth followed. */
+async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Report> {
+  await dress(lab, options);
   const clock = window.__labClock;
   const wasFrame = clock.frame;
   clock.frame = frameMs(rate);
