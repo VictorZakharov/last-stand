@@ -15,6 +15,11 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md). 
   together. A pair's second blow is the off hand's own opener reflected across the body. Each hand contributes half
   the drive to the overhead. Keep the step and pelvis together through landing. On the paired Mace, releasing both
   arms straight to guard after the gap for the next tap turned the forearm 43 degrees in a frame.
+  The step keeps its clock while the shoulder and the off hand take up the smoothing time through the hit.
+  Narrow the grips on the way up, keep both tracks over the target through the ribs and then open out.
+  A nearest pass over the whole swing hid an overhead that came closest eleven frames after damage.
+  Read each edge on the damage frame against the swaying head and sack. The off-hand grip has negative X
+  scale, so use the magnitude when measuring a weapon radius.
   `npm run lab -- cleave --measure --cold --shots oneHanded:Sword:combo,shield:Axe:combo,dual:Mace:combo`
   checks the draw, contacts, joint limits, steps and recovery without reading back pictures.
 

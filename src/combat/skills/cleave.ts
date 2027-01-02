@@ -977,10 +977,17 @@ function sampleCut(player: Player): boolean {
   const pointIn = COMBAT_VIEW && c.motion?.strike === 'poke' && beat > (c.motion.style === 'dual' ? PAIR_THRUSTS : THRUSTS) && !!swing.foe && isIn(swing.foe, blades?.[hand]);
   // (a cut likewise as its edge goes in, as others see it: a golem's side is met before its middle, and it stood with the
   // blade across it for three frames, then answered as the blade came back)
-  const early = COMBAT_VIEW && !player.eyes && !held && !player.gear.twoHanded && (dual || chained) && swing.foe && beat > CUTS_IN && beat < 1;
-  const meets = (i: number) => (edgeTouch(swing.foe!, blades?.[i])?.gap ?? 0) <= 0;
-  const cutIn = COMBAT_VIEW && !player.eyes && held !== 'poke' && beat > CUTS_IN && !!swing.foe && edgeIn(swing.foe, blades?.[hand])
-    && (!early || meets(hand) && (!dual || c.form !== DRIVE || meets(1 - hand)));
+  const meets = (foe: Enemy, i: number) => {
+    // The haft can already be inside the navigation circle while the head
+    // is still high. Conversely a leaning foe can meet the edge outside it.
+    if (!held && !player.gear.twoHanded && (dual || chained)) {
+      const touch = edgeTouch(foe, blades?.[i]);
+      if (touch) return touch.gap <= 0;
+    }
+    return edgeIn(foe, blades?.[i]);
+  };
+  const cutIn = COMBAT_VIEW && !player.eyes && held !== 'poke' && beat > CUTS_IN && beat < 1 && !!swing.foe
+    && meets(swing.foe, hand) && (!dual || c.form !== DRIVE || meets(swing.foe, 1 - hand));
   // (and one the weapon goes by on its way to the first is hurt as it's passed, as others see it: made to wait for the beat,
   // a maul's was two frames gone from it)
   // (through his own eyes by where his weapon is seen: by the clock, those beside the first were hurt a metre from it)

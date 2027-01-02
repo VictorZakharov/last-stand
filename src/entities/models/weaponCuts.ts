@@ -128,8 +128,8 @@ export function loadCut(j: Joints, weapon: string, kind: number, beat: number, p
   // protruding bit clears the crown on the way in and bites at shoulder height.
   const hook = paired && kind === CUT.back && weapon === 'Axe'
     ? smooth(clamp((beat - 0.24) / 0.55, 0, 1)) * smooth(clamp((1.54 - beat) / 0.54, 0, 1)) : 0;
-  return { lift: lift - 16 * hook, draw: draw - 5 * hook, plane: plane * side,
-    pitch: pitch + 12 * hook, weight, narrow, yawIn };
+  return { lift: lift - 24 * hook, draw: draw - 5 * hook, plane: plane * side,
+    pitch: pitch + 14 * hook, weight, narrow, yawIn };
 }
 
 interface HeldOffset { lift: number; draw: number; plane: number; pitch: number; weight: number; narrow: number; yawIn: number }

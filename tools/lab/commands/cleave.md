@@ -7,6 +7,9 @@ Records his basic attack as a player gives it (mouse and key inputs, drawn over 
 - `--measure` runs the same checks without film or sound. Use it while adjusting a cut.
 - Every third-person `combo` and the Greataxe and Maul `yard` check for single-frame limb or weapon jumps and joints outside
   their ranges. Use both to cover the transition into a repeat and the return to guard.
+- A third-person `combo` with one weapon in a hand checks each attacking edge when the dummy takes damage.
+  The overhead with two weapons checks both. A gap over 3 cm fails. The seven clearances after the bar are
+  the three ticks before damage, the hit and the three ticks after it. Negative numbers mean overlap.
 - Scenes: `yard` (a chain tapped on a dummy), `combo` (stop tapping at the overhead and watch the full recovery),
   `fight` (three husks), `near` (from above, close), `ready` (each held
   strike let go), `sides` (a tap stepping right, left and standing: each opens from its own side), `push`, `lift` (a held strike on a foe free to be moved: how far it goes), `backstab`, `seize` (Turnabout, then a held strike in the back), `feint`, `steer`, `gather`, `drag`, `block`, `village`.
