@@ -1,0 +1,206 @@
+// Additions to the common contact poses, in the Warrior's axes. The hips can turn under
+// a shoulder that is still winding up. The hand can come in for the lift independently
+// of the body's advance. Continuous beats keep that transfer alive across both joins.
+import { Quat, Vec3 } from '../../engine/api/index.ts';
+import type { Held } from '../../combat/swordHew';
+import { CUT } from '../../combat/chainLinks';
+import { smooth, clamp } from '../../util';
+import { curve } from './motion';
+import type { Joints } from './rig';
+
+type Key = [beat: number, hips: number, chest: number, fold: number, sink: number, left: number, advance: number,
+  lift: number, drawIn: number, plane: number, pitch: number];
+const rad = Math.PI / 180;
+const forward = new Vec3(0, 0, 1), across = new Vec3(1, 0, 0);
+
+// Compile the columns once. Degrees for turns, cm for displacements. Beats 1, 3 and 5 are the hits.
+function track(rows: Key[]) {
+  const channels = rows[0].slice(1).map((_, i) => rows.map(row => [row[0], row[i + 1]] as const));
+  return (beat: number) => channels.map(keys => curve(keys, beat));
+}
+
+const forms = new Map([
+  // Balance near the guard. Lead with the point, change edges high and recover on the front foot.
+  ['Sword', track([
+    [-0.75, 0, 0, 0, 0, 0, 0,   0, 0, 0, 0],
+    [0.18, 9, 13, 6, -2, 3, 4,  -7, 0, 9, 3],
+    [0.53, 8, 13, 1, -4, 3, 6,  -8, 0, 11, 1],
+    [1, -1, 0, -6, -4, -2, 4,   1, -2, 12, 0],
+    [1.5, -4, -8, -10, -4, -4, 2,  9, 0, 10, -4],
+    [2, -9, -13, -6, -3, -3, 0,  6, 3, 4, -5],
+    [2.48, -4, -6, -6, -4, 2, 0,  0, 2, -7, 1],
+    [3, 2, 3, -7, -3, 3, 3,  -2, -2, -12, 0],
+    [3.54, 5, 9, -4, -2, 4, 3,  4, 5, -9, -4],
+    [4.32, 6, 11, 8, 2, 2, 6,  -2, 1, -8, 1],
+    [5, -3, -4, -5, -2, 0, 3,  0, -1, -5, 0],
+    [5.54, -3, -5, -10, -4, 1, 1,  6, 2, 0, -9],
+    [6, 0, 0, -4, -2, 0, 0,  3, 2, 0, -4],
+  ])],
+  // The bit carries on low past the left thigh. Turn back under it while the elbow folds,
+  // bringing the head up by the ribs instead of lifting it out at arm's length.
+  ['Axe', track([
+    [-0.75, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0],
+    [0.2, -5, -8, 2, 1, -3, -2,  4, 6, -10, 0],
+    [0.57, 7, -8, 1, 2, 0, 2,  5, 7, -19, -4],
+    [1, 5, 9, 4, 2, 3, 3,  0, 0, -19, 1],
+    [1.44, 6, 15, 9, 5, 5, 5,  -4, 0, -15, 9],
+    [1.94, -6, 11, 10, 5, 4, 3,  -14, 6, -8, 14],
+    [2.36, -8, 5, 4, 2, -1, -1,  -14, 8, -15, 11],
+    [2.68, -6, -3, 1, 1, -3, 1,  -7, 4, -20, 4],
+    [3, -4, -6, 1, 2, -4, 5,  1, 0, -18, 0],
+    [3.58, -3, -9, -4, 0, -3, 2,  7, 4, -10, -7],
+    [4.4, 4, -5, 5, 1, 0, -2,  0, 7, -7, -6],
+    [5, 4, 7, 6, 4, 3, 4,  0, 0, 7, 0],
+    [5.4, 6, 12, 10, 6, 4, 5,  -4, 2, 12, 5],
+    [6, 3, 6, 5, 2, 2, 1,  -2, 6, 6, 4],
+  ])],
+  // Compact hammer blows. Load on bent knees, drive up, then sit into the hit.
+  // The head rebounds toward the opposite shoulder for a second descending blow.
+  ['Mace', track([
+    [-0.75, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0],
+    [0.15, 3, 5, 9, 5, 1, 0,  -5, 7, -7, 3],
+    [0.55, 9, -4, -3, -3, 1, 0,  6, 10, -10, -8],
+    [1, 2, -3, 6, 4, 0, 5,  0, -2, -8, 0],
+    [1.25, -4, -5, 10, 7, 1, 6,  -3, 0, -4, 6],
+    [1.7, -9, -12, 0, 1, -2, 1,  11, 6, 8, -4],
+    [2.21, -7, -8, -5, -2, -1, -3,  12, 5, 17, -8],
+    [2.58, -6, 4, -4, -1, 0, -1,  6, 4, 20, -4],
+    [3, 1, 4, 6, 5, 2, 6,  0, -2, 18, 0],
+    [3.37, 5, 6, 10, 6, 2, 6,  -6, 2, 13, 6],
+    [3.95, 10, 12, 7, 3, 3, 0,  -6, 8, 4, 4],
+    [4.58, 8, 6, 5, -1, 2, 0,  -2, 6, 0, -7],
+    [5, 0, 0, 6, 6, 0, 4,  0, 0, 0, 0],
+    [5.26, -3, -5, 12, 9, 0, 6,  -4, 1, 0, 6],
+    [6, 0, 0, 1, 1, 0, 0,  6, 7, 0, -7],
+  ])],
+  // Long blade, fixed grip. Open the hips early, carry the point all the way around in
+  // a flatter arc and extend into a long passing cut without the hammer's deep squat.
+  ['Greatsword', track([
+    [-0.75, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0],
+    [0.25, 5, 5, 6, -2, 2, 1,  -7, 4, 10, 0],
+    [0.64, 12, 2, -8, -6, 3, 6,  -9, 3, 14, -4],
+    [1, 2, 2, -17, -7, 2, 3,  1, 0, 12, 0],
+    [1.46, -4, 7, -12, -6, 1, 1,  5, 1, 6, -2],
+    [2, -9, 4, -6, -3, -1, -2,  -3, 4, 0, 2],
+    [2.47, -12, -6, -4, -6, -4, 4,  -6, 5, -6, 4],
+    [3, -1, 2, -14, -8, -1, 1,  2, 0, -8, 0],
+    [3.55, 2, -5, -9, -5, -2, 0,  6, 2, -6, -4],
+    [4.26, 6, 2, 5, 0, 1, 1,  1, 4, 0, -2],
+    [4.72, 4, 5, 7, 3, 2, 5,  0, 2, 3, -3],
+    [5, 3, 6, -5, -3, 1, 4,  0, 0, 4, 0],
+    [5.35, 4, 8, -13, -10, 2, 5,  1, 1, 6, 0],
+    [6, -1, 1, -3, -2, 0, 0,  0, 2, 0, 0],
+  ])],
+]);
+
+/** Set the load in the legs before solving the arms. Free the legs for locomotion as he runs.
+ *  A paired backhand is a mirrored opener. Ease the extra turn away at the exchange of hands. */
+export function loadCut(j: Joints, weapon: string, kind: number, beat: number, planted: number,
+  paired = false, side = 1, share = 1): HeldOffset | undefined {
+  const sample = forms.get(weapon);
+  if (!sample || kind > CUT.drive) return;
+  const single = paired && kind !== CUT.drive;
+  const [hips, yaw, fold, sink, left, advance, lift, draw, plane, pitch] = sample((single ? 0 : kind * 2) + beat);
+  const weight = paired ? smooth(clamp(Math.min(beat, 2 - beat) / 0.55, 0, 1)) * 0.8 : 1;
+  const angle = rad * weight * share, shift = 0.01 * weight * share * planted;
+  const turn = (yaw - hips) * side * angle, gaze = (yaw - hips * (1 - planted)) * side * angle;
+  j.body.position.x += left * side * shift;
+  j.body.position.y -= sink * shift;
+  j.body.position.z += advance * shift;
+  j.hips.rotation.y += hips * side * angle * planted;
+  j.hips.rotation.x += fold * angle * 0.2 * planted;
+  j.spine.rotation.y += turn * 0.4;
+  j.chest.rotation.y += turn * 0.6;
+  j.spine.rotation.x += fold * angle * 0.4;
+  j.chest.rotation.x += fold * angle * 0.4;
+  j.neck.rotation.y -= gaze * 0.45;
+  j.head.rotation.y -= gaze * 0.45;
+  j.neck.rotation.x -= fold * angle * 0.45;
+  j.head.rotation.x -= fold * angle * 0.3;
+  // Keep the two heads a shoulder width apart through the overhead. If the hands
+  // open as far as the solo finisher, the short bits skim either side of the foe.
+  const narrow = paired && !single ? side * 8 * smooth(clamp((beat - 0.4) / 0.5, 0, 1)) : 0;
+  return { lift, draw, plane: plane * side, pitch, weight, narrow };
+}
+
+interface HeldOffset { lift: number; draw: number; plane: number; pitch: number; weight: number; narrow: number }
+
+/** Move the grip and the weapon together. Pitch about the hand, never about the tip. */
+export function weightedGrip(held: Held, offset?: HeldOffset): Held {
+  if (!offset?.weight) return held;
+  const { lift, draw, plane, pitch, weight } = offset;
+  const rotation = new Quat().setFromAxisAngle(forward, plane * weight * rad);
+  held.at.applyQuaternion(rotation);
+  held.at.x += offset.narrow * weight * 0.01;
+  held.at.y += lift * weight * 0.01;
+  held.at.z -= draw * weight * 0.01;
+  rotation.multiply(new Quat().setFromAxisAngle(across, pitch * weight * rad));
+  held.blade.applyQuaternion(rotation);
+  held.palm.applyQuaternion(rotation);
+  return held;
+}
+
+/** A different elbow solution can turn the forearm 40 degrees in one frame as a cut
+ *  changes hands. Share the solved turn over three samples, before seating either
+ *  grip. Keep the raw samples so the elbow never chases a filtered pose. */
+export class CutTurns {
+  private readonly previous = [new Quat(), new Quat(), new Quat()];
+  private readonly before = [new Quat(), new Quat(), new Quat()];
+  private readonly solved = [new Quat(), new Quat(), new Quat()];
+  private readonly raw = new Quat();
+  private kept = false;
+
+  reset(): void { this.kept = false; }
+
+  follow(chain: readonly { quaternion: Quat }[], dt: number, arm = false): void {
+    // At lower frame rates shorten the history. A full frame at 30 Hz would
+    // leave a sword out of the target on the tick it takes damage.
+    const lag = clamp(1 / (60 * Math.max(dt, 0.001)), 0, 1);
+    chain.forEach(({ quaternion }, i) => {
+      const last = this.previous[i], earlier = this.before[i];
+      this.raw.copy(quaternion);
+      if (this.kept) {
+        quaternion.slerp(last, lag / (3 - lag)).slerp(earlier, lag / 3);
+        earlier.copy(last);
+      } else earlier.copy(quaternion);
+      last.copy(this.raw);
+      // A free wrist can flip to another elbow solution as the guard clears the
+      // belt. Feather the ends of the sampling window for one-handed swings.
+      if (arm) {
+        this.raw.copy(quaternion);
+        if (this.kept) quaternion.slerp(this.solved[i], lag * 0.5);
+        this.solved[i].copy(this.raw);
+      }
+    });
+    this.kept = true;
+  }
+}
+
+/** Keep the centre of the step and both supporting legs on the same clock.
+ *  Easing the swing leg alone snapped it forward on its first planted frame. */
+export class CutBodyEase extends CutTurns {
+  private readonly legs = [new CutTurns(), new CutTurns()];
+  private readonly last = new Vec3();
+  private readonly prior = new Vec3();
+  private readonly place = new Vec3();
+
+  step(j: Joints, dt: number, first: boolean, planted: boolean): void {
+    const at = j.body.position;
+    if (first) {
+      this.reset();
+      this.last.copy(at);
+      this.prior.copy(at);
+    }
+    this.follow([j.hips, j.spine, j.chest], dt);
+    if (first || !planted) this.legs.forEach(leg => leg.reset());
+    if (planted) {
+      this.legs[0].follow([j.thighL, j.kneeL, j.ankleL], dt);
+      this.legs[1].follow([j.thighR, j.kneeR, j.ankleR], dt);
+    }
+    const lag = clamp(1 / (60 * Math.max(dt, 0.001)), 0, 1);
+    this.place.copy(at);
+    at.lerp(this.last, lag / (3 - lag)).lerp(this.prior, lag / 3);
+    this.prior.copy(this.last);
+    this.last.copy(this.place);
+  }
+}

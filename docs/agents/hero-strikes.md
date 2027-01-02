@@ -2,7 +2,7 @@
 
 Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md). Paths below are relative to `src/entities/models/` unless given from the repository root.
 
-- `greataxe.ts` and `greatStep.ts` use the same tracks as the studio's `greataxe-thunder`. Keep the two joins continuous.
+- `greataxe.ts` and `greatStep.ts` use the studio tracks for `greataxe-thunder` and `maul-crush`. Keep both joins continuous.
   Restarting the blend from guard as the second cut began froze the hips under the moving axe. The game owns contact,
   haste and pursuit. The studio opponent gives ground, so rebase the boots for a standing target only while each is
   airborne. Let the last lift run on in idle frames, yielding to the next input. Move the trail ends with the head.
@@ -10,6 +10,13 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md). 
   `npm run lab -- cleave --shots twoHanded:Greataxe:combo --full` checks the three hits and films the return to guard.
   Run `twoHanded:Greataxe:yard` too. A buffered opener cuts the lift short. Carry both the hip offset and the planted
   toe through that transition, and align the nearer edge during the windup so the second chain lands edge first.
+
+- `weaponCuts.ts` builds on the three contact poses in `swordChain.ts`. Sample the turn, weight transfer and grip
+  together. A pair's second blow is the off hand's own opener reflected across the body. Each hand contributes half
+  the drive to the overhead. Keep the step and pelvis together through landing. On the paired Mace, releasing both
+  arms straight to guard after the gap for the next tap turned the forearm 43 degrees in a frame.
+  `npm run lab -- cleave --measure --cold --shots oneHanded:Sword:combo,shield:Axe:combo,dual:Mace:combo`
+  checks the draw, contacts, joint limits, steps and recovery without reading back pictures.
 
 - **Hero moves are full-body and keyed** (`models/motion.ts`): an attack is written as keyframed curves over its progress (`curve(keys, k)`, a monotone cubic: an overshoot or a hold is a key of its own), one per channel, and moves the whole body, not just the arms: a wind-up (the weight back onto the rear foot, the hips and chest coiling away), the blow led from the ground up (the hips turn first, the spine and chest after, the arm and wrist last: the same curve read a few hundredths earlier for each joint down the chain), the weight forward and down into it, a follow-through past the hit, the other arm countering and the head kept on the foe. Keep a move's hit where the skill fires (the swing's tip crosses the arc from 0.55 to 0.85 of the cast, in step with the trail). `PoseFade` crossfades every cut between poses (an action starting, restarting or ending: from the pose shown just before, over a fifth of a second or so, slower out of a blow that should be seen to recover), so a move may end on its follow-through and let the fade bring it home. A short cast's end (a throw, a blow, a roar) is held a moment after the cast is over and then eased out (`TAIL` / `TAIL_OUT` in each hero model; moving off or another action cuts it), so it is seen without slowing the gameplay.
 - **A blow into the ground** (the warrior's `smite`, Thunder Crescent's): the two-hander is raised up and back over the head as the weight goes back, held a moment at the top, and driven down before him at the skill's `fireAt` (0.55 of the cast), the trunk crunching over it and the knees giving. Three things put the weapon on the floor, whatever its length and head:
