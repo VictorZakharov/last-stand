@@ -112,7 +112,8 @@ export class HeldChain {
     }
     if (now.landed) {
       now.landedAt ??= now.rises.length;
-      if (this.foe.def.dummy && now.form === 2 && this.hero.weaponStyle === 'dual' && now.rises.length - now.landedAt === 18) {
+      const finisher = this.foe.def.dummy && now.form === 2 && this.hero.weaponStyle === 'dual';
+      if (finisher && now.rises.length - now.landedAt === 18) {
         const code = this.foe.model.kit.u.uWound.value.w, gap = woundGap(code);
         // A fresh Vec4 has w = 1. Only the shader's wound range draws a scar.
         now.scar = { count: gap ? 2 : code <= WOUND_FROM ? 1 : 0, gap };
@@ -200,7 +201,9 @@ export class HeldChain {
       if (form === 2 && this.foe.def.dummy && this.hero.weaponStyle === 'dual') {
         const { weapon, offWeapon } = this.hero.gear;
         const blades = [weapon, offWeapon].filter(w => w === 'Sword' || w === 'Axe').length;
-        if (scar?.count !== blades) faults.push(`paired overhead: expected ${blades} cuts, saw ${scar?.count ?? 'no sample'}`);
+        if (scar?.count !== blades) {
+          faults.push(`paired overhead: expected ${blades} cuts, saw ${scar?.count ?? 'no sample'}`);
+        }
       }
       for (const { hand, gap } of contact ?? []) {
         if (gap > 0.03) faults.push(`${CUTS[form]}: ${hand} was ${(gap * 100).toFixed(0)} cm clear at damage`);
