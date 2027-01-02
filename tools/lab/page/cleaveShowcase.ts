@@ -252,7 +252,8 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
   const bare = isFistScene(options.encounter) ? options.encounter : undefined;
   const fight = options.encounter === 'fight', sides = options.encounter === 'sides';
   const combo = options.encounter === 'combo';
-  const checkJoints = !options.eyes && (combo || options.encounter === 'yard' && options.weapon === 'Greataxe');
+  const passing = options.weapon === 'Greataxe' || options.weapon === 'Maul';
+  const checkJoints = !options.eyes && (combo || options.encounter === 'yard' && passing);
   const marks: [number, number, boolean][] = options.encounter === 'all'
     ? [[0, 2.06, false], [0, 1.29, true], [-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]
     : options.encounter === 'angles' ? [[-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]

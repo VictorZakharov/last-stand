@@ -5154,7 +5154,10 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     const firstTap = !cutTail;
     cutTail = fp || st.dead >= 0 || st.sit || st.over || st.puts || st.flinch || st.guard ? 0
       : tap ? 1 : raw && !(lone && raw.cleave) ? 0 : Math.max(0, cutTail - dt);
-    if (!cutTail) { cutArmR.reset(); cutArmL.reset(); }
+    // A buffered Maul opener lifts the head from the last low blow. Let the
+    // shoulder gather with the rear foot, releasing it before the next contact.
+    const gatherMaul = wielded === 'Maul' && axeStep && gathering ? 1 - smooth(gatheredStep) : 0;
+    if (!cutTail && !gatherMaul) { cutArmR.reset(); cutArmL.reset(); }
     // The last contact can hold both arms off their keyed poses. Leave the actual
     // contact together when the gap allowed for a buffered tap expires.
     const leavePair = offHeld && !a && cutTail && pairNow === PairLink.Both
@@ -6048,6 +6051,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       if (offHeld && !st.sit) rolls.R.settle(t, dt);
       if (ROM_ON && (cutTail || axeStep && !axeStep.travelling || (!a && axeGrip.active))) lowerElbow(j);
       if (cutTail) cutArmR.follow(_hewJoints, dt, lone && !a?.cleave?.move.fromDraw);
+      else if (gatherMaul) cutArmR.follow(_hewJoints, dt, false, gatherMaul);
       if (leavePair) _hewJoints.forEach((joint, i) => joint.quaternion.slerp(lastPairR[i], leavePair));
       if (lone && !st.action) carry.rememberLow(handR, slantR);
       if (lone && !a && !fp && st.swordDraw === 1 && move < 0.05 && hewHome === 1 && !hewEase) {

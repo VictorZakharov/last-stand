@@ -152,10 +152,10 @@ export class CutTurns {
 
   reset(): void { this.kept = false; }
 
-  follow(chain: readonly { quaternion: Quat }[], dt: number, arm = false): void {
+  follow(chain: readonly { quaternion: Quat }[], dt: number, arm = false, share = 1): void {
     // At lower frame rates shorten the history. A full frame at 30 Hz would
     // leave a sword out of the target on the tick it takes damage.
-    const lag = clamp(1 / (60 * Math.max(dt, 0.001)), 0, 1);
+    const lag = share * clamp(1 / (60 * Math.max(dt, 0.001)), 0, 1);
     chain.forEach(({ quaternion }, i) => {
       const last = this.previous[i], earlier = this.before[i];
       this.raw.copy(quaternion);

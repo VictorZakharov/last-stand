@@ -5,7 +5,7 @@ Records his basic attack as a player gives it (mouse and key inputs, drawn over 
 - `--shots gear:weapon:scene[:eyes],...` films several in one boot, each to a film named for it. Gear: `oneHanded`,
   `shield`, `dual` (Sword, Axe, Mace), `twoHanded` (Greatsword, Greataxe, Maul). `:eyes` is through his own eyes.
 - `--measure` runs the same checks without film or sound. Use it while adjusting a cut.
-- Every third-person `combo` and the Greataxe `yard` check for single-frame limb or weapon jumps and joints outside
+- Every third-person `combo` and the Greataxe and Maul `yard` check for single-frame limb or weapon jumps and joints outside
   their ranges. Use both to cover the transition into a repeat and the return to guard.
 - Scenes: `yard` (a chain tapped on a dummy), `combo` (stop tapping at the overhead and watch the full recovery),
   `fight` (three husks), `near` (from above, close), `ready` (each held
