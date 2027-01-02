@@ -212,6 +212,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `wagonApron.ts`: setts, grit and chips share `pavingEnd`.
 - `wagonDetail.ts`: band grass by Z. Past fog pack shrubs by shape and hide fauna with shadow margin. Keep trunks and skyline.
 - `wagonOdo.ts`: shop stance avoids a double step (`odoGreeting.test.ts`).
+- `wagonRoad.ts`: freeze only local transforms. The verge moves at gates.
 - `wagonStops.ts`, `wagonSurface.ts`: [road footprint](../../docs/agents/highwarden-road.md#village-routes-and-the-road).
 - `walkPath.ts`: a house's room's walk grid (quarter-metre cells, a 0.08 m margin), where a walk starts
   from, and what it leaves out: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The walk in a room.

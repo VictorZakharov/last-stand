@@ -1,4 +1,5 @@
 import { CatmullRom3, Vec3 } from '../engine/api';
+import { GATE } from '../data/castlePlan';
 import { atGate } from '../data/villageGrown';
 import { SET_OUT, THANKS_END, WAGON_LINES } from '../data/wagonSpeech';
 import { clamp, damp, smooth } from '../util';
@@ -38,7 +39,7 @@ class Bend {
     this.line = path.getSpacedPoints(Math.max(2, Math.ceil(path.getLength() * 12)));
   }
 
-  follow(hero: Walker) {
+  follow(hero: Walker, near = 9, far = 22) {
     const { x, z } = hero.pos, last = this.line.length - 1;
     const gap = (i: number) => Math.hypot(this.line[i].x - x, this.line[i].z - z);
     while (this.index < last && gap(this.index + 1) <= gap(this.index)) this.index++;
@@ -46,7 +47,7 @@ class Bend {
       const target = this.line[Math.min(last, this.index + steps)];
       return Math.atan2(target.x - x, target.z - z);
     };
-    return { heading: bearing(9), ahead: bearing(22), left: gap(last), metres: (last - this.index) / 12 };
+    return { heading: bearing(near), ahead: bearing(far), left: gap(last), metres: (last - this.index) / 12 };
   }
 }
 
@@ -93,12 +94,18 @@ export class WagonWalk {
       if (inside > 9 || points.length) points.push(atGate(-1.47, 9.43));
       if (inside > 7 || points.length) points.push(atGate(-1.68, 7.78));
       if (inside > 5.9 || points.length) points.push(atGate(-1.54, 6.28));
-      if (inside > 4.65) points.push(atGate(-1.94, 4.68));
-      points.push(atGate(-1.74, 3.81));
+      // Leave room to round the last stride back toward the speakers.
+      // A straight walk to the mark left a half-turn on stationary soles.
+      if (inside > 4.65 || points.length) {
+        points.push(atGate(-1.97, 4.74), atGate(-1.99, 4.03), atGate(-1.78, 3.69),
+          atGate(-1.48, 3.65), atGate(-1.28, 3.87));
+      }
+      if (!points.length && Math.hypot(across + 1.3, inside - 4.21) < 0.65) this.settled = true;
+      points.push(atGate(-1.3, 4.21));
       this.bend = new Bend(this.hero, points);
     }
-    const { heading, ahead, left } = this.bend.follow(this.hero);
-    if (left < 0.31) this.settled = true;
+    const { heading, ahead, left, metres } = this.bend.follow(this.hero, 3, 8);
+    if (metres < 0.3 && left < 0.13) this.settled = true;
     const p = this.hero.pos;
     const rowan = Math.atan2(axleX + 1.41 - p.x, axleZ - 1.76 - p.z);
     const odo = Math.atan2(axleX - 0.03 - p.x, axleZ - 2.93 - p.z);
@@ -106,17 +113,18 @@ export class WagonWalk {
     const listen = odo + angle(rowan - odo) * attend;
     // Settle the feet once between the two speakers. Only a small share
     // of the change of attention reaches the hips.
-    const stance = rowan + angle(odo - rowan) * (0.54 - 0.23 * attend);
-    const turnIn = this.settled ? 1 : ease((0.55 - left) / 0.34);
-    const facing = heading + angle(stance - heading) * turnIn;
-    const pace = this.settled ? 0 : Math.min(1.75, left * 2.55);
+    const stance = rowan + angle(odo - rowan) * 0.54;
+    const turnIn = this.settled ? 1 : ease((0.67 - metres) / 0.47);
+    const lead = heading + angle(ahead - heading) * 0.65;
+    const facing = lead + angle(stance - lead) * turnIn;
+    const pace = this.settled ? 0 : Math.min(0.72 + 1.03 * ease((metres - 1.5) / 1.6), left * 2.8);
     const settingOut = ease((time - SET_OUT + 0.72) / 0.72);
     // Turn past Rowan towards the road. Taking the shortest arc from Odo
     // would turn his head the opposite way to his shoulders.
-    const focus = left < 1.05 || this.settled ? listen + (outward - listen) * settingOut : ahead;
+    const focus = metres < 0.9 || this.settled ? listen + (outward - listen) * settingOut : ahead;
     this.steer(dt, heading, pace, focus, facing + angle(outward - facing) * settingOut * 0.58);
     if (this.settled) this.look.y += nod(time - answer);
-    return this.settled || left < 1.06;
+    return this.settled || metres < 1.17;
   }
 
   depart(dt: number, axleX: number, axleZ: number, time: number) {
@@ -135,6 +143,26 @@ export class WagonWalk {
     const pace = clamp(1.19 + (z - axleZ + 1.46) * 0.52, 0.94, 1.64);
     const glance = ease((time - 0.55) / 0.76) * (1 - ease((time - 2.6) / 0.97));
     this.steer(dt, heading, pace, Math.PI + this.side * 0.82 * glance);
+  }
+
+  /** Pass the bridge watch on the donkey's right. Get ahead of its nose
+   * before threading between the sheltered guards, then let it draw level
+   * again as the lane opens into the ward. */
+  passage(dt: number, axleZ: number) {
+    const { z } = this.hero.pos;
+    const { x, deep } = GATE, arch = GATE.z - deep;
+    if (!this.bend) {
+      const points: number[][] = [];
+      if (z > arch + 12) points.push([x + 1.23, arch + 11.28]);
+      points.push([x + 0.97, arch + 8.95], [x + 1.18, arch + 6.6], [x + 1.12, arch + 4.56],
+        [x + 0.4, arch + 1.96], [x + 0.25, arch + 0.72], [x + 0.84, arch - 1.35],
+        [x + 1.24, arch - 2.95], [x + 1.26, arch - 4.5]);
+      this.bend = new Bend(this.hero, points);
+    }
+    const { heading, ahead } = this.bend.follow(this.hero);
+    const lead = 3.72 - 2 * ease((arch + 0.4 - z) / 2.6);
+    const pace = clamp(1.25 + (lead - (axleZ - z)) * 0.92, 0.79, 2.02);
+    this.steer(dt, heading, pace, ahead);
   }
 
   thanks(dt: number, time: number) {

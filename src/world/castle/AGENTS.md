@@ -285,6 +285,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `gate.ts`: the portcullis comes down into a stone sill. Its bars ended in the air over the cobbles before. The garden gate's
   passage is under 3 m wide: a body brakes only for a wall in front of it (`faceAhead`, `../wall.ts`). Braked by a ray to the
   side, he shuffled through at a crawl (from the owner: "weird leg motion"). `lab castlecamera --walks` runs it six ways.
+- `gateView.ts` shares the bridge and shelter posts with `passWatch.ts` and `stormCover.ts`.
+  The dry-day escort lane runs through Joss in rain. Walk ahead of the muzzle before curving
+  between the guards. `gateView.test.ts` checks all three posts and the moving freight volumes.
 - `glass.ts` and `keepRoom.ts` share an atlas across the stained windows. Keep the day glow at 0.4 so the leading
   survives the bloom. The softer lanterns sit above head height, with reflected light filling the stacks.
   Paint `lancets.ts` with the other surfaces. Keep its 768 by 1536 size and clamped edges. The market

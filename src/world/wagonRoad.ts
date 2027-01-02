@@ -7,7 +7,7 @@ import {
   pbrMaterialMaps, slate, soil,
 } from '../core/textures';
 import { Color, DoubleSide, LitMaterial, Node } from '../engine/api/index.ts';
-import { standStill } from './propKit';
+import { freezeLocalTransforms } from './propKit';
 import { keepApart } from './rooms';
 import { mergeStill } from './stillMerge';
 import { ground } from './wagonSurface';
@@ -57,7 +57,9 @@ export function buildWagonRoad(group: Node) {
   group.userData.roadDetail = (eye: { z: number; y: number }, far: number) => {
     detail.show(eye.z - group.position.z, wholeView() || eye.y > 16, far);
   };
-  standStill(banks);
+  // The road moves as a unit at each gate. Clustered bark reads its world
+  // matrix here too, so freezing it would leave the trunks over the river.
+  freezeLocalTransforms(banks);
   mergeStill(banks);
   keepApart(banks);
   group.add(banks);

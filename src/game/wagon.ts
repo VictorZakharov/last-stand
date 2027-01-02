@@ -264,8 +264,7 @@ function crossBridge(f: Escort, dt: number) {
       } else {
         const hold = time > DELIVERY.admitted + 1.12 && time < DELIVERY.admitted + 2.6;
         const shot = gateView(time, hold ? freightAt(DELIVERY.admitted + 1.12).az : axle.az);
-        // Bring the bridge stride slightly in from the gate's stone jamb.
-        f.walk!.bridge(dt, GATE.x - 0.11, axle.az, time - DELIVERY.admitted + 1.6);
+        f.walk!.passage(dt, axle.az);
         eye.set(shot.x, shot.y, shot.z);
         look.set(GATE.x + 0.12, 1.18, shot.lookZ);
         // A direct cut, never a glide through the roof or its sentry.

@@ -2,6 +2,34 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Color, Geometry, InstancedMesh, LitMaterial, Mat4, Node } from '../../../src/engine/api/index.ts';
 import { ClusterRows, OUT_OF_SIGHT } from '../../../src/engine/clusterRows.ts';
+import { BANK, WAGON_END } from '../../../src/data/wagon.ts';
+import { roadTrees } from '../../../src/data/wagonWoods.ts';
+import { freezeLocalTransforms } from '../../../src/world/propKit.ts';
+
+test('the static road verge carries the ash trunks across the castle bridge with their roots', () => {
+  const road = new Node(), verge = new Node();
+  const trunks = new InstancedMesh(new Geometry(), new LitMaterial(), roadTrees.length);
+  roadTrees.forEach(({ x, z }, i) => trunks.setMatrixAt(i, new Mat4().makeTranslation(x, 0, z)));
+  verge.add(trunks);
+  freezeLocalTransforms(verge);
+  road.add(verge);
+  assert.equal(trunks.matrixAutoUpdate, false);
+  const rows = new ClusterRows();
+  const uploads = [];
+  const engine = { set_pulled_rows: (_, data) => uploads.push(data) };
+  rows.sync(engine, 1, trunks);
+  road.position.z = BANK - WAGON_END;
+  road.updateMatrix();
+  rows.sync(engine, 1, trunks);
+  assert.equal(uploads.length, 2);
+  roadTrees.forEach(({ z }, i) => {
+    assert.ok(Math.abs(uploads[1][32 * i + 14] - (z + BANK - WAGON_END)) < 0.00003);
+  });
+  road.position.z = 0;
+  road.updateMatrix();
+  rows.sync(engine, 1, trunks);
+  assert.deepEqual(uploads[2], uploads[0]);
+});
 
 test('clustered trees follow both gate crossings and stay resident until moved', () => {
   const group = new Node(), place = new Node();

@@ -1,6 +1,13 @@
 import { GATE } from '../../data/castlePlan.ts';
 import { DELIVERY } from './freightRoute.ts';
 
+/** The gate lane must still work when both patrols take shelter. */
+export const GATE_POSTS = {
+  bridge: { x: 8.91, z: 30.95 },
+  sergeant: [GATE.x + 1.25, GATE.z - GATE.deep + 0.8],
+  patrol: [GATE.x - 1.25, GATE.z - GATE.deep + 0.92],
+} as const;
+
 /** A sentry and both drum archers stand on one cuttable gatehouse mesh. */
 export function onGatehouse(x: number, z: number) {
   return Math.abs(x - GATE.x) < GATE.half && Math.abs(z - GATE.z) <= GATE.deep

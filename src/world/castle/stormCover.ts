@@ -3,16 +3,16 @@
 import { HERO_RADIUS } from '../../data/balance';
 import { PLACES, STABLE_DEEP, type CastleSpeaker, type Livery, type Stop } from '../../data/castle';
 import { byFountain, ROTUNDA } from '../../data/castleGarden';
-import { GATE, inFrame } from '../../data/castlePlan';
+import { inFrame } from '../../data/castlePlan';
 import { wayTo } from '../walkPath';
+import { GATE_POSTS } from './gateView';
 
-const arch = GATE.z - GATE.deep;
 const roofs: Partial<Record<CastleSpeaker | Livery, Stop>> = {
   cook: { at: inFrame(PLACES.stores, -1.36, 1.26), facing: PLACES.stores.turn, deed: 'stand', secs: Infinity },
   falconer: { at: inFrame(PLACES.mews, -0.4, 1.9), facing: PLACES.mews.turn - 0.6, deed: 'stand', secs: Infinity },
   gardener: { at: byFountain(ROTUNDA.east, 0), facing: -Math.PI / 2, deed: 'stand', secs: Infinity },
-  gateSergeant: { at: [GATE.x + 1.25, arch + 0.8], facing: -2.38, deed: 'stand', secs: Infinity },
-  guard: { at: [GATE.x - 1.25, arch + 0.92], facing: 2.54, deed: 'stand', secs: Infinity },
+  gateSergeant: { at: GATE_POSTS.sergeant, facing: -2.38, deed: 'stand', secs: Infinity },
+  guard: { at: GATE_POSTS.patrol, facing: 2.54, deed: 'stand', secs: Infinity },
   stablehand: { at: inFrame(PLACES.stable, 4.2, STABLE_DEEP + 0.46), facing: PLACES.stable.turn - 0.47, deed: 'stand', secs: Infinity },
 };
 

@@ -8,10 +8,10 @@ import { clamp, smooth } from '../../util';
 import { keepApart } from '../rooms';
 import type { Body } from './folk';
 import { DELIVERY, droverAt, freightAt } from './freightRoute';
-import { onGatehouse } from './gateView';
+import { GATE_POSTS, onGatehouse } from './gateView';
 import { postTalk } from './postTalk';
 
-export const WATCHMAN = { x: 8.91, z: 30.95 };
+export const WATCHMAN = GATE_POSTS.bridge;
 const ease = (u: number) => smooth(clamp(u, 0, 1));
 export const beat = (t: number, a: number, b: number, rise = 0.65) =>
   ease((t - a) / rise) * ease((b - t) / rise);

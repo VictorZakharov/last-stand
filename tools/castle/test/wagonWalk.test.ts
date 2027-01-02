@@ -15,7 +15,7 @@ test('the escort rounds the wheel, listens, walks through the arch and stays in 
   try {
     const motion = await vite.ssrLoadModule('/src/game/wagonWalk.ts') as typeof import('../../../src/game/wagonWalk');
     const { WagonWalk } = motion;
-    let closest = Infinity, fastest = 0;
+    let closest = Infinity, fastest = 0, plantedTurn = 0;
     for (const fps of [24, 30, 60]) for (const footing of [QUICK, WEIGHTY]) {
       const dt = 1 / fps;
       const pos = { x: 0, z: 0 }, vel = { x: 0, z: 0 };
@@ -51,11 +51,17 @@ test('the escort rounds the wheel, listens, walks through the arch and stays in 
       for (const side of [-3, -1.5, -0.5, 0, 1.5, 3]) {
         place(...atGate(side, 11.35), Math.atan2(0.8, -0.6), 3.4);
         const walk = new WagonWalk(hero);
-        let t = -1;
+        let t = -1, pivot = 0, travelling = 0;
         for (let i = 0; i < 31 * fps && t < SET_OUT; i++) {
           const { across, inside } = offset();
+          const before = hero.facing;
           const near = walk.approach(dt, across, inside, ax, az, t);
           advance(walk);
+          if (inside < 5.5 && t < 3) {
+            const turn = Math.abs(hero.facing - before);
+            if (Math.hypot(vel.x, vel.z) < 0.18) pivot += turn;
+            else travelling += turn;
+          }
           if (near && t < 0) t = 0;
           else if (t >= 0) t += dt;
           const wheel = Math.hypot(Math.max(0, Math.abs(across) - 0.72), Math.max(0, Math.abs(inside - axle) - 0.9));
@@ -68,6 +74,8 @@ test('the escort rounds the wheel, listens, walks through the arch and stays in 
           if (t > 3 && t < 16) assert.ok(Math.hypot(vel.x, vel.z) < 0.02, 'shuffling while listening');
         }
         assert.ok(t >= SET_OUT, 'stalled approaching from ' + side);
+        plantedTurn = Math.max(plantedTurn, pivot);
+        assert.ok(travelling > 2.45 && pivot < 0.2, 'turn in stride ' + travelling + ', stationary ' + pivot);
         for (let t = dt; t < GATE_WALK; t += dt) {
           walk.depart(dt, ...atGate(0, (leavingZ(t) - EAST_SILL) / 0.6), t);
           advance(walk);
@@ -97,6 +105,7 @@ test('the escort rounds the wheel, listens, walks through the arch and stays in 
       }
     }
     ctx.diagnostic('Nearest wheel ' + closest.toFixed(2) + ' m, peak turn ' + fastest.toFixed(2) + ' rad/s');
+    ctx.diagnostic('Stationary turn ' + (plantedTurn * 180 / Math.PI).toFixed(1) + ' degrees');
   } finally {
     await vite.close();
   }
