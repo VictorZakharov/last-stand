@@ -122,10 +122,14 @@ export function openWound({ kit, on, at, way, into, clear = 0, tall, hard = 1, g
   // (nor from out at his side: a long blade met him past his shoulder, and the gash was all on his back)
   const axis = _facing.setFromMatrixPosition(on.matrixWorld), off = _middle.copy(at).sub(axis).setY(0);
   const width = ASIDE * tall / 1.8;
-  const halfGap = gap === undefined ? 0 : Math.min(width, Math.max(0.065, gap / 2));
-  const past = off.dot(into), aside = off.addScaledVector(into, -past), most = width - halfGap;
+  const halfGap = gap === undefined ? 0 : Math.min(width * 0.7, Math.max(0.065, gap / 2));
+  // Centre the pair over the front of the joint. The view's impact point
+  // is already out on the skin. Pulling it out again by the full clearance
+  // put one blade beyond the visible face as the post rocked.
+  const past = off.dot(into), aside = off.addScaledVector(into, -past), most = halfGap ? width * 0.1 : width;
   const over = Math.max(0, aside.length() - most) / Math.max(1e-6, aside.length());
-  const middle = at.clone().addScaledVector(aside, -over).addScaledVector(into, -clear - Math.max(0, past)).applyMatrix4(_turned);
+  const middle = at.clone().addScaledVector(aside, -over)
+    .addScaledVector(into, -clear - (halfGap ? past : Math.max(0, past))).applyMatrix4(_turned);
   const facing = new Vec3().crossVectors(way, into);
   if (facing.lengthSq() < 1e-6) facing.set(0, 1, 0);
   facing.normalize().transformDirection(_turned);

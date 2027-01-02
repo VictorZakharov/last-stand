@@ -1803,7 +1803,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         // (the body turns with the blow: opened straight before him, the wound was carried round out of his sight)
         const from = into.clone().addScaledVector(new Vec3(line.x, 0, line.z), CAME_FROM).normalize();
         openWound({ kit: e.model.kit.u, on: e.model.joints ? woundedPart(e.model.joints, at) : on, at, way: line, into: from,
-          gap, tall: e.height, clear: e.radius * (player.eyes ? 0.4 : 1),
+          gap, tall: e.height, clear: e.radius * (player.eyes && !both ? 0.4 : 1),
           hard: (heavy ? 1.15 : 0.9) * (player.gear.twoHanded ? 1.15 : 1) });
       };
       const hand = edge?.hand ?? 0;
