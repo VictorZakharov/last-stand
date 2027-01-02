@@ -27,6 +27,11 @@ place, never at the end.
   Drain partial builds with `finishInSlices` before dropping the cache. `finishNow` can stop at a worker promise
   after constructing a player, leaving only four of the five new builds inside the count after a hero switch.
   The lobby hands `buildBehind` its own time, so the canary builds them all in one piece (`queueAllAtOnce`, 929 ms).
+- `villageCameraInHall.ts`, `villageCameraWall.ts` check the shoulder view against the Hall's faces
+  and the village sight walls. A cast alone misses any masonry left out of collision at build time,
+  both when choosing a stand and checking the camera. Use the wheel for third-person distance.
+  `setZoom` changes the overhead view. The canary lets the camera pass walls, including the glass
+  that the camera still meets when marked as foliage.
 - `villageChestLid.ts`: the stash's chest stands in the hero's living room since #1076, and its lid swings only
   while its room is shown: read on the square, where the chest was, the lid never moved and the check failed on main
   from that merge. It goes into the chest's room (`goInto`), reads the lid at the door, at the chest's stand and at
