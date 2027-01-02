@@ -656,7 +656,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
         setColours(villageLook);
       }
       // Interiors have their own scene and don't draw the outdoor sky. Keep listening to its clock.
-      const outside = shown === 'village' && !room && !hallShown;
+      const outside = shown === 'village' && !visibleRoom && !hallShown;
       village.listenToRain(outside ? G.player : undefined, shown === 'village' && !outside ? hour : undefined);
       // (the still shadows of its warmest lights, drawn again when what stands in it changed: shown, broken, rolled)
       // (a house's scene by its own room: walked from one of its rooms into the other, nothing it stands changed)
