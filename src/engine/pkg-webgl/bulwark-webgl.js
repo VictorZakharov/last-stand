@@ -1494,6 +1494,14 @@ export class Engine {
         return ret >>> 0;
     }
     /**
+     * Opt into sparse placement for this submission. Mark direct local and visibility writes by id.
+     * @returns {number}
+     */
+    node_writes() {
+        const ret = wasm.engine_node_writes(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
      * What the last frame drew of the nodes: their records, their bones' floats, how many were out of view, and
      * how many nodes are held.
      * @returns {Float32Array}
@@ -2415,6 +2423,21 @@ export class Engine {
         return ret !== 0;
     }
     /**
+     * A contiguous span of a position-only mesh. First is in vertices, not floats.
+     * @param {number} id
+     * @param {number} first
+     * @param {Float32Array | number[]} xyz
+     * @returns {boolean}
+     */
+    set_mesh_span(id, first, xyz) {
+        const val2 = +id;
+        const val3 = +first;
+        const ptr0 = passArrayF32ToWasm0(xyz, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.engine_set_mesh_span(this.__wbg_ptr, val2, val3, ptr0, len0);
+        return ret !== 0;
+    }
+    /**
      * A mesh's vertices written again in place; false if their count changed.
      * @param {number} id
      * @param {Float32Array | number[]} positions
@@ -2814,6 +2837,27 @@ export class Engine {
         const ptr0 = passArrayF32ToWasm0(cut, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.engine_ui_cut_picture(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
+     * Retained disc layer. Style is view width, radius, outside rim width and centre and rim RGBA.
+     * @param {number} id
+     * @param {Float32Array | number[]} xy
+     * @param {Float32Array | number[]} style
+     */
+    ui_discs(id, xy, style) {
+        const val3 = +id;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF32ToWasm0(xy, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(style, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.engine_ui_discs(this.__wbg_ptr, val3, ptr0, len0, ptr1, len1);
     }
     /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
@@ -3832,6 +3876,14 @@ export class Front {
         return ret >>> 0;
     }
     /**
+     * Opt into sparse placement for this submission. Mark direct local and visibility writes by id.
+     * @returns {number}
+     */
+    node_writes() {
+        const ret = wasm.front_node_writes(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
      * What the last frame drew of the nodes: their records, their bones' floats, how many were out of view, and
      * how many nodes are held.
      * @returns {Float32Array}
@@ -3977,6 +4029,27 @@ export class Front {
         const ptr0 = passArrayF32ToWasm0(cut, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.front_ui_cut_picture(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
+     * Retained disc layer. Style is view width, radius, outside rim width and centre and rim RGBA.
+     * @param {number} id
+     * @param {Float32Array | number[]} xy
+     * @param {Float32Array | number[]} style
+     */
+    ui_discs(id, xy, style) {
+        const val3 = +id;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF32ToWasm0(xy, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(style, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.front_ui_discs(this.__wbg_ptr, val3, ptr0, len0, ptr1, len1);
     }
     /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
@@ -6921,7 +6994,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7529(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7542(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -7339,7 +7412,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2024, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7506);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7519);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -7402,14 +7475,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7529(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7529(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7542(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7542(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7506(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7519(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7506(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7519(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
