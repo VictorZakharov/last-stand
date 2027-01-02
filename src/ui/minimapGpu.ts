@@ -284,7 +284,10 @@ export class MinimapGpu {
       const size = side + 2 * side * (margin / inner);
       const view = { zoom, dx: middle.x - midX, dz: middle.z - midZ };
       const key = `${baseKey}|${zoom.toFixed(4)}|${middle.x.toFixed(2)},${middle.z.toFixed(2)}`;
-      this.ground.picture(key, size, size, paintMap(inRun, room, place, side, size, whole, view), 'stream');
+      // The arena is patched in a CPU canvas when a prop breaks. Keep the scaled copy
+      // there too, so flushing the atlas never pulls the entire arena through a GPU canvas.
+      this.ground.picture(key, size, size, paintMap(inRun, room, place, side, size, whole, view),
+        inRun ? false : 'stream');
       MINIMAP_VIEW.paints++;
     }
     this.placeGround(inner, (inner + 2 * this.painted.margin) * grown, {

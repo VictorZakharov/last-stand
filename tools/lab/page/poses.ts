@@ -49,6 +49,8 @@ class Digest {
   private readonly float = new Float64Array(1);
   private readonly words = new Uint32Array(this.float.buffer);
 
+  get bits(): number { return this.value; }
+
   add(number: number): void {
     this.float[0] = number;
     this.fold(this.words[0]);
@@ -66,12 +68,14 @@ class Digest {
 }
 
 /** Folds the pose now into `digest`: each object's world matrix, and each moving geometry's positions. */
-function addPose(digest: Digest, root: Node): void {
+function addPose(digest: Digest, root: Node, sampled?: (node: Node, bits: number) => void): void {
   root.traverse((object) => {
     for (const element of object.matrixWorld.elements) digest.add(element);
     const position = (object as Mesh).geometry?.getAttribute?.('position') as Attribute | undefined;
-    if (position?.usage !== DynamicDrawUsage) return;
-    for (const value of position.array as Float32Array) digest.add(value);
+    if (position?.usage === DynamicDrawUsage) {
+      for (const value of position.array as Float32Array) digest.add(value);
+    }
+    sampled?.(object, digest.bits);
   });
 }
 
@@ -125,14 +129,29 @@ const STIR: Frame = { keys: ['a'], m0: true };
  * first did: the lab's boot steps the lobby by the browser's time, and the boot's hero came to each command in a
  * pose of his own, two runs on one tree giving other digests (#852).
  */
-async function standAgain(lab: Lab, fixture: Fixture, afresh: boolean): Promise<string> {
+async function standAgain(lab: Lab, fixture: Fixture, afresh: boolean, first?: number[]): Promise<string> {
   await lab.step(STIR_FRAMES, () => STIR);
   if (afresh) lab.begin(true);
-  await lab.setup({ ...fixture, fresh: afresh });
+  const setup = await lab.setup({ ...fixture, fresh: afresh });
   const stand = MOVES[0];
   const digest = new Digest();
-  await lab.step(stand.frames, () => stand.input, () => addPose(digest, lab.model.root));
-  return digest.hex;
+  let at = 0, frame = 0, changed = '';
+  const compare = (node: Node, bits: number): void => {
+    if (first && first[at++] !== bits && !changed) {
+      const path: string[] = [];
+      const joints = Object.entries(lab.model.joints ?? {});
+      for (let n: Node | null = node; n; n = n.parent) {
+        const joint = joints.find(([, bone]) => bone === n);
+        path.push(joint?.[0] || n.name || (n.parent ? n.type + '[' + n.parent.children.indexOf(n) + ']' : n.type));
+      }
+      changed = ` at frame ${frame}, ${path.reverse().join('/')}, setup time ${setup.time}`;
+    }
+  };
+  await lab.step(stand.frames, () => stand.input, () => {
+    addPose(digest, lab.model.root, first ? compare : undefined);
+    frame++;
+  });
+  return digest.hex + changed;
 }
 
 /** `lab poses`: the hero's pose a move at a time as digests, and what his `animate` took a frame. */
@@ -146,6 +165,8 @@ export async function poses(lab: Lab, options: PosesOptions): Promise<Report> {
   // (what of it, and round it, by part: the whole hero's update, his skirts' and their drape)
   const parts = PARTS.map((part) => ({ name: part.name, timing: timeCalls(part.owner, part.method) }));
   const whole = new Digest();
+  const first: number[] = [];
+  const remember = (_node: Node, bits: number): void => { first.push(bits); };
   const digests: string[] = [];
   const timed: string[] = [];
   const all: number[] = [];
@@ -153,7 +174,7 @@ export async function poses(lab: Lab, options: PosesOptions): Promise<Report> {
     for (const move of MOVES) {
       const digest = new Digest();
       const times = await lab.step(move.frames, () => move.input, () => {
-        addPose(digest, lab.model.root);
+        addPose(digest, lab.model.root, move === MOVES[0] ? remember : undefined);
         addPose(whole, lab.model.root);
         return timing.lap();
       });
@@ -180,7 +201,7 @@ export async function poses(lab: Lab, options: PosesOptions): Promise<Report> {
     problems.push('canary missed: set up again over himself, not built afresh, he stood as at first');
   }
   // (in a run alone: the lobby's moves are made after the set-up, which a set-up made again doesn't come back to)
-  const again = options.lobby ? null : await standAgain(lab, fixture, true);
+  const again = options.lobby ? null : await standAgain(lab, fixture, true, first);
   if (again !== null && again !== standDigest) {
     problems.push(`set up afresh after other frames, he stood otherwise (${again}, not ${standDigest}): the set-up `
       + 'leaves him as what ran before it left him');

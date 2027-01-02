@@ -933,8 +933,11 @@ export function setViewShift(x: number, y: number, cut = false): void {
 /** The camera's follow, zoom, turn and shake brought to rest at once, on `focus`: tools/lab sets a run up again with
  *  the camera where it would have come to rest, whatever ran before it (the aim follows the camera: gliding back
  *  from where the last run ended, it left a run's arms a frame or two elsewhere past a range). */
-export function settleCamera(focus: Vec3): void {
+export function settleCamera(focus: Vec3, floor?: number): void {
   rig.focus.set(focus.x, 0, focus.z);
+  // A fresh run starts on a known floor. A trace of the old height in the camera
+  // changes a pointer ray and the pitch of a bow even after the follow has settled.
+  if (floor !== undefined) rig.floor = topOnGround ? 0 : floor;
   rig.zoom = rig.targetZoom; rig.yaw = rig.targetYaw; rig.boom = boomNow = rig.targetBoom;
   settleFace();
   rig.shake = rig.kick = rig.kickTo = rig.roll = rig.rollTo = rig.hurt = 0;
