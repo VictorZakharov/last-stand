@@ -4,7 +4,9 @@ import type { Player } from '../../../src/entities/player';
 import type { Enemy } from '../../../src/entities/enemy';
 import { EdgeLed, SLAPS } from './edgeLed';
 import { bladeAsked } from './touchToHit';
+import { atDamage, type ContactReading } from './strikeContact';
 import { Vec3 } from '../../../src/engine/api/index.ts';
+import { WOUND_FROM, woundGap } from '../../../src/fx/wound';
 
 /** the cuts of the chain, by their place in it */
 const CUTS = ['across', 'back', 'overhead'];
@@ -28,6 +30,10 @@ interface Swung {
   rises: string[];
   /** the frame of it that landed */
   landedAt?: number;
+  contact?: ContactReading[];
+  gaps?: number[][];
+  /** The cut tracks left on the dummy after the strike flashes have faded. */
+  scar?: { count: number; gap: number };
   /** how far the edge was off its way as it landed (degrees) */
   led?: number;
   /** it struck a foe beside the first */
@@ -98,8 +104,20 @@ export class HeldChain {
       now.nearAt = now.rises.length;
     }
     now.rises.push(bladeAsked(this.hero));
+    if ((this.foe.def.dummy || this.foe.model.joints) && !this.hero.eyes && !this.hero.gear.twoHanded &&
+        (now.landedAt === undefined || now.rises.length - now.landedAt <= 3)) {
+      const edges = atDamage(this.hero, this.foe, now.form);
+      (now.gaps ??= []).push(edges.map(({ gap }) => Math.round(gap * 100)));
+      if (now.landed && !now.contact) now.contact = edges;
+    }
     if (now.landed) {
       now.landedAt ??= now.rises.length;
+      const finisher = this.foe.def.dummy && now.form === 2 && this.hero.weaponStyle === 'dual';
+      if (finisher && now.rises.length - now.landedAt === 18) {
+        const code = this.foe.model.kit.u.uWound.value.w, gap = woundGap(code);
+        // A fresh Vec4 has w = 1. Only the shader's wound range draws a scar.
+        now.scar = { count: gap ? 2 : code <= WOUND_FROM ? 1 : 0, gap };
+      }
       // (among several, a cut meant for one brushes another first: its best over the next frames, as it goes through)
       const going = this.beside.length && now.rises.length - now.landedAt <= GOES_THROUGH;
       if (going) now.led = Math.min(now.led ?? 90, led ?? 90);
@@ -158,7 +176,12 @@ export class HeldChain {
         + `edge ${led.toFixed(0)} degrees off its way (${most.toFixed(0)} at most in the swing) `
       + `(the beat, the blade's rise as drawn and as asked: `
       + `${rises.slice(Math.max(0, landedAt - 5), landedAt + 1).join(', ')})`)
-      .join('; ');
+      .join('; ') + this.swings.map(({ scar }) => !scar ? '' :
+        `\nAfter the paired overhead: ${scar.count} cuts, ${Math.round(100 * scar.gap)} cm apart at 300 ms`).join('')
+      + this.swings.map(({ form, contact, gaps, landedAt = 0 }) => !contact ? '' :
+        '\nAt damage ' + CUTS[form] + ' (gap, left/up/past in cm): ' +
+          contact.map(c => c.hand + ' ' + (100 * c.gap).toFixed(1) + ' ' + c.at).join(', ') +
+          ' | ' + gaps?.slice(Math.max(0, landedAt - 4)).map(g => g.join('/')).join(' ')).join('');
   }
 
   /** What is wrong with it: a cut out of turn, or one that hit nothing (the last may still be on its way). */
@@ -173,6 +196,18 @@ export class HeldChain {
     const through = this.beside.length ? this.foe.radius + HEAD_OUT : THROUGH;
     for (const { t, near } of whole) {
       if (near > through) faults.push(`the swing at ${t} passed ${(near * 100).toFixed(0)} cm from its middle`);
+    }
+    if (completed) for (const { form, contact, scar } of whole) {
+      if (form === 2 && this.foe.def.dummy && this.hero.weaponStyle === 'dual') {
+        const { weapon, offWeapon } = this.hero.gear;
+        const blades = [weapon, offWeapon].filter(w => w === 'Sword' || w === 'Axe').length;
+        if (scar?.count !== blades) {
+          faults.push(`paired overhead: expected ${blades} cuts, saw ${scar?.count ?? 'no sample'}`);
+        }
+      }
+      for (const { hand, gap } of contact ?? []) {
+        if (gap > 0.03) faults.push(`${CUTS[form]}: ${hand} was ${(gap * 100).toFixed(0)} cm clear at damage`);
+      }
     }
     // (a mace has no edge to lead with; a pair's hands take turns, and only the right's is read)
     if (this.hero.weaponStyle !== 'dual' && this.hero.gear.weapon !== 'Mace' && this.hero.gear.weapon !== 'Maul') {

@@ -39,6 +39,7 @@ export class CleaveInputs {
   private step = 'Ready';
   private lastHit = -60;
   private pace?: number;
+  private loadout?: string;
 
   constructor(private readonly weapon: string, private readonly quarter = false, private readonly bottom = false) {}
 
@@ -62,6 +63,11 @@ export class CleaveInputs {
       this.held = -1;
     }
     this.aim.copy(input.aim!);
+    const { weapon, offWeapon, shield } = lab.player.gear;
+    if (weapon && this.weapon === weapon) {
+      this.loadout = offWeapon === weapon ? 'Dual ' + weapon.toLowerCase() + 's'
+        : offWeapon ? weapon + ' + ' + offWeapon : shield ? weapon + ' + shield' : weapon;
+    }
     if (contact) this.lastHit = i;
     const c = lab.player.casting;
     if (lab.player.interrupted) {
@@ -71,7 +77,7 @@ export class CleaveInputs {
       const form = c.form ?? 0;
       this.form = Math.min(form + 1, 3);
       this.step = [this.weapon === 'Maul' ? 'Slam' : this.weapon === 'Mace' ? 'Opening blow' : 'Opening cut', 'Return',
-        this.weapon === 'Sword' || this.weapon === 'Axe' ? 'Crossing blades' : 'Overhead', 'Turning sweep'][form];
+        offWeapon && this.weapon !== 'Mace' ? 'Crossing blades' : 'Overhead', 'Turning sweep'][form];
       if (c.motion?.style === 'dual' && c.motion.cut === 'reverse') {
         this.step = c.motion.tight ? 'Close turn' : 'Rising turn';
       }
@@ -170,7 +176,7 @@ export class CleaveInputs {
     if (gameview && !this.bottom) ctx.translate(0, -740);
     box(202, 764, 1196, 112, '#090e17ef', '#ac946455', 14);
     label(this.quarter ? 'RENDING CLEAVE    0.25×' : 'RENDING CLEAVE', 235, 809, 16, gold);
-    label(this.weapon === 'Sword' ? 'Dual swords' : this.weapon === 'Axe' ? 'Dual axes' : this.weapon, 233, 848, 31);
+    label(this.loadout ?? this.weapon, 233, 848, 31);
     directions(496, 779);
     for (const [i, key] of ['LMB', 'RMB'].entries()) {
       const down = !i && pressed, u = 690 + i * 86;

@@ -82,6 +82,9 @@ A cut is a table of rows by beat: 0 the wind-up's start, 1 the blow, 2 settled. 
   reaches the ground drives dust out all round (`groundStruck`): the shockwave's even ring read as a hoop laid on the paving.
 - **A blade leaves a wound** (`fx/wound.ts`): a glowing gash cut across the body where it went, that cools to a dark scar and is
   gone in 2.6 s. It rides in the body's own numbers (`own1`), so foes still draw as one batch, and each body has one, its last.
+  A paired overhead tells both edges in that wound at once. Opening two made the second erase the first.
+  The three high bits of the code hold their half-spacing in steps of 2.5 cm. Keep the code integral in WGSL,
+  since adding 0.5 to a 24-bit integer can change its low bit. A mace contributes no cutting edge.
 
 - **A trail is drawn evened out by the distance travelled** (`even`, `TRAIL.evens` in `swingTrail.ts`), and keeps its light
   through a check in a body (`TRAIL.checked`): drawn point by point, each foe a head dragged in left a kink and a gap.

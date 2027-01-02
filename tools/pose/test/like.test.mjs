@@ -3,27 +3,30 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolve } from 'node:path';
 import { over, readMotion } from '../like.mjs';
-import live from '../../../src/entities/models/greataxe.json' with { type: 'json' };
+import axeKeys from '../../../src/entities/models/greataxe.json' with { type: 'json' };
+import maulKeys from '../../../src/entities/models/maul.json' with { type: 'json' };
 
-test('the studio plays the shipped Greataxe, with continuous joins and striking reach on all three hits', () => {
-  const file = resolve(import.meta.dirname, '../motions/greataxe-thunder.json');
-  const { strikeBody: keys, weapon, taps } = readMotion(file);
-  assert.equal(weapon, 'Greataxe');
-  assert.equal(taps[1], 3);
-  assert.deepEqual(keys, live);
-  for (const [before, after] of [[keys.open, keys.back], [keys.back, keys.drive]]) {
-    assert.deepEqual(before.at(-1).slice(1), after[0].slice(1));
-  }
-  for (const beat of [1, 3, 5]) {
-    assert.ok(keys.pace.some(([, at]) => at === beat));
-    assert.equal(keys.slide.filter(([at]) => at <= beat).at(-1)[1], 0);
-    assert.equal(keys.slide.find(([at]) => at >= beat)[1], 0);
-  }
-  const tracks = [keys.pace, keys.travel, keys.weapon, keys.arm, keys.roll, keys.slide, ...Object.values(keys.boots)];
-  for (const rows of tracks) {
-    assert.ok(rows.every(([at], i) => !i || at > rows[i - 1][0]));
-  }
-});
+for (const [name, motion, live] of [['Greataxe', 'greataxe-thunder', axeKeys], ['Maul', 'maul-crush', maulKeys]]) {
+  test(`the studio plays the shipped ${name} with continuous joins and full reach at impact`, () => {
+    const file = resolve(import.meta.dirname, `../motions/${motion}.json`);
+    const { strikeBody: keys, weapon, taps } = readMotion(file);
+    assert.equal(weapon, name);
+    assert.equal(taps[1], 3);
+    assert.deepEqual(keys, live);
+    for (const [before, after] of [[keys.open, keys.back], [keys.back, keys.drive]]) {
+      assert.deepEqual(before.at(-1).slice(1), after[0].slice(1));
+    }
+    for (const beat of [1, 3, 5]) {
+      assert.ok(keys.pace.some(([, at]) => at === beat));
+      assert.equal(keys.slide.filter(([at]) => at <= beat).at(-1)[1], 0);
+      assert.equal(keys.slide.find(([at]) => at >= beat)[1], 0);
+    }
+    const tracks = [keys.pace, keys.travel, keys.weapon, keys.arm, keys.roll, keys.slide, ...Object.values(keys.boots)];
+    for (const rows of tracks) {
+      assert.ok(rows.every(([at], i) => !i || at > rows[i - 1][0]));
+    }
+  });
+}
 
 const axe = {
   weapon: 'Axe', shield: true, armR: [[0, 'stood']],

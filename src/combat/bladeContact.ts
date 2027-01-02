@@ -6,7 +6,8 @@ import { silhouette } from '../entities/models/cleaveBody';
 import type { Enemy } from '../entities/enemy';
 import type { Blade } from '../types';
 import { clamp } from '../util';
-import { partsOf, type CutBody } from './cleaveProfile';
+import type { CutBody } from './cleaveProfile';
+import { edgeOf } from './edgeTouch';
 import { SurfacePass, type Strike } from './cleaveSlice';
 import { SwordContact } from './swordContact';
 import type { SwordStroke } from './swordStroke';
@@ -18,16 +19,6 @@ export interface Contact extends Strike {
   direction: Vec3;
   foe: Enemy;
   posed: boolean;
-}
-
-function edgeOf(blade: Blade) {
-  const mesh = blade.to.parent?.children.find(c => c.visible && partsOf(c.name).length);
-  if (!mesh) return;
-  mesh.updateWorldMatrix(true, false);
-  return { name: mesh.name, parts: partsOf(mesh.name).map(part => ({
-    ...part, a: new Vec3().set(part.a.x, part.a.y, part.a.z).applyMatrix4(mesh.matrixWorld),
-    b: new Vec3().set(part.b.x, part.b.y, part.b.z).applyMatrix4(mesh.matrixWorld),
-  })) };
 }
 
 interface Target {

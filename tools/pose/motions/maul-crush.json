@@ -1,0 +1,11 @@
+{
+  "like": "great-chain",
+  "weapon": "Maul",
+  "taps": [0.2,3],
+  "seconds": 4.35,
+  "face": true,
+  "foes": [
+    [0,1.62]
+  ],
+  "strikeBody": "../../../src/entities/models/maul.json"
+}

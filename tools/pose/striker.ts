@@ -111,6 +111,9 @@ export class Striker {
       this.chain = new Chainer(gearOf(motion), this.style, motion.taps[1], !motion.misses, motion.drawn,
         recoveryOf(motion.strikeBody), motion.strikeBody?.pace);
     }
+    // Settle the boot contacts where the take starts. Moving the root on the first
+    // filmed frame left both boots planted at the origin for a fraction of a second.
+    stepInto(this.model.root, 0);
     for (let t = 0; t < SETTLES; t += STEP) this.animate(null);
     this.grips = { right: this.model.tip?.parent, left: this.model.offTip?.parent };
   }
@@ -127,7 +130,7 @@ export class Striker {
     if (roll && this.blows.length) {
       const drawn = rollOf(this.blows.flatMap(({ steps }) => steps));
       const keyed = roll.reduce((sum, [, degrees], i) => i ? sum + Math.abs(degrees - roll[i - 1][1]) : 0, 0);
-      this.power.push(`axe rolled ${drawn.toFixed(0)}° about the haft (${keyed.toFixed(0)}° keyed)`);
+      this.power.push(`${this.motion.weapon} rolled ${drawn.toFixed(0)}° about the haft (${keyed.toFixed(0)}° keyed)`);
       // Allow a few degrees for the curve rounding its keys.
       if (drawn > keyed + 5) this.find(until, `extra blade roll of ${(drawn - keyed).toFixed(0)}°`);
     }

@@ -139,7 +139,7 @@ export class SwordCarry {
 
   // Reach across in front of the tunic. Once the fingers take the
   // handle the solver can roll the palm and slant it on the grip.
-  reach(fingers: Hand, radius: number, body: BodyShape, move: number) {
+  reach(fingers: Hand, radius: number, body: BodyShape, move: number, dt: number) {
     const { j, approach, pole, wrist, palm } = this;
     if (!approach) {
       fitArm(j, false, undefined, body, undefined, undefined, 16);
@@ -190,6 +190,8 @@ export class SwordCarry {
       hand: fistTurn(fingers, this.way, palm, this.target),
       vis: gripTurn(fingers, this.grip, this.view),
       roll: { axis: this.way, at: this.point, range: 2.85 },
+      // The hilt stays on its line while the elbow comes round the rib cage.
+      maxMove: 5 * dt / j.root.scale.x, maxJerk: 150 * dt * dt,
       slant: SLANT, slantOnHandle: true, glide: 1, flexion: [-36, 28], inside: 5, wristW: 0.7,
     });
     if (!this.open) return fit.slant;

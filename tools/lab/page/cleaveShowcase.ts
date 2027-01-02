@@ -58,6 +58,8 @@ export interface Take {
   trace?: boolean;
   /** every other frame drawn (30 a second), for many takes in one go; every frame is still read */
   half?: boolean;
+  /** Keep the same inputs and readings, skipping readback and image encoding. */
+  measure?: boolean;
 }
 
 /** the button tapped in rhythm (60ths of a second), which links the cuts */
@@ -250,7 +252,8 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
   const bare = isFistScene(options.encounter) ? options.encounter : undefined;
   const fight = options.encounter === 'fight', sides = options.encounter === 'sides';
   const combo = options.encounter === 'combo';
-  const checkJoints = !options.eyes && (combo || options.encounter === 'yard' && options.weapon === 'Greataxe');
+  const passing = options.weapon === 'Greataxe' || options.weapon === 'Maul';
+  const checkJoints = !options.eyes && (combo || options.encounter === 'yard' && passing);
   const marks: [number, number, boolean][] = options.encounter === 'all'
     ? [[0, 2.06, false], [0, 1.29, true], [-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]
     : options.encounter === 'angles' ? [[-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]
@@ -393,7 +396,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
         if (hold || tapOnly || t >= 60) contact.read(t, before - foe.life);
         // (what `marked` reads is who was hit: pictured whole, it took three minutes)
         const pictured = script === 'marked' ? tick % 20 === 0 : (!options.quarter && !options.half) || tick % 2 === 0;
-        if (pictured) moments.push(capture(lab, moments.length, controls, options.plain, quality,
+        if (pictured && !options.measure) moments.push(capture(lab, moments.length, controls, options.plain, quality,
           script === 'backstab' || (powered && script !== 'power') || !!bare, script === 'gather'));
       }
       inView?.stop();

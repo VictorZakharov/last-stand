@@ -27,6 +27,10 @@ export type StrikeBody = Partial<Record<Cut, BodyKey[]>> & {
   /** Seconds from the start of the film, left and forward (m). */
   travel?: [number, number, number][];
   boots?: Record<'L' | 'R', StepKey[]>;
+  /** Forward travel removed in place, changing support only while that boot is off the ground. */
+  stance?: Record<'L' | 'R' | 'hips', Keys>;
+  /** Weapon face in hero space at the end of each wind-up. */
+  wound?: [number, number, number][];
   weapon?: GripKey[];
   /** Pose the fist and haft in the moving rib cage's axes before the two arms solve. */
   fromChest?: boolean;
@@ -87,7 +91,7 @@ export function carriedBy(j: Joints, base: Held, { take: { keys }, at }: GreatSt
 /** The studio opponent retreats 1.4 m. In play pursuit owns that travel, including stopping at
  *  walls and backing off close foes. Keep the sideways transfer and the lean over each planted boot.
  *  Rebase a boot only during its flight so it cannot skate backwards with the hips. */
-const stance = {
+const axeStance = {
   hips: [[0, -0.512], [0.55, -0.27], [0.82, 0.017], [1.14, 0.21], [1.483, 0.455],
     [1.88, 0.60], [2.353, 0.839], [3.55, 0.88]],
   L: [[0.38, -0.512], [0.737, 0.025], [1.39, 0.025], [1.715, 0.59], [1.973, 0.59], [2.262, 0.86]],
@@ -115,6 +119,7 @@ export function lowerElbow(j: Joints): void {
 export function stepUnder(j: Joints, { take: { keys }, time, travelling }: GreatStep, share: number,
   from?: GreatStep, gather = 1): void {
   if (!keys.travel || !keys.boots || share <= 0) return;
+  const stance = keys.stance ?? axeStance;
   const [x, z] = read(keys.travel, time);
   if (!travelling) {
     // Bring the pelvis off the front foot with the weight transfer. Jumping to
@@ -205,7 +210,8 @@ export class AxeGrip {
       this.shaft.copy(next);
       const cut = Math.floor(step.at / 2), beat = step.at - cut * 2;
       if (!step.travelling && beat > 0.12 && beat <= 0.58) {
-        const want = wound[cut].clone().projectOnPlane(next).normalize();
+        const face = keys.wound ? new Vec3().fromArray(keys.wound[cut]) : wound[cut].clone();
+        const want = face.projectOnPlane(next).normalize();
         const diff = Math.atan2(next.dot(this.edge.clone().cross(want)), this.edge.dot(want));
         // Either edge can lead. Take the shorter turn before the swing accelerates.
         const by = Math.atan2(Math.sin(2 * diff), Math.cos(2 * diff)) / 2;
