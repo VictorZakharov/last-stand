@@ -1683,7 +1683,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     axeGrip.reset();
     axeStep = passing = gathering = undefined;
     stepWeight = 0;
-    if (held && wielded === 'Greataxe') {
+    if (held && (wielded === 'Greataxe' || wielded === 'Maul')) {
       held.group.position.y = 0;
       bladeR.from.position.y = held.edge[0];
       bladeR.to.position.y = held.edge[1];
@@ -3935,7 +3935,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     const waits = fp && (asked?.undecided || (!!offHeld && !!holds && (!holds.chosen || untold(holds)) && !asked!.cleave!.move.strike));
     const lift = axeStep && !asked && !fp && given.dead < 0 && !given.sit && !given.over && !given.puts && !given.flinch
       ? liftFrom(axeStep, given.dt) : undefined;
-    const st = waits ? { ...given, action: null } : lift ? { ...given, action: lifting() } : given;
+    const st = waits ? { ...given, action: null } : lift ? { ...given, action: lifting(lift) } : given;
     closeBodies = undefined;
     carry.release();
     const { t, dt } = st;
@@ -3948,7 +3948,8 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     if (st.action) keyedLast = keyedNow;
     const cut = st.action?.cleave;
     const previous = axeStep;
-    const kind = !fp && cut?.chained && !cut.brace && !cut.move.strike && cut.move.style === 'greataxe' && st.dead < 0
+    const kind = !fp && cut?.chained && !cut.brace && !cut.move.strike && st.dead < 0
+      && (cut.move.style === 'greataxe' || cut.move.style === 'maul')
       ? cutKind(cut.move) : -1;
     axeStep = lift ?? (cut && kind >= CUT.open && kind <= CUT.drive ? swingOf(wielded, kind, cut.stroke?.beat ?? cut.beat) : undefined);
     // Only a continuous pass skips the blend out of guard. A late tap, hold or redirect starts
@@ -6575,7 +6576,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
         if (!two) finishPose(true);
       }
     }
-    if (held && wielded === 'Greataxe') {
+    if (held && (wielded === 'Greataxe' || wielded === 'Maul')) {
       if (axeStep?.take.keys.roll || axeGrip.active && !a && !fp && st.dead < 0) {
         const offset = axeGrip.pose(root, held.group, MOUNT, axeStep, dt);
         bladeR.from.position.y = held.edge[0] + offset;

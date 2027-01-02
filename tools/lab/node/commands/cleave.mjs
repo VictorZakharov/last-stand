@@ -61,10 +61,11 @@ export default {
     trace: { kind: 'switch',
       help: 'through his eyes: what each frame was posed from (the cast\'s clock, the action), a line a tick' },
     full: { kind: 'switch', help: 'film --shots at 60 frames a second, not 30' },
+    measure: { kind: 'switch', help: 'check each tick without capturing pictures or sound' },
     plain: { kind: 'switch', help: 'omit particles, camera shake and sound' },
   },
   async each(side, options) {
-    const quarter = !!options.quarter, plain = !!options.plain;
+    const quarter = !!options.quarter, plain = !!options.plain || !!options.measure;
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     const wear = options.wear?.filter((piece) => piece !== 'none');
     const takes = [];
@@ -72,7 +73,7 @@ export default {
       const ms = shot.encounter === 'all' && quarter ? 96000 : 86000;
       const take = await side.command('cleave',
         { ...shot, wear, tune, biome: options.biome, quarter, plain, trace: !!options.trace,
-          half: !!options.shots && !options.full },
+          measure: !!options.measure, half: !!options.shots && !options.full },
         { ms, at: `recording ${shot.name}` });
       takes.push({ ...take, name: shot.name });
     }
@@ -87,6 +88,7 @@ export default {
   textOf: asText,
   problemsOf: problemsIn,
   finish(results, options, session) {
+    if (options.measure) return results.map(([, result]) => result.text).join('\n');
     const root = session.outFor('cleave');
     mkdirSync(root, { recursive: true });
     const dir = mkdtempSync(join(root, 'take-'));
