@@ -8,6 +8,7 @@ import { syncCrowdUnder } from '../../../src/entities/models/crowdSync';
 import { nearestLink } from '../../../src/entities/models/cleaveBody';
 import { dummyLinks } from '../../../src/combat/edgeTouch';
 
+/** The attacking hand, signed clearance in metres and closest position in the target's frame. */
 export interface ContactReading { hand: string; gap: number; at: string }
 
 /** Distance to the closest patch of the dummy under each attacking edge, signed in metres. */

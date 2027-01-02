@@ -38,7 +38,7 @@ import { spinBody, spinHeld } from './spinPose';
 import { bothStrike, PAIR_HOME, PairLink, pairBody, pairFeet, pairHeld, pairHome, pairLink, pairStruck, pairWay, lunged, SQUARED_UP, squareUp } from './pairChain';
 import { chainBody, chainFeet, chainHeld, comesRound, READIED } from './swordChain';
 import { handsFor, heaved, ownBody, hungLow, ownWay } from './greatOwn';
-import { CutBodyEase, CutTurns, driveBeat, loadCut, weightedGrip } from './weaponCuts';
+import { CutBodyEase, CutTurns, driveBody, loadCut, pairBeat, weightedGrip } from './weaponCuts';
 import { liftFrom, lifting, swingOf } from './greataxe';
 import { AxeGrip, carriedBy, lowerElbow, stepUnder, type GreatStep } from './greatStep';
 import { inItsPlane } from './greatPlane';
@@ -3467,8 +3467,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     roundOf.link = link; roundOf.beat = beat;
     if (axeStep) beat = axeStep.at - 2 * kindOf(link);
     else if (!fp && !isGreat(link) && !brace && !move.strike && !move.fromDraw) {
-      const lead = kindOf(link) === CUT.drive ? 0.045 : wielded === 'Mace' ? 0.09 : shield.visible && wielded === 'Sword' && kindOf(link) === CUT.open ? 0.075 : 0;
-      beat = driveBeat(beat, lead);
+      beat = driveBody(beat, kindOf(link), wielded, shield.visible, false);
     }
     if (!fp) chainBody(j, ready ? ready.link : link, ready ? ready.beat : beat, hewPlanted, !axeStep && !ready && !move.strike && roundOf.came,
       coiledIn(brace?.strike ?? move.strike, ready ? ready.beat : beat, isGreat(link)), axeStep?.take.body[kindOf(link)]);
@@ -4424,7 +4423,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       const k = a.name === 'chop' && two ? Math.min(a.t, chopStuck) : a.t;
       if (a.cleave && pairKeyed && pairNow !== undefined) {
         hewPlanted = began && !wasPairCut ? still : damp(hewPlanted, still, 16, dt);
-        pairBody(j, pairNow, a.cleave.beat, hewPlanted, pairRound);
+        pairBody(j, pairNow, driveBody(a.cleave.beat, pairNow, wielded, false, true), hewPlanted, pairRound);
         // Each hand brings its own load. Split the body drive on the simultaneous overhead.
         const share = pairNow === PairLink.Both ? 0.5 : 1;
         if (pairNow !== PairLink.Left) rightLoad = loadCut(j, wielded, pairNow, a.cleave.beat, hewPlanted, true, 1, share);
@@ -5167,10 +5166,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
     const leavePair = offHeld && !a && cutTail && pairNow === PairLink.Both
       ? smooth(ramp(cutTail, 0.87, 1)) : 0;
     const pairHand = (left: boolean): Held => {
-      const both = pairNow === PairLink.Both, cuts = both || pairNow === (left ? PairLink.Left : PairLink.Right);
-      const name = left ? offHeld?.group.name : wielded;
-      const lead = both ? left ? 0.125 : 0.015 : left ? name === 'Axe' ? 0.12 : 0.19 : name === 'Axe' ? 0.035 : 0.1;
-      const beat = driveBeat(a!.cleave!.beat, cuts ? lead : 0);
+      const beat = pairBeat(a!.cleave!.beat, pairNow!, left, left ? offHeld!.group.name : wielded);
       return weightedGrip(pairHeld(pairNow!, left, beat, pairBefore === (left ? PairLink.Left : PairLink.Right), pairFrom),
         left ? leftLoad : rightLoad);
     };

@@ -124,15 +124,37 @@ export function loadCut(j: Joints, weapon: string, kind: number, beat: number, p
     ? smooth(clamp((beat - 0.46) / 0.48, 0, 1)) * smooth(clamp((1.72 - beat) / 0.42, 0, 1)) : 0;
   const narrow = down * (paired ? side * 21 : -4);
   const yawIn = down * (paired ? side * 9 : -13);
-  return { lift, draw, plane: plane * side, pitch, weight, narrow, yawIn };
+  // The return starts with the elbow high. Drop it into the cut so the
+  // protruding bit clears the crown on the way in and bites at shoulder height.
+  const hook = paired && kind === CUT.back && weapon === 'Axe'
+    ? smooth(clamp((beat - 0.24) / 0.55, 0, 1)) * smooth(clamp((1.54 - beat) / 0.54, 0, 1)) : 0;
+  return { lift: lift - 16 * hook, draw: draw - 5 * hook, plane: plane * side,
+    pitch: pitch + 12 * hook, weight, narrow, yawIn };
 }
 
 interface HeldOffset { lift: number; draw: number; plane: number; pitch: number; weight: number; narrow: number; yawIn: number }
 
 /** Bring the drive forward through the middle of the stroke, making up the
  *  smoothing time of the arm. Both ends still join the neighbouring cuts. */
-export function driveBeat(beat: number, lead: number): number {
+function driveBeat(beat: number, lead: number): number {
   return beat + lead * smooth(clamp((beat - 0.19) / 0.65, 0, 1)) * smooth(clamp((1.76 - beat) / 0.7, 0, 1));
+}
+
+/** How much of a beat the torso leads the step. A shield holds back the
+ *  sword shoulder, and the short Mace needs the shoulder through sooner. */
+export function driveBody(beat: number, kind: number, name: string, shield: boolean, paired: boolean): number {
+  if (paired) return kind === CUT.open && name === 'Mace' ? driveBeat(beat, 0.065) : beat;
+  if (kind === CUT.drive) return driveBeat(beat, 0.045);
+  if (name === 'Mace') return driveBeat(beat, 0.09);
+  return shield && name === 'Sword' && kind === CUT.open ? driveBeat(beat, 0.075) : beat;
+}
+
+/** The returning arm has an extra frame of smoothing. Let it catch up to
+ *  the lead hand on the descent without losing the stagger on the lift. */
+export function pairBeat(beat: number, kind: number, left: boolean, name: string): number {
+  if (kind === CUT.drive) return driveBeat(beat, left ? 0.125 : 0.015);
+  if (kind !== (left ? CUT.back : CUT.open)) return beat;
+  return driveBeat(beat, left ? 0.19 : name === 'Axe' ? 0.035 : 0.1);
 }
 
 const up = new Vec3(0, 1, 0);
