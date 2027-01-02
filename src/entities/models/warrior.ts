@@ -5168,8 +5168,7 @@ export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groun
       ? smooth(ramp(cutTail, 0.87, 1)) : 0;
     const pairHand = (left: boolean): Held => {
       const both = pairNow === PairLink.Both, cuts = both || pairNow === (left ? PairLink.Left : PairLink.Right);
-      const axe = (left ? offHeld?.group.name : wielded) === 'Axe';
-      const lead = both ? left ? 0.12 : 0.035 : left ? axe ? 0.23 : 0.19 : axe ? 0.035 : 0.1;
+      const lead = both ? left ? 0.125 : 0.015 : left ? 0.19 : wielded === 'Axe' ? 0.035 : wielded === 'Mace' ? 0.15 : 0.1;
       const beat = driveBeat(a!.cleave!.beat, cuts ? lead : 0);
       return weightedGrip(pairHeld(pairNow!, left, beat, pairBefore === (left ? PairLink.Left : PairLink.Right), pairFrom),
         left ? leftLoad : rightLoad);

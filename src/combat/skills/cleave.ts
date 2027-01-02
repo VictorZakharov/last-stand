@@ -1708,31 +1708,33 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
       const cut = player.casting?.motion, side = cut && cutsRight(cut) ? -1 : 1;
       const told = !cut || cut.cut === 'overhead' || cut.strike === 'poke' || cut.strike === 'under' ? undefined
         : new Vec3(Math.cos(facing) * side, 0, -Math.sin(facing) * side);
-      const mark = () => {
+      const mark = (hand: number, touch?: Vec3, split = false) => {
         const middle = trunk?.getWorldPosition(new Vec3()) ?? new Vec3(e.pos.x, met?.y ?? e.pos.y, e.pos.z);
         // (a dummy as it leans: struck again while it rocked from the last blow, it was marked where it stands upright)
         const leans = trunk ? undefined : e.model.head?.getWorldPosition(new Vec3());
         if (leans) { middle.x += (leans.x - middle.x) * 0.8; middle.z += (leans.z - middle.z) * 0.8; }
-        const contact = !met ? met : player.eyes ? markInView(player, edge?.hand ?? 0, middle, e) : new Vec3(met.x, met.y, met.z);
+        const contact = touch ?? (!met ? met : player.eyes ? markInView(player, hand, middle, e) : new Vec3(met.x, met.y, met.z));
         // (and up towards the trail its tip drew: at the blade's middle, a greatsword's sparks flew at a hip and its light went
         // by at the chest)
-        const tip = contact && !player.eyes && !chop && !maul && !mace ? player.model.swung?.[edge?.hand ?? 0]?.to : undefined;
+        const tip = contact && !touch && !player.eyes && !chop && !maul && !mace ? player.model.swung?.[hand]?.to : undefined;
         if (contact && tip) {
           // (never over his neck: a long blade's tip is high as it leaves the last of them, and the gash was in the air by his ear)
           const neck = e.model.joints?.head.getWorldPosition(new Vec3()).y ?? e.worldY + e.height * 0.8;
           const raised = contact.y + (tip.getWorldPosition(new Vec3()).y - contact.y) * TIPWARD;
           contact.y = Math.min(raised, Math.max(contact.y, neck - UNDER_NECK));
         }
-        if (contact && !player.eyes) keepOn(contact, middle, e);
+        if (contact && !touch && !player.eyes) keepOn(contact, middle, e);
         const y = contact?.y ?? e.worldY + e.height * (chop ? maul ? 0.94 : 0.84 : 0.55);
         const flank = chop ? 0 : -swing * 0.74;
         const point = contact ?? (maul || mace ? { x: e.pos.x + (Math.cos(facing) * flank - Math.sin(facing) * 0.6) * e.radius,
           z: e.pos.z - (Math.sin(facing) * flank + Math.cos(facing) * 0.6) * e.radius } : e.pos);
-        const colour = edge?.hand === 1 ? 0x71deff : tint;
+        const colour = hand === 1 ? 0x71deff : tint;
         const angle = edge ? Math.atan2(edge.direction.x, edge.direction.z) : facing + swing * 0.85;
-        const size = paired ? heavy ? 1.05 : 0.8 : (heavy ? 1.45 : 0.9) * (player.gear.twoHanded ? 1.45 : 1);
+        const size = paired ? split ? 0.64 : heavy ? 1.05 : 0.8 : (heavy ? 1.45 : 0.9) * (player.gear.twoHanded ? 1.45 : 1);
         // (a dummy has no chest to ride on: left where its head was, the mark hung beside it as it rocked away)
-        const on = trunk ?? e.model.head ?? e.obj, at = new Vec3(point.x, y, point.z), blunt = !!(maul || mace);
+        const at = new Vec3(point.x, y, point.z);
+        const on = touch && e.model.joints ? woundedPart(e.model.joints, at) : trunk ?? e.model.head ?? e.obj;
+        const blunt = touch ? (hand ? player.gear.offWeapon : player.gear.weapon) === 'Mace' : !!(maul || mace);
         const way = edge ? edge.direction.clone() : chop ? new Vec3(Math.sin(facing) * 0.3, -1, Math.cos(facing) * 0.3)
           : new Vec3(Math.sin(angle), 0, Math.cos(angle));
         if (way.lengthSq() < 1e-6) way.set(Math.sin(facing), 0, Math.cos(facing));
@@ -1741,7 +1743,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         const into = new Vec3(e.pos.x - p.x, 0, e.pos.z - p.z);
         if (into.lengthSq() < 1e-4) into.set(Math.sin(facing), 0, Math.cos(facing));
         into.normalize();
-        const blade = player.model.swung?.[edge?.hand ?? 0] ?? player.model.swung?.[0];
+        const blade = player.model.swung?.[hand] ?? player.model.swung?.[0];
         const swept = sweptBy(player.model, blade);
         // (only where it goes the strike's own way: told as a return cut set off, it was the blade's drop into place, down a skull)
         const line = blunt ? undefined : swept && swept.way.dot(told ?? way) > 0.6 ? cutLine(swept.way, into, swept.length) : cutLine(told ?? way, into);
@@ -1755,8 +1757,19 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
             hard: (heavy ? 1.15 : 0.9) * (player.gear.twoHanded ? 1.15 : 1) });
         }
       };
-      if (player.eyes) addEffect({ update() { mark(); return false; } });
-      else mark();
+      const hand = edge?.hand ?? 0;
+      if (player.eyes) addEffect({ update() { mark(hand); return false; } });
+      else if (cut && !cut.strike && !player.gear.twoHanded) {
+        // Two descending weapons can leave two marks but the cast still
+        // spends momentum, knocks back and pays damage only once.
+        const atEdge = (i: number) => {
+          const touch = edgeTouch(e, player.model.swung?.[i]);
+          return touch && touch.gap <= 0.03 ? touch.point : undefined;
+        };
+        const first = atEdge(hand), second = crossed ? atEdge(1 - hand) : undefined;
+        if (first || !second) mark(hand, first, !!second);
+        if (second) mark(1 - hand, second, !!first);
+      } else mark(hand);
     },
   });
   if (peak) for (const foe of landPower(player, def, strike, struckNow, !follow, stroke?.due)) (stroke && (stroke.struck ??= new Set()))?.add(foe);
